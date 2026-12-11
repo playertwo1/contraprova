@@ -4,24 +4,36 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import contraprova.dados.RepositorioConfig
-import contraprova.ia.Conta
+import contraprova.dados.RepositorioConfigRoom
+import contraprova.dados.abrirBanco
+import contraprova.ia.ContaKeystore
 import contraprova.ia.ProvedorIa
+import contraprova.ia.ProvedorOpenAi
 
-/** Ponto único para fornecer as dependências de aplicação nas próximas fases. */
+/** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
-    // TODO C0.3: fornecer a implementação Android segura de Conta (Android Keystore).
-    var conta: Conta? = null
+    lateinit var conta: ContaKeystore
+        private set
+    lateinit var provedorIa: ProvedorIa
+        private set
+    lateinit var repositorioConfig: RepositorioConfig
+        private set
 
-    // TODO C0.3: fornecer o cliente Responses API que implementa ProvedorIa.
-    var provedorIa: ProvedorIa? = null
-
-    // TODO C0.4: fornecer RepositorioConfig respaldado pelo armazenamento local.
-    var repositorioConfig: RepositorioConfig? = null
+    fun inicializar(context: android.content.Context) {
+        if (::conta.isInitialized) return
+        val banco = abrirBanco(context)
+        val repo = RepositorioConfigRoom(banco.documentoDao())
+        val contaLocal = ContaKeystore(context.applicationContext)
+        conta = contaLocal
+        repositorioConfig = repo
+        provedorIa = ProvedorOpenAi(contaLocal) { papel -> repo.carregar().modelos.getValue(papel) }
+    }
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Dependencias.inicializar(applicationContext)
         setContent { App() }
     }
 }

@@ -12,13 +12,15 @@ class ProvedorOpenAi(private val conta: ContaKeystore, private val modeloDe: sus
     private val client = HttpClient(CIO)
     override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
         val chave = conta.chaveParaUso()
+        // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
+        val pedido = montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema)
         val resposta = try {
             withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
                 val response = client.post("https://api.openai.com/v1/responses") {
                     header(HttpHeaders.Authorization, "Bearer $chave")
                     header(HttpHeaders.Accept, "text/event-stream")
                     contentType(ContentType.Application.Json)
-                    setBody(montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema))
+                    setBody(pedido)
                 }
                 response.status.value to response.bodyAsText()
             }

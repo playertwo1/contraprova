@@ -31,6 +31,15 @@ class OpenAiResponsesTest {
         catch (_: ErroIa) { }
     }
 
+    @Test fun schemaInvalidoPermaneceErroIaAntesDaChamadaDeRede() {
+        try {
+            montarPedidoOpenAiResponses("gpt-example", "prompt fictício", "{")
+            fail("esperava ErroIa para schema inválido")
+        } catch (e: ErroIa) {
+            assertEquals("schema JSON inválido", e.message)
+        }
+    }
+
     @Test fun http401E429TemMensagemLegivelSemCorpo() {
         val corpoSensivel = "api_key=segredo"
         val erro401 = erroHttpOpenAiResponses(401, corpoSensivel)

@@ -10,7 +10,7 @@ Este arquivo é só um índice. Para trabalhar numa fase, leia apenas o document
 
 | Fase | Resultado | Checkpoint | Estado | Documento |
 |---|---|---|---|---|
-| C0 | Projeto Android novo roda no celular do autor e faz uma chamada real à IA com a chave de API, guardando dados localmente. | CP0 | Não iniciada | [C0 — Fundação](app/C0-FUNDACAO.md) |
+| C0 | Projeto Android novo roda no celular do autor e faz uma chamada real à IA com a chave de API, guardando dados localmente. | CP0 | Em andamento | [C0 — Fundação](app/C0-FUNDACAO.md) |
 | C1 | O app gera um caso com empresa fictícia e dossiê coerente, pronto para os dois modos. | CP1 | Não iniciada | [C1 — Caso e dossiê](app/C1-CASO-DOSSIE.md) |
 | C2 | O autor investiga o caso, registra hipóteses e decide, sem perder nada ao sair do app. | CP2 | Não iniciada | [C2 — Investigação e decisão](app/C2-INVESTIGACAO-DECISAO.md) |
 | C3 | Depois da decisão, a IA defende o lado oposto e revela um fato novo; o autor sustenta ou revisa e recebe nota de 100 pontos com evidência. | CP3 | Não iniciada | [C3 — Contraprova e nota](app/C3-CONTRAPROVA-NOTA.md) |

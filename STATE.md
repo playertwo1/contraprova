@@ -1,5 +1,5 @@
 # STATE
 
 - **Fase:** C0 — Fundação.
-- **Existe:** esqueleto Android nativo em `app/`, contratos de IA, conta e configuração, ponto de montagem de dependências e teste unitário básico.
-- **Próxima ação:** implementar C0.3 (Conta no Android Keystore e provedor Responses API), depois C0.4 (persistência Room sem consultas na thread principal).
+- **Existe:** app Android conectado à Conta via Android Keystore, provedor OpenAI Responses com configuração de modelo por papel, banco Room, telas de conta/configurações e fluxo de teste da IA com JSON Schema estrito.
+- **Próxima ação:** executar C0.7 no celular do autor: salvar a chave, fazer uma chamada real com JSON Schema estrito e registrar data, modelo e tempo em `docs/reviews/C0.md`, sem incluir a chave.

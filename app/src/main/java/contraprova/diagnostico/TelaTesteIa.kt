@@ -1,0 +1,83 @@
+package contraprova.diagnostico
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import contraprova.dados.RepositorioConfig
+import contraprova.ia.ErroIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private const val SCHEMA_EMPRESA = """{"type":"object","properties":{"empresa":{"type":"string"},"setor":{"type":"string"}},"required":["empresa","setor"],"additionalProperties":false}"""
+
+@Composable
+fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, onVoltar: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var ocupado by remember { mutableStateOf(false) }
+    var modelo by remember { mutableStateOf<String?>(null) }
+    var json by remember { mutableStateOf<String?>(null) }
+    var tempoMs by remember { mutableStateOf<Long?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onVoltar)
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        TextButton(onClick = onVoltar) { Text("Voltar") }
+        Text("Teste de IA", style = MaterialTheme.typography.headlineMedium)
+        Button(enabled = !ocupado, onClick = {
+            scope.launch {
+                ocupado = true
+                erro = null
+                json = null
+                try {
+                    val modeloConfigurado = repositorioConfig.carregar().modelos.getValue(Papel.GERADOR)
+                    val inicio = System.nanoTime()
+                    val resposta = provedorIa.gerarJson(
+                        papel = Papel.GERADOR,
+                        prompt = "Invente uma empresa fictícia e indique seu setor econômico. Responda apenas no formato solicitado.",
+                        schema = SCHEMA_EMPRESA,
+                    )
+                    tempoMs = (System.nanoTime() - inicio) / 1_000_000
+                    modelo = modeloConfigurado
+                    json = resposta
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ErroIa) {
+                    erro = e.message ?: "Falha ao consultar a IA."
+                } catch (_: Exception) {
+                    erro = "Não foi possível preparar o teste."
+                } finally {
+                    ocupado = false
+                }
+            }
+        }) { Text(if (ocupado) "Consultando…" else "Testar IA") }
+
+        erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        modelo?.let { Text("Modelo usado: $it") }
+        tempoMs?.let { Text("Tempo: ${it} ms") }
+        json?.let {
+            Text("JSON recebido", style = MaterialTheme.typography.titleMedium)
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}

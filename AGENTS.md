@@ -8,11 +8,15 @@
 ## Comandos Android
 - Testes unitários: `gradlew.bat :app:testDebugUnitTest`
 - APK debug: `gradlew.bat :app:assembleDebug`
+- Testes instrumentados: `gradlew.bat :app:assembleDebugAndroidTest`
 
 ## Mapa de pacotes
 - `contraprova`: `App.kt`, `MainActivity.kt` e montagem em `Dependencias`.
 - `contraprova.ia`: `Conta`, `EstadoConta`, `ProvedorIa`, `Papel` e `ErroIa`.
 - `contraprova.dados`: `ConfigApp`, `MODELOS_PADRAO` e `RepositorioConfig`.
+- `contraprova.conta`: `TelaConta`.
+- `contraprova.config`: `TelaConfiguracoes`.
+- `contraprova.diagnostico`: `TelaTesteIa`.
 
 ## Regras
 - Use somente conteúdo fictício; nunca use dados de clientes reais.
