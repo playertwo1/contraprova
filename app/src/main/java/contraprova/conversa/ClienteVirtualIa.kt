@@ -13,7 +13,10 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
     override val limiteFalas: Int = 12
 
     override suspend fun responder(caso: Caso, sessao: SessaoConversa, texto: String): TurnoCliente {
-        if (sessao.encerramento != null || sessao.avaliacao != null || sessao.mensagens.count { it.autor == Autor.GERENTE } >= limiteFalas)
+        // A tela já inclui a fala atual como última mensagem; ela não conta contra o limite.
+        val atualIncluida = sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } == true
+        val falasAnteriores = sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
+        if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= limiteFalas)
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
         val persona = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
         val revelados = sessao.fatosRevelados.toSet()

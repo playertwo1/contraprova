@@ -31,8 +31,11 @@ class ConversaIaTest {
         val falso = Falso("""{"resposta":"Entendi.","fatosRevelados":["f1","fantasma","f1","f2"],"humor":"neutro","encerrar":""}""")
         val turno = ClienteVirtualIa(falso).responder(caso(), sessao(), "Como está o caixa?")
         assertEquals(listOf("f1"), turno.fatosRevelados); assertNull(turno.encerrar)
-        try { ClienteVirtualIa(falso).responder(caso(), sessao().copy(mensagens = (1..12).map { Mensagem("m$it", Autor.GERENTE, "oi", it.toLong()) }), "oi"); fail("esperava ErroIa") }
+        try { ClienteVirtualIa(falso).responder(caso(), sessao().copy(mensagens = (1..12).map { Mensagem("m$it", Autor.GERENTE, "oi", it.toLong()) }), "13ª fala"); fail("esperava ErroIa") }
         catch (_: ErroIa) { }
+        // A 12ª fala, já incluída pela tela como última mensagem, ainda é respondida.
+        val doze = (1..11).map { Mensagem("m$it", Autor.GERENTE, "oi", it.toLong()) } + Mensagem("m12", Autor.GERENTE, "12ª fala", 12)
+        ClienteVirtualIa(falso).responder(caso(), sessao().copy(mensagens = doze), "12ª fala")
     }
 
     @Test fun avaliacaoCalculaTotalEAceitaCitacoesValidas() = runBlocking {
