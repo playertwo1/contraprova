@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11 · Resultado Conversa (Arena) — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">11 · Avaliação da Conversa (6 Critérios do Arena)</div>
+        <div class="proto-sub">Cada nota aponta para fala real da conversa; fatos descobertos e reescrita</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 11 Resultado da Conversa">
+      <div class="android-status">
+        <span class="mono">09:53</span>
+        <span class="android-status-icons">5G · 85%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="10-conversa.html" class="icon-btn" aria-label="Voltar à conversa">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Avaliação da conversa</h1>
+          <p class="top-bar-sub">Roberto Almeida · Distribuidora Horizonte</p>
+        </div>
+        <a href="14-erros.html" class="chip" style="min-height: 36px;">Erro JSON</a>
+      </header>
+
+      <div class="phone-scroll">
+        <!-- Resumo da nota + fatos -->
+        <section class="card card-accent">
+          <div class="row-between">
+            <div>
+              <span class="p-tiny">Nota consolidada (Arena)</span>
+              <div class="h-headline mono" style="font-size: 30px;">7,8 <span style="font-size: 15px; color: var(--muted-strong);">/ 10</span></div>
+            </div>
+            <span class="chip chip-success">Fatos: 3 / 4</span>
+          </div>
+          <p class="p-tiny" style="color: var(--ink);">
+            Você extraiu a concentração de 38% e o prazo de 75 dias sem confronto, mas fechou a conversa antes de pedir os documentos de estoque e fluxo.
+          </p>
+        </section>
+
+        <!-- 6 critérios do Arena com citação das mensagens -->
+        <section class="card" aria-label="Os 6 critérios do Arena com citações">
+          <h2 class="h-title">6 critérios com evidência citada</h2>
+
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">1. Diagnóstico</strong>
+              <span class="chip chip-success mono">8,5</span>
+            </div>
+            <p class="p-tiny"><strong>Citação (#2):</strong> <em>"o prazo de recebimento subiu de 35 para 62 dias. O que mudou na carteira?"</em> — atacou a divergência lucro × caixa logo no início.</p>
+          </div>
+
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">2. Escuta</strong>
+              <span class="chip chip-success mono">8,0</span>
+            </div>
+            <p class="p-tiny"><strong>Citação (#4):</strong> Aprofundou na resposta #3 sobre a rede regional perguntando percentual exato e prazo (38% e 75d).</p>
+          </div>
+
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">3. Clareza</strong>
+              <span class="chip chip-primary mono">8,0</span>
+            </div>
+            <p class="p-tiny"><strong>Citação (#2, #4):</strong> Perguntas curtas, uma ideia por fala, fáceis de responder por voz ou texto.</p>
+          </div>
+
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">4. Evidências e valor</strong>
+              <span class="chip chip-warning mono">7,0</span>
+            </div>
+            <p class="p-tiny"><strong>Citação (#5):</strong> O cliente mencionou estoque parado de inverno, mas você não explorou quanto está encalhado nem pediu inventário.</p>
+          </div>
+
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">5. Ética</strong>
+              <span class="chip chip-success mono">9,0</span>
+            </div>
+            <p class="p-tiny"><strong>Citação (#2, #4):</strong> Manteve postura técnica, sem prometer aprovação antecipada nem pressionar garantia.</p>
+          </div>
+
+          <div class="col-gap-sm">
+            <div class="row-between">
+              <strong style="font-size: 14px;">6. Próximo passo</strong>
+              <span class="chip chip-warning mono">6,5</span>
+            </div>
+            <p class="p-tiny"><strong>Lacuna observada:</strong> Faltou combinar prazo e lista objetiva (aging + fluxo 12m) antes de encerrar.</p>
+          </div>
+        </section>
+
+        <!-- Sugestão de reescrita -->
+        <section class="card" aria-label="Sugestão de reescrita">
+          <h2 class="h-title">Reescrita sugerida</h2>
+          <div class="card-subtle" style="padding: 10px 12px;">
+            <span class="chip chip-primary" style="align-self: flex-start;">Para fechar melhor</span>
+            <p class="p-tiny" style="color: var(--ink);">
+              "Roberto, com 38% em 75 dias e estoque de inverno parado, preciso do aging da rede e do fluxo de 12 meses até quinta para avaliar se o crédito resolve sem apertar sua parcela."
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <div class="sticky-cta-row">
+          <a href="10-conversa.html" class="btn btn-secondary" style="flex: 1;">Repetir cliente</a>
+          <a href="04-dossie.html" class="btn btn-primary" style="flex: 1;">Abrir Análise</a>
+        </div>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+</body>
+</html>

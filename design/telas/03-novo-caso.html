@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03 · Novo Caso e Modo — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">03 · Novo Caso e Escolha do Modo</div>
+        <div class="proto-sub">Casos gerados por IA (70% rotina / 30% incomum) · Análise ou Conversa</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 03 Novo Caso">
+      <div class="android-status">
+        <span class="mono">09:33</span>
+        <span class="android-status-icons">5G · 88%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="02-inicio.html" class="icon-btn" aria-label="Voltar para Início">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Novo caso gerado</h1>
+          <p class="top-bar-sub">Mesma empresa fictícia nos dois modos</p>
+        </div>
+        <button type="button" class="icon-btn" id="regen-btn" aria-label="Gerar outro caso" title="Alternar exemplo de caso">&#8635;</button>
+      </header>
+
+      <div class="phone-scroll">
+        <!-- Cartão da empresa gerada -->
+        <section class="card" aria-label="Ficha do caso gerado">
+          <div class="row-between">
+            <span class="chip chip-primary" id="case-mix">Setor do dia a dia (70%)</span>
+            <span class="chip mono" id="case-time">12–18 min</span>
+          </div>
+          <div>
+            <h2 class="h-headline" style="font-size: 21px;" id="case-name">Distribuidora Horizonte Ltda.</h2>
+            <p class="p-muted" id="case-sector" style="margin-top: 4px;">
+              Atacado de alimentos e bebidas · Cidade do interior (fictícia)
+            </p>
+          </div>
+          <p class="p-body" id="case-summary">
+            Receita de R$ 4,80 mi/ano, pede R$ 300 mil para estoque. Prazo médio de recebimento subiu de 35 para 62 dias, sem fluxo de caixa projetado no pacote.
+          </p>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">Pedido</span>
+              <span class="kpi-val" id="case-ask">R$ 300 mil</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Receita 12m</span>
+              <span class="kpi-val" id="case-rev">R$ 4,80 mi</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-block" id="swap-case-btn">
+            Gerar outro caso (alternar rotina 70% / incomum 30%)
+          </button>
+        </section>
+
+        <!-- Nível -->
+        <section class="card" aria-label="Nível de complexidade">
+          <div class="row-between">
+            <h3 class="h-title">Complexidade</h3>
+            <span class="chip mono" id="lvl-label">Nível 3 · Intermediário</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;" role="radiogroup" aria-label="Escolher nível">
+            <button type="button" class="chip-tap lvl-btn" data-lvl="1" style="justify-content: center; padding: 8px;">1</button>
+            <button type="button" class="chip-tap lvl-btn" data-lvl="2" style="justify-content: center; padding: 8px;">2</button>
+            <button type="button" class="chip-tap lvl-btn is-selected" data-lvl="3" style="justify-content: center; padding: 8px;">3</button>
+            <button type="button" class="chip-tap lvl-btn" data-lvl="4" style="justify-content: center; padding: 8px;">4</button>
+            <button type="button" class="chip-tap lvl-btn" data-lvl="5" style="justify-content: center; padding: 8px;">5</button>
+          </div>
+          <p class="p-tiny">Níveis 3–5 trazem sinais ocultos no balanço e contradições entre narrativa e caixa.</p>
+        </section>
+
+        <!-- Escolha do modo -->
+        <section class="col-gap-sm" aria-label="Escolha o modo de treino">
+          <h3 class="h-section">Como quer treinar esta empresa?</h3>
+
+          <button type="button" class="tap-row is-selected mode-btn" data-mode="analise" data-href="04-dossie.html" style="align-items: flex-start;">
+            <div class="col-gap-sm" style="gap: 4px;">
+              <div class="row-gap">
+                <strong style="font-size: 15px;">Modo Análise (Contraprova)</strong>
+                <span class="chip chip-primary">Selecionado</span>
+              </div>
+              <span class="p-tiny">Leia o dossiê completo, libere evidências perguntando, decida e enfrente a contraprova da IA.</span>
+            </div>
+          </button>
+
+          <button type="button" class="tap-row mode-btn" data-mode="conversa" data-href="10-conversa.html" style="align-items: flex-start;">
+            <div class="col-gap-sm" style="gap: 4px;">
+              <div class="row-gap">
+                <strong style="font-size: 15px;">Modo Conversa (Arena)</strong>
+                <span class="chip">Texto / Voz</span>
+              </div>
+              <span class="p-tiny">Converse direto com Roberto Almeida (sócio fictício) para arrancar os fatos ocultos antes da proposta.</span>
+            </div>
+          </button>
+        </section>
+
+        <div class="fictitious-note">
+          Sem dados reais · Gerado localmente pela sua conta ChatGPT.
+        </div>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="04-dossie.html" id="start-mode-cta" class="btn btn-primary btn-block">
+          Abrir Dossiê (Modo Análise)
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var cases = [
+        {
+          mix: "Setor do dia a dia (70%)",
+          mixClass: "chip chip-primary",
+          time: "12–18 min",
+          name: "Distribuidora Horizonte Ltda.",
+          sector: "Atacado de alimentos e bebidas · Cidade do interior (fictícia)",
+          summary: "Receita de R$ 4,80 mi/ano, pede R$ 300 mil para estoque. Prazo médio de recebimento subiu de 35 para 62 dias, sem fluxo de caixa projetado no pacote.",
+          ask: "R$ 300 mil",
+          rev: "R$ 4,80 mi"
+        },
+        {
+          mix: "Setor incomum (30% · Fora da caixa)",
+          mixClass: "chip chip-warning",
+          time: "15–20 min",
+          name: "Criatório Serra Clara S.A. (fictícia)",
+          sector: "Piscicultura intensiva em tanque-rede · Setor incomum",
+          summary: "Receita de R$ 3,20 mi/ano em ciclos de 8 meses. Pede R$ 450 mil para ampliar tanques após perda climática parcial no inverno.",
+          ask: "R$ 450 mil",
+          rev: "R$ 3,20 mi"
+        }
+      ];
+      var idx = 0;
+      function toggleCase() {
+        idx = (idx + 1) % cases.length;
+        var c = cases[idx];
+        var mixEl = document.getElementById("case-mix");
+        mixEl.textContent = c.mix;
+        mixEl.className = c.mixClass;
+        document.getElementById("case-time").textContent = c.time;
+        document.getElementById("case-name").textContent = c.name;
+        document.getElementById("case-sector").textContent = c.sector;
+        document.getElementById("case-summary").textContent = c.summary;
+        document.getElementById("case-ask").textContent = c.ask;
+        document.getElementById("case-rev").textContent = c.rev;
+      }
+      document.getElementById("swap-case-btn").addEventListener("click", toggleCase);
+      document.getElementById("regen-btn").addEventListener("click", toggleCase);
+
+      var lvlNames = { "1": "Básico", "2": "Inicial", "3": "Intermediário", "4": "Avançado", "5": "Desafiador" };
+      document.querySelectorAll(".lvl-btn").forEach(function (b) {
+        b.addEventListener("click", function () {
+          document.querySelectorAll(".lvl-btn").forEach(function (x) { x.classList.remove("is-selected"); });
+          b.classList.add("is-selected");
+          var l = b.getAttribute("data-lvl");
+          document.getElementById("lvl-label").textContent = "Nível " + l + " · " + lvlNames[l];
+        });
+      });
+
+      var cta = document.getElementById("start-mode-cta");
+      document.querySelectorAll(".mode-btn").forEach(function (b) {
+        b.addEventListener("click", function () {
+          document.querySelectorAll(".mode-btn").forEach(function (x) { x.classList.remove("is-selected"); });
+          b.classList.add("is-selected");
+          var mode = b.getAttribute("data-mode");
+          cta.href = b.getAttribute("data-href");
+          cta.textContent = mode === "analise" ? "Abrir Dossiê (Modo Análise)" : "Iniciar Conversa (Modo Arena)";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

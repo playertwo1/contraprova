@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>09 · Mapa de Pontos Cegos — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">09 · Mapa de Pontos Cegos</div>
+        <div class="proto-sub">Perguntas não feitas, riscos omitidos neste caso e esquecimentos recorrentes</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 09 Mapa de Pontos Cegos">
+      <div class="android-status">
+        <span class="mono">09:48</span>
+        <span class="android-status-icons">5G · 86%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="08-resultado.html" class="icon-btn" aria-label="Voltar para Resultado">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Mapa de pontos cegos</h1>
+          <p class="top-bar-sub">O que ficou fora do radar agora e no histórico</p>
+        </div>
+        <a href="12-progresso.html" class="chip chip-primary" style="min-height: 36px;">Progresso</a>
+      </header>
+
+      <div class="phone-scroll">
+        <!-- Neste caso -->
+        <section class="card" aria-label="Pontos cegos deste caso">
+          <div class="row-between">
+            <h2 class="h-title">Neste caso (Horizonte)</h2>
+            <span class="chip chip-warning">3 lacunas</span>
+          </div>
+
+          <div class="card-danger" style="padding: 12px;">
+            <span class="chip chip-danger" style="align-self: flex-start;">Pergunta não feita</span>
+            <strong style="font-size: 13px; margin-top: 2px;">Cláusula de vencimento antecipado</strong>
+            <p class="p-tiny" style="color: var(--ink);">O contrato LP de R$ 690 mil exige liquidez corrente ≥ 1,40× (hoje 1,56×). Baixa no recebível da Rede Regional derruba o índice e pode acelerar toda a dívida.</p>
+          </div>
+
+          <div class="card-warning" style="padding: 12px;">
+            <span class="chip chip-warning" style="align-self: flex-start;">Risco não citado na decisão inicial</span>
+            <strong style="font-size: 13px; margin-top: 2px;">Efeito cascata de 38% em um cliente</strong>
+            <p class="p-tiny" style="color: var(--ink);">Você anotou o aumento do PMR, mas não cruzou que 1 único cliente acima de 30% da receita pode apagar o Patrimônio Líquido.</p>
+          </div>
+
+          <div class="card-subtle" style="padding: 12px;">
+            <span class="chip" style="align-self: flex-start;">Pergunta complementar</span>
+            <strong style="font-size: 13px;">Dependência de fornecedor à vista</strong>
+            <p class="p-tiny">Se o fornecedor de Natal exige à vista enquanto a Rede paga em 75d, o descasamento estrutural de caixa volta em 60 dias.</p>
+          </div>
+        </section>
+
+        <!-- Esquecimentos recorrentes ao longo do tempo -->
+        <section class="card" aria-label="Esquecimentos recorrentes em casos novos">
+          <div class="row-between">
+            <h2 class="h-title">Esquecimentos recorrentes</h2>
+            <span class="chip chip-success">Em queda</span>
+          </div>
+          <p class="p-tiny">Frequência em <strong>casos novos</strong> (últimos 6 casos inéditos):</p>
+
+          <svg viewBox="0 0 340 132" width="100%" height="132" role="img" aria-label="Gráfico horizontal de esquecimentos recorrentes nos últimos 6 casos novos: Concentração de clientes 4 de 6, Passivo tributário oculto 3 de 6, Cláusula de dívida 2 de 6">
+            <!-- Linha 1 -->
+            <text x="4" y="20" font-size="11" font-weight="600" fill="var(--ink)">Concentração de clientes (38%)</text>
+            <rect x="4" y="27" width="260" height="12" rx="6" fill="var(--surface-2)"/>
+            <rect x="4" y="27" width="173" height="12" rx="6" fill="var(--danger)"/>
+            <text x="274" y="37" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--danger-text)">4 / 6</text>
+
+            <!-- Linha 2 -->
+            <text x="4" y="64" font-size="11" font-weight="600" fill="var(--ink)">Passivos fora do balanço</text>
+            <rect x="4" y="71" width="260" height="12" rx="6" fill="var(--surface-2)"/>
+            <rect x="4" y="71" width="130" height="12" rx="6" fill="var(--warning)"/>
+            <text x="274" y="81" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--warning-text)">3 / 6</text>
+
+            <!-- Linha 3 -->
+            <text x="4" y="108" font-size="11" font-weight="600" fill="var(--ink)">Cláusulas de vencimento (covenants)</text>
+            <rect x="4" y="115" width="260" height="12" rx="6" fill="var(--surface-2)"/>
+            <rect x="4" y="115" width="87" height="12" rx="6" fill="var(--primary)"/>
+            <text x="274" y="125" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--primary-text)">2 / 6</text>
+          </svg>
+
+          <p class="p-tiny">
+            Nos 3 casos mais recentes você passou a checar passivo tributário em 2 deles — melhora visível em casos inéditos.
+          </p>
+        </section>
+
+        <!-- Revisão espaçada & Levei para o trabalho -->
+        <section class="card" aria-label="Próximos passos de fixação">
+          <h2 class="h-title">Fixar antes de sair</h2>
+          <div class="chip-row">
+            <button type="button" class="chip-tap is-selected rev-chip">Revisar em D+1</button>
+            <button type="button" class="chip-tap rev-chip">D+3</button>
+            <button type="button" class="chip-tap rev-chip">D+7</button>
+          </div>
+          <a href="12-progresso.html" class="btn btn-tonal btn-block">
+            Registrar "Levei para o trabalho"
+          </a>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <div class="sticky-cta-row">
+          <a href="10-conversa.html" class="btn btn-secondary" style="flex: 1;">
+            Modo Conversa
+          </a>
+          <a href="02-inicio.html" class="btn btn-primary" style="flex: 1;">
+            Concluir (Início)
+          </a>
+        </div>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      document.querySelectorAll(".rev-chip").forEach(function (c) {
+        c.addEventListener("click", function () {
+          document.querySelectorAll(".rev-chip").forEach(function (x) { x.classList.remove("is-selected"); });
+          c.classList.add("is-selected");
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

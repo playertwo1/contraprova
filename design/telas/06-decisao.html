@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>06 · Decisão e Confiança — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">06 · Decisão, Condições e Confiança (Etapa 3/5)</div>
+        <div class="proto-sub">4 opções válidas, justificativa com dados e slider de confiança</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 06 Decisão">
+      <div class="android-status">
+        <span class="mono">09:41</span>
+        <span class="android-status-icons">5G · 87%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="05-investigacao.html" class="icon-btn" aria-label="Voltar para Investigação">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Sua recomendação</h1>
+          <p class="top-bar-sub">Distribuidora Horizonte · R$ 300 mil</p>
+        </div>
+        <span class="chip mono">Rascunho OK</span>
+      </header>
+
+      <!-- Stepper 3/5 -->
+      <div class="stepper" aria-label="Etapa 3 de 5: Decisão">
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-active"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <span class="step-label">3/5 Decisão</span>
+      </div>
+
+      <div class="phone-scroll">
+        <section class="col-gap-sm" aria-label="Escolha uma das 4 recomendações">
+          <h2 class="h-section">Qual decisão você recomenda?</h2>
+
+          <button type="button" class="tap-row dec-opt" data-dec="aprovar">
+            <div>
+              <strong style="font-size: 14px; display: block;">1. Aprovar</strong>
+              <span class="p-tiny">Operação integral sem restrições adicionais</span>
+            </div>
+            <span class="chip dec-pill">Selecionar</span>
+          </button>
+
+          <button type="button" class="tap-row dec-opt is-selected" data-dec="condicoes">
+            <div>
+              <strong style="font-size: 14px; display: block;">2. Aprovar com condições</strong>
+              <span class="p-tiny">Liberação vinculada a mitigantes e documentos</span>
+            </div>
+            <span class="chip chip-primary dec-pill">Selecionada</span>
+          </button>
+
+          <button type="button" class="tap-row dec-opt" data-dec="negar">
+            <div>
+              <strong style="font-size: 14px; display: block;">3. Negar</strong>
+              <span class="p-tiny">Risco de caixa ou concentração supera o retorno</span>
+            </div>
+            <span class="chip dec-pill">Selecionar</span>
+          </button>
+
+          <button type="button" class="tap-row dec-opt" data-dec="pedir_mais">
+            <div>
+              <strong style="font-size: 14px; display: block;">4. Pedir mais informações</strong>
+              <span class="p-tiny">Recusar decidir antes dos documentos essenciais</span>
+            </div>
+            <span class="chip dec-pill">Selecionar</span>
+          </button>
+        </section>
+
+        <!-- Condições (quando aprovar com condições) -->
+        <section class="card" id="cond-box" aria-label="Condições da operação">
+          <div class="row-between">
+            <h3 class="h-title">Condições sugeridas</h3>
+            <span class="chip">Editável</span>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="chip-tap is-selected cond-chip">Fluxo de caixa projetado 12m</button>
+            <button type="button" class="chip-tap is-selected cond-chip">Aging de recebíveis</button>
+            <button type="button" class="chip-tap cond-chip">Inventário atualizado</button>
+            <button type="button" class="chip-tap cond-chip">Trava de domicílio</button>
+          </div>
+        </section>
+
+        <!-- Slider de confiança -->
+        <section class="card" aria-label="Nível de confiança">
+          <div class="row-between">
+            <h3 class="h-title">Sua confiança na decisão</h3>
+            <span class="chip chip-primary mono" id="conf-val">70% · Moderada</span>
+          </div>
+          <input type="range" id="conf-slider" min="10" max="100" step="5" value="70" aria-label="Confiança de 10 a 100 por cento" style="width: 100%; min-height: 48px; accent-color: var(--primary);">
+          <div class="row-between p-tiny">
+            <span>10% (Incerto)</span>
+            <span>50% (Equilibrado)</span>
+            <span>100% (Certeza)</span>
+          </div>
+          <p class="p-tiny" id="conf-warn">
+            Lembrete: faltam fluxo projetado, posição de estoques e curva de clientes. Evite certeza falsa acima de 85%.
+          </p>
+        </section>
+
+        <!-- Justificativa -->
+        <section class="card" aria-label="Justificativa da decisão">
+          <div class="field">
+            <label class="field-label" for="just-input">Justificativa (cite números e limites)</label>
+            <textarea id="just-input" class="textarea">EBITDA de R$ 480 mil (10%) parece cobrir o serviço atual de R$ 300 mil, mas o salto do PMR (35 para 62 dias) reduziu o caixa disponível em 12m para R$ 80 mil (0,27x). Condiciono à entrega do aging de recebíveis da Rede Regional (38% da receita), inventário atualizado e fluxo projetado com o parcelamento estadual.</textarea>
+          </div>
+          <p class="p-tiny">Na próxima tela, a IA vai defender o lado oposto e revelar um fato novo.</p>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="07-contraprova.html" class="btn btn-primary btn-block">
+          Enfrentar Contraprova da IA &rarr;
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var opts = document.querySelectorAll(".dec-opt");
+      var condBox = document.getElementById("cond-box");
+      opts.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          opts.forEach(function (x) {
+            x.classList.remove("is-selected");
+            var pill = x.querySelector(".dec-pill");
+            pill.textContent = "Selecionar";
+            pill.className = "chip dec-pill";
+          });
+          btn.classList.add("is-selected");
+          var p = btn.querySelector(".dec-pill");
+          p.textContent = "Selecionada";
+          p.className = "chip chip-primary dec-pill";
+          condBox.classList.toggle("hidden", btn.getAttribute("data-dec") !== "condicoes");
+        });
+      });
+
+      document.querySelectorAll(".cond-chip").forEach(function (c) {
+        c.addEventListener("click", function () { c.classList.toggle("is-selected"); });
+      });
+
+      var slider = document.getElementById("conf-slider");
+      var out = document.getElementById("conf-val");
+      var warn = document.getElementById("conf-warn");
+      slider.addEventListener("input", function () {
+        var v = Number(slider.value);
+        var label = v <= 40 ? "Baixa" : v <= 75 ? "Moderada" : "Alta";
+        out.textContent = v + "% · " + label;
+        out.className = v >= 85 ? "chip chip-warning mono" : "chip chip-primary mono";
+        warn.textContent = v >= 85
+          ? "Atenção: confiança ≥ 85% com 3 documentos faltantes pode indicar excesso de confiança na rubrica."
+          : "Lembrete: faltam fluxo projetado, posição de estoques e curva de clientes. Evite certeza falsa acima de 85%.";
+      });
+    })();
+  </script>
+</body>
+</html>

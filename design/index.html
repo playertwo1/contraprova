@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contraprova + Arena — Protótipo Android e UX</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/shell.js"></script>
+  <style>
+    .index-wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .index-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .index-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+    .screen-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 112px;
+      transition: border-color 140ms ease;
+    }
+    .screen-card:hover {
+      border-color: var(--primary);
+    }
+    .screen-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary-text);
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Contraprova + Arena</span>
+      <div>
+        <div class="proto-title">Catálogo de Telas e UX — App Android Unificado</div>
+        <div class="proto-sub">100% HTML/CSS/JS offline · Quadro 412×915 · Apple Pro (Claro) &amp; OLED Studio (Escuro)</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="ux/fluxos.html">Mapa de Fluxos (SVG)</a>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="index-wrap">
+    <section class="index-hero">
+      <div class="chip-row">
+        <span class="chip chip-primary">15 Telas Android (412×915 px)</span>
+        <span class="chip">4 Documentos de UX</span>
+        <span class="chip chip-success">Alvos ≥ 48 dp · Dados fictícios</span>
+      </div>
+      <h1 class="h-headline">Protótipo navegável para aprovação</h1>
+      <p class="p-body">
+        App Android pessoal para gerente PJ treinar raciocínio fora da caixa em análise de crédito (modo <strong>Análise / Contraprova</strong>) e negociação com clientes virtuais (modo <strong>Conversa / Arena</strong>), com a mesma empresa fictícia (<em>Distribuidora Horizonte Ltda.</em>).
+      </p>
+      <div class="chip-row">
+        <a href="telas/02-inicio.html" class="btn btn-primary">Iniciar fluxo Análise (02 &rarr; 09)</a>
+        <a href="telas/10-conversa.html" class="btn btn-secondary">Abrir modo Conversa (10 &rarr; 11)</a>
+        <a href="telas/15-claro-escuro.html" class="btn btn-tonal">Comparar Claro × Escuro</a>
+        <a href="ux/fluxos.html" class="btn btn-secondary">Ver mapa de fluxos</a>
+      </div>
+    </section>
+
+    <section class="col-gap-sm" style="gap: 12px;">
+      <h2 class="h-section">Todas as 15 telas de referência (em telas/)</h2>
+      <div class="index-grid">
+        <a class="screen-card" href="telas/01-login.html">
+          <div class="row-between"><span class="screen-num">01-login.html</span><span class="chip">Entrada</span></div>
+          <strong class="h-title">Login de IA</strong>
+          <span class="p-tiny">Entrar com ChatGPT via OAuth no celular; Gemini marcado "em breve".</span>
+        </a>
+
+        <a class="screen-card" href="telas/02-inicio.html">
+          <div class="row-between"><span class="screen-num">02-inicio.html</span><span class="chip chip-primary">Fluxo Análise</span></div>
+          <strong class="h-title">Início e Hábito</strong>
+          <span class="p-tiny">Sequência da semana (meta 3 sessões), caso do dia, atalho dos 2 modos e revisões espaçadas.</span>
+        </a>
+
+        <a class="screen-card" href="telas/03-novo-caso.html">
+          <div class="row-between"><span class="screen-num">03-novo-caso.html</span><span class="chip chip-primary">Fluxo Análise</span></div>
+          <strong class="h-title">Novo Caso e Modo</strong>
+          <span class="p-tiny">Caso gerado por IA (70% rotina / 30% incomum), nível 1–5 e escolha entre Análise ou Conversa.</span>
+        </a>
+
+        <a class="screen-card" href="telas/04-dossie.html">
+          <div class="row-between"><span class="screen-num">04-dossie.html</span><span class="chip chip-primary">Etapa 1/5</span></div>
+          <strong class="h-title">Dossiê Financeiro</strong>
+          <span class="p-tiny">Pedido, DRE, balanço, fluxo de caixa, dívida, garantias e faltas com tabelas roláveis e gráfico com valores.</span>
+        </a>
+
+        <a class="screen-card" href="telas/05-investigacao.html">
+          <div class="row-between"><span class="screen-num">05-investigacao.html</span><span class="chip chip-primary">Etapa 2/5</span></div>
+          <strong class="h-title">Investigação</strong>
+          <span class="p-tiny">Perguntas que liberam evidências ocultas, alertas de consistência e registro de hipóteses.</span>
+        </a>
+
+        <a class="screen-card" href="telas/06-decisao.html">
+          <div class="row-between"><span class="screen-num">06-decisao.html</span><span class="chip chip-primary">Etapa 3/5</span></div>
+          <strong class="h-title">Decisão e Confiança</strong>
+          <span class="p-tiny">4 decisões possíveis, condições editáveis, slider de confiança e justificativa com dados.</span>
+        </a>
+
+        <a class="screen-card" href="telas/07-contraprova.html">
+          <div class="row-between"><span class="screen-num">07-contraprova.html</span><span class="chip chip-primary">Etapa 4/5</span></div>
+          <strong class="h-title">Contraprova da IA</strong>
+          <span class="p-tiny">IA defende a tese oposta, revela fato novo, botões Sustento/Reviso e marcador "não tinha pensado nisso".</span>
+        </a>
+
+        <a class="screen-card" href="telas/08-resultado.html">
+          <div class="row-between"><span class="screen-num">08-resultado.html</span><span class="chip chip-primary">Etapa 5/5</span></div>
+          <strong class="h-title">Resultado e Rubrica</strong>
+          <span class="p-tiny">Nota 100 (30/25/20/15/10) com evidência citada, observado × inferência × desconhecido e desfechos alternativos.</span>
+        </a>
+
+        <a class="screen-card" href="telas/09-pontos-cegos.html">
+          <div class="row-between"><span class="screen-num">09-pontos-cegos.html</span><span class="chip chip-primary">Fechamento</span></div>
+          <strong class="h-title">Mapa de Pontos Cegos</strong>
+          <span class="p-tiny">Perguntas não feitas, riscos omitidos neste caso e esquecimentos recorrentes ao longo do tempo.</span>
+        </a>
+
+        <a class="screen-card" href="telas/10-conversa.html">
+          <div class="row-between"><span class="screen-num">10-conversa.html</span><span class="chip">Modo Conversa</span></div>
+          <strong class="h-title">Conversa (Arena)</strong>
+          <span class="p-tiny">Chat móvel com a persona da empresa, modo voz simulado, contador de falas e treinador opcional.</span>
+        </a>
+
+        <a class="screen-card" href="telas/11-conversa-resultado.html">
+          <div class="row-between"><span class="screen-num">11-conversa-resultado.html</span><span class="chip">Modo Conversa</span></div>
+          <strong class="h-title">Resultado da Conversa</strong>
+          <span class="p-tiny">Avaliação dos 6 critérios do Arena com citação direta das mensagens e sugestão de reescrita.</span>
+        </a>
+
+        <a class="screen-card" href="telas/12-progresso.html">
+          <div class="row-between"><span class="screen-num">12-progresso.html</span><span class="chip chip-success">Hábito D9</span></div>
+          <strong class="h-title">Progresso e Diário</strong>
+          <span class="p-tiny">Evolução em casos novos, meta semanal (3×), taxa de contraprova e diário "Levei para o trabalho".</span>
+        </a>
+
+        <a class="screen-card" href="telas/13-configuracoes.html">
+          <div class="row-between"><span class="screen-num">13-configuracoes.html</span><span class="chip">Ajustes</span></div>
+          <strong class="h-title">Configurações</strong>
+          <span class="p-tiny">Conta ChatGPT, tema claro/escuro, preferências de treino e backup local em JSON.</span>
+        </a>
+
+        <a class="screen-card" href="telas/14-erros.html">
+          <div class="row-between"><span class="screen-num">14-erros.html</span><span class="chip chip-danger">Resiliência</span></div>
+          <strong class="h-title">Estados de Erro</strong>
+          <span class="p-tiny">Sem internet, cota esgotada e falha de validação (mostra erro sem nota inventada, preserva rascunho).</span>
+        </a>
+
+        <a class="screen-card" href="telas/15-claro-escuro.html">
+          <div class="row-between"><span class="screen-num">15-claro-escuro.html</span><span class="chip">Temas</span></div>
+          <strong class="h-title">Claro × Escuro Lado a Lado</strong>
+          <span class="p-tiny">Dossiê e Contraprova comparados simultaneamente em Apple Pro (claro) e OLED Studio (escuro).</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="col-gap-sm" style="gap: 12px;">
+      <h2 class="h-section">Documentação de UX (em ux/)</h2>
+      <div class="index-grid">
+        <a class="screen-card" href="ux/fluxos.html">
+          <div class="row-between"><span class="screen-num">ux/fluxos.html</span><span class="chip chip-primary">Navegável</span></div>
+          <strong class="h-title">Mapa de Fluxos (SVG/HTML)</strong>
+          <span class="p-tiny">Primeiro uso, Análise ponta a ponta, Conversa, Revisão espaçada e Erros — cada nó abre a tela.</span>
+        </a>
+
+        <a class="screen-card" href="ux/jornada.md">
+          <div class="row-between"><span class="screen-num">ux/jornada.md</span><span class="chip">Markdown</span></div>
+          <strong class="h-title">Jornada de 15 min no celular</strong>
+          <span class="p-tiny">Sessão real passo a passo (na fila/intervalo), pensamentos do usuário, pontos de atrito e apoios de UI.</span>
+        </a>
+
+        <a class="screen-card" href="ux/estados-e-interacoes.md">
+          <div class="row-between"><span class="screen-num">ux/estados-e-interacoes.md</span><span class="chip">Markdown</span></div>
+          <strong class="h-title">Estados e Interações</strong>
+          <span class="p-tiny">Estados vazio/carregando/erro/sucesso, botão Voltar do Android, rascunho por etapa e microcopy.</span>
+        </a>
+
+        <a class="screen-card" href="ux/acessibilidade.md">
+          <div class="row-between"><span class="screen-num">ux/acessibilidade.md</span><span class="chip">Markdown</span></div>
+          <strong class="h-title">Acessibilidade Android</strong>
+          <span class="p-tiny">Alvos ≥ 48 dp, fonte dinâmica, TalkBack em tabelas e gráficos, contraste AA e uso com uma mão.</span>
+        </a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

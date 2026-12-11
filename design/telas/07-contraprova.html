@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>07 · Contraprova da IA — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">07 · Contraprova da IA (Etapa 4/5)</div>
+        <div class="proto-sub">IA defende posição oposta + revela fato novo; Sustento / Reviso + "Não tinha pensado nisso"</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 07 Contraprova">
+      <div class="android-status">
+        <span class="mono">09:43</span>
+        <span class="android-status-icons">5G · 87%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="06-decisao.html" class="icon-btn" aria-label="Voltar para Decisão">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Contraprova</h1>
+          <p class="top-bar-sub">Distribuidora Horizonte · Desafio oposto</p>
+        </div>
+        <span class="chip chip-primary">IA Desafiante</span>
+      </header>
+
+      <!-- Stepper 4/5 -->
+      <div class="stepper" aria-label="Etapa 4 de 5: Contraprova">
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-active"></div>
+        <div class="step-seg"></div>
+        <span class="step-label">4/5 Contraprova</span>
+      </div>
+
+      <div class="phone-scroll">
+        <!-- Resumo da decisão enviada -->
+        <section class="card-subtle" style="padding: 12px 14px;">
+          <div class="row-between">
+            <span class="p-tiny"><strong>Sua posição inicial</strong></span>
+            <span class="chip chip-primary mono">Confiança 70%</span>
+          </div>
+          <strong style="font-size: 14px;">Aprovar com condições (aging + inventário + fluxo)</strong>
+        </section>
+
+        <!-- Posição oposta da IA com os mesmos dados -->
+        <section class="card" aria-label="Argumento oposto da IA">
+          <div class="row-between">
+            <h2 class="h-title">Por que negar ou suspender agora</h2>
+            <span class="chip chip-danger">Tese oposta</span>
+          </div>
+          <p class="p-body" style="font-size: 14px;">
+            Mesmo com os documentos condicionados, a conta de caixa não fecha com os dados atuais:
+          </p>
+          <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+            <li>Serviço da dívida atual (<strong class="mono">R$ 300 mil/ano</strong>) + parcelamento estadual (<strong class="mono">R$ 96 mil/ano</strong>) + parcela estimada do novo crédito (<strong class="mono">R$ 168 mil/ano</strong>) somam <strong class="mono">R$ 564 mil/ano</strong> — acima de todo o EBITDA de <strong class="mono">R$ 480 mil</strong>.</li>
+            <li>O estoque parado (42% de bebidas de inverno) já mostra erro de compra anterior; financiar mais estoque sem liquidar o antigo amplia o risco.</li>
+          </ul>
+        </section>
+
+        <!-- Fato novo revelado na contraprova -->
+        <section class="card card-danger" aria-label="Fato novo revelado">
+          <div class="row-between">
+            <span class="chip chip-danger">Fato novo revelado</span>
+            <span class="p-tiny mono">Não constava no dossiê</span>
+          </div>
+          <strong style="font-size: 14px;">Maior cliente (38% da receita) pediu recuperação extrajudicial</strong>
+          <p class="p-body" style="font-size: 13px;">
+            A <strong>Rede Regional Mercados</strong> protocolou pedido de recuperação extrajudicial nesta semana na comarca vizinha. Dos <strong class="mono">R$ 827 mil</strong> em contas a receber, <strong class="mono">R$ 314 mil</strong> estão vencendo com ela — o equivalente a 80% do Patrimônio Líquido da Distribuidora Horizonte.
+          </p>
+        </section>
+
+        <!-- Resposta do usuário: Sustento / Reviso -->
+        <section class="card" aria-label="Sua resposta à contraprova">
+          <h2 class="h-title">Qual sua resposta agora?</h2>
+          <div class="sticky-cta-row" role="radiogroup" aria-label="Sustentar ou revisar decisão">
+            <button type="button" class="btn btn-secondary resp-btn" data-choice="sustento" style="flex: 1;">
+              Sustento
+            </button>
+            <button type="button" class="btn btn-primary resp-btn is-active" data-choice="reviso" style="flex: 1;">
+              Reviso decisão
+            </button>
+          </div>
+          <p class="p-tiny" id="choice-hint">
+            Revisando: sua mudança de posição com argumento sólido conta pontos em <strong>Justificativa</strong> e <strong>Incerteza</strong>.
+          </p>
+
+          <div class="field">
+            <label class="field-label" for="counter-arg">Seu argumento após a contraprova</label>
+            <textarea id="counter-arg" class="textarea" style="min-height: 82px;">Reviso para "Negar ou suspender até plano alternativo": R$ 314 mil em risco na Rede Regional consomem quase todo o PL (R$ 390 mil), e o serviço combinado de R$ 564 mil/ano supera o EBITDA de R$ 480 mil.</textarea>
+          </div>
+
+          <!-- Checkbox "Não tinha pensado nisso" (Métrica D9) -->
+          <button type="button" id="aha-btn" class="tap-row is-selected" aria-pressed="true">
+            <div class="col-gap-sm" style="gap: 2px;">
+              <strong style="font-size: 14px;">Não tinha pensado nisso</strong>
+              <span class="p-tiny">Sinaliza quando a contraprova abriu um ângulo novo (meta D9: ≥ 1 em 4 casos)</span>
+            </div>
+            <span class="chip chip-primary" id="aha-pill">Marcado</span>
+          </button>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="08-resultado.html" class="btn btn-primary btn-block">
+          Concluir e Ver Resultado &rarr;
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var btns = document.querySelectorAll(".resp-btn");
+      var hint = document.getElementById("choice-hint");
+      btns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          btns.forEach(function (x) {
+            x.classList.remove("btn-primary", "is-active");
+            x.classList.add("btn-secondary");
+          });
+          b.classList.remove("btn-secondary");
+          b.classList.add("btn-primary", "is-active");
+          var ch = b.getAttribute("data-choice");
+          hint.innerHTML = ch === "sustento"
+            ? "Sustentando: explique por que suas condições originais já cobririam o choque de R$ 314 mil nos recebíveis."
+            : "Revisando: sua mudança de posição com argumento sólido conta pontos em <strong>Justificativa</strong> e <strong>Incerteza</strong>.";
+        });
+      });
+
+      var ahaBtn = document.getElementById("aha-btn");
+      var ahaPill = document.getElementById("aha-pill");
+      ahaBtn.addEventListener("click", function () {
+        var active = ahaBtn.classList.toggle("is-selected");
+        ahaBtn.setAttribute("aria-pressed", active ? "true" : "false");
+        ahaPill.textContent = active ? "Marcado" : "Marcar";
+        ahaPill.className = active ? "chip chip-primary" : "chip";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>04 · Dossiê Financeiro — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">04 · Dossiê Financeiro (Etapa 1/5)</div>
+        <div class="proto-sub">Unidades (R$ mil), período explícito, tabelas roláveis e gráfico com valores</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 04 Dossiê">
+      <div class="android-status">
+        <span class="mono">09:34</span>
+        <span class="android-status-icons">5G · 88%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="03-novo-caso.html" class="icon-btn" aria-label="Voltar">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Distribuidora Horizonte</h1>
+          <p class="top-bar-sub">Dossiê · Valores em R$ mil (fictício)</p>
+        </div>
+        <a href="10-conversa.html" class="chip chip-primary" style="min-height: 36px;">Conversar</a>
+      </header>
+
+      <!-- Stepper 1/5 -->
+      <div class="stepper" aria-label="Etapa 1 de 5: Dossiê">
+        <div class="step-seg is-active"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <span class="step-label">1/5 Dossiê</span>
+      </div>
+
+      <!-- Filtros/Abas de demonstração -->
+      <div style="padding: 10px 16px 6px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0;">
+        <div class="tabs-scroll" data-tab-group="dossie" role="tablist" aria-label="Seções do dossiê">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab-target="tab-resumo">Resumo &amp; Fluxo</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="tab-dre">DRE (12m)</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="tab-balanco">Balanço &amp; Dívida</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="tab-docs">Garantias &amp; Faltas</button>
+        </div>
+      </div>
+
+      <div class="phone-scroll">
+        <!-- TAB 1: RESUMO & FLUXO -->
+        <div id="tab-resumo" data-tab-panel="dossie" class="col-gap-sm" style="gap: 12px;">
+          <section class="card">
+            <div class="row-between">
+              <h2 class="h-title">Pedido de crédito</h2>
+              <span class="chip chip-primary mono">R$ 300 mil</span>
+            </div>
+            <p class="p-body">
+              Capital de giro para compra de estoque sazonal. Prazo solicitado: <strong class="mono">24 meses</strong> (carência 3m).
+            </p>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">Receita (12m Out/25–Set/26)</span>
+                <span class="kpi-val">R$ 4.800 mil</span>
+                <span class="kpi-note">Média R$ 400 mil/mês</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">EBITDA (12m)</span>
+                <span class="kpi-val">R$ 480 mil</span>
+                <span class="kpi-note">Margem: 10,0% (480÷4.800)</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Dívida financeira total</span>
+                <span class="kpi-val">R$ 900 mil</span>
+                <span class="kpi-note">Serviço anual: R$ 300 mil</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Prazo médio receb. (PMR)</span>
+                <span class="kpi-val" style="color: var(--danger-text);">62 dias</span>
+                <span class="kpi-note">Antes era 35 dias (+27d)</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Gráfico com valores explícitos: EBITDA x Fluxo Disponível x Serviço da Dívida (12m) -->
+          <section class="card" aria-label="Gráfico de fluxo de caixa e cobertura no mesmo período de 12 meses">
+            <div class="row-between">
+              <h2 class="h-title">Lucro × Caixa × Dívida (12m)</h2>
+              <span class="chip mono">R$ mil</span>
+            </div>
+            <p class="p-tiny">
+              Mesmo período (Out/25–Set/26). O alongamento do PMR (35→62d) consumiu <strong class="mono">R$ 280 mil</strong> de capital de giro.
+            </p>
+
+            <svg viewBox="0 0 340 165" width="100%" height="165" role="img" aria-label="Gráfico de barras em R$ mil nos últimos 12 meses: EBITDA 480, Fluxo disponível após capital de giro 80, Serviço anual da dívida atual 300">
+              <line x1="16" y1="132" x2="324" y2="132" stroke="var(--border-strong)" stroke-width="1"/>
+              <!-- Barra 1: EBITDA 480 -->
+              <rect x="34" y="36" width="64" height="96" rx="8" fill="var(--primary)"/>
+              <text x="66" y="28" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink)">480</text>
+              <text x="66" y="149" text-anchor="middle" font-size="11" fill="var(--muted-strong)">EBITDA</text>
+
+              <!-- Barra 2: Fluxo disponível 80 -->
+              <rect x="138" y="116" width="64" height="16" rx="6" fill="var(--warning)"/>
+              <text x="170" y="108" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--warning-text)">80</text>
+              <text x="170" y="149" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Caixa disp.</text>
+
+              <!-- Barra 3: Serviço da dívida 300 -->
+              <rect x="242" y="72" width="64" height="60" rx="8" fill="var(--danger)"/>
+              <text x="274" y="64" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--danger-text)">300</text>
+              <text x="274" y="149" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Serv. dívida</text>
+            </svg>
+
+            <div class="card-warning" style="padding: 10px 12px; gap: 4px;">
+              <strong style="font-size: 13px; color: var(--warning-text);">Cobertura histórica (12m): 0,27x (80 ÷ 300)</strong>
+              <span class="p-tiny" style="color: var(--ink);">Se o PMR estabilizar em 62d sem crescer mais, o fluxo pré-dívida iria a ~R$ 360 mil (1,20x). Falta o fluxo projetado.</span>
+            </div>
+          </section>
+
+          <section class="card-danger" style="padding: 12px 14px;">
+            <strong style="font-size: 13px; color: var(--danger-text);">Lacunas declaradas no dossiê (3)</strong>
+            <p class="p-tiny" style="color: var(--ink);">Sem fluxo de caixa projetado · Estoque sem contagem há 4 meses · Sem abertura de clientes do PMR 62d.</p>
+          </section>
+        </div>
+
+        <!-- TAB 2: DRE -->
+        <div id="tab-dre" data-tab-panel="dossie" class="col-gap-sm hidden" style="gap: 12px;">
+          <section class="card">
+            <div class="row-between">
+              <h2 class="h-title">DRE Simplificada</h2>
+              <span class="chip mono">12m · Out/25–Set/26</span>
+            </div>
+            <p class="p-tiny">Valores em <strong>R$ mil</strong> (ilustrativos). Arraste a tabela se precisar.</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Linha</th>
+                    <th class="num">R$ mil</th>
+                    <th class="num">% Rec.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Receita líquida</td><td class="num">4.800</td><td class="num">100,0%</td></tr>
+                  <tr><td>CMV (custo mercadorias)</td><td class="num">-3.600</td><td class="num">-75,0%</td></tr>
+                  <tr class="row-highlight"><td>Lucro bruto</td><td class="num">1.200</td><td class="num">25,0%</td></tr>
+                  <tr><td>Despesas operacionais</td><td class="num">-720</td><td class="num">-15,0%</td></tr>
+                  <tr class="row-highlight"><td>EBITDA (12m)</td><td class="num">480</td><td class="num">10,0%</td></tr>
+                  <tr><td>Depreciação</td><td class="num">-60</td><td class="num">-1,3%</td></tr>
+                  <tr><td>LAJIR (EBIT)</td><td class="num">420</td><td class="num">8,8%</td></tr>
+                  <tr><td>Despesas financeiras (juros)</td><td class="num">-90</td><td class="num">-1,9%</td></tr>
+                  <tr><td>IR / CSLL</td><td class="num">-90</td><td class="num">-1,9%</td></tr>
+                  <tr class="row-highlight"><td>Lucro líquido</td><td class="num">240</td><td class="num">5,0%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3 class="h-title">Fluxo de caixa realizado (12m)</h3>
+            <p class="p-tiny">Reconciliação do EBITDA para caixa disponível no mesmo período (Out/25–Set/26, R$ mil):</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <tbody>
+                  <tr><td>EBITDA (12m)</td><td class="num">+480</td></tr>
+                  <tr><td>(-) IR / CSLL pagos</td><td class="num">-90</td></tr>
+                  <tr><td>(-) Capital de giro (PMR 35→62d)</td><td class="num">-280</td></tr>
+                  <tr><td>(-) Capex manutenção frota</td><td class="num">-30</td></tr>
+                  <tr class="row-highlight"><td>Fluxo disponível p/ dívida</td><td class="num">80</td></tr>
+                  <tr><td>Serviço atual (Princ. 210 + Juros 90)</td><td class="num">300</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: BALANÇO & DÍVIDA -->
+        <div id="tab-balanco" data-tab-panel="dossie" class="col-gap-sm hidden" style="gap: 12px;">
+          <section class="card">
+            <div class="row-between">
+              <h2 class="h-title">Balanço Patrimonial</h2>
+              <span class="chip mono">Posição 30/09/26</span>
+            </div>
+            <p class="p-tiny">Valores em <strong>R$ mil</strong> (ilustrativos).</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ativo</th>
+                    <th class="num">R$ mil</th>
+                    <th>Obs.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Caixa e bancos</td><td class="num">110</td><td>Liquidez imediata</td></tr>
+                  <tr><td>Contas a receber</td><td class="num">827</td><td>PMR 62d (era 35d)</td></tr>
+                  <tr><td>Estoques</td><td class="num">343</td><td>Posição Jun/26</td></tr>
+                  <tr class="row-highlight"><td>Ativo Circulante</td><td class="num">1.280</td><td>Liq. corr. 1,56x</td></tr>
+                  <tr><td>Imobilizado (frota/galpão)</td><td class="num">620</td><td>4 caminhões + equip.</td></tr>
+                  <tr class="row-highlight"><td>Ativo Total</td><td class="num">1.900</td><td>—</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-scroll" style="margin-top: 6px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Passivo + PL</th>
+                    <th class="num">R$ mil</th>
+                    <th>Prazo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Fornecedores</td><td class="num">420</td><td>PMF ~42 dias</td></tr>
+                  <tr><td>Dívida financeira CP</td><td class="num">210</td><td>Principal 12m</td></tr>
+                  <tr><td>Obrigações fiscais/trab.</td><td class="num">190</td><td>Correntes</td></tr>
+                  <tr class="row-highlight"><td>Passivo Circulante</td><td class="num">820</td><td>—</td></tr>
+                  <tr><td>Dívida financeira LP</td><td class="num">690</td><td>&gt; 12 meses</td></tr>
+                  <tr><td>Patrimônio Líquido</td><td class="num">390</td><td>20,5% do ativo</td></tr>
+                  <tr class="row-highlight"><td>Total Passivo + PL</td><td class="num">1.900</td><td>Fecha com Ativo</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3 class="h-title">Endividamento atual</h3>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">Dívida bruta</span>
+                <span class="kpi-val">R$ 900 mil</span>
+                <span class="kpi-note">1,88× EBITDA</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Dívida líquida</span>
+                <span class="kpi-val">R$ 790 mil</span>
+                <span class="kpi-note">1,65× EBITDA</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 4: GARANTIAS & FALTAS -->
+        <div id="tab-docs" data-tab-panel="dossie" class="col-gap-sm hidden" style="gap: 12px;">
+          <section class="card">
+            <h2 class="h-title">Garantias oferecidas</h2>
+            <p class="p-body">Alienação fiduciária de <strong>2 caminhões semipesados</strong> (ano 2022, referência ilustrativa R$ 280 mil no total) + aval dos 2 sócios.</p>
+            <span class="chip chip-warning" style="align-self: flex-start;">Garantia não paga parcela: depende de caixa</span>
+          </section>
+
+          <section class="card card-danger">
+            <h2 class="h-title" style="color: var(--danger-text);">Documentos faltantes</h2>
+            <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+              <li><strong>Fluxo de caixa projetado</strong> (próximos 12–24 meses, com nova parcela).</li>
+              <li><strong>Posição atualizada de estoques</strong> e giro por linha (última é de Jun/2026).</li>
+              <li><strong>Aging de recebíveis e curva ABC</strong> de clientes para explicar o salto do PMR (35 → 62 dias).</li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="fictitious-note">
+          Números ilustrativos · Rascunho salvo automaticamente.
+        </div>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="05-investigacao.html" class="btn btn-primary btn-block">
+          Avançar para Investigação &rarr;
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+</body>
+</html>

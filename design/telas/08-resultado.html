@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>08 · Resultado e Rubrica — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">08 · Resultado e Rubrica de 100 Pontos (Etapa 5/5)</div>
+        <div class="proto-sub">Pesos 30/25/20/15/10 com evidências citadas; observado × inferência × desconhecido; sem "única certa"</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 08 Resultado e Rubrica">
+      <div class="android-status">
+        <span class="mono">09:46</span>
+        <span class="android-status-icons">5G · 86%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="07-contraprova.html" class="icon-btn" aria-label="Voltar">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Resultado da análise</h1>
+          <p class="top-bar-sub">Distribuidora Horizonte · Rubrica 100 pts</p>
+        </div>
+        <a href="14-erros.html" class="chip" style="min-height: 36px;">Validação</a>
+      </header>
+
+      <!-- Stepper 5/5 -->
+      <div class="stepper" aria-label="Etapa 5 de 5: Resultado">
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-active"></div>
+        <span class="step-label">5/5 Resultado</span>
+      </div>
+
+      <div class="phone-scroll">
+        <!-- Nota geral sem "única certa" -->
+        <section class="card card-accent" aria-label="Nota geral">
+          <div class="row-between">
+            <div>
+              <span class="p-tiny">Pontuação por critérios</span>
+              <div class="h-headline mono" style="font-size: 32px; margin-top: 2px;">76 <span style="font-size: 16px; color: var(--muted-strong);">/ 100</span></div>
+            </div>
+            <div class="col-gap-sm" style="align-items: flex-end;">
+              <span class="chip chip-success">Bom raciocínio</span>
+              <span class="p-tiny mono">+6 pts vs média</span>
+            </div>
+          </div>
+          <p class="p-tiny" style="color: var(--ink);">
+            <strong>Sem gabarito único:</strong> mais de uma decisão (como "Pedir mais informações" ou "Negar" após a contraprova) recebe boa nota quando fundamentada em caixa e lacunas.
+          </p>
+        </section>
+
+        <!-- 5 Competências (30/25/20/15/10) com evidência citada -->
+        <section class="card" aria-label="Notas por competência com evidência citada">
+          <h2 class="h-title">Competências e evidências citadas</h2>
+
+          <!-- 1. Capacidade de pagamento (30) -->
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">1. Capacidade de pagamento</strong>
+              <span class="chip chip-success mono">24 / 30</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill is-success" style="width: 80%;"></div></div>
+            <p class="p-tiny"><strong>Evidência citada:</strong> Você diferenciou EBITDA (R$ 480 mil) de caixa disponível (R$ 80 mil; 0,27×) no mesmo período de 12m, mas não somou o novo serviço antes da contraprova.</p>
+          </div>
+
+          <!-- 2. Evidências e consistência (25) -->
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">2. Evidências e consistência</strong>
+              <span class="chip chip-success mono">20 / 25</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill is-success" style="width: 80%;"></div></div>
+            <p class="p-tiny"><strong>Evidência citada:</strong> Investigou PMR (35→62d) e estoque parado de inverno (42%), porém deixou de perguntar sobre cláusula de vencimento antecipado.</p>
+          </div>
+
+          <!-- 3. Risco e mitigação (20) -->
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">3. Risco e mitigação</strong>
+              <span class="chip chip-warning mono">14 / 20</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill is-warning" style="width: 70%;"></div></div>
+            <p class="p-tiny"><strong>Evidência citada:</strong> Pediu aging de recebíveis, mas não tratou a concentração de 38% em 1 cliente antes da contraprova; reconheceu que caminhões não substituem caixa.</p>
+          </div>
+
+          <!-- 4. Justificativa da decisão (15) -->
+          <div class="col-gap-sm" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div class="row-between">
+              <strong style="font-size: 14px;">4. Justificativa (inclui Contraprova)</strong>
+              <span class="chip chip-primary mono">11 / 15</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width: 73%;"></div></div>
+            <p class="p-tiny"><strong>Evidência citada:</strong> Na resposta "Reviso decisão", conectou o risco de R$ 314 mil ao PL de R$ 390 mil e ao serviço de R$ 564 mil/ano.</p>
+          </div>
+
+          <!-- 5. Incerteza e confiança (10) -->
+          <div class="col-gap-sm">
+            <div class="row-between">
+              <strong style="font-size: 14px;">5. Incerteza e confiança</strong>
+              <span class="chip chip-primary mono">7 / 10</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width: 70%;"></div></div>
+            <p class="p-tiny"><strong>Evidência citada:</strong> Declarou confiança moderada (70%) diante dos 3 documentos faltantes e revisou a tese ao receber o fato novo.</p>
+          </div>
+        </section>
+
+        <!-- Observado × Inferência × Desconhecido -->
+        <section class="card" aria-label="Separação entre observado, inferência e desconhecido">
+          <h2 class="h-title">Observado × Inferência × Desconhecido</h2>
+
+          <div class="card-subtle" style="padding: 10px 12px;">
+            <span class="chip chip-success" style="align-self: flex-start;">Observado (fatos no dossiê)</span>
+            <p class="p-tiny" style="color: var(--ink);">EBITDA 12m de R$ 480 mil; PMR subiu de 35 para 62d; fluxo disponível 12m caiu para R$ 80 mil; serviço atual R$ 300 mil; parcelamento estadual R$ 96 mil/ano.</p>
+          </div>
+
+          <div class="card-subtle" style="padding: 10px 12px;">
+            <span class="chip chip-primary" style="align-self: flex-start;">Inferência (sua leitura)</span>
+            <p class="p-tiny" style="color: var(--ink);">O novo crédito financiaria giro travado na Rede Regional e não apenas oportunidade sazonal de fim de ano.</p>
+          </div>
+
+          <div class="card-subtle" style="padding: 10px 12px;">
+            <span class="chip chip-warning" style="align-self: flex-start;">Desconhecido (lacunas reais)</span>
+            <p class="p-tiny" style="color: var(--ink);">Fluxo projetado de 12m, inventário físico atual, plano de recuperação da Rede Regional e cláusulas de cross-default.</p>
+          </div>
+        </section>
+
+        <!-- Desfechos alternativos -->
+        <section class="card" aria-label="Desfechos alternativos simulados">
+          <h2 class="h-title">Desfechos alternativos (simulados)</h2>
+          <p class="p-tiny">O mesmo caso comporta mais de uma resposta defensável:</p>
+          <div class="col-gap-sm">
+            <div class="card-subtle" style="padding: 10px 12px;">
+              <strong style="font-size: 13px;">Se aprovasse sem trava de clientes:</strong>
+              <span class="p-tiny">Calote parcial da Rede Regional pressionaria o caixa em 45 dias e exigiria renegociação emergencial.</span>
+            </div>
+            <div class="card-subtle" style="padding: 10px 12px;">
+              <strong style="font-size: 13px;">Se recusasse decidir até receber documentos:</strong>
+              <span class="p-tiny">Evitaria exposição antes da leitura de aging; poderia perder velocidade comercial se a empresa tivesse outro banco.</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="09-pontos-cegos.html" class="btn btn-primary btn-block">
+          Ver Mapa de Pontos Cegos &rarr;
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+</body>
+</html>

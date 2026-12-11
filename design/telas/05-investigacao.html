@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>05 · Investigação — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">05 · Investigação (Etapa 2/5)</div>
+        <div class="proto-sub">Perguntas liberam evidências ocultas; alertas e registro de hipóteses</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 05 Investigação">
+      <div class="android-status">
+        <span class="mono">09:38</span>
+        <span class="android-status-icons">5G · 87%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="04-dossie.html" class="icon-btn" aria-label="Voltar ao Dossiê">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Investigação</h1>
+          <p class="top-bar-sub">Distribuidora Horizonte · <span id="ev-count">2 de 5</span> evidências liberadas</p>
+        </div>
+        <a href="04-dossie.html" class="chip" style="min-height: 36px;">Dossiê</a>
+      </header>
+
+      <!-- Stepper 2/5 -->
+      <div class="stepper" aria-label="Etapa 2 de 5: Investigação">
+        <div class="step-seg is-done"></div>
+        <div class="step-seg is-active"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <div class="step-seg"></div>
+        <span class="step-label">2/5 Investigar</span>
+      </div>
+
+      <div class="phone-scroll">
+        <!-- Alertas detectados -->
+        <section class="card-warning" style="padding: 12px 14px;" aria-label="Alertas do dossiê">
+          <div class="row-between">
+            <strong style="font-size: 13px; color: var(--warning-text);">Alertas para investigar</strong>
+            <span class="chip chip-warning">2 sinais</span>
+          </div>
+          <p class="p-tiny" style="color: var(--ink);">
+            1) Lucro de R$ 240 mil convive com apenas R$ 80 mil de caixa disponível após giro. 2) Estoque sem contagem há 4 meses.
+          </p>
+        </section>
+
+        <!-- Lista de perguntas que liberam evidências -->
+        <section class="col-gap-sm" aria-label="Perguntas para liberar evidências">
+          <div class="row-between">
+            <h2 class="h-section">Perguntar para liberar evidências</h2>
+            <span class="p-tiny">Toque para perguntar</span>
+          </div>
+
+          <!-- Q1 já liberada -->
+          <div class="card card-success" style="padding: 14px;">
+            <div class="row-between">
+              <span class="chip chip-success">Evidência liberada</span>
+              <span class="p-tiny mono">Recebíveis</span>
+            </div>
+            <strong style="font-size: 14px;">Por que o PMR saltou de 35 para 62 dias?</strong>
+            <p class="p-body" style="font-size: 13px;">
+              <strong>Resposta:</strong> Contrato novo com a <strong>Rede Regional Mercados</strong> (que hoje responde por <strong>38% da receita</strong>) exigiu prazo de 75 dias e já tem 2 faturas com 9 dias de atraso.
+            </p>
+          </div>
+
+          <!-- Q2 já liberada -->
+          <div class="card card-success" style="padding: 14px;">
+            <div class="row-between">
+              <span class="chip chip-success">Evidência liberada</span>
+              <span class="p-tiny mono">Estoques</span>
+            </div>
+            <strong style="font-size: 14px;">Qual a composição e giro do estoque parado?</strong>
+            <p class="p-body" style="font-size: 13px;">
+              <strong>Resposta:</strong> 42% do estoque (R$ 144 mil) são bebidas sazonais encalhadas desde o inverno. Os R$ 300 mil pedidos serviriam para comprar linha de fim de ano à vista.
+            </p>
+          </div>
+
+          <!-- Q3 interativa (liberável) -->
+          <div class="card" id="q3-card" style="padding: 14px;">
+            <div class="row-between">
+              <span class="chip" id="q3-badge">Não perguntada</span>
+              <span class="p-tiny mono">Passivos</span>
+            </div>
+            <strong style="font-size: 14px;">Há parcelamentos tributários ou dívidas fora do quadro financeiro?</strong>
+            <p class="p-body hidden" id="q3-ans" style="font-size: 13px;">
+              <strong>Resposta liberada:</strong> Sim — parcelamento estadual assinado há 2 meses de <strong class="mono">R$ 8 mil/mês</strong> (R$ 96 mil/ano por 24m), contabilizado dentro de obrigações correntes.
+            </p>
+            <button type="button" class="btn btn-tonal btn-block" id="q3-btn">
+              Fazer pergunta e liberar evidência
+            </button>
+          </div>
+
+          <!-- Q4 interativa -->
+          <div class="card" id="q4-card" style="padding: 14px;">
+            <div class="row-between">
+              <span class="chip" id="q4-badge">Não perguntada</span>
+              <span class="p-tiny mono">Margem</span>
+            </div>
+            <strong style="font-size: 14px;">Qual a margem bruta nas vendas para a Rede Regional vs demais clientes?</strong>
+            <p class="p-body hidden" id="q4-ans" style="font-size: 13px;">
+              <strong>Resposta liberada:</strong> A Rede Regional negocia desconto extra: margem bruta de 18% (abaixo dos 25% médios da empresa), exigindo mais capital de giro por real ganho.
+            </p>
+            <button type="button" class="btn btn-tonal btn-block" id="q4-btn">
+              Fazer pergunta e liberar evidência
+            </button>
+          </div>
+
+          <!-- Q5 (deixada sem perguntar para ilustrar Ponto Cego depois) -->
+          <div class="card" id="q5-card" style="padding: 14px;">
+            <div class="row-between">
+              <span class="chip" id="q5-badge">Não perguntada</span>
+              <span class="p-tiny mono">Contratos</span>
+            </div>
+            <strong style="font-size: 14px;">Os empréstimos atuais têm cláusula de vencimento antecipado?</strong>
+            <p class="p-body hidden" id="q5-ans" style="font-size: 13px;">
+              <strong>Resposta liberada:</strong> O contrato de R$ 690 mil LP exige liquidez corrente ≥ 1,40x e impede nova dívida sem anuência se atrasar tributo.
+            </p>
+            <button type="button" class="btn btn-tonal btn-block" id="q5-btn">
+              Fazer pergunta e liberar evidência
+            </button>
+          </div>
+        </section>
+
+        <!-- Registrar hipóteses e contradições -->
+        <section class="card" aria-label="Suas hipóteses e contradições">
+          <h2 class="h-title">Hipóteses e contradições</h2>
+          <p class="p-tiny">Anote o que observou vs o que falta confirmar. Entra na sua avaliação.</p>
+
+          <div class="col-gap-sm" id="hypo-list">
+            <div class="card-subtle" style="padding: 10px 12px;">
+              <span class="chip chip-primary" style="align-self: flex-start;">Contradição</span>
+              <span class="p-tiny" style="color: var(--ink);">Empresa lucra R$ 240 mil, mas o caixa disponível caiu para R$ 80 mil por causa do prazo dado à Rede Regional.</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="hypo-input">Nova nota</label>
+            <textarea id="hypo-input" class="textarea" style="min-height: 72px;" placeholder="Ex.: Pedido de R$ 300 mil vai financiar estoque enquanto recebíveis estão presos..."></textarea>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block" id="add-hypo-btn">
+            Registrar hipótese no dossiê
+          </button>
+        </section>
+      </div>
+
+      <div class="sticky-cta">
+        <a href="06-decisao.html" class="btn btn-primary btn-block">
+          Ir para Decisão &rarr;
+        </a>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var revealed = 2;
+      function setupQ(id) {
+        var btn = document.getElementById(id + "-btn");
+        var ans = document.getElementById(id + "-ans");
+        var badge = document.getElementById(id + "-badge");
+        var card = document.getElementById(id + "-card");
+        btn.addEventListener("click", function () {
+          if (!ans.classList.contains("hidden")) return;
+          ans.classList.remove("hidden");
+          btn.classList.add("hidden");
+          badge.textContent = "Evidência liberada";
+          badge.className = "chip chip-success";
+          card.classList.add("card-success");
+          revealed++;
+          document.getElementById("ev-count").textContent = revealed + " de 5";
+        });
+      }
+      setupQ("q3");
+      setupQ("q4");
+      setupQ("q5");
+
+      document.getElementById("add-hypo-btn").addEventListener("click", function () {
+        var input = document.getElementById("hypo-input");
+        var val = input.value.trim();
+        if (!val) return;
+        var item = document.createElement("div");
+        item.className = "card-subtle";
+        item.style.padding = "10px 12px";
+        var chip = document.createElement("span");
+        chip.className = "chip chip-primary";
+        chip.style.alignSelf = "flex-start";
+        chip.textContent = "Hipótese";
+        var txt = document.createElement("span");
+        txt.className = "p-tiny";
+        txt.style.color = "var(--ink)";
+        txt.textContent = val;
+        item.appendChild(chip);
+        item.appendChild(txt);
+        document.getElementById("hypo-list").appendChild(item);
+        input.value = "";
+      });
+    })();
+  </script>
+</body>
+</html>

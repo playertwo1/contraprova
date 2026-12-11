@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13 · Configurações — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">13 · Configurações (IA, Tema e Backup)</div>
+        <div class="proto-sub">Conta ChatGPT móvel, Gemini "em breve", tema Apple Pro / OLED Studio e backup JSON</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 13 Configurações">
+      <div class="android-status">
+        <span class="mono">09:57</span>
+        <span class="android-status-icons">5G · 85%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="02-inicio.html" class="icon-btn" aria-label="Voltar para Início">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Configurações</h1>
+          <p class="top-bar-sub">IA no celular, aparência e dados locais</p>
+        </div>
+      </header>
+
+      <div class="phone-scroll">
+        <!-- Conta de IA -->
+        <section class="card" aria-label="Conta de IA">
+          <div class="row-between">
+            <h2 class="h-title">Conta de IA</h2>
+            <span class="chip chip-success">Conectado</span>
+          </div>
+          <div class="card-subtle" style="padding: 12px;">
+            <div class="row-between">
+              <strong style="font-size: 14px;">ChatGPT (OAuth celular)</strong>
+              <span class="chip chip-primary">Ativo</span>
+            </div>
+            <span class="p-tiny">Modelo padrão: econômico primeiro (escala se precisar).</span>
+          </div>
+          <div class="card-subtle" style="padding: 12px; opacity: 0.78;">
+            <div class="row-between">
+              <strong style="font-size: 14px;">Gemini</strong>
+              <span class="chip">Em breve</span>
+            </div>
+            <span class="p-tiny">Suporte previsto após a v1 do ChatGPT no Android.</span>
+          </div>
+          <a href="01-login.html" class="btn btn-secondary btn-block">Gerenciar conexão de conta</a>
+        </section>
+
+        <!-- Tema -->
+        <section class="card" aria-label="Tema visual">
+          <h2 class="h-title">Aparência</h2>
+          <p class="p-tiny">Base visual: Claro (Apple Pro) ou Escuro (OLED Studio).</p>
+          <div class="chip-row">
+            <button type="button" class="chip-tap theme-choice" data-set-theme="light">Claro · Apple Pro</button>
+            <button type="button" class="chip-tap theme-choice" data-set-theme="dark">Escuro · OLED Studio</button>
+          </div>
+          <a href="15-claro-escuro.html" class="btn btn-tonal btn-block">Comparar Claro × Escuro lado a lado</a>
+        </section>
+
+        <!-- Treino e revisão -->
+        <section class="card" aria-label="Preferências de treino">
+          <h2 class="h-title">Preferências de treino</h2>
+          <div class="row-between" style="min-height: 48px;">
+            <div>
+              <strong style="font-size: 14px; display: block;">Mistura de setores (70 / 30)</strong>
+              <span class="p-tiny">70% rotina do interior · 30% incomuns</span>
+            </div>
+            <span class="chip chip-primary">Ativo</span>
+          </div>
+          <div class="row-between" style="min-height: 48px; border-top: 1px solid var(--border); padding-top: 8px;">
+            <div>
+              <strong style="font-size: 14px; display: block;">Treinador no Modo Conversa</strong>
+              <span class="p-tiny">Dicas opcionais durante o chat</span>
+            </div>
+            <span class="chip chip-primary">Ligado</span>
+          </div>
+          <div class="row-between" style="min-height: 48px; border-top: 1px solid var(--border); padding-top: 8px;">
+            <div>
+              <strong style="font-size: 14px; display: block;">Revisão espaçada</strong>
+              <span class="p-tiny">Lembrar em 1, 3 e 7 dias</span>
+            </div>
+            <span class="chip">D+1 / D+3 / D+7</span>
+          </div>
+        </section>
+
+        <!-- Backup e Diagnóstico -->
+        <section class="card" aria-label="Backup e dados locais">
+          <h2 class="h-title">Backup e dados locais</h2>
+          <p class="p-tiny">Histórico, pontos cegos e diário ficam só no aparelho (Room/SQLite). Exporte um JSON quando quiser.</p>
+          <div class="sticky-cta-row">
+            <button type="button" class="btn btn-secondary" id="export-btn" style="flex: 1;">Exportar JSON</button>
+            <button type="button" class="btn btn-secondary" id="import-btn" style="flex: 1;">Importar JSON</button>
+          </div>
+          <p class="p-tiny hidden" id="backup-msg" style="color: var(--success-text); font-weight: 600;"></p>
+          <a href="14-erros.html" class="btn btn-secondary btn-block">Ver telas de erro e recuperação</a>
+        </section>
+      </div>
+
+      <nav class="bottom-nav" aria-label="Navegação principal">
+        <a href="02-inicio.html" class="nav-item">
+          <span class="nav-item-pill">&#8962;</span>
+          <span>Início</span>
+        </a>
+        <a href="03-novo-caso.html" class="nav-item">
+          <span class="nav-item-pill">+</span>
+          <span>Novo Caso</span>
+        </a>
+        <a href="12-progresso.html" class="nav-item">
+          <span class="nav-item-pill">&#9733;</span>
+          <span>Progresso</span>
+        </a>
+        <a href="13-configuracoes.html" class="nav-item is-active" aria-current="page">
+          <span class="nav-item-pill">&#9881;</span>
+          <span>Ajustes</span>
+        </a>
+      </nav>
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      function syncThemeButtons() {
+        var cur = document.documentElement.getAttribute("data-theme") || "light";
+        document.querySelectorAll(".theme-choice").forEach(function (b) {
+          b.classList.toggle("is-selected", b.getAttribute("data-set-theme") === cur);
+        });
+      }
+      document.querySelectorAll(".theme-choice").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var t = b.getAttribute("data-set-theme");
+          try { localStorage.setItem("contraprova_theme", t); } catch (e) {}
+          document.documentElement.setAttribute("data-theme", t);
+          var globalBtn = document.querySelector("[data-theme-toggle]");
+          if (globalBtn) globalBtn.textContent = t === "dark" ? "Tema: Escuro (OLED Studio)" : "Tema: Claro (Apple Pro)";
+          syncThemeButtons();
+        });
+      });
+      syncThemeButtons();
+
+      var msg = document.getElementById("backup-msg");
+      document.getElementById("export-btn").addEventListener("click", function () {
+        msg.textContent = "Backup JSON gerado (ilustrativo): contraprova-arena-2026-12-08.json";
+        msg.classList.remove("hidden");
+      });
+      document.getElementById("import-btn").addEventListener("click", function () {
+        msg.textContent = "Seletor de arquivo Android pronto para restaurar sessões.";
+        msg.classList.remove("hidden");
+      });
+    })();
+  </script>
+</body>
+</html>

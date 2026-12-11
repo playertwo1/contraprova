@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de Fluxos UX — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+  <style>
+    .flow-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .flow-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .flow-board {
+      width: 100%;
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+    .flow-lane {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: max-content;
+    }
+    .flow-node {
+      min-width: 138px;
+      min-height: 68px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .flow-node:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .flow-node.is-primary {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .flow-node.is-danger {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .flow-node-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary-text);
+    }
+    .flow-node.is-danger .flow-node-id {
+      color: var(--danger-text);
+    }
+    .flow-node-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .flow-node-sub {
+      font-size: 11px;
+      color: var(--muted-strong);
+    }
+    .flow-arrow {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">UX · Fluxos Navegáveis</span>
+      <div>
+        <div class="proto-title">Mapa de Fluxos do App Unificado</div>
+        <div class="proto-sub">Clique em qualquer nó para abrir a tela correspondente no protótipo</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice de Telas</a>
+      <a class="proto-link" href="../telas/02-inicio.html">Ir para Início</a>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="flow-wrap">
+    <!-- Fluxo 1: Primeiro uso -->
+    <section class="flow-card" aria-label="Fluxo de Primeiro Uso">
+      <div class="row-between">
+        <div>
+          <h1 class="h-title">1. Primeiro uso (OAuth no celular, sem PC)</h1>
+          <p class="p-tiny">Conecta ChatGPT no aparelho, define preferência inicial e cai direto no caso do dia.</p>
+        </div>
+        <span class="chip">Onboarding</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-lane">
+          <a href="../telas/01-login.html" class="flow-node is-primary">
+            <span class="flow-node-id">01 · Login IA</span>
+            <span class="flow-node-title">Entrar com ChatGPT</span>
+            <span class="flow-node-sub">Gemini "em breve"</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/02-inicio.html" class="flow-node">
+            <span class="flow-node-id">02 · Início</span>
+            <span class="flow-node-title">Meta 3×/semana</span>
+            <span class="flow-node-sub">Caso do dia + atalhos</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/13-configuracoes.html" class="flow-node">
+            <span class="flow-node-id">13 · Ajustes</span>
+            <span class="flow-node-title">Tema e Backup</span>
+            <span class="flow-node-sub">Apple Pro / OLED + JSON</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fluxo 2: Análise ponta a ponta -->
+    <section class="flow-card" aria-label="Fluxo do Modo Análise ponta a ponta">
+      <div class="row-between">
+        <div>
+          <h2 class="h-title">2. Caso no modo Análise ponta a ponta (10–20 min)</h2>
+          <p class="p-tiny">Fluxo principal com rascunho salvo a cada etapa e botão Voltar preservando a análise.</p>
+        </div>
+        <span class="chip chip-primary">Jornada Principal</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-lane">
+          <a href="../telas/02-inicio.html" class="flow-node">
+            <span class="flow-node-id">02 · Início</span>
+            <span class="flow-node-title">Caso do dia</span>
+            <span class="flow-node-sub">Atalho Análise</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/03-novo-caso.html" class="flow-node">
+            <span class="flow-node-id">03 · Novo Caso</span>
+            <span class="flow-node-title">Gerar + Modo</span>
+            <span class="flow-node-sub">70% rotina / 30% incomum</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/04-dossie.html" class="flow-node is-primary">
+            <span class="flow-node-id">04 · Dossiê (1/5)</span>
+            <span class="flow-node-title">DRE, Fluxo, Dívida</span>
+            <span class="flow-node-sub">Unidades + lacunas</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/05-investigacao.html" class="flow-node is-primary">
+            <span class="flow-node-id">05 · Investigar (2/5)</span>
+            <span class="flow-node-title">Perguntas + Notas</span>
+            <span class="flow-node-sub">Libera evidências</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/06-decisao.html" class="flow-node is-primary">
+            <span class="flow-node-id">06 · Decisão (3/5)</span>
+            <span class="flow-node-title">4 opções + Slider</span>
+            <span class="flow-node-sub">Confiança e porquê</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/07-contraprova.html" class="flow-node is-primary">
+            <span class="flow-node-id">07 · Contraprova (4/5)</span>
+            <span class="flow-node-title">Oposto + Fato novo</span>
+            <span class="flow-node-sub">Sustento / Reviso</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/08-resultado.html" class="flow-node is-primary">
+            <span class="flow-node-id">08 · Resultado (5/5)</span>
+            <span class="flow-node-title">Rubrica 100 pts</span>
+            <span class="flow-node-sub">Sem "única certa"</span>
+          </a>
+          <svg class="flow-arrow" width="24" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/09-pontos-cegos.html" class="flow-node is-primary">
+            <span class="flow-node-id">09 · Pontos Cegos</span>
+            <span class="flow-node-title">Omissões + D+1/3/7</span>
+            <span class="flow-node-sub">Mapa recorrente</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fluxo 3: Caso no modo Conversa -->
+    <section class="flow-card" aria-label="Fluxo do Modo Conversa">
+      <div class="row-between">
+        <div>
+          <h2 class="h-title">3. Caso no modo Conversa (Arena no celular)</h2>
+          <p class="p-tiny">Mesma empresa fictícia com persona interativa por texto ou voz, até 12 falas e 6 critérios com citação.</p>
+        </div>
+        <span class="chip">Arena Mobile</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-lane">
+          <a href="../telas/02-inicio.html" class="flow-node">
+            <span class="flow-node-id">02 · Início</span>
+            <span class="flow-node-title">Atalho Conversa</span>
+            <span class="flow-node-sub">Mesmo caso do dia</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/03-novo-caso.html" class="flow-node">
+            <span class="flow-node-id">03 · Novo Caso</span>
+            <span class="flow-node-title">Selecionar Conversa</span>
+            <span class="flow-node-sub">Nível 1 a 5</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/10-conversa.html" class="flow-node is-primary">
+            <span class="flow-node-id">10 · Conversa</span>
+            <span class="flow-node-title">Chat / Voz + Treinador</span>
+            <span class="flow-node-sub">Fatos ocultos (#1..#12)</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/11-conversa-resultado.html" class="flow-node is-primary">
+            <span class="flow-node-id">11 · Avaliação</span>
+            <span class="flow-node-title">6 Critérios Arena</span>
+            <span class="flow-node-sub">Citações + Reescrita</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fluxo 4: Revisão espaçada e hábito -->
+    <section class="flow-card" aria-label="Fluxo de Revisão Espaçada e Hábito">
+      <div class="row-between">
+        <div>
+          <h2 class="h-title">4. Revisão espaçada (D+1 / D+3 / D+7) e Diário</h2>
+          <p class="p-tiny">Acompanha queda de pontos cegos em casos inéditos e registro de uso na rotina real.</p>
+        </div>
+        <span class="chip chip-success">Fixação &amp; D9</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-lane">
+          <a href="../telas/02-inicio.html" class="flow-node">
+            <span class="flow-node-id">02 · Início</span>
+            <span class="flow-node-title">Pendentes hoje</span>
+            <span class="flow-node-sub">Serraria D+3 / Auto D+7</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/09-pontos-cegos.html" class="flow-node">
+            <span class="flow-node-id">09 · Pontos Cegos</span>
+            <span class="flow-node-title">Rever omissões</span>
+            <span class="flow-node-sub">Agendar D+1/3/7</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/12-progresso.html" class="flow-node is-primary">
+            <span class="flow-node-id">12 · Progresso</span>
+            <span class="flow-node-title">Hábito &amp; Diário</span>
+            <span class="flow-node-sub">"Levei para o trabalho"</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fluxo 5: Erros -->
+    <section class="flow-card" aria-label="Fluxo de Erros e Recuperação">
+      <div class="row-between">
+        <div>
+          <h2 class="h-title">5. Erros e recuperação segura (sem perda de rascunho)</h2>
+          <p class="p-tiny">Qualquer falha de rede, cota ou validação exibe erro recuperável e preserva o trabalho feito.</p>
+        </div>
+        <span class="chip chip-danger">Resiliência</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-lane">
+          <a href="../telas/07-contraprova.html" class="flow-node">
+            <span class="flow-node-id">07 / 08 / 10</span>
+            <span class="flow-node-title">Chamada de IA</span>
+            <span class="flow-node-sub">Contraprova ou Nota</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/14-erros.html" class="flow-node is-danger">
+            <span class="flow-node-id">14 · Erros</span>
+            <span class="flow-node-title">Offline / Cota / JSON</span>
+            <span class="flow-node-sub">Nunca inventa nota</span>
+          </a>
+          <svg class="flow-arrow" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10h22m-6-6l6 6-6 6" fill="none" stroke="var(--muted-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a href="../telas/04-dossie.html" class="flow-node">
+            <span class="flow-node-id">04 ou 08</span>
+            <span class="flow-node-title">Retomar rascunho</span>
+            <span class="flow-node-sub">Rever offline / Reavaliar</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

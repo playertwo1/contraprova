@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12 · Progresso e Diário — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">12 · Evolução, Hábito e Diário</div>
+        <div class="proto-sub">Métricas de sucesso D9: hábito 3×/sem, queda de pontos cegos e "Levei para o trabalho"</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 12 Progresso e Diário">
+      <div class="android-status">
+        <span class="mono">09:55</span>
+        <span class="android-status-icons">5G · 85%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="02-inicio.html" class="icon-btn" aria-label="Voltar para Início">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Progresso &amp; Hábito</h1>
+          <p class="top-bar-sub">Acompanhamento de 4 semanas</p>
+        </div>
+        <span class="chip chip-success mono">Meta ativa</span>
+      </header>
+
+      <div class="phone-scroll">
+        <!-- Indicadores D9 -->
+        <section class="kpi-grid" aria-label="Resumo do mês">
+          <div class="kpi-box">
+            <span class="kpi-label">Sessões / semana</span>
+            <span class="kpi-val">3,2</span>
+            <span class="kpi-note">Meta: ≥ 3 por semana</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">"Não tinha pensado"</span>
+            <span class="kpi-val">33%</span>
+            <span class="kpi-note">2 de 6 casos (meta ≥ 25%)</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Pontos cegos / caso novo</span>
+            <span class="kpi-val">3,8 &rarr; 2,0</span>
+            <span class="kpi-note">Queda em casos inéditos</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Levei para o trabalho</span>
+            <span class="kpi-val">4 usos</span>
+            <span class="kpi-note">Anotados neste mês</span>
+          </div>
+        </section>
+
+        <!-- Gráfico de evolução -->
+        <section class="card" aria-label="Gráfico de evolução semanal">
+          <div class="row-between">
+            <h2 class="h-title">Evolução em casos novos</h2>
+            <span class="chip mono">Últimas 4 sem.</span>
+          </div>
+          <p class="p-tiny">Nota média Análise (0–100) × média de pontos cegos omitidos:</p>
+
+          <svg viewBox="0 0 340 150" width="100%" height="150" role="img" aria-label="Evolução semanal em casos novos: Semana 1 nota 64, Semana 2 nota 69, Semana 3 nota 73, Semana 4 nota 76">
+            <line x1="20" y1="120" x2="320" y2="120" stroke="var(--border-strong)" stroke-width="1"/>
+            <!-- S1 -->
+            <rect x="38" y="56" width="40" height="64" rx="6" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="1.5"/>
+            <text x="58" y="48" text-anchor="middle" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink)">64</text>
+            <text x="58" y="138" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Sem 1</text>
+            <!-- S2 -->
+            <rect x="112" y="51" width="40" height="69" rx="6" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="1.5"/>
+            <text x="132" y="43" text-anchor="middle" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink)">69</text>
+            <text x="132" y="138" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Sem 2</text>
+            <!-- S3 -->
+            <rect x="186" y="47" width="40" height="73" rx="6" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.5"/>
+            <text x="206" y="39" text-anchor="middle" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--primary-text)">73</text>
+            <text x="206" y="138" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Sem 3</text>
+            <!-- S4 -->
+            <rect x="260" y="44" width="40" height="76" rx="6" fill="var(--primary)"/>
+            <text x="280" y="36" text-anchor="middle" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--primary-text)">76</text>
+            <text x="280" y="138" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">Sem 4</text>
+          </svg>
+        </section>
+
+        <!-- Diário "Levei para o trabalho" -->
+        <section class="card" aria-label="Diário Levei para o trabalho">
+          <div class="row-between">
+            <h2 class="h-title">Diário "Levei para o trabalho"</h2>
+            <span class="chip chip-primary">Sem dados reais</span>
+          </div>
+          <p class="p-tiny">Anote apenas a <strong>pergunta ou risco</strong> que você aplicou na rotina — nunca nomes de clientes ou valores reais.</p>
+
+          <div class="field">
+            <label class="field-label" for="diary-input">O que você usou hoje?</label>
+            <input type="text" id="diary-input" class="input" placeholder="Ex.: Questionei prazo de recebimento vs estoque...">
+          </div>
+          <button type="button" id="diary-add" class="btn btn-primary btn-block">Salvar no diário</button>
+
+          <div class="col-gap-sm" id="diary-list" style="margin-top: 4px;">
+            <div class="card-subtle" style="padding: 10px 12px;">
+              <div class="row-between">
+                <span class="chip chip-success">Ontem</span>
+                <span class="p-tiny">Origem: Caso Serraria</span>
+              </div>
+              <p class="p-tiny" style="color: var(--ink);">Perguntei sobre concentração de receita em 1 único comprador antes de fechar o parecer.</p>
+            </div>
+            <div class="card-subtle" style="padding: 10px 12px;">
+              <div class="row-between">
+                <span class="chip">04/12</span>
+                <span class="p-tiny">Origem: Modo Conversa</span>
+              </div>
+              <p class="p-tiny" style="color: var(--ink);">Usei pergunta aberta sobre parcelamentos fora do balanço sem colocar o cliente na defensiva.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <nav class="bottom-nav" aria-label="Navegação principal">
+        <a href="02-inicio.html" class="nav-item">
+          <span class="nav-item-pill">&#8962;</span>
+          <span>Início</span>
+        </a>
+        <a href="03-novo-caso.html" class="nav-item">
+          <span class="nav-item-pill">+</span>
+          <span>Novo Caso</span>
+        </a>
+        <a href="12-progresso.html" class="nav-item is-active" aria-current="page">
+          <span class="nav-item-pill">&#9733;</span>
+          <span>Progresso</span>
+        </a>
+        <a href="13-configuracoes.html" class="nav-item">
+          <span class="nav-item-pill">&#9881;</span>
+          <span>Ajustes</span>
+        </a>
+      </nav>
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      document.getElementById("diary-add").addEventListener("click", function () {
+        var input = document.getElementById("diary-input");
+        var val = input.value.trim();
+        if (!val) return;
+        var box = document.createElement("div");
+        box.className = "card-subtle";
+        box.style.padding = "10px 12px";
+        box.innerHTML = '<div class="row-between"><span class="chip chip-primary">Agora</span><span class="p-tiny">Anotação pessoal</span></div>';
+        var p = document.createElement("p");
+        p.className = "p-tiny";
+        p.style.color = "var(--ink)";
+        p.textContent = val;
+        box.appendChild(p);
+        var list = document.getElementById("diary-list");
+        list.insertBefore(box, list.firstChild);
+        input.value = "";
+      });
+    })();
+  </script>
+</body>
+</html>

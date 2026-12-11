@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15 · Claro × Escuro (Lado a Lado) — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+  <style>
+    /* Força tokens exatos em cada quadro de comparação independentemente do tema global */
+    .force-light {
+      --canvas: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-2: #F1F5F9;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --muted-strong: #475569;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --primary-on: #FFFFFF;
+      --primary-soft: #EFF6FF;
+      --primary-text: #1D4ED8;
+      --success: #10B981;
+      --success-text: #047857;
+      --success-soft: #ECFDF5;
+      --danger: #E11D48;
+      --danger-text: #BE123C;
+      --danger-soft: #FFF1F2;
+      --warning: #D97706;
+      --warning-text: #92400E;
+      --warning-soft: #FFFBEB;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05);
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    .force-dark {
+      --canvas: #000000;
+      --surface: #0A0D10;
+      --surface-2: #12171E;
+      --ink: #F1F5F9;
+      --muted: #94A3B8;
+      --muted-strong: #CBD5E1;
+      --border: rgba(241, 245, 249, 0.12);
+      --border-strong: rgba(241, 245, 249, 0.22);
+      --primary: #06B6D4;
+      --primary-hover: #22D3EE;
+      --primary-on: #000000;
+      --primary-soft: rgba(6, 182, 212, 0.14);
+      --primary-text: #22D3EE;
+      --success: #34D399;
+      --success-text: #34D399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --danger: #FB7185;
+      --danger-text: #FB7185;
+      --danger-soft: rgba(251, 113, 133, 0.14);
+      --warning: #FBBF24;
+      --warning-text: #FCD34D;
+      --warning-soft: rgba(251, 191, 36, 0.14);
+      --shadow-card: none;
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    .section-divider {
+      max-width: 860px;
+      margin: 24px auto 8px;
+      padding: 0 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Comparação visual · 412×915</span>
+      <div>
+        <div class="proto-title">15 · Claro (Apple Pro) × Escuro (OLED Studio)</div>
+        <div class="proto-sub">Dossiê e Contraprova lado a lado nos dois temas aprovados no DESIGN.md</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <div class="section-divider">
+    <h1 class="h-headline">Par 1 · Tela 04 (Dossiê Financeiro)</h1>
+    <p class="p-muted">Mesmo caso fictício (Distribuidora Horizonte · R$ mil · 12m Out/25–Set/26)</p>
+  </div>
+
+  <section class="compare-grid" aria-label="Comparação Dossiê Claro e Escuro">
+    <!-- Dossiê Claro -->
+    <div class="compare-col">
+      <span class="compare-label">Claro · Apple Pro (#F8FAFC / #2563EB)</span>
+      <div class="phone-frame-inline force-light">
+        <div class="android-status"><span class="mono">09:34</span><span class="android-status-icons">5G · 88%</span></div>
+        <header class="top-bar">
+          <a href="04-dossie.html" class="icon-btn" aria-label="Abrir tela 04">&larr;</a>
+          <div class="top-bar-title-wrap">
+            <div class="top-bar-title">Distribuidora Horizonte</div>
+            <div class="top-bar-sub">Dossiê · R$ mil (fictício)</div>
+          </div>
+          <span class="chip chip-primary">1/5</span>
+        </header>
+        <div class="phone-scroll">
+          <div class="card">
+            <div class="row-between">
+              <strong class="h-title">Pedido de crédito</strong>
+              <span class="chip chip-primary mono">R$ 300 mil</span>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box"><span class="kpi-label">Receita (12m)</span><span class="kpi-val">R$ 4.800</span></div>
+              <div class="kpi-box"><span class="kpi-label">EBITDA (10%)</span><span class="kpi-val">R$ 480</span></div>
+              <div class="kpi-box"><span class="kpi-label">Dívida total</span><span class="kpi-val">R$ 900</span></div>
+              <div class="kpi-box"><span class="kpi-label">PMR</span><span class="kpi-val" style="color: var(--danger-text);">62 dias</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <strong class="h-title">Lucro × Caixa × Dívida (12m)</strong>
+              <span class="chip mono">R$ mil</span>
+            </div>
+            <svg viewBox="0 0 340 155" width="100%" height="155" role="img" aria-label="EBITDA 480, Caixa disponível 80, Serviço dívida 300">
+              <line x1="16" y1="126" x2="324" y2="126" stroke="var(--border-strong)" stroke-width="1"/>
+              <rect x="34" y="34" width="64" height="92" rx="8" fill="var(--primary)"/>
+              <text x="66" y="26" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink)">480</text>
+              <text x="66" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">EBITDA</text>
+              <rect x="138" y="110" width="64" height="16" rx="6" fill="var(--warning)"/>
+              <text x="170" y="102" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--warning-text)">80</text>
+              <text x="170" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Caixa disp.</text>
+              <rect x="242" y="68" width="64" height="58" rx="8" fill="var(--danger)"/>
+              <text x="274" y="60" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--danger-text)">300</text>
+              <text x="274" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Serv. dívida</text>
+            </svg>
+            <div class="card-warning" style="padding: 10px 12px;">
+              <strong style="font-size: 12px; color: var(--warning-text);">Cobertura histórica 12m: 0,27× (80 ÷ 300)</strong>
+            </div>
+          </div>
+          <div class="card-danger" style="padding: 12px;">
+            <strong style="font-size: 13px; color: var(--danger-text);">Faltam 3 documentos</strong>
+            <span class="p-tiny" style="color: var(--ink);">Fluxo projetado, estoque atual e aging de clientes.</span>
+          </div>
+        </div>
+        <div class="sticky-cta">
+          <a href="04-dossie.html" class="btn btn-primary btn-block">Abrir Dossiê interativo</a>
+        </div>
+        <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Dossiê Escuro -->
+    <div class="compare-col">
+      <span class="compare-label">Escuro · OLED Studio (#000000 / #06B6D4)</span>
+      <div class="phone-frame-inline force-dark">
+        <div class="android-status"><span class="mono">09:34</span><span class="android-status-icons">5G · 88%</span></div>
+        <header class="top-bar">
+          <a href="04-dossie.html" class="icon-btn" aria-label="Abrir tela 04">&larr;</a>
+          <div class="top-bar-title-wrap">
+            <div class="top-bar-title">Distribuidora Horizonte</div>
+            <div class="top-bar-sub">Dossiê · R$ mil (fictício)</div>
+          </div>
+          <span class="chip chip-primary">1/5</span>
+        </header>
+        <div class="phone-scroll">
+          <div class="card">
+            <div class="row-between">
+              <strong class="h-title">Pedido de crédito</strong>
+              <span class="chip chip-primary mono">R$ 300 mil</span>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box"><span class="kpi-label">Receita (12m)</span><span class="kpi-val">R$ 4.800</span></div>
+              <div class="kpi-box"><span class="kpi-label">EBITDA (10%)</span><span class="kpi-val">R$ 480</span></div>
+              <div class="kpi-box"><span class="kpi-label">Dívida total</span><span class="kpi-val">R$ 900</span></div>
+              <div class="kpi-box"><span class="kpi-label">PMR</span><span class="kpi-val" style="color: var(--danger-text);">62 dias</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <strong class="h-title">Lucro × Caixa × Dívida (12m)</strong>
+              <span class="chip mono">R$ mil</span>
+            </div>
+            <svg viewBox="0 0 340 155" width="100%" height="155" role="img" aria-label="EBITDA 480, Caixa disponível 80, Serviço dívida 300">
+              <line x1="16" y1="126" x2="324" y2="126" stroke="var(--border-strong)" stroke-width="1"/>
+              <rect x="34" y="34" width="64" height="92" rx="8" fill="var(--primary)"/>
+              <text x="66" y="26" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink)">480</text>
+              <text x="66" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">EBITDA</text>
+              <rect x="138" y="110" width="64" height="16" rx="6" fill="var(--warning)"/>
+              <text x="170" y="102" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--warning-text)">80</text>
+              <text x="170" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Caixa disp.</text>
+              <rect x="242" y="68" width="64" height="58" rx="8" fill="var(--danger)"/>
+              <text x="274" y="60" text-anchor="middle" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--danger-text)">300</text>
+              <text x="274" y="144" text-anchor="middle" font-size="11" fill="var(--muted-strong)">Serv. dívida</text>
+            </svg>
+            <div class="card-warning" style="padding: 10px 12px;">
+              <strong style="font-size: 12px; color: var(--warning-text);">Cobertura histórica 12m: 0,27× (80 ÷ 300)</strong>
+            </div>
+          </div>
+          <div class="card-danger" style="padding: 12px;">
+            <strong style="font-size: 13px; color: var(--danger-text);">Faltam 3 documentos</strong>
+            <span class="p-tiny" style="color: var(--ink);">Fluxo projetado, estoque atual e aging de clientes.</span>
+          </div>
+        </div>
+        <div class="sticky-cta">
+          <a href="04-dossie.html" class="btn btn-primary btn-block">Abrir Dossiê interativo</a>
+        </div>
+        <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider">
+    <h2 class="h-headline">Par 2 · Tela 07 (Contraprova da IA)</h2>
+    <p class="p-muted">Tese oposta, fato novo revelado, Sustento / Reviso e "Não tinha pensado nisso"</p>
+  </div>
+
+  <section class="compare-grid" aria-label="Comparação Contraprova Claro e Escuro">
+    <!-- Contraprova Claro -->
+    <div class="compare-col">
+      <span class="compare-label">Claro · Apple Pro</span>
+      <div class="phone-frame-inline force-light">
+        <div class="android-status"><span class="mono">09:43</span><span class="android-status-icons">5G · 87%</span></div>
+        <header class="top-bar">
+          <a href="07-contraprova.html" class="icon-btn" aria-label="Abrir tela 07">&larr;</a>
+          <div class="top-bar-title-wrap">
+            <div class="top-bar-title">Contraprova</div>
+            <div class="top-bar-sub">Desafio oposto · 4/5</div>
+          </div>
+          <span class="chip chip-primary">IA</span>
+        </header>
+        <div class="phone-scroll">
+          <div class="card-subtle" style="padding: 12px;">
+            <div class="row-between"><span class="p-tiny">Sua posição</span><span class="chip chip-primary mono">70%</span></div>
+            <strong style="font-size: 13px;">Aprovar com condições</strong>
+          </div>
+          <div class="card">
+            <div class="row-between"><strong class="h-title">Por que negar agora</strong><span class="chip chip-danger">Oposto</span></div>
+            <p class="p-tiny" style="color: var(--ink);">Serviço combinado (R$ 300 mil + R$ 96 mil fiscal + R$ 168 mil novo) chega a R$ 564 mil/ano — acima do EBITDA de R$ 480 mil.</p>
+          </div>
+          <div class="card card-danger">
+            <span class="chip chip-danger" style="align-self: flex-start;">Fato novo revelado</span>
+            <strong style="font-size: 13px;">Maior cliente (38%) em recuperação extrajudicial</strong>
+            <p class="p-tiny" style="color: var(--ink);">R$ 314 mil em risco equivalem a 80% do PL da distribuidora.</p>
+          </div>
+          <div class="card">
+            <div class="sticky-cta-row">
+              <span class="btn btn-secondary" style="flex: 1;">Sustento</span>
+              <span class="btn btn-primary" style="flex: 1;">Reviso</span>
+            </div>
+            <div class="tap-row is-selected" style="min-height: 48px;">
+              <strong style="font-size: 13px;">Não tinha pensado nisso</strong>
+              <span class="chip chip-primary">Marcado</span>
+            </div>
+          </div>
+        </div>
+        <div class="sticky-cta">
+          <a href="07-contraprova.html" class="btn btn-primary btn-block">Abrir Contraprova interativa</a>
+        </div>
+        <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Contraprova Escuro -->
+    <div class="compare-col">
+      <span class="compare-label">Escuro · OLED Studio</span>
+      <div class="phone-frame-inline force-dark">
+        <div class="android-status"><span class="mono">09:43</span><span class="android-status-icons">5G · 87%</span></div>
+        <header class="top-bar">
+          <a href="07-contraprova.html" class="icon-btn" aria-label="Abrir tela 07">&larr;</a>
+          <div class="top-bar-title-wrap">
+            <div class="top-bar-title">Contraprova</div>
+            <div class="top-bar-sub">Desafio oposto · 4/5</div>
+          </div>
+          <span class="chip chip-primary">IA</span>
+        </header>
+        <div class="phone-scroll">
+          <div class="card-subtle" style="padding: 12px;">
+            <div class="row-between"><span class="p-tiny">Sua posição</span><span class="chip chip-primary mono">70%</span></div>
+            <strong style="font-size: 13px;">Aprovar com condições</strong>
+          </div>
+          <div class="card">
+            <div class="row-between"><strong class="h-title">Por que negar agora</strong><span class="chip chip-danger">Oposto</span></div>
+            <p class="p-tiny" style="color: var(--ink);">Serviço combinado (R$ 300 mil + R$ 96 mil fiscal + R$ 168 mil novo) chega a R$ 564 mil/ano — acima do EBITDA de R$ 480 mil.</p>
+          </div>
+          <div class="card card-danger">
+            <span class="chip chip-danger" style="align-self: flex-start;">Fato novo revelado</span>
+            <strong style="font-size: 13px;">Maior cliente (38%) em recuperação extrajudicial</strong>
+            <p class="p-tiny" style="color: var(--ink);">R$ 314 mil em risco equivalem a 80% do PL da distribuidora.</p>
+          </div>
+          <div class="card">
+            <div class="sticky-cta-row">
+              <span class="btn btn-secondary" style="flex: 1;">Sustento</span>
+              <span class="btn btn-primary" style="flex: 1;">Reviso</span>
+            </div>
+            <div class="tap-row is-selected" style="min-height: 48px;">
+              <strong style="font-size: 13px;">Não tinha pensado nisso</strong>
+              <span class="chip chip-primary">Marcado</span>
+            </div>
+          </div>
+        </div>
+        <div class="sticky-cta">
+          <a href="07-contraprova.html" class="btn btn-primary btn-block">Abrir Contraprova interativa</a>
+        </div>
+        <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

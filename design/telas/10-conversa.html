@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10 · Modo Conversa (Arena) — Contraprova + Arena</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script src="../assets/shell.js"></script>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="proto-badge">Protótipo Android · 412×915</span>
+      <div>
+        <div class="proto-title">10 · Modo Conversa no Celular (Arena)</div>
+        <div class="proto-sub">Chat com persona da mesma empresa, modo voz e treinador opcional</div>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <a class="proto-link" href="../index.html">Índice</a>
+      <a class="proto-link" href="../ux/fluxos.html">Fluxos UX</a>
+      <select class="proto-select" aria-label="Ir para tela" data-screen-jump></select>
+      <button type="button" class="theme-toggle" data-theme-toggle>Tema: Claro (Apple Pro)</button>
+    </div>
+  </header>
+
+  <main class="phone-stage">
+    <div class="phone-frame" role="region" aria-label="Tela 10 Modo Conversa">
+      <div class="android-status">
+        <span class="mono">09:50</span>
+        <span class="android-status-icons">5G · 86%</span>
+      </div>
+
+      <header class="top-bar">
+        <a href="03-novo-caso.html" class="icon-btn" aria-label="Sair da conversa">&larr;</a>
+        <div class="top-bar-title-wrap">
+          <h1 class="top-bar-title">Roberto Almeida · Sócio</h1>
+          <p class="top-bar-sub">Distribuidora Horizonte · <span class="mono" id="turn-counter">Fala 4 / 12</span></p>
+        </div>
+        <button type="button" class="chip chip-primary" id="coach-toggle" aria-expanded="true" style="min-height: 40px;">Treinador</button>
+      </header>
+
+      <!-- Faixa compacta: fatos descobertos + dica opcional do treinador -->
+      <div style="padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; display: flex; flex-direction: column; gap: 6px;">
+        <div class="row-between">
+          <span class="chip chip-success">Fatos descobertos: 2 / 4</span>
+          <a href="04-dossie.html" class="p-tiny" style="color: var(--primary-text); font-weight: 600;">Ver dossiê</a>
+        </div>
+        <div id="coach-box" class="card-subtle" style="padding: 8px 10px; gap: 2px;">
+          <strong style="font-size: 12px; color: var(--primary-text);">Treinador (opcional):</strong>
+          <span class="p-tiny" style="color: var(--ink);">Ele desviou do assunto sobre quem puxou o prazo de 62 dias. Pergunte qual cliente concentra o atraso sem soar acusatório.</span>
+        </div>
+      </div>
+
+      <div class="phone-scroll" id="chat-scroll">
+        <div class="chat-list" id="chat-list">
+          <div class="bubble bubble-persona">
+            <span class="bubble-meta">#1 · Roberto Almeida (fictício) · 09:47</span>
+            <span>Bom dia! Precisamos liberar os R$ 300 mil ainda esta semana para garantir o lote de bebidas do fim de ano com desconto à vista. Nosso balanço tem lucro de R$ 240 mil e 2 caminhões para garantir.</span>
+          </div>
+
+          <div class="bubble bubble-user">
+            <span class="bubble-meta">#2 · Você (Gerente PJ) · 09:48</span>
+            <span>Bom dia, Roberto. Vi o lucro de R$ 240 mil, mas o prazo de recebimento subiu de 35 para 62 dias. O que mudou na carteira de clientes?</span>
+          </div>
+
+          <div class="bubble bubble-persona">
+            <span class="bubble-meta">#3 · Roberto Almeida · 09:49</span>
+            <span>Ah, fechamos um contrato grande com uma rede regional de mercados. É volume alto, às vezes demora um pouco mais para liquidar, mas paga certinho.</span>
+          </div>
+
+          <div class="bubble bubble-user">
+            <span class="bubble-meta">#4 · Você (Gerente PJ) · 09:49</span>
+            <span>Entendi. Quanto essa rede representa do faturamento hoje e qual prazo foi combinado com ela?</span>
+          </div>
+
+          <div class="bubble bubble-persona">
+            <span class="bubble-meta">#5 · Roberto Almeida · 09:50</span>
+            <span>Uns 38% das vendas no último trimestre, com prazo de 75 dias. Mas o estoque parado do inverno também travou um pouco o giro, por isso o reforço agora.</span>
+          </div>
+        </div>
+
+        <div id="voice-banner" class="card-accent hidden" style="padding: 10px 12px;">
+          <div class="row-between">
+            <strong style="font-size: 13px; color: var(--primary-text);">Modo Voz ativo · Ouvindo...</strong>
+            <span class="mono p-tiny">00:04</span>
+          </div>
+          <p class="p-tiny" style="color: var(--ink);">Simulação offline de transcrição: "Roberto, há algum parcelamento tributário ou atraso nessa rede?"</p>
+        </div>
+      </div>
+
+      <!-- Composer inferior + Encerrar -->
+      <div class="sticky-cta" style="gap: 8px;">
+        <div class="row-gap">
+          <input type="text" id="msg-input" class="input" style="min-height: 48px; flex: 1;" placeholder="Sua próxima pergunta (fala 5/12)..." aria-label="Mensagem para o cliente">
+          <button type="button" id="voice-btn" class="icon-btn" style="border: 1px solid var(--border-strong);" aria-label="Alternar modo voz" title="Modo Voz">&#127908;</button>
+          <button type="button" id="send-btn" class="btn btn-primary" style="min-width: 68px; padding: 10px 12px;">Enviar</button>
+        </div>
+        <div class="sticky-cta-row">
+          <a href="14-erros.html" class="btn btn-secondary" style="flex: 1; font-size: 13px;">Cancelar IA</a>
+          <a href="11-conversa-resultado.html" class="btn btn-tonal" style="flex: 2; font-size: 14px;">Encerrar e Avaliar &rarr;</a>
+        </div>
+      </div>
+
+      <div class="android-gesture"><div class="android-gesture-bar"></div></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var coachToggle = document.getElementById("coach-toggle");
+      var coachBox = document.getElementById("coach-box");
+      coachToggle.addEventListener("click", function () {
+        var hidden = coachBox.classList.toggle("hidden");
+        coachToggle.setAttribute("aria-expanded", hidden ? "false" : "true");
+      });
+
+      var voiceBtn = document.getElementById("voice-btn");
+      var voiceBanner = document.getElementById("voice-banner");
+      var msgInput = document.getElementById("msg-input");
+      voiceBtn.addEventListener("click", function () {
+        var active = !voiceBanner.classList.toggle("hidden");
+        if (active) {
+          msgInput.value = "Roberto, há algum parcelamento tributário ou fatura vencida nessa rede?";
+        }
+      });
+
+      var turn = 4;
+      document.getElementById("send-btn").addEventListener("click", function () {
+        var text = msgInput.value.trim();
+        if (!text || turn >= 12) return;
+        turn++;
+        document.getElementById("turn-counter").textContent = "Fala " + turn + " / 12";
+        var list = document.getElementById("chat-list");
+        var u = document.createElement("div");
+        u.className = "bubble bubble-user";
+        u.innerHTML = '<span class="bubble-meta">#6 · Você (Gerente PJ) · Agora</span>';
+        var s = document.createElement("span");
+        s.textContent = text;
+        u.appendChild(s);
+        list.appendChild(u);
+
+        var p = document.createElement("div");
+        p.className = "bubble bubble-persona";
+        p.innerHTML = '<span class="bubble-meta">#7 · Roberto Almeida · Agora</span><span>Sim, assinamos um parcelamento estadual de R$ 8 mil/mês há dois meses, e duas faturas da rede venceram há 9 dias — mas eles prometeram quitar sexta.</span>';
+        list.appendChild(p);
+        msgInput.value = "";
+        voiceBanner.classList.add("hidden");
+        var sc = document.getElementById("chat-scroll");
+        sc.scrollTop = sc.scrollHeight;
+      });
+    })();
+  </script>
+</body>
+</html>
