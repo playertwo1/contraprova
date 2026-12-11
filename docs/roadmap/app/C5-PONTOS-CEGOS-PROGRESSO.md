@@ -1,6 +1,6 @@
 # C5 — Pontos cegos e progresso
 
-**Estado:** Não iniciada. **Checkpoint:** CP5. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento. **Checkpoint:** CP5. **Índice:** [APP](../APP.md).
 
 **Resultado:** O autor vê o que esqueceu neste caso e ao longo do tempo, a meta da semana e o diário de uso real.
 
