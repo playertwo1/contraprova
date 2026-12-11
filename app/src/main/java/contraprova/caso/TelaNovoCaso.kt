@@ -118,7 +118,7 @@ fun TelaNovoCaso(
 }
 
 @Composable
-fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit) {
+fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit, onConversar: () -> Unit = {}) {
     BackHandler(onBack = onVoltar)
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -146,8 +146,8 @@ fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Conversar com o cliente", style = MaterialTheme.typography.titleLarge)
-                Text("Em breve")
-                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Conversar com o cliente") }
+                Text("Treine a conversa com o cliente virtual deste caso.")
+                OutlinedButton(onClick = onConversar, modifier = Modifier.fillMaxWidth()) { Text("Conversar com o cliente") }
             }
         }
     }

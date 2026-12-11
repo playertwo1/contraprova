@@ -33,9 +33,10 @@ import contraprova.analise.SessaoAnalise
 import contraprova.analise.Etapa
 import contraprova.analise.TelaAnalise
 import java.util.UUID
+import contraprova.conversa.*
 import kotlinx.coroutines.launch
 
-private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE }
+private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE, PERSONA, CONVERSA, RESULTADO_CONVERSA, REPLAY }
 
 @Composable
 fun App() {
@@ -44,10 +45,22 @@ fun App() {
         var rota by remember(conectada) { mutableStateOf(if (conectada) Rota.INICIO else Rota.CONTA) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
+        var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
         var avisoInicial by remember { mutableStateOf<String?>(null) }
         var mostrarAviso by remember { mutableStateOf(false) }
+        var continuarAposAviso by remember { mutableStateOf<(() -> Unit)?>(null) }
         var temAnaliseDoCaso by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        val abrirConversa: (Caso) -> Unit = { caso -> scope.launch {
+            val existente = Dependencias.arquivoConversas.doCaso(caso.id)
+            if (existente != null) { conversaSelecionada = existente; rota = if (existente.persona == null) Rota.PERSONA else if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA }
+            else {
+                avisoInicial = Dependencias.avisoCota.aviso(); mostrarAviso = avisoInicial != null
+                val criar: () -> Unit = { scope.launch { iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA } }; Unit }
+                continuarAposAviso = criar
+                if (avisoInicial == null) criar()
+            }
+        } }
         androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id) {
             temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
         }
@@ -71,7 +84,7 @@ fun App() {
                 onVoltar = voltarInicio,
             )
             Rota.CASO_GERADO -> casoSelecionado?.let { caso ->
-                TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio)
+                TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
             } ?: run { rota = Rota.INICIO }
             Rota.DOSSIÊ -> casoSelecionado?.let { caso ->
                 TelaDossie(caso, Dependencias.arquivoCasos, voltarInicio, onComecarAnalise = {
@@ -80,11 +93,17 @@ fun App() {
                         if (existente != null) { sessaoSelecionada = existente; rota = Rota.ANALISE }
                         else { avisoInicial = Dependencias.avisoCota.aviso(); mostrarAviso = avisoInicial != null; if (avisoInicial == null) iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes) }
                     }
-                }, textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise")
+                }, textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise", onConversar = {
+                    abrirConversa(caso)
+                })
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
                 if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio) else rota = Rota.INICIO
             }
+            Rota.PERSONA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaPersona(c,s,Dependencias.geradorPersona,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.CONVERSA},voltarInicio) else rota=Rota.INICIO }
+            Rota.CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaConversa(c,s,Dependencias.clienteVirtual,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.RESULTADO_CONVERSA},voltarInicio) else rota=Rota.INICIO }
+            Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio) else rota=Rota.INICIO }
+            Rota.REPLAY -> conversaSelecionada?.let { TelaReplay(it) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }
                 var recentes by remember { mutableStateOf<List<Caso>>(emptyList()) }
@@ -113,7 +132,7 @@ fun App() {
         if (mostrarAviso) androidx.compose.material3.AlertDialog(
             onDismissRequest = { mostrarAviso = false }, title = { Text("Aviso de cota") },
             text = { Text(avisoInicial.orEmpty()) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { mostrarAviso = false; casoSelecionado?.let { caso -> scope.launch { iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes) } } }) { Text("Começar mesmo assim") } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { mostrarAviso = false; val acao=continuarAposAviso; continuarAposAviso=null; if (acao != null) acao() else casoSelecionado?.let { caso -> scope.launch { iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes) } } }) { Text("Começar mesmo assim") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { mostrarAviso = false }) { Text("Voltar") } },
         )
     }
@@ -124,4 +143,8 @@ private suspend fun iniciarAnalise(caso: Caso, aoIniciar: (SessaoAnalise) -> Uni
     val sessao = SessaoAnalise(UUID.randomUUID().toString(), caso.id, Etapa.INVESTIGACAO, criadaEm = agora, atualizadaEm = agora)
     arquivo.salvar(sessao)
     aoIniciar(sessao)
+}
+
+private suspend fun iniciarConversa(caso: Caso, arquivo: ArquivoConversas, aoIniciar: (SessaoConversa) -> Unit) {
+    val agora=System.currentTimeMillis(); val sessao=SessaoConversa(UUID.randomUUID().toString(),caso.id,criadaEm=agora,atualizadaEm=agora); arquivo.salvar(sessao); aoIniciar(sessao)
 }

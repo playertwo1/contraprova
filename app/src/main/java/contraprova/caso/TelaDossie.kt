@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
 
 @Composable
-fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, onComecarAnalise: (() -> Unit)? = null, textoAcaoAnalise: String = "Começar análise") {
+fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, onComecarAnalise: (() -> Unit)? = null, textoAcaoAnalise: String = "Começar análise", onConversar: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var caso by remember(casoInicial.id) { mutableStateOf(casoInicial) }
     var dialogo by remember { mutableStateOf(false) }
@@ -51,6 +51,7 @@ fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, o
         Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
         Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários")
         onComecarAnalise?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(textoAcaoAnalise) } }
+        onConversar?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Conversar com o cliente") } }
         if (caso.incomum) Text("Setor incomum", color = MaterialTheme.colorScheme.primary)
 
         Secao("Empresa") {
