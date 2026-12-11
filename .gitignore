@@ -1,1 +1,8 @@
+# Generated Android and Gradle files
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.apk
 .impeccable/hook.cache.json
