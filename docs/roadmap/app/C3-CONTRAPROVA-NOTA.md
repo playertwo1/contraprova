@@ -1,6 +1,6 @@
 # C3 — Contraprova e nota
 
-**Estado:** Não iniciada. **Checkpoint:** CP3. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento (CP2 pendente no aparelho; autor pediu para seguir). **Checkpoint:** CP3. **Índice:** [APP](../APP.md).
 
 **Resultado:** Depois da decisão, a IA defende o lado oposto e revela um fato novo; o autor sustenta ou revisa e recebe nota de 100 pontos com evidência.
 
