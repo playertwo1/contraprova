@@ -1,6 +1,6 @@
 # C4 — Conversa
 
-**Estado:** Não iniciada. **Checkpoint:** CP4. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento. **Checkpoint:** CP4. **Índice:** [APP](../APP.md).
 
 **Resultado:** O mesmo caso pode ser treinado como conversa com o cliente virtual, avaliada por 6 critérios com citação das mensagens.
 
