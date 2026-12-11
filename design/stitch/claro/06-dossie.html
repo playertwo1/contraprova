@@ -1,0 +1,320 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>06 — Dossiê | Contraprova</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F8FAFC',
+        'light-on-canvas': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-container': '#F1F5F9',
+        'light-on-surface-variant': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-primary': '#2563EB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFF6FF',
+        'light-on-primary-container': '#1D4ED8',
+        'light-success': '#10B981',
+        'light-on-success': '#022C22',
+        'light-success-container': '#ECFDF5',
+        'light-on-success-container': '#047857',
+        'light-danger': '#E11D48',
+        'light-on-danger': '#FFFFFF',
+        'light-danger-container': '#FFF1F2',
+        'light-on-danger-container': '#BE123C',
+        'light-warning': '#D97706',
+        'light-on-warning': '#2A2A2A',
+        'light-warning-container': '#FFFBEB',
+        'light-on-warning-container': '#B45309',
+        'dark-canvas': '#000000',
+        'dark-on-canvas': '#F1F5F9',
+        'dark-surface': '#0A0D10',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container': '#12171E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-outline-strong': '#334155',
+        'dark-primary': '#06B6D4',
+        'dark-on-primary': '#001F26',
+        'dark-primary-container': '#083344',
+        'dark-on-primary-container': '#67E8F9',
+        'dark-success': '#34D399',
+        'dark-on-success': '#022C22',
+        'dark-success-container': '#064E3B',
+        'dark-on-success-container': '#A7F3D0',
+        'dark-danger': '#FB7185',
+        'dark-on-danger': '#4C0519',
+        'dark-danger-container': '#4C0519',
+        'dark-on-danger-container': '#FECDD3',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#451A03',
+        'dark-on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas text-light-on-canvas font-body antialiased">
+  <div class="min-h-[884px] max-w-[412px] mx-auto bg-light-canvas flex flex-col pb-[88px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Contextual Header + Step Progress -->
+    <header class="sticky top-0 z-20 bg-light-canvas border-b border-light-outline px-lg pt-md pb-md flex flex-col gap-sm">
+      <div class="flex items-center justify-between gap-sm">
+        <button type="button" aria-label="Voltar" class="inline-flex items-center justify-center w-[48px] h-[48px] -ml-sm rounded-full hover:bg-light-surface-container text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">1/5 Dossiê</span>
+        <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface-container font-label text-label-sm text-light-on-surface">Salvo</span>
+      </div>
+      <div class="grid grid-cols-5 gap-xs" aria-label="Progresso da análise: etapa 1 de 5">
+        <div class="h-1 rounded-full bg-light-primary"></div>
+        <div class="h-1 rounded-full bg-light-outline"></div>
+        <div class="h-1 rounded-full bg-light-outline"></div>
+        <div class="h-1 rounded-full bg-light-outline"></div>
+        <div class="h-1 rounded-full bg-light-outline"></div>
+      </div>
+    </header>
+
+    <main class="px-lg pt-lg pb-2xl flex flex-col gap-lg">
+      <!-- Company Title & Units -->
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Distribuidora Horizonte (fictícia)</h1>
+        <p class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">R$ mil · 12m Out/25–Set/26 · fictício</p>
+      </div>
+
+      <!-- Pedido de crédito + 2x2 Stat Tiles -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm border-b border-light-outline pb-md">
+          <span class="font-label text-label-lg text-light-on-surface">Pedido de crédito</span>
+          <span class="font-mono text-mono-md text-light-primary tabular-nums">R$ 300 mil</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-md">
+          <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface">Receita (12m)</span>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 4.800 mil</span>
+          </div>
+          <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface">EBITDA (10%)</span>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 480 mil</span>
+          </div>
+          <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface">Dívida total</span>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 900 mil</span>
+          </div>
+          <div class="bg-light-danger-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-danger-container">PMR (recebimento)</span>
+            <div class="flex items-baseline gap-xs">
+              <span class="font-mono text-mono-md text-light-on-danger-container tabular-nums">62 dias</span>
+              <span class="font-mono text-mono-sm text-light-on-danger-container tabular-nums">era 35</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Financial Statement Tabs -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md" data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+        <div role="tablist" aria-label="Demonstrativos financeiros" class="flex items-center gap-xs border-b border-light-outline overflow-x-auto">
+          <button role="tab" id="tab-dre" aria-selected="true" aria-controls="panel-dre" tabindex="0" onclick="switchTab(&#39;dre&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-light-primary text-light-primary font-label text-label-lg whitespace-nowrap">DRE</button>
+          <button role="tab" id="tab-balanco" aria-selected="false" aria-controls="panel-balanco" tabindex="-1" onclick="switchTab(&#39;balanco&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg whitespace-nowrap">Balanço</button>
+          <button role="tab" id="tab-fluxo" aria-selected="false" aria-controls="panel-fluxo" tabindex="-1" onclick="switchTab(&#39;fluxo&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg whitespace-nowrap">Fluxo</button>
+          <button role="tab" id="tab-divida" aria-selected="false" aria-controls="panel-divida" tabindex="-1" onclick="switchTab(&#39;divida&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg whitespace-nowrap">Dívida</button>
+          <button role="tab" id="tab-garantias" aria-selected="false" aria-controls="panel-garantias" tabindex="-1" onclick="switchTab(&#39;garantias&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg whitespace-nowrap">Garantias</button>
+          <button role="tab" id="tab-documentos" aria-selected="false" aria-controls="panel-documentos" tabindex="-1" onclick="switchTab(&#39;documentos&#39;)" class="dossier-tab min-h-[48px] px-md py-sm border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg whitespace-nowrap">Documentos</button>
+        </div>
+
+        <!-- DRE Panel -->
+        <div role="tabpanel" id="panel-dre" aria-labelledby="tab-dre" class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline">
+                <th class="py-sm pr-sm font-label text-label-sm text-light-on-surface-variant">Linha (R$ mil)</th>
+                <th class="py-sm px-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">12m Atual</th>
+                <th class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">12m Ant.</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline">
+              <tr>
+                <td class="py-sm pr-sm font-body text-body-md text-light-on-surface">Receita líquida</td>
+                <td class="py-sm px-sm font-mono text-mono-md text-light-on-surface text-right tabular-nums">4.800</td>
+                <td class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">4.250</td>
+              </tr>
+              <tr>
+                <td class="py-sm pr-sm font-body text-body-md text-light-on-surface">CMV</td>
+                <td class="py-sm px-sm font-mono text-mono-md text-light-on-surface text-right tabular-nums">-3.456</td>
+                <td class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">-3.060</td>
+              </tr>
+              <tr>
+                <td class="py-sm pr-sm font-body text-body-md text-light-on-surface">Desp. operacionais</td>
+                <td class="py-sm px-sm font-mono text-mono-md text-light-on-surface text-right tabular-nums">-864</td>
+                <td class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">-780</td>
+              </tr>
+              <tr class="bg-light-surface-container/60">
+                <td class="py-sm pr-sm font-label text-label-lg text-light-on-surface">EBITDA</td>
+                <td class="py-sm px-sm font-mono text-mono-md text-light-on-surface text-right tabular-nums">480</td>
+                <td class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">410</td>
+              </tr>
+              <tr>
+                <td class="py-sm pr-sm font-label text-label-lg text-light-on-surface">Lucro líquido</td>
+                <td class="py-sm px-sm font-mono text-mono-md text-light-on-surface text-right tabular-nums">240</td>
+                <td class="py-sm pl-sm font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums">215</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div role="tabpanel" id="panel-balanco" aria-labelledby="tab-balanco" hidden class="py-sm">
+          <p class="font-body text-body-md text-light-on-surface-variant">Patrimônio líquido: <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 392 mil</span> · Contas a receber: <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 826 mil</span> (Set/26).</p>
+        </div>
+        <div role="tabpanel" id="panel-fluxo" aria-labelledby="tab-fluxo" hidden class="py-sm">
+          <p class="font-body text-body-md text-light-on-surface-variant">Caixa disponível em Set/26: <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 80 mil</span>. Fluxo projetado não enviado.</p>
+        </div>
+        <div role="tabpanel" id="panel-divida" aria-labelledby="tab-divida" hidden class="py-sm">
+          <p class="font-body text-body-md text-light-on-surface-variant">Dívida bancária total: <span class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 900 mil</span> (serviço atual R$ 300 mil/ano).</p>
+        </div>
+        <div role="tabpanel" id="panel-garantias" aria-labelledby="tab-garantias" hidden class="py-sm">
+          <p class="font-body text-body-md text-light-on-surface-variant">Aval dos sócios e recebíveis de clientes a vincular.</p>
+        </div>
+        <div role="tabpanel" id="panel-documentos" aria-labelledby="tab-documentos" hidden class="py-sm">
+          <p class="font-body text-body-md text-light-on-surface-variant">Entregues: DRE 12m, Balanço Set/26. Pendentes: 3 itens.</p>
+        </div>
+      </section>
+
+      <!-- Bar Chart: Lucro × Caixa × Dívida (12m) -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md">
+        <div class="flex flex-col gap-xs">
+          <h2 class="font-title text-title-md text-light-on-surface">Lucro × Caixa × Dívida (12m)</h2>
+          <p class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">R$ mil · Out/25–Set/26 (fictício)</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-lg items-end h-[140px] pt-lg border-b border-light-outline pb-sm">
+          <div class="flex flex-col items-center justify-end h-full gap-xs">
+            <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">480</span>
+            <div class="w-full max-w-[56px] bg-light-primary rounded-t-sm" style="height: 100px;"></div>
+          </div>
+          <div class="flex flex-col items-center justify-end h-full gap-xs">
+            <span class="font-mono text-mono-sm text-light-on-warning-container tabular-nums">80</span>
+            <div class="w-full max-w-[56px] bg-light-warning rounded-t-sm" style="height: 20px;"></div>
+          </div>
+          <div class="flex flex-col items-center justify-end h-full gap-xs">
+            <span class="font-mono text-mono-sm text-light-danger tabular-nums">300</span>
+            <div class="w-full max-w-[56px] bg-light-danger rounded-t-sm" style="height: 64px;"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-lg text-center">
+          <span class="font-label text-label-sm text-light-on-surface-variant">EBITDA</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant">Caixa</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant">Dívida/ano</span>
+        </div>
+
+        <div class="bg-light-surface-container rounded-md px-md py-sm">
+          <p class="font-mono text-mono-sm text-light-on-surface tabular-nums">Cobertura histórica 12m: 0,27× (80 ÷ 300)</p>
+        </div>
+      </section>
+
+      <!-- Red-tinted missing documents card -->
+      <section class="bg-light-danger-container border border-light-danger/30 rounded-lg p-lg flex items-start gap-md">
+        <span class="material-symbols-outlined text-light-danger text-[22px] shrink-0">error</span>
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-lg text-light-on-danger-container">Documentação incompleta</span>
+          <p class="font-body text-body-md text-light-on-danger-container">Faltam 3 documentos: fluxo projetado, estoque atual, aging de clientes</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[412px] bg-light-surface border-t border-light-outline px-lg py-md z-30">
+      <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-sm min-h-[48px] px-xl rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 transition-colors duration-state-change">
+        <span data-design-text-token="label-lg">Ir para investigação</span>
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(id) {
+      document.querySelectorAll('.dossier-tab').forEach(function (btn) {
+        var active = btn.id === 'tab-' + id;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.setAttribute('tabindex', active ? '0' : '-1');
+        btn.classList.toggle('border-light-primary', active);
+        btn.classList.toggle('text-light-primary', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-light-on-surface-variant', !active);
+      });
+      document.querySelectorAll('[role="tabpanel"]').forEach(function (panel) {
+        if (panel.id === 'panel-' + id) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

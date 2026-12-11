@@ -1,0 +1,252 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20 — Configurações | Negotiation Arena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F8FAFC',
+        'light-on-canvas': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-container': '#F1F5F9',
+        'light-on-surface-variant': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-primary': '#2563EB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFF6FF',
+        'light-on-primary-container': '#1D4ED8',
+        'light-success': '#10B981',
+        'light-on-success': '#022C22',
+        'light-success-container': '#ECFDF5',
+        'light-on-success-container': '#047857',
+        'light-danger': '#E11D48',
+        'light-on-danger': '#FFFFFF',
+        'light-danger-container': '#FFF1F2',
+        'light-on-danger-container': '#BE123C',
+        'light-warning': '#D97706',
+        'light-on-warning': '#2A2A2A',
+        'light-warning-container': '#FFFBEB',
+        'light-on-warning-container': '#B45309',
+        'dark-canvas': '#000000',
+        'dark-on-canvas': '#F1F5F9',
+        'dark-surface': '#0A0D10',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container': '#12171E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-outline-strong': '#334155',
+        'dark-primary': '#06B6D4',
+        'dark-on-primary': '#001F26',
+        'dark-primary-container': '#083344',
+        'dark-on-primary-container': '#67E8F9',
+        'dark-success': '#34D399',
+        'dark-on-success': '#022C22',
+        'dark-success-container': '#064E3B',
+        'dark-on-success-container': '#A7F3D0',
+        'dark-danger': '#FB7185',
+        'dark-on-danger': '#4C0519',
+        'dark-danger-container': '#4C0519',
+        'dark-on-danger-container': '#FECDD3',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#451A03',
+        'dark-on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas text-light-on-canvas font-body antialiased">
+  <div class="min-h-[884px] max-w-[412px] mx-auto bg-light-canvas flex flex-col justify-between pb-[84px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="px-lg pt-2xl pb-2xl flex flex-col gap-lg">
+      <header class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Configurações</h1>
+      </header>
+
+      <!-- Conta de IA -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-sm text-light-on-surface-variant">Conta de IA</h2>
+        <div class="bg-light-surface border border-light-outline rounded-xl p-lg flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-light-success"></span>
+              <span class="font-title text-title-md text-light-on-surface">ChatGPT conectado</span>
+            </div>
+            <button type="button" class="min-h-[36px] px-md rounded-md text-light-danger font-label text-label-sm hover:bg-light-danger-container">Desconectar</button>
+          </div>
+          <div class="flex items-center justify-between gap-sm pt-sm border-t border-light-outline">
+            <span class="font-body text-body-md text-light-on-surface-variant">Gemini</span>
+            <span class="px-md py-xs rounded-full bg-light-surface-container font-label text-label-sm text-light-on-surface">Em breve</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modelos por papel -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-sm text-light-on-surface-variant">Modelos por papel</h2>
+        <div class="bg-light-surface border border-light-outline rounded-xl divide-y divide-light-outline">
+          <button type="button" class="w-full px-lg py-md min-h-[52px] flex items-center justify-between gap-sm text-left hover:bg-light-surface-container">
+            <span class="font-body text-body-md text-light-on-surface">Personagem do cliente</span>
+            <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-light-on-surface-variant">
+              <span>GPT-4o</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </span>
+          </button>
+          <button type="button" class="w-full px-lg py-md min-h-[52px] flex items-center justify-between gap-sm text-left hover:bg-light-surface-container">
+            <span class="font-body text-body-md text-light-on-surface">Gerador de casos</span>
+            <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-light-on-surface-variant">
+              <span>o3-mini</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </span>
+          </button>
+          <button type="button" class="w-full px-lg py-md min-h-[52px] flex items-center justify-between gap-sm text-left hover:bg-light-surface-container">
+            <span class="font-body text-body-md text-light-on-surface">Contraprova</span>
+            <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-light-on-surface-variant">
+              <span>o3</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </span>
+          </button>
+          <button type="button" class="w-full px-lg py-md min-h-[52px] flex items-center justify-between gap-sm text-left hover:bg-light-surface-container">
+            <span class="font-body text-body-md text-light-on-surface">Avaliador</span>
+            <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-light-on-surface-variant">
+              <span>GPT-4o</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Treino -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-sm text-light-on-surface-variant">Treino</h2>
+        <div class="bg-light-surface border border-light-outline rounded-xl divide-y divide-light-outline px-lg">
+          <div class="min-h-[52px] flex items-center justify-between gap-sm">
+            <span class="font-body text-body-md text-light-on-surface">Meta semanal</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">3 sessões</span>
+          </div>
+          <div class="min-h-[52px] flex items-center justify-between gap-sm">
+            <span class="font-body text-body-md text-light-on-surface">Mistura de casos</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">70/30</span>
+          </div>
+          <label class="min-h-[52px] flex items-center justify-between gap-sm cursor-pointer">
+            <span class="font-body text-body-md text-light-on-surface">Revisão espaçada</span>
+            <input type="checkbox" checked class="w-11 h-6 rounded-full bg-light-outline border-0 text-light-primary focus:ring-light-primary">
+          </label>
+        </div>
+      </section>
+
+      <!-- Aparência -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-sm text-light-on-surface-variant">Aparência</h2>
+        <div class="grid grid-cols-3 gap-xs bg-light-surface-container p-xs rounded-md border border-light-outline">
+          <button type="button" class="min-h-[40px] rounded-sm bg-light-surface text-light-on-surface font-label text-label-sm shadow-sm">Claro</button>
+          <button type="button" class="min-h-[40px] rounded-sm text-light-on-surface font-label text-label-sm">Escuro</button>
+          <button type="button" class="min-h-[40px] rounded-sm text-light-on-surface font-label text-label-sm">Sistema</button>
+        </div>
+      </section>
+
+      <!-- Dados & Sobre -->
+      <section class="bg-light-surface border border-light-outline rounded-xl divide-y divide-light-outline">
+        <button type="button" class="w-full px-lg min-h-[52px] flex items-center justify-between text-left font-body text-body-md text-light-on-surface hover:bg-light-surface-container">
+          <span>Exportar backup</span>
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant">download</span>
+        </button>
+        <button type="button" class="w-full px-lg min-h-[52px] flex items-center justify-between text-left font-body text-body-md text-light-on-surface hover:bg-light-surface-container">
+          <span>Importar backup</span>
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant">upload</span>
+        </button>
+        <button type="button" class="w-full px-lg min-h-[52px] flex items-center justify-between text-left font-body text-body-md text-light-on-surface hover:bg-light-surface-container">
+          <span>Sobre</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant">v1.0 (fictício)</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation (matches 03 — Início verbatim) -->
+    <nav aria-label="Navegação principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[412px] bg-light-surface border-t border-light-outline px-sm py-xs z-30">
+      <div class="grid grid-cols-4 gap-xs">
+        <a href="#inicio" class="flex flex-col items-center justify-center min-h-[52px] rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">home</span>
+          <span class="font-label text-label-sm">Início</span>
+        </a>
+        <a href="#casos" class="flex flex-col items-center justify-center min-h-[52px] rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">folder_open</span>
+          <span class="font-label text-label-sm">Casos</span>
+        </a>
+        <a href="#progresso" class="flex flex-col items-center justify-center min-h-[52px] rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">monitoring</span>
+          <span class="font-label text-label-sm">Progresso</span>
+        </a>
+        <a href="#ajustes" class="flex flex-col items-center justify-center min-h-[52px] rounded-md text-light-primary" aria-current="page">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">tune</span>
+          <span class="font-label text-label-sm">Ajustes</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+
+</body></html>

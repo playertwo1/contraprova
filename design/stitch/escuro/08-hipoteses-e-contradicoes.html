@@ -1,0 +1,182 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>08 — Hipóteses e contradições (OLED) | Contraprova</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F8FAFC',
+        'light-on-canvas': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-container': '#F1F5F9',
+        'light-on-surface-variant': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-primary': '#2563EB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFF6FF',
+        'light-on-primary-container': '#1D4ED8',
+        'light-success': '#10B981',
+        'light-on-success': '#022C22',
+        'light-success-container': '#ECFDF5',
+        'light-on-success-container': '#047857',
+        'light-danger': '#E11D48',
+        'light-on-danger': '#FFFFFF',
+        'light-danger-container': '#FFF1F2',
+        'light-on-danger-container': '#BE123C',
+        'light-warning': '#D97706',
+        'light-on-warning': '#2A2A2A',
+        'light-warning-container': '#FFFBEB',
+        'light-on-warning-container': '#B45309',
+        'dark-canvas': '#000000',
+        'dark-on-canvas': '#F1F5F9',
+        'dark-surface': '#0A0D10',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container': '#12171E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-outline-strong': '#334155',
+        'dark-primary': '#06B6D4',
+        'dark-on-primary': '#001F26',
+        'dark-primary-container': '#083344',
+        'dark-on-primary-container': '#67E8F9',
+        'dark-success': '#34D399',
+        'dark-on-success': '#022C22',
+        'dark-success-container': '#064E3B',
+        'dark-on-success-container': '#A7F3D0',
+        'dark-danger': '#FB7185',
+        'dark-on-danger': '#4C0519',
+        'dark-danger-container': '#4C0519',
+        'dark-on-danger-container': '#FECDD3',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#451A03',
+        'dark-on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-dark-canvas text-dark-on-canvas font-body antialiased">
+  <div class="min-h-[884px] max-w-[412px] mx-auto bg-dark-canvas/80 flex flex-col justify-end" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Dimmed Background Peek -->
+    <div class="px-lg pt-2xl pb-lg pointer-events-none select-none flex flex-col gap-md">
+      <div class="bg-dark-surface-container border border-dark-outline rounded-xl p-lg">
+        <span class="font-mono text-mono-sm text-dark-on-surface">2/5 Investigar</span>
+        <p class="font-title text-title-md text-dark-on-surface">Por que o PMR saltou de 35 para 62 dias?</p>
+      </div>
+    </div>
+
+    <!-- Bottom Sheet -->
+    <section role="dialog" aria-label="Hipóteses e contradições" class="bg-dark-surface rounded-t-xl border-t border-dark-outline px-lg pt-md pb-2xl flex flex-col gap-lg">
+      <div class="flex justify-center">
+        <span class="w-10 h-1 rounded-full bg-dark-outline-strong"></span>
+      </div>
+
+      <header class="flex items-center justify-between gap-sm">
+        <h1 class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Hipóteses e contradições</h1>
+        <button type="button" aria-label="Fechar" class="inline-flex items-center justify-center w-[48px] h-[48px] -mr-sm rounded-full hover:bg-dark-surface-container text-dark-on-surface">
+          <span class="material-symbols-outlined text-[22px]">close</span>
+        </button>
+      </header>
+
+      <!-- List of User Notes -->
+      <div class="flex flex-col gap-md">
+        <article class="bg-dark-surface-container rounded-lg p-lg flex flex-col gap-sm border border-dark-outline">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="inline-flex items-center px-md py-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm">Hipótese</span>
+            <span class="font-mono text-mono-sm text-dark-primary">da evidência 1</span>
+          </div>
+          <p class="font-body text-body-md text-dark-on-surface">Caixa travado em recebíveis do maior cliente</p>
+        </article>
+
+        <article class="bg-dark-surface-container rounded-lg p-lg flex flex-col gap-sm border border-dark-outline">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="inline-flex items-center px-md py-xs rounded-full bg-dark-danger-container text-dark-on-danger-container font-label text-label-sm">Contradição</span>
+            <span class="font-mono text-mono-sm text-dark-primary">da evidência 1</span>
+          </div>
+          <p class="font-body text-body-md text-dark-on-surface">Lucro alto × caixa baixo</p>
+        </article>
+      </div>
+
+      <!-- Add Note Form -->
+      <form class="flex flex-col gap-md pt-sm border-t border-dark-outline">
+        <div class="flex items-center justify-between gap-md min-h-[48px]">
+          <label for="toggle-contradicao" class="font-label text-label-lg text-dark-on-surface">Marcar como contradição</label>
+          <input id="toggle-contradicao" type="checkbox" class="w-11 h-6 rounded-full bg-dark-outline border-0 text-dark-danger focus:ring-dark-primary">
+        </div>
+
+        <div class="flex items-center gap-sm">
+          <input type="text" aria-label="Escreva uma hipótese" placeholder="Escreva uma hipótese…" class="flex-1 min-h-[48px] rounded-md bg-dark-surface-container border border-dark-outline px-md font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+          <button type="button" class="min-h-[48px] px-lg rounded-md bg-dark-primary text-dark-on-primary font-label text-label-lg shrink-0 hover:opacity-95">
+            Adicionar
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+
+</body></html>

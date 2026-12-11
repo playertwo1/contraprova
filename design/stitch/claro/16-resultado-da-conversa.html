@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>16 — Resultado da Conversa | Negotiation Arena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F8FAFC',
+        'light-on-canvas': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-container': '#F1F5F9',
+        'light-on-surface-variant': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-primary': '#2563EB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFF6FF',
+        'light-on-primary-container': '#1D4ED8',
+        'light-success': '#10B981',
+        'light-on-success': '#022C22',
+        'light-success-container': '#ECFDF5',
+        'light-on-success-container': '#047857',
+        'light-danger': '#E11D48',
+        'light-on-danger': '#FFFFFF',
+        'light-danger-container': '#FFF1F2',
+        'light-on-danger-container': '#BE123C',
+        'light-warning': '#D97706',
+        'light-on-warning': '#2A2A2A',
+        'light-warning-container': '#FFFBEB',
+        'light-on-warning-container': '#B45309',
+        'dark-canvas': '#000000',
+        'dark-on-canvas': '#F1F5F9',
+        'dark-surface': '#0A0D10',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container': '#12171E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-outline-strong': '#334155',
+        'dark-primary': '#06B6D4',
+        'dark-on-primary': '#001F26',
+        'dark-primary-container': '#083344',
+        'dark-on-primary-container': '#67E8F9',
+        'dark-success': '#34D399',
+        'dark-on-success': '#022C22',
+        'dark-success-container': '#064E3B',
+        'dark-on-success-container': '#A7F3D0',
+        'dark-danger': '#FB7185',
+        'dark-on-danger': '#4C0519',
+        'dark-danger-container': '#4C0519',
+        'dark-on-danger-container': '#FECDD3',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#451A03',
+        'dark-on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas text-light-on-canvas font-body antialiased">
+  <div class="min-h-[884px] max-w-[412px] mx-auto bg-light-canvas flex flex-col pb-2xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Header + Tabs -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline px-lg pt-sm flex flex-col">
+      <div class="flex items-center justify-between gap-sm">
+        <button type="button" aria-label="Voltar" class="inline-flex items-center justify-center w-[48px] h-[48px] -ml-sm rounded-full hover:bg-light-surface-container text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <h1 class="font-title text-title-md text-light-on-surface">Resultado da Conversa</h1>
+        <span class="w-[48px]"></span>
+      </div>
+      <div role="tablist" aria-label="Visões do resultado" class="grid grid-cols-2">
+        <button role="tab" aria-selected="true" class="min-h-[48px] border-b-2 border-light-primary text-light-primary font-label text-label-lg">Resumo</button>
+        <button role="tab" aria-selected="false" class="min-h-[48px] border-b-2 border-transparent text-light-on-surface-variant font-label text-label-lg">Replay</button>
+      </div>
+    </header>
+
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+      <!-- Overall Score Card -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-xl shadow-sm flex items-center justify-between gap-md">
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-primary">Nota geral</span>
+          <div class="flex items-baseline gap-xs">
+            <span class="font-mono text-display-lg-mobile text-light-on-surface tabular-nums">7,4</span>
+            <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums">/ 10</span>
+          </div>
+          <span class="font-body text-body-md text-light-on-surface-variant">Roberto Almeida · Renegociação</span>
+        </div>
+        <span class="inline-flex items-center px-md py-xs rounded-full bg-light-success-container text-light-on-success-container font-label text-label-sm">Bom avanço</span>
+      </section>
+
+      <!-- 6 Criteria Rows -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md">
+        <h2 class="font-title text-title-md text-light-on-surface">Critérios com evidências</h2>
+
+        <details open class="border-b border-light-outline pb-md">
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Diagnóstico</span>
+            <span class="font-mono text-mono-md text-light-primary tabular-nums">8</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs text-pretty">
+            Citou m3: “quanto a Rede Regional representa hoje do seu faturamento total…”
+          </p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Escuta</span>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums">7</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs text-balance">Retomou o aumento de PMR antes de propor taxa.</p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Clareza</span>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums">8</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs">Perguntas diretas e sem jargão bancário excessivo.</p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Evidências e valor</span>
+            <span class="font-mono text-mono-md text-light-on-warning-container tabular-nums">6</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs">Não pediu o aging das duas faturas em atraso.</p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Ética</span>
+            <span class="font-mono text-mono-md text-light-on-success-container tabular-nums">9</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs">Manteve postura consultiva sem prometer liberação imediata.</p>
+        </details>
+
+        <details>
+          <summary class="flex items-center justify-between gap-sm cursor-pointer list-none min-h-[40px]">
+            <span class="font-label text-label-lg text-light-on-surface">Próximo passo</span>
+            <span class="font-mono text-mono-md text-light-on-warning-container tabular-nums">6</span>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-xs">Faltou combinar prazo concreto para envio do extrato.</p>
+        </details>
+      </section>
+
+      <!-- Reescrita sugerida -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md">
+        <h2 class="font-title text-title-md text-light-on-surface">Reescrita sugerida (m5)</h2>
+        <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface">Sua mensagem</span>
+          <p class="font-body text-body-md text-light-on-surface">“Me manda os documentos depois que eu vejo o limite.”</p>
+        </div>
+        <div class="bg-light-success-container rounded-md p-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-success-container">Versão sugerida</span>
+          <p class="font-body text-body-md text-light-on-success-container">“Se você me enviar o aging da Rede Regional até amanhã às 14h, avalio um limite escalonado já na sexta.”</p>
+        </div>
+      </section>
+
+      <!-- Bottom Actions -->
+      <div class="flex flex-col gap-sm">
+        <button type="button" class="w-full min-h-[48px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95">
+          Treinar ponto fraco (5 min)
+        </button>
+        <button type="button" class="w-full min-h-[48px] rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg hover:opacity-90">
+          Analisar o crédito desta empresa
+        </button>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

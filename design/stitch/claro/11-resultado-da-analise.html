@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11 — Resultado da Análise | Contraprova</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F8FAFC',
+        'light-on-canvas': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-container': '#F1F5F9',
+        'light-on-surface-variant': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-primary': '#2563EB',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFF6FF',
+        'light-on-primary-container': '#1D4ED8',
+        'light-success': '#10B981',
+        'light-on-success': '#022C22',
+        'light-success-container': '#ECFDF5',
+        'light-on-success-container': '#047857',
+        'light-danger': '#E11D48',
+        'light-on-danger': '#FFFFFF',
+        'light-danger-container': '#FFF1F2',
+        'light-on-danger-container': '#BE123C',
+        'light-warning': '#D97706',
+        'light-on-warning': '#2A2A2A',
+        'light-warning-container': '#FFFBEB',
+        'light-on-warning-container': '#B45309',
+        'dark-canvas': '#000000',
+        'dark-on-canvas': '#F1F5F9',
+        'dark-surface': '#0A0D10',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container': '#12171E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#1E293B',
+        'dark-outline-strong': '#334155',
+        'dark-primary': '#06B6D4',
+        'dark-on-primary': '#001F26',
+        'dark-primary-container': '#083344',
+        'dark-on-primary-container': '#67E8F9',
+        'dark-success': '#34D399',
+        'dark-on-success': '#022C22',
+        'dark-success-container': '#064E3B',
+        'dark-on-success-container': '#A7F3D0',
+        'dark-danger': '#FB7185',
+        'dark-on-danger': '#4C0519',
+        'dark-danger-container': '#4C0519',
+        'dark-on-danger-container': '#FECDD3',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#451A03',
+        'dark-on-warning-container': '#FDE68A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas text-light-on-canvas font-body antialiased">
+  <div class="min-h-[884px] max-w-[412px] mx-auto bg-light-canvas flex flex-col pb-[88px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Step Header -->
+    <header class="sticky top-0 z-20 bg-light-canvas border-b border-light-outline px-lg pt-md pb-md flex flex-col gap-sm">
+      <div class="flex items-center justify-between gap-sm">
+        <button type="button" aria-label="Voltar" class="inline-flex items-center justify-center w-[48px] h-[48px] -ml-sm rounded-full hover:bg-light-surface-container text-light-on-surface">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">5/5 Resultado</span>
+        <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface-container font-label text-label-sm text-light-on-surface">Fictício</span>
+      </div>
+      <div class="grid grid-cols-5 gap-xs" aria-label="Progresso da análise: etapa 5 de 5">
+        <div class="h-1 rounded-full bg-light-primary"></div>
+        <div class="h-1 rounded-full bg-light-primary"></div>
+        <div class="h-1 rounded-full bg-light-primary"></div>
+        <div class="h-1 rounded-full bg-light-primary"></div>
+        <div class="h-1 rounded-full bg-light-primary"></div>
+      </div>
+    </header>
+
+    <main class="px-lg pt-lg pb-2xl flex flex-col gap-lg">
+      <!-- Score Card -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-xl shadow-sm flex flex-col gap-sm">
+        <span class="font-label text-label-sm text-light-primary">Pontuação da análise</span>
+        <div class="flex items-baseline gap-sm">
+          <span class="font-mono text-display-lg-mobile text-light-on-surface tabular-nums">76</span>
+          <span class="font-mono text-mono-lg text-light-on-surface-variant tabular-nums">/ 100</span>
+        </div>
+        <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+          Raciocínio sólido; faltou checar a dívida fiscal.
+        </p>
+      </section>
+
+      <!-- 5 Expandable Rubric Bars -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg shadow-sm flex flex-col gap-md">
+        <h2 class="font-title text-title-md text-light-on-surface">Critérios e evidências citadas</h2>
+
+        <details open class="border-b border-light-outline pb-md">
+          <summary class="flex flex-col gap-xs cursor-pointer list-none">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-lg text-light-on-surface">Capacidade de pagamento</span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">22/30</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full bg-light-primary rounded-full" style="width: 73%;"></div>
+            </div>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-sm text-pretty">
+            Citou: “EBITDA de R$ 480 mil sustenta limite menor, mas caixa de R$ 80 mil...”
+          </p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex flex-col gap-xs cursor-pointer list-none">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-lg text-light-on-surface">Evidências e consistência</span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">20/25</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full bg-light-primary rounded-full" style="width: 80%;"></div>
+            </div>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-sm">Desbloqueou PMR e estoque; deixou pergunta fiscal fechada.</p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex flex-col gap-xs cursor-pointer list-none">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-lg text-light-on-surface">Risco e mitigação</span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">14/20</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full bg-light-warning rounded-full" style="width: 70%;"></div>
+            </div>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-sm">Condicionou recebíveis, mas não mitigou concentração de 38%.</p>
+        </details>
+
+        <details class="border-b border-light-outline pb-md">
+          <summary class="flex flex-col gap-xs cursor-pointer list-none">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-lg text-light-on-surface">Justificativa</span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">12/15</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full bg-light-primary rounded-full" style="width: 80%;"></div>
+            </div>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-sm">Revisou a posição com argumento objetivo após a Contraprova.</p>
+        </details>
+
+        <details>
+          <summary class="flex flex-col gap-xs cursor-pointer list-none">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-lg text-light-on-surface">Incerteza e confiança</span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">8/10</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full bg-light-success rounded-full" style="width: 80%;"></div>
+            </div>
+          </summary>
+          <p class="font-body text-body-md text-light-on-surface-variant pt-sm">Confiança calibrada em 70% diante de 3 documentos ausentes.</p>
+        </details>
+      </section>
+
+      <!-- Observado / Inferência / Desconhecido -->
+      <section class="grid grid-cols-3 gap-sm">
+        <div class="bg-light-surface border border-light-outline rounded-lg px-sm py-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-success-container">Observado</span>
+          <span class="font-body text-body-md text-light-on-surface">PMR 62d</span>
+          <span class="font-body text-body-md text-light-on-surface">Caixa R$ 80 mil</span>
+        </div>
+        <div class="bg-light-surface border border-light-outline rounded-lg px-sm py-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-primary">Inferência</span>
+          <span class="font-body text-body-md text-light-on-surface">Capital preso</span>
+          <span class="font-body text-body-md text-light-on-surface">Margem justa</span>
+        </div>
+        <div class="bg-light-surface border border-light-outline rounded-lg px-sm py-md flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-warning-container">Desconhecido</span>
+          <span class="font-body text-body-md text-light-on-surface">Dívida fiscal</span>
+          <span class="font-body text-body-md text-light-on-surface">Aging real</span>
+        </div>
+      </section>
+
+      <!-- Desfechos alternativos -->
+      <section class="bg-light-surface border border-light-outline rounded-xl p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-title text-title-md text-light-on-surface">Desfechos alternativos</h2>
+        </div>
+        <div class="flex flex-col gap-sm">
+          <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface">Se aprovado com condições</span>
+            <p class="font-body text-body-md text-light-on-surface">Limite de R$ 150 mil com trava de recebíveis reduz exposição antes da recuperação.</p>
+          </div>
+          <div class="bg-light-surface-container rounded-md p-md flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-light-on-surface">Se negado agora</span>
+            <p class="font-body text-body-md text-light-on-surface">Evita perda imediata caso a Rede Regional atrase 100% da carteira.</p>
+          </div>
+        </div>
+        <p class="font-label text-label-sm text-light-on-surface-variant">Mais de uma decisão pode ser defensável.</p>
+      </section>
+
+      <div class="flex flex-col gap-sm">
+        <button type="button" class="w-full min-h-[48px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95">
+          Ver pontos cegos
+        </button>
+        <button type="button" class="w-full min-h-[48px] rounded-md text-light-primary font-label text-label-lg hover:bg-light-primary-container/50">
+          Refazer caso
+        </button>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

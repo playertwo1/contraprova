@@ -53,6 +53,7 @@ Abra o arquivo [design/index.html](design/index.html) com um duplo clique no nav
 - `design/index.html` — vitrine e navegação principal do protótipo HTML.
 - `design/telas/` — 15 telas HTML de referência (fluxos de login, início, caso, dossiê, investigação, decisão, contraprova, resultado, pontos cegos, conversa, progresso, configurações, erros e temas claro/escuro).
 - `design/ux/` — fluxos ([fluxos.html](design/ux/fluxos.html)), jornada ([jornada.md](design/ux/jornada.md)), estados e interações ([estados-e-interacoes.md](design/ux/estados-e-interacoes.md)) e acessibilidade ([acessibilidade.md](design/ux/acessibilidade.md)).
+- `design/stitch/` — 24 telas de referência do app em claro e escuro, geradas no Google Stitch ([README.md](design/stitch/README.md)).
 - `design/assets/` — folhas de estilo e script compartilhados do protótipo.
 - `design/BRIEF-telas-ux.md` e `design/STITCH-PROMPTS.md` — especificações visuais e prompts de geração das telas.
 
