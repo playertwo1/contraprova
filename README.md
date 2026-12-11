@@ -40,7 +40,10 @@ flowchart LR
 ## Estado atual
 
 - **O que existe:** proposta original ([docs/proposta.md](docs/proposta.md)), questionário de decisões D1–D13 ([docs/questionario/2026-12-08-contraprova.md](docs/questionario/2026-12-08-contraprova.md)), 15 telas HTML em `design/telas/`, 4 documentos de UX em `design/ux/`, índice navegável ([design/index.html](design/index.html)), briefing ([design/BRIEF-telas-ux.md](design/BRIEF-telas-ux.md)) e prompts de tela ([design/STITCH-PROMPTS.md](design/STITCH-PROMPTS.md)). As telas e a UX foram aprovadas em 08/12/2026. O Negotiation Arena encontra-se na versão v2.2.0 e o alvo desktop Windows está congelado.
-- **O que falta:** todo o desenvolvimento da etapa Android (fases A0 a A8 não iniciadas). Ainda não existem aplicativo Android autônomo, modo Análise funcional, geração de casos nem contraprova por IA. A fase A0 aguarda aprovação do autor.
+- **Fase A0 iniciada (11/12/2026):** o autor aprovou a etapa. A0.1 (inventário) e A0.2 (login) estão registradas em [docs/reviews/A0.md](https://github.com/playertwo1/negotiation-arena/blob/main/docs/reviews/A0.md) no Negotiation Arena:
+  - **A0.1:** levar o Arena para rodar sozinho no Android parece barato. O `Motor` só depende de interfaces e o Android já usa a mesma UI. Falta trocar as CLIs por login, o SQLite por persistência local e tirar o pareamento com o PC. A A0.4 precisa incluir também configurações e conteúdo do autor.
+  - **A0.2:** login "Sign in with ChatGPT" (plano Plus/Pro) com chave de API da OpenAI como reserva, atrás da interface `Llm`. Uso do plano em app Android ainda não documentado pela OpenAI; a A0.3 começa com uma prova no aparelho.
+- **O que falta:** A0.3 a A0.6 e as fases A1 a A8. Ainda não existem aplicativo Android autônomo, modo Análise funcional, geração de casos nem contraprova por IA.
 
 ## Como abrir o protótipo
 
@@ -59,11 +62,11 @@ Abra o arquivo [design/index.html](design/index.html) com um duplo clique no nav
 
 ## Fases planejadas (etapa Android)
 
-Todas as fases abaixo estão **não iniciadas** e serão implementadas no repositório `negotiation-arena`:
+As fases abaixo serão implementadas no repositório `negotiation-arena`:
 
 | Fase | Escopo planejado | Situação |
 | :--- | :--- | :--- |
-| **A0** | Conversa completa no celular sem PC | Aguardando aprovação do autor |
+| **A0** | Conversa completa no celular sem PC | Em andamento (A0.1 e A0.2 feitas) |
 | **A1** | Caso e dossiê validado | Não iniciada |
 | **A2** | Investigação e decisão | Não iniciada |
 | **A3** | Contraprova e nota | Não iniciada |
