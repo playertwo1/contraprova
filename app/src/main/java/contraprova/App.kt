@@ -26,7 +26,7 @@ private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA }
 @Composable
 fun App() {
     MaterialTheme {
-        var conectada by remember { mutableStateOf(Dependencias.conta.estado() == EstadoConta.CHAVE_API) }
+        var conectada by remember { mutableStateOf(Dependencias.conta.estado() != EstadoConta.DESCONECTADA) }
         var rota by remember(conectada) { mutableStateOf(if (conectada) Rota.INICIO else Rota.CONTA) }
         val voltarInicio = { rota = Rota.INICIO }
 
@@ -34,7 +34,7 @@ fun App() {
             Rota.CONTA -> TelaConta(
                 conta = Dependencias.conta,
                 onConcluido = {
-                    conectada = Dependencias.conta.estado() == EstadoConta.CHAVE_API
+                    conectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA
                     rota = if (conectada) Rota.INICIO else Rota.CONTA
                 },
                 onVoltar = if (conectada) voltarInicio else null,

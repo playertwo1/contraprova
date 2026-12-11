@@ -1,0 +1,235 @@
+package contraprova.ia
+
+import android.content.Context
+import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.*
+import java.net.ServerSocket
+import java.net.URI
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.RSAPublicKeySpec
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+
+internal data class CallbackOAuth(val code: String, val state: String, val clientId: String?)
+internal data class TokensChatGpt(val access: String, val refresh: String, val id: String, val expiraEm: Long)
+
+internal fun pkceS256(verifier: String): String = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+private fun b64url(bytes: ByteArray) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+private fun aleatorio(bytes: Int = 32): String = b64url(ByteArray(bytes).also(java.security.SecureRandom()::nextBytes))
+private fun query(values: Map<String, String>) = values.entries.joinToString("&") { (k, v) -> "${enc(k)}=${enc(v)}" }
+private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+internal fun urlAutorizacaoChatGpt(clientId: String, hostId: String, callback: String, state: String, nonce: String, verifier: String, inicial: Boolean): String {
+    val args = linkedMapOf(
+        "client_id" to clientId,
+        "ext_agent_host_id" to hostId,
+        "response_type" to "code",
+        "redirect_uri" to callback,
+        "scope" to "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
+        "resource" to "https://api.openai.com/v1",
+        "state" to state,
+        "nonce" to nonce,
+        "code_challenge_method" to "S256",
+        "code_challenge" to pkceS256(verifier),
+    )
+    if (inicial) args["agent_name_hint"] = "Contraprova"
+    return "https://auth.openai.com/api/accounts/authorize?${query(args)}"
+}
+
+internal fun parseCallbackChatGpt(target: String, expectedState: String): CallbackOAuth {
+    val params = URI(target).rawQuery.orEmpty().split('&').filter(String::isNotBlank).associate {
+        val pair = it.split('=', limit = 2)
+        URLDecoder.decode(pair[0], "UTF-8") to URLDecoder.decode(pair.getOrElse(1) { "" }, "UTF-8")
+    }
+    if (params["state"] != expectedState) throw ErroIa("Resposta de login inválida")
+    if (params.containsKey("error")) throw ErroIa("Login com ChatGPT cancelado ou recusado")
+    val code = params["code"]?.takeIf(String::isNotBlank) ?: throw ErroIa("Resposta de login incompleta")
+    return CallbackOAuth(code, expectedState, params["client_id"]?.takeIf(String::isNotBlank))
+}
+
+/** Cliente público OSS: tokens, client_id e ID token cifrados em AES-GCM/AndroidKeyStore. */
+class ContaChatGpt(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("contraprova_siwc", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val refreshMutex = Mutex()
+
+    suspend fun entrar(abrir: (Uri) -> Unit) = withContext(Dispatchers.IO) {
+        try {
+            val hostId = prefs.getString("host_id", null) ?: "urn:uuid:${UUID.randomUUID()}".also {
+                if (!prefs.edit().putString("host_id", it).commit()) throw ErroIa("Não foi possível preparar o login")
+            }
+            val oldClient = ler("client_id")
+            val state = aleatorio(); val nonce = aleatorio(); val verifier = aleatorio(48)
+            val loopback = java.net.InetAddress.getByName("127.0.0.1")
+            // Porta do exemplo oficial (1455); se ocupada, outra porta (a doc só permite variar a porta).
+            val server = runCatching { ServerSocket(1455, 5, loopback) }.getOrElse { ServerSocket(0, 5, loopback) }
+            server.soTimeout = 5 * 60 * 1000
+            val callbackUri = "http://127.0.0.1:${server.localPort}/auth/callback"
+            try {
+                withContext(Dispatchers.Main) {
+                    abrir(Uri.parse(urlAutorizacaoChatGpt(oldClient ?: "dynamic_agent_client", hostId, callbackUri, state, nonce, verifier, oldClient == null)))
+                }
+                val callback = server.use { lerCallbackLoopback(it, callbackUri, state) }
+                val issued = if (oldClient == null) callback.clientId ?: throw ErroIa("Registro ChatGPT não foi concluído") else {
+                    if (callback.clientId != null && callback.clientId != oldClient) throw ErroIa("Registro ChatGPT não corresponde a esta conta")
+                    oldClient
+                }
+                val tokenResponse = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf(
+                    "grant_type" to "authorization_code", "client_id" to issued, "code" to callback.code,
+                    "code_verifier" to verifier, "redirect_uri" to callbackUri, "resource" to "https://api.openai.com/v1",
+                ))
+                val granted = tokenResponse["scope"]?.jsonPrimitive?.contentOrNull.orEmpty().split(' ').toSet()
+                val access = tokenResponse["access_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não devolveu credenciais")
+                val refresh = tokenResponse["refresh_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não autorizou sessão renovável")
+                val idToken = tokenResponse["id_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não devolveu identidade")
+                if (!granted.containsAll(setOf("openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"))) throw ErroIa("Permissão de uso do plano ChatGPT não concedida")
+                val claims = validarIdToken(idToken, issued, nonce)
+                val subAntigo = ler("subject")
+                if (subAntigo != null && oldClient == issued && claims["sub"]?.jsonPrimitive?.content != subAntigo) throw ErroIa("A conta ChatGPT mudou durante o login")
+                gravar(mapOf("client_id" to issued, "access" to access, "refresh" to refresh, "id" to idToken,
+                    "subject" to claims["sub"]!!.jsonPrimitive.content, "expires" to (System.currentTimeMillis() / 1000 + (tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)).toString()))
+            } finally { runCatching { server.close() } }
+        } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Não foi possível concluir o login com ChatGPT") }
+    }
+
+    suspend fun token(): String = refreshMutex.withLock { withContext(Dispatchers.IO) {
+        try {
+            val access = ler("access") ?: throw ErroIa("Entre com ChatGPT para continuar")
+            val exp = ler("expires")?.toLongOrNull() ?: 0L
+            if (exp > System.currentTimeMillis() / 1000 + 60) return@withContext access
+            val clientId = ler("client_id") ?: throw ErroIa("Entre com ChatGPT novamente")
+            val refresh = ler("refresh") ?: throw ErroIa("Entre com ChatGPT novamente")
+            val body = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf("grant_type" to "refresh_token", "client_id" to clientId, "refresh_token" to refresh, "resource" to "https://api.openai.com/v1"))
+            val novo = body["access_token"]!!.jsonPrimitive.content
+            val renovacao = body["refresh_token"]!!.jsonPrimitive.content
+            val expira = System.currentTimeMillis() / 1000 + (body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)
+            gravar(mapOf("access" to novo, "refresh" to renovacao, "expires" to expira.toString()))
+            novo
+        } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Sessão ChatGPT inválida; entre novamente") }
+    } }
+
+    suspend fun sair(): Boolean = withContext(Dispatchers.IO) {
+        val remote = try {
+            val discovery = (java.net.URL("https://auth.openai.com/.well-known/openid-configuration").openConnection() as HttpsURLConnection)
+                .apply { connectTimeout = 10_000; readTimeout = 15_000 }
+            val revocationEndpoint = json.parseToJsonElement(discovery.inputStream.bufferedReader().use { it.readText() }).jsonObject["revocation_endpoint"]?.jsonPrimitive?.content
+                ?: throw IllegalStateException()
+            val clientId = ler("client_id") ?: throw IllegalStateException()
+            val refresh = ler("refresh") ?: throw IllegalStateException()
+            val c = (java.net.URL(revocationEndpoint).openConnection() as HttpsURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 15_000; doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            }
+            c.outputStream.use { it.write(query(mapOf("token" to refresh, "token_type_hint" to "refresh_token", "client_id" to clientId)).toByteArray(Charsets.UTF_8)) }
+            c.responseCode == 200
+        } catch (_: Exception) { false }
+        prefs.edit().remove("client_id").remove("access").remove("refresh").remove("id").remove("subject").remove("expires").commit()
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(ALIAS) } }
+        remote
+    }
+    fun conectado() = prefs.contains("access") && prefs.contains("client_id")
+
+    private fun lerCallbackLoopback(server: ServerSocket, redirect: String, state: String): CallbackOAuth {
+        // O navegador pode abrir conexões vazias (pré-conexão) ou pedir /favicon.ico: ignore até chegar o callback.
+        while (true) {
+        val socket = server.accept()
+        socket.soTimeout = 10_000
+        socket.use { s ->
+            val reader = s.getInputStream().bufferedReader(Charsets.US_ASCII)
+            val request = runCatching { reader.readLine() }.getOrNull().orEmpty().split(' ')
+            if (request.size < 2 || request[0] != "GET") return@use
+            while (reader.readLine()?.isNotEmpty() == true) { }
+            val requestUri = Uri.parse(request[1])
+            if (requestUri.encodedPath != "/auth/callback") { responder(s, "404 Not Found", ""); return@use }
+            val target = Uri.parse(redirect).buildUpon().encodedPath(requestUri.encodedPath).encodedQuery(requestUri.encodedQuery).build().toString()
+            val result = try { parseCallbackChatGpt(target, state) } catch (e: ErroIa) {
+                responder(s, "400 Bad Request", "Login inválido. Volte ao Contraprova."); throw e
+            }
+            responder(s, "200 OK", "Pode voltar ao Contraprova")
+            return result
+        }
+        }
+    }
+    private fun responder(socket: java.net.Socket, status: String, text: String) {
+        val html = "<!doctype html><meta charset=utf-8><title>Contraprova</title><p>$text</p>".toByteArray(Charsets.UTF_8)
+        socket.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: ${html.size}\r\n\r\n".toByteArray()); write(html); flush() }
+    }
+    private fun postForm(url: String, fields: Map<String, String>): JsonObject {
+        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 30_000; doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        }
+        c.outputStream.use { it.write(query(fields).toByteArray(Charsets.UTF_8)) }
+        if (c.responseCode !in 200..299) throw ErroIa("OpenAI recusou a operação de login")
+        return json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() }).jsonObject
+    }
+    private fun validarIdToken(jwt: String, clientId: String, nonce: String): JsonObject {
+        val parts = jwt.split('.'); if (parts.size != 3) throw ErroIa("Identidade ChatGPT inválida")
+        val header = json.parseToJsonElement(String(Base64.decode(parts[0], Base64.URL_SAFE or Base64.NO_WRAP))).jsonObject
+        if (header["alg"]?.jsonPrimitive?.content != "RS256") throw ErroIa("Assinatura de identidade inválida")
+        val jwksConn = (java.net.URL("https://auth.openai.com/.well-known/jwks.json").openConnection() as HttpsURLConnection).apply { connectTimeout = 10_000; readTimeout = 15_000 }
+        val keys = json.parseToJsonElement(jwksConn.inputStream.bufferedReader().use { it.readText() }).jsonObject["keys"]!!.jsonArray
+        val jwk = keys.firstOrNull { it.jsonObject["kid"]?.jsonPrimitive?.content == header["kid"]?.jsonPrimitive?.content }?.jsonObject ?: throw ErroIa("Chave de identidade desconhecida")
+        val n = java.math.BigInteger(1, Base64.decode(jwk["n"]!!.jsonPrimitive.content, Base64.URL_SAFE or Base64.NO_WRAP))
+        val e = java.math.BigInteger(1, Base64.decode(jwk["e"]!!.jsonPrimitive.content, Base64.URL_SAFE or Base64.NO_WRAP))
+        val key = KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(n, e))
+        val verifier = Signature.getInstance("SHA256withRSA").apply { initVerify(key); update("${parts[0]}.${parts[1]}".toByteArray(Charsets.US_ASCII)) }
+        if (!verifier.verify(Base64.decode(parts[2], Base64.URL_SAFE or Base64.NO_WRAP))) throw ErroIa("Assinatura de identidade inválida")
+        val claims = json.parseToJsonElement(String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP))).jsonObject
+        val aud = claims["aud"]
+        val audienceOk = aud?.let { if (it is JsonArray) it.any { a -> a.jsonPrimitive.content == clientId } else it.jsonPrimitive.content == clientId } ?: false
+        if (claims["iss"]?.jsonPrimitive?.content != "https://auth.openai.com" || !audienceOk ||
+            (claims["exp"]?.jsonPrimitive?.longOrNull ?: 0) <= System.currentTimeMillis() / 1000 || claims["nonce"]?.jsonPrimitive?.content != nonce || claims["sub"]?.jsonPrimitive?.content.isNullOrBlank()) throw ErroIa("Identidade ChatGPT não pôde ser validada")
+        return claims
+    }
+    private fun gravar(values: Map<String, String>) {
+        val edit = prefs.edit()
+        values.forEach { (k, v) ->
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, aes()) }
+            edit.putString(k, Base64.encodeToString(cipher.iv + cipher.doFinal(v.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
+        }
+        if (!edit.commit()) throw ErroIa("Não foi possível guardar a sessão com segurança")
+    }
+    private fun ler(key: String): String? = prefs.getString(key, null)?.let { encoded ->
+        val raw = Base64.decode(encoded, Base64.NO_WRAP); if (raw.size <= 12) throw ErroIa("Sessão ChatGPT inválida")
+        Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.DECRYPT_MODE, aes(), GCMParameterSpec(128, raw.copyOfRange(0, 12))); String(doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8) }
+    }
+    private fun aes(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()) }.generateKey()
+    }
+    private companion object { const val ALIAS = "contraprova_chatgpt_aes_gcm" }
+}
+
+class ContaUnificada(private val api: ContaKeystore, private val chatGpt: ContaChatGpt) : Conta {
+    override fun estado(): EstadoConta = when {
+        chatGpt.conectado() -> EstadoConta.CHATGPT
+        api.estado() == EstadoConta.CHAVE_API -> EstadoConta.CHAVE_API
+        else -> EstadoConta.DESCONECTADA
+    }
+    override suspend fun definirChaveApi(chave: String) = api.definirChaveApi(chave)
+    override suspend fun entrarComChatGpt(abrirNavegador: (Uri) -> Unit) = chatGpt.entrar(abrirNavegador)
+    override suspend fun sair(): Boolean {
+        val remotoOk = if (chatGpt.conectado()) chatGpt.sair() else true
+        api.sair()
+        return remotoOk
+    }
+    override suspend fun credencialParaUso(): CredencialIa = if (estado() == EstadoConta.CHATGPT) CredencialIa(chatGpt.token(), true) else api.credencialParaUso()
+}

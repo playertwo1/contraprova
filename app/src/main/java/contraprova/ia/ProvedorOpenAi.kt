@@ -8,16 +8,16 @@ import io.ktor.http.*
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-class ProvedorOpenAi(private val conta: ContaKeystore, private val modeloDe: suspend (Papel) -> String) : ProvedorIa {
+class ProvedorOpenAi(private val conta: Conta, private val modeloDe: suspend (Papel) -> String) : ProvedorIa {
     private val client = HttpClient(CIO)
     override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
-        val chave = conta.chaveParaUso()
+        val credencial = conta.credencialParaUso()
         // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
-        val pedido = montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema)
+        val pedido = montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema, modoPlano = credencial.chatGpt)
         val resposta = try {
             withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
                 val response = client.post("https://api.openai.com/v1/responses") {
-                    header(HttpHeaders.Authorization, "Bearer $chave")
+                    header(HttpHeaders.Authorization, "Bearer ${credencial.token}")
                     header(HttpHeaders.Accept, "text/event-stream")
                     contentType(ContentType.Application.Json)
                     setBody(pedido)

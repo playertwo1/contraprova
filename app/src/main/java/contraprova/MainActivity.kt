@@ -7,12 +7,14 @@ import contraprova.dados.RepositorioConfig
 import contraprova.dados.RepositorioConfigRoom
 import contraprova.dados.abrirBanco
 import contraprova.ia.ContaKeystore
+import contraprova.ia.ContaChatGpt
+import contraprova.ia.ContaUnificada
 import contraprova.ia.ProvedorIa
 import contraprova.ia.ProvedorOpenAi
 
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
-    lateinit var conta: ContaKeystore
+    lateinit var conta: ContaUnificada
         private set
     lateinit var provedorIa: ProvedorIa
         private set
@@ -24,9 +26,10 @@ object Dependencias {
         val banco = abrirBanco(context)
         val repo = RepositorioConfigRoom(banco.documentoDao())
         val contaLocal = ContaKeystore(context.applicationContext)
-        conta = contaLocal
+        val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
+        conta = contaUnificada
         repositorioConfig = repo
-        provedorIa = ProvedorOpenAi(contaLocal) { papel -> repo.carregar().modelos.getValue(papel) }
+        provedorIa = ProvedorOpenAi(contaUnificada) { papel -> repo.carregar().modelos.getValue(papel) }
     }
 }
 

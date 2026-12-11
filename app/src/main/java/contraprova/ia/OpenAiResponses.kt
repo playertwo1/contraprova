@@ -4,14 +4,15 @@ import kotlinx.serialization.json.*
 
 private val json = Json
 
-fun montarPedidoOpenAiResponses(modelo: String, prompt: String, schema: String): String {
+fun montarPedidoOpenAiResponses(modelo: String, prompt: String, schema: String, modoPlano: Boolean = false): String {
     val schemaJson = runCatching { json.parseToJsonElement(schema).jsonObject }
         .getOrElse { throw ErroIa("schema JSON inválido") }
     return buildJsonObject {
         put("model", modelo)
         put("input", buildJsonArray { add(buildJsonObject {
             put("role", "user")
-            put("content", buildJsonArray { add(buildJsonObject { put("type", "input_text"); put("text", prompt) }) })
+            if (modoPlano) put("content", prompt)
+            else put("content", buildJsonArray { add(buildJsonObject { put("type", "input_text"); put("text", prompt) }) })
         }) })
         put("store", false); put("stream", true)
         put("text", buildJsonObject { put("format", buildJsonObject {

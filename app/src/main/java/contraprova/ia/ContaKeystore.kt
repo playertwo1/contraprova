@@ -26,11 +26,17 @@ class ContaKeystore(context: Context) : Conta {
         } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Não foi possível salvar a chave com segurança") }
     }
 
-    override suspend fun sair() = withContext(Dispatchers.IO) {
+    override suspend fun sair(): Boolean = withContext(Dispatchers.IO) {
         prefs.edit().remove(CIPHER_PREF).commit()
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(ALIAS) } }
-        Unit
+        true
     }
+
+    override suspend fun entrarComChatGpt(abrirNavegador: (android.net.Uri) -> Unit) {
+        throw ErroIa("Login com ChatGPT indisponível")
+    }
+
+    override suspend fun credencialParaUso(): CredencialIa = CredencialIa(chaveParaUso(), false)
 
     internal suspend fun chaveParaUso(): String = withContext(Dispatchers.IO) {
         try {

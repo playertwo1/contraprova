@@ -115,6 +115,14 @@ Combinado: sem limite de perguntas · ritmo normal · saída obrigatória: AGENT
 - Revisar se: copiar o motor de conversa custar mais que reescrevê-lo.
 - Roadmap: [docs/roadmap/APP.md](../roadmap/APP.md) (C0–C9).
 
+### D15 - Login com a conta ChatGPT pelo fluxo para apps locais (revisa D5)
+- Pergunta: usar chave de API ou entrar com a conta ChatGPT para usar o plano no app pessoal?
+- Decisão: implementar Sign in with ChatGPT pelo fluxo oficial de clientes open-source e locais; chave de API permanece como alternativa secundária. O autor decidiu em 11/12/2026.
+- Por quê: evitar custo por uso da chave de API e usar o plano ChatGPT no app Android local.
+- Descartado: OAuth do cliente do Codex (não autorizado pela OpenAI para outros apps); Sign in with ChatGPT com cadastro e domínio (trabalho do autor); chave de API como principal (custo por uso).
+- Risco: a OpenAI não diz claramente se o uso do plano vale para app privado no celular.
+- Revisar se: o login ou o uso do plano for recusado no aparelho.
+
 ## Decidir vendo
 - Visual e UX do app unificado (Conversa + Análise) — aprovado quando: o usuário aprovar as telas em `C:\Users\notefael\projetos\contraprova\design\telas\`.
 
