@@ -37,8 +37,8 @@ class GeradorCasoIa(
 ) : GeradorCaso {
     override suspend fun gerar(nivel: Nivel): Caso {
         var feedback = ""
+        val perfil = sortearPerfil(sorteio) // um sorteio por caso, mantido nas novas tentativas
         repeat(3) {
-            val perfil = sortearPerfil(sorteio)
             val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, feedback), SCHEMA)
             val caso = try {
                 val dados = Json.decodeFromString<DadosCasoIa>(resposta)
