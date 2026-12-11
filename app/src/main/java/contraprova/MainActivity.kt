@@ -13,6 +13,8 @@ import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
+import contraprova.progresso.ServicoProgresso
+import contraprova.progresso.ServicoProgressoIndisponivel
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.ArquivoConversasMemoria
 import contraprova.conversa.AvaliadorConversa
@@ -72,6 +74,8 @@ object Dependencias {
         private set
     lateinit var arquivoConversas: ArquivoConversas
         private set
+    lateinit var progresso: ServicoProgresso
+        private set
 
     fun inicializar(context: android.content.Context) {
         if (::conta.isInitialized) return
@@ -94,6 +98,7 @@ object Dependencias {
         clienteVirtual = ClienteVirtualIa(provedorIa)
         avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
         arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
+        progresso = ServicoProgressoIndisponivel
     }
 }
 
