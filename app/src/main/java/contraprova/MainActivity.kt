@@ -5,9 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import contraprova.analise.ArquivoSessoes
 import contraprova.analise.Avaliador
-import contraprova.analise.AvaliadorIndisponivel
+import contraprova.analise.AvaliadorIa
 import contraprova.analise.Contraditor
-import contraprova.analise.ContraditorIndisponivel
+import contraprova.analise.ContraditorIa
 import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
@@ -68,8 +68,8 @@ object Dependencias {
         investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
         arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
         avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
-        contraditor = ContraditorIndisponivel
-        avaliador = AvaliadorIndisponivel
+        contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
+        avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
     }
 }
 

@@ -1,0 +1,65 @@
+package contraprova.analise
+
+import contraprova.caso.Caso
+import contraprova.ia.ErroIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.text.Normalizer
+
+class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Long) : Avaliador {
+    override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao {
+        val resposta = sessao.resposta ?: throw ErroIa("Responda à contraprova antes de receber a avaliação.")
+        val textos = textosDoAutor(sessao)
+        val prompt = buildString {
+            appendLine("Avalie a qualidade do raciocínio, não uma resposta esperada: decisões diferentes podem receber nota alta.")
+            appendLine("Rubrica D8: Capacidade de pagamento (0–30), Evidências e consistência (0–25), Risco e mitigação (0–20), Justificativa (0–15), Incerteza e confiança (0–10).")
+            appendLine("A resposta à contraprova (sustento/reviso e argumento) é evidência para Justificativa e Incerteza. Cada critério deve citar LITERALMENTE um trecho escrito pelo autor.")
+            appendLine("Separe observado, inferência e desconhecido; proponha ao menos um desfecho alternativo. Nunca fale em decisão certa ou resposta correta. Responda somente o JSON do schema estrito.")
+            appendLine("Dossiê: ${Json.encodeToString(caso)}")
+            appendLine("Sessão: ${Json.encodeToString(sessao)}")
+            appendLine("Textos elegíveis do autor para evidência literal: ${Json.encodeToString(textos)}")
+            appendLine("Resposta à contraprova: ${Json.encodeToString(resposta)}")
+        }
+        val json = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
+        val dados = try { Json.decodeFromString<DadosAvaliacao>(json) } catch (_: Exception) { throw ErroIa("A avaliação veio em formato inválido") }
+        if (problemasAvaliacao(dados, textos).isNotEmpty()) throw ErroIa("A avaliação veio inconsistente e não foi aceita. Tente avaliar de novo.")
+        return Avaliacao(dados.criterios, dados.criterios.sumOf { it.pontos }, dados.observado, dados.inferencia, dados.desconhecido, dados.desfechosAlternativos, agora())
+    }
+
+    companion object {
+        const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterio":{"type":"string","enum":["CAPACIDADE_PAGAMENTO","EVIDENCIAS","RISCO","JUSTIFICATIVA","INCERTEZA"]},"pontos":{"type":"integer"},"evidencia":{"type":"string"},"comentario":{"type":"string"}},"required":["criterio","pontos","evidencia","comentario"],"additionalProperties":false}},"observado":{"type":"array","items":{"type":"string"}},"inferencia":{"type":"array","items":{"type":"string"}},"desconhecido":{"type":"array","items":{"type":"string"}},"desfechosAlternativos":{"type":"array","items":{"type":"string"}}},"required":["criterios","observado","inferencia","desconhecido","desfechosAlternativos"],"additionalProperties":false}"""
+    }
+}
+
+@Serializable data class DadosAvaliacao(val criterios: List<NotaCriterio>, val observado: List<String>, val inferencia: List<String>, val desconhecido: List<String>, val desfechosAlternativos: List<String>)
+
+fun problemasAvaliacao(dados: DadosAvaliacao, textosDoAutor: List<String>): List<String> {
+    val problemas = mutableListOf<String>()
+    val esperados = Criterio.entries.toSet()
+    if (dados.criterios.size != esperados.size || dados.criterios.map { it.criterio }.toSet() != esperados) problemas += "Deve haver exatamente um de cada critério."
+    dados.criterios.forEach { n ->
+        if (n.pontos !in 0..n.criterio.maximo) problemas += "Pontuação fora da faixa em ${n.criterio}."
+        if (n.evidencia.length < 8 || textosDoAutor.none { normalizarAvaliacao(it).contains(normalizarAvaliacao(n.evidencia)) }) problemas += "Evidência ausente dos textos do autor em ${n.criterio}."
+    }
+    if (dados.observado.isEmpty() || dados.observado.any { it.isBlank() }) problemas += "Observado não pode estar vazio."
+    if (dados.inferencia.isEmpty() || dados.inferencia.any { it.isBlank() }) problemas += "Inferência não pode estar vazia."
+    if (dados.desconhecido.isEmpty() || dados.desconhecido.any { it.isBlank() }) problemas += "Desconhecido não pode estar vazio."
+    if (dados.desfechosAlternativos.isEmpty() || dados.desfechosAlternativos.any { it.isBlank() }) problemas += "Inclua ao menos um desfecho alternativo."
+    val saidas = dados.criterios.flatMap { listOf(it.evidencia, it.comentario) } + dados.observado + dados.inferencia + dados.desconhecido + dados.desfechosAlternativos
+    if (saidas.any { val n = normalizarAvaliacao(it); "decisao certa" in n || "resposta correta" in n }) problemas += "A avaliação não pode declarar decisão certa ou resposta correta."
+    return problemas
+}
+
+internal fun textosDoAutor(s: SessaoAnalise): List<String> = buildList {
+    s.perguntas.forEach { add(it.texto); add(it.resposta) }
+    s.notas.forEach { add(it.texto) }
+    add(s.decisao.justificativa); addAll(s.decisao.condicoes)
+    s.resposta?.let { add(it.argumento); it.novaDecisao?.let { d -> add(d.justificativa); addAll(d.condicoes) } }
+}
+
+private fun normalizarAvaliacao(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
+    .replace("\\p{M}+".toRegex(), "").lowercase().replace("\\s+".toRegex(), " ").trim()
