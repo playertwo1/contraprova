@@ -36,6 +36,7 @@ class ConversaIaTest {
         // A 12ª fala, já incluída pela tela como última mensagem, ainda é respondida.
         val doze = (1..11).map { Mensagem("m$it", Autor.GERENTE, "oi", it.toLong()) } + Mensagem("m12", Autor.GERENTE, "12ª fala", 12)
         ClienteVirtualIa(falso).responder(caso(), sessao().copy(mensagens = doze), "12ª fala")
+        Unit
     }
 
     @Test fun avaliacaoCalculaTotalEAceitaCitacoesValidas() = runBlocking {
