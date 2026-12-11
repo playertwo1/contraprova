@@ -18,4 +18,5 @@
 - Testes de unidade da validação com dossiês que fecham e que não fecham.
 
 Implementação C1.1/C1.3: 365a71fe051124e419293a4d1592c33d2ae111c5.
+Implementação C1.2: 81e1007.
 
