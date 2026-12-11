@@ -90,5 +90,6 @@ interface AvaliadorConversa {
 interface ArquivoConversas {
     suspend fun salvar(sessao: SessaoConversa)
     suspend fun buscar(id: String): SessaoConversa?
+    suspend fun listar(): List<SessaoConversa>
     suspend fun doCaso(casoId: String): SessaoConversa?
 }

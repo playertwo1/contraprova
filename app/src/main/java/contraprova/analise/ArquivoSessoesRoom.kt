@@ -12,6 +12,7 @@ class ArquivoSessoesRoom(private val repo: RepositorioSessoes) : ArquivoSessoes 
     }
 
     override suspend fun buscar(id: String): SessaoAnalise? = repo.buscar(id)?.let(::decodificar)
+    override suspend fun listar(): List<SessaoAnalise> = repo.listar().filter { it.modo == MODO_ANALISE }.mapNotNull(::decodificar)
 
     override suspend fun doCaso(casoId: String): SessaoAnalise? =
         repo.doCaso(casoId, MODO_ANALISE).maxByOrNull { entidade ->

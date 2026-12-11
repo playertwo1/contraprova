@@ -1,0 +1,128 @@
+package contraprova.progresso
+
+import contraprova.analise.*
+import contraprova.caso.*
+import contraprova.conversa.*
+import contraprova.dados.DocumentoDao
+import contraprova.dados.DocumentoEntidade
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import contraprova.ia.validarSchemaEstritoCompartilhado
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+class RegrasProgressoTest {
+    @Test fun recorrenciaContaTresDosDezCasosNovos() {
+        val mapas = (1..10).map { mapa("c$it", listOf("concentracao_clientes"), it.toLong()) }
+        assertEquals(setOf("concentracao_clientes"), recorrentes(mapas, mapas.map { it.casoId }.toSet()))
+    }
+
+    @Test fun recorrenciaNaoContaDuasOcorrencias() {
+        val mapas = (1..10).map { mapa("c$it", if (it <= 2) listOf("ciclo_caixa") else emptyList(), it.toLong()) }
+        assertTrue(recorrentes(mapas, mapas.map { it.casoId }.toSet()).isEmpty())
+    }
+
+    @Test fun recorrenciaIgnoraMapasRepetidosDoMesmoCasoUsandoOPrimeiro() {
+        val mapas = listOf(mapa("a", emptyList(), 1), mapa("a", listOf("sazonalidade"), 2), mapa("b", listOf("sazonalidade"), 3), mapa("c", listOf("sazonalidade"), 4))
+        assertTrue(recorrentes(mapas, setOf("a", "b", "c")).isEmpty())
+    }
+
+    @Test fun recorrenciaConsideraSomenteOsDezCasosNovosMaisRecentes() {
+        val mapas = (1..12).map { mapa("c$it", if (it <= 3 || it == 4) listOf("historico_pagamento") else emptyList(), it.toLong()) }
+        assertTrue(recorrentes(mapas, mapas.map { it.casoId }.toSet()).isEmpty())
+    }
+
+    @Test fun revisaoAgendaUmTresESeteDiasESuprimeDuplicataAberta() {
+        val primeiro = agendar(emptyList(), OrigemRevisao.PONTO_CEGO, "ciclo_caixa", "Ciclo de caixa", 0) { "r1" }.single()
+        assertEquals(DIA_MS, primeiro.proximaEm)
+        assertEquals(listOf(primeiro), agendar(listOf(primeiro), OrigemRevisao.PONTO_CEGO, "ciclo_caixa", "Outro", 0) { "r2" })
+        val segundo = concluir(primeiro, primeiro.proximaEm)
+        assertEquals(1, segundo.etapa); assertEquals(DIA_MS * 4, segundo.proximaEm)
+        val terceiro = concluir(segundo, segundo.proximaEm)
+        assertEquals(2, terceiro.etapa); assertEquals(DIA_MS * 11, terceiro.proximaEm)
+        val final = concluir(terceiro, terceiro.proximaEm)
+        assertTrue(final.concluido)
+        assertEquals(listOf(primeiro), pendentes(listOf(primeiro), DIA_MS))
+    }
+
+    @Test fun metricasD9ContaSemanaLocalContraprovaPorCasoEDiarioUltimosTrintaDias() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val agora = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+        val semana = Instant.parse("2026-12-08T14:00:00Z").toEpochMilli()
+        val fora = Instant.parse("2026-12-06T14:00:00Z").toEpochMilli()
+        val analises = listOf(
+            analise("a1", "caso1", semana, true), analise("a2", "caso1", semana, false).copy(resposta = RespostaContraprova(Escolha.SUSTENTO, "", naoTinhaPensado = false, respondidaEm = semana)),
+            analise("a3", "caso2", semana, false), analise("a4", "caso3", fora, true).copy(resposta = RespostaContraprova(Escolha.SUSTENTO, "", naoTinhaPensado = false, respondidaEm = fora)),
+        )
+        val conversas = listOf(conversa("v1", "caso1", semana), conversa("v2", "caso4", fora))
+        val diario = listOf(EntradaDiario("d1", "Usei", criadaEm = agora), EntradaDiario("d2", "Antiga", criadaEm = agora - 31 * DIA_MS))
+        val mapas = listOf(
+            mapa("nov1", listOf("concentracao_clientes"), Instant.parse("2026-12-01T12:00:00Z").toEpochMilli()),
+            mapa("nov2", listOf("concentracao_clientes"), Instant.parse("2026-12-02T12:00:00Z").toEpochMilli()),
+            mapa("nov3", listOf("concentracao_clientes"), Instant.parse("2026-12-03T12:00:00Z").toEpochMilli()),
+            mapa("ant1", listOf("ciclo_caixa"), Instant.parse("2026-11-01T12:00:00Z").toEpochMilli()),
+            mapa("ant2", listOf("ciclo_caixa"), Instant.parse("2026-11-02T12:00:00Z").toEpochMilli()),
+            mapa("ant3", listOf("ciclo_caixa"), Instant.parse("2026-11-03T12:00:00Z").toEpochMilli()),
+        )
+        val m = metricasD9(mapas, analises, conversas, diario, agora, zone)
+        assertEquals(4, m.sessoesNaSemana)
+        assertEquals(3, m.metaSemanal)
+        assertEquals(2, m.casosComContraprova)
+        assertEquals(1, m.casosComNaoTinhaPensado)
+        assertEquals(1, m.entradasDiarioNoMes)
+        assertEquals(listOf("concentracao_clientes"), m.recorrentesAtuais.map { it.id })
+        assertEquals(1, m.recorrentesMesAnterior)
+    }
+
+    @Test fun mapeadorDescartaIdsInvalidosCalculaEsquecidosENaoEnviaRespostaDaIa() = runBlocking {
+        val falso = ProvedorFalso("""{"cobertos":["ciclo_caixa","inventado"],"riscosDoCaso":["Prazo de recebimento pode pressionar o caixa."]}""")
+        val sessao = sessao("c1", "s1").copy(perguntas = listOf(Pergunta("p", "Qual o prazo médio?", "SEGREDO_DA_IA", emptyList(), 1)))
+        val mapa = MapeadorPontosCegosIa(falso) { 42 }.mapear(caso("c1"), sessao)
+        assertEquals(listOf("ciclo_caixa"), mapa.cobertos)
+        assertFalse("inventado" in mapa.esquecidos)
+        assertEquals(CATALOGO_PONTOS.map { it.id }.toSet() - "ciclo_caixa", mapa.esquecidos.toSet())
+        assertFalse(falso.prompt.contains("SEGREDO_DA_IA"))
+        assertTrue(falso.prompt.contains("Qual o prazo médio?"))
+        assertEquals(Papel.AVALIADOR, falso.papel)
+        validarSchemaEstritoCompartilhado(Json.parseToJsonElement(falso.schema))
+    }
+
+    @Test fun mapeadorRejeitaSchemaComCampoExtra() = runBlocking {
+        val falso = ProvedorFalso("""{"cobertos":[],"riscosDoCaso":["Risco específico"],"extra":true}""")
+        try { MapeadorPontosCegosIa(falso).mapear(caso("c"), sessao("c", "s")); fail("schema extra aceito") } catch (_: contraprova.ia.ErroIa) { }
+    }
+
+    @Test fun jsonCorrompidoViraListaVazia() = runBlocking {
+        val arquivo = ArquivoProgressoRoom(DaoFalso().apply { salvar(DocumentoEntidade("progresso.mapas", "{corrompido")) })
+        assertTrue(arquivo.mapas().isEmpty())
+    }
+
+    private class ProvedorFalso(private val resposta: String) : ProvedorIa {
+        var prompt = ""; var schema = ""; var papel: Papel? = null
+        override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+            this.papel = papel; this.prompt = prompt; this.schema = schema; return resposta
+        }
+    }
+    private class DaoFalso : DocumentoDao {
+        private val docs = mutableMapOf<String, DocumentoEntidade>()
+        override suspend fun salvar(documento: DocumentoEntidade) { docs[documento.chave] = documento }
+        override suspend fun buscar(chave: String) = docs[chave]
+    }
+
+    private fun mapa(caso: String, esquecidos: List<String>, em: Long) = MapaPontosCegos(caso, "s$caso", esquecidos, emptyList(), emptyList(), em)
+    private fun analise(id: String, caso: String, em: Long, respondeSim: Boolean) = sessao(caso, id).copy(
+        resposta = if (respondeSim) RespostaContraprova(Escolha.SUSTENTO, "argumento", naoTinhaPensado = true, respondidaEm = em) else null,
+        avaliacao = avaliacao(em),
+    )
+    private fun sessao(caso: String, id: String) = SessaoAnalise(id, caso, criadaEm = 1, atualizadaEm = 1)
+    private fun conversa(id: String, caso: String, em: Long) = SessaoConversa(id, caso, avaliacao = AvaliacaoConversa(emptyList(), 0, "", emptyList(), em), criadaEm = 1, atualizadaEm = 1)
+    private fun avaliacao(em: Long) = Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), em)
+    private fun caso(id: String) = Caso(id, Empresa("Fictícia", "Fictícia LTDA", "varejo", "São Paulo/SP", 2000, 5, "História fictícia"), Nivel.INICIANTE, false,
+        Pedido("capital de giro", 1000, 12, "estoque", 0), Dre("2025", 10000, 0, 10000, 5000, 2000, 3000, 0, 0, 3000),
+        Balanco("2025", 100, 100, 200, 50, 50, 100, 200, 30, 30, 30), FluxoCaixa("2025", 3000, 500, 700), emptyList(), emptyList(), emptyList(), emptyList(), 1)
+    companion object { private const val DIA_MS = 86_400_000L }
+}

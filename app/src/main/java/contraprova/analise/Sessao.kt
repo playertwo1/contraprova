@@ -62,6 +62,7 @@ interface Investigador {
 interface ArquivoSessoes {
     suspend fun salvar(sessao: SessaoAnalise)
     suspend fun buscar(id: String): SessaoAnalise?
+    suspend fun listar(): List<SessaoAnalise>
     /** Sessão de análise mais recente do caso, se houver. */
     suspend fun doCaso(casoId: String): SessaoAnalise?
 }

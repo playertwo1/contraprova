@@ -22,5 +22,6 @@ class ArquivoConversasMemoria : ArquivoConversas {
     private val sessoes = mutableMapOf<String, SessaoConversa>()
     override suspend fun salvar(sessao: SessaoConversa) { sessoes[sessao.id] = sessao }
     override suspend fun buscar(id: String) = sessoes[id]
+    override suspend fun listar() = sessoes.values.toList()
     override suspend fun doCaso(casoId: String) = sessoes.values.filter { it.casoId == casoId }.maxByOrNull { it.atualizadaEm }
 }

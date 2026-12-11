@@ -14,7 +14,9 @@ import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
 import contraprova.progresso.ServicoProgresso
-import contraprova.progresso.ServicoProgressoIndisponivel
+import contraprova.progresso.ArquivoProgressoRoom
+import contraprova.progresso.MapeadorPontosCegosIa
+import contraprova.progresso.ServicoProgressoPadrao
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.ArquivoConversasMemoria
 import contraprova.conversa.AvaliadorConversa
@@ -98,7 +100,10 @@ object Dependencias {
         clienteVirtual = ClienteVirtualIa(provedorIa)
         avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
         arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
-        progresso = ServicoProgressoIndisponivel
+        progresso = ServicoProgressoPadrao(
+            ArquivoProgressoRoom(banco.documentoDao()), arquivoCasos, arquivoSessoes, arquivoConversas,
+            MapeadorPontosCegosIa(provedorIa),
+        )
     }
 }
 
