@@ -43,7 +43,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
             Etapa.DECISAO -> atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
             Etapa.HIPOTESES -> atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
             Etapa.INVESTIGACAO -> onDossie()
-            Etapa.CONCLUIDA -> onInicio()
+            Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> onInicio()
         }
     }
     BackHandler { if (folha) folha = false else voltarEtapa() }
@@ -104,7 +104,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = MaterialTheme.colorScheme.error)
                 Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONCLUIDA)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
             }
-            Etapa.CONCLUIDA -> Unit
+            Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
         }
     }
 }

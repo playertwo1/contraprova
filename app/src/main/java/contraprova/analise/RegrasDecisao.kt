@@ -17,7 +17,7 @@ fun alertaConfianca(caso: Caso, sessao: SessaoAnalise): String? =
 fun voltarEtapa(e: Etapa): Etapa? = when (e) {
     Etapa.DECISAO -> Etapa.HIPOTESES
     Etapa.HIPOTESES -> Etapa.INVESTIGACAO
-    Etapa.INVESTIGACAO, Etapa.CONCLUIDA -> null
+    Etapa.INVESTIGACAO, Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> null
 }
 
 fun fatosLiberados(sessao: SessaoAnalise): Set<String> = sessao.perguntas.flatMap { it.fatosLiberados }.toSet()

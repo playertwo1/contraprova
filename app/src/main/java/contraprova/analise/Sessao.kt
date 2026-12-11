@@ -4,7 +4,7 @@ import contraprova.caso.Caso
 import kotlinx.serialization.Serializable
 
 /** Etapas do modo Análise; Back do Android volta uma etapa (C2.4). */
-@Serializable enum class Etapa { INVESTIGACAO, HIPOTESES, DECISAO, CONCLUIDA }
+@Serializable enum class Etapa { INVESTIGACAO, HIPOTESES, DECISAO, CONTRAPROVA, RESULTADO, CONCLUIDA }
 
 /** Pergunta feita ao dossiê/cliente e o que ela liberou. [fatosLiberados] são ids de [contraprova.caso.FatoOculto]. */
 @Serializable data class Pergunta(
@@ -44,6 +44,9 @@ import kotlinx.serialization.Serializable
     val perguntas: List<Pergunta> = emptyList(),
     val notas: List<Nota> = emptyList(),
     val decisao: Decisao = Decisao(),
+    val contraprova: Contraprova? = null,
+    val resposta: RespostaContraprova? = null,
+    val avaliacao: Avaliacao? = null,
     val criadaEm: Long,
     val atualizadaEm: Long,
 )
@@ -66,4 +69,61 @@ interface ArquivoSessoes {
 /** Aviso de cota antes de começar (C2.5): devolve texto se a última falha de cota foi recente. */
 interface AvisoCota {
     suspend fun aviso(): String?
+}
+
+/** Tese oposta à decisão do autor, com os mesmos dados, e um fato ou desfecho não considerado (C3.1). */
+@Serializable data class Contraprova(
+    val teseOposta: String,
+    val argumentos: List<String>,
+    val fatoNovo: String,
+    val geradaEm: Long,
+)
+
+@Serializable enum class Escolha { SUSTENTO, REVISO }
+
+/** Resposta do autor à contraprova (C3.2). [novaDecisao] só quando REVISO. */
+@Serializable data class RespostaContraprova(
+    val escolha: Escolha,
+    val argumento: String,
+    val novaDecisao: Decisao? = null,
+    val naoTinhaPensado: Boolean = false,
+    val respondidaEm: Long,
+)
+
+/** Rubrica D8, 100 pontos. */
+@Serializable enum class Criterio(val maximo: Int, val rotulo: String) {
+    CAPACIDADE_PAGAMENTO(30, "Capacidade de pagamento"),
+    EVIDENCIAS(25, "Evidências e consistência"),
+    RISCO(20, "Risco e mitigação"),
+    JUSTIFICATIVA(15, "Justificativa"),
+    INCERTEZA(10, "Incerteza e confiança"),
+}
+
+/** [evidencia] é um trecho do que o autor escreveu (pergunta, nota, justificativa, condição ou argumento). */
+@Serializable data class NotaCriterio(
+    val criterio: Criterio,
+    val pontos: Int,
+    val evidencia: String,
+    val comentario: String,
+)
+
+/** Resultado (C3.3, C3.4): nunca "a decisão certa". */
+@Serializable data class Avaliacao(
+    val criterios: List<NotaCriterio>,
+    val total: Int,
+    val observado: List<String>,
+    val inferencia: List<String>,
+    val desconhecido: List<String>,
+    val desfechosAlternativos: List<String>,
+    val avaliadaEm: Long,
+)
+
+/** Gera a contraprova depois da decisão. */
+interface Contraditor {
+    suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova
+}
+
+/** Avalia a sessão com resposta à contraprova. Lança [contraprova.ia.ErroIa] se a avaliação não passar na validação: erro, nunca nota. */
+interface Avaliador {
+    suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao
 }

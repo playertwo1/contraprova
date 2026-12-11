@@ -17,3 +17,11 @@ class ArquivoSessoesMemoria : ArquivoSessoes {
 }
 
 object SemAvisoCota : AvisoCota { override suspend fun aviso(): String? = null }
+
+object ContraditorIndisponivel : Contraditor {
+    override suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova = throw ErroIa("Contraprova ainda não disponível")
+}
+
+object AvaliadorIndisponivel : Avaliador {
+    override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao = throw ErroIa("Avaliação ainda não disponível")
+}

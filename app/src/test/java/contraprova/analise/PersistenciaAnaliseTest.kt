@@ -12,7 +12,7 @@ import org.junit.Test
 class PersistenciaAnaliseTest {
     @Test fun sessaoSerializaEVoltaCompleta() {
         val original = SessaoAnalise("s", "c", Etapa.DECISAO, listOf(Pergunta("p", "q", "r", listOf("f"), 10)),
-            listOf(Nota("n", TipoNota.HIPOTESE, "texto", listOf("p"), 11)), Decisao(OpcaoDecisao.APROVAR, "justificativa longa suficiente", emptyList(), 87), 1, 12)
+            listOf(Nota("n", TipoNota.HIPOTESE, "texto", listOf("p"), 11)), Decisao(OpcaoDecisao.APROVAR, "justificativa longa suficiente", emptyList(), 87), criadaEm = 1, atualizadaEm = 12)
         assertEquals(original, Json.decodeFromString<SessaoAnalise>(Json.encodeToString(original)))
     }
 

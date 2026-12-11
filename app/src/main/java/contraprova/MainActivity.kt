@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.Avaliador
+import contraprova.analise.AvaliadorIndisponivel
+import contraprova.analise.Contraditor
+import contraprova.analise.ContraditorIndisponivel
 import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
@@ -44,6 +48,10 @@ object Dependencias {
         private set
     lateinit var avisoCota: AvisoCota
         private set
+    lateinit var contraditor: Contraditor
+        private set
+    lateinit var avaliador: Avaliador
+        private set
 
     fun inicializar(context: android.content.Context) {
         if (::conta.isInitialized) return
@@ -60,6 +68,8 @@ object Dependencias {
         investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
         arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
         avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
+        contraditor = ContraditorIndisponivel
+        avaliador = AvaliadorIndisponivel
     }
 }
 
