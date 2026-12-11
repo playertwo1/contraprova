@@ -43,7 +43,7 @@ fun problemasAvaliacao(dados: DadosAvaliacao, textosDoAutor: List<String>): List
     if (dados.criterios.size != esperados.size || dados.criterios.map { it.criterio }.toSet() != esperados) problemas += "Deve haver exatamente um de cada critério."
     dados.criterios.forEach { n ->
         if (n.pontos !in 0..n.criterio.maximo) problemas += "Pontuação fora da faixa em ${n.criterio}."
-        if (n.evidencia.length < 8 || textosDoAutor.none { normalizarAvaliacao(it).contains(normalizarAvaliacao(n.evidencia)) }) problemas += "Evidência ausente dos textos do autor em ${n.criterio}."
+        if (n.evidencia.trim().length < 8 || textosDoAutor.none { normalizarAvaliacao(it).contains(normalizarAvaliacao(n.evidencia)) }) problemas += "Evidência ausente dos textos do autor em ${n.criterio}."
     }
     if (dados.observado.isEmpty() || dados.observado.any { it.isBlank() }) problemas += "Observado não pode estar vazio."
     if (dados.inferencia.isEmpty() || dados.inferencia.any { it.isBlank() }) problemas += "Inferência não pode estar vazia."
@@ -55,7 +55,7 @@ fun problemasAvaliacao(dados: DadosAvaliacao, textosDoAutor: List<String>): List
 }
 
 internal fun textosDoAutor(s: SessaoAnalise): List<String> = buildList {
-    s.perguntas.forEach { add(it.texto); add(it.resposta) }
+    s.perguntas.forEach { add(it.texto) } // a resposta é da persona (IA), não do autor
     s.notas.forEach { add(it.texto) }
     add(s.decisao.justificativa); addAll(s.decisao.condicoes)
     s.resposta?.let { add(it.argumento); it.novaDecisao?.let { d -> add(d.justificativa); addAll(d.condicoes) } }
