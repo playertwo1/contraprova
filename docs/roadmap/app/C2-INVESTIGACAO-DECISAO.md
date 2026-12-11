@@ -1,6 +1,6 @@
 # C2 — Investigação e decisão
 
-**Estado:** Não iniciada. **Checkpoint:** CP2. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento (CP1 pendente no aparelho; autor pediu para seguir). **Checkpoint:** CP2. **Índice:** [APP](../APP.md).
 
 **Resultado:** O autor investiga o caso, registra hipóteses e decide, sem perder nada ao sair do app.
 
