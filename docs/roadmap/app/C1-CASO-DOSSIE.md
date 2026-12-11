@@ -1,10 +1,10 @@
 # C1 — Caso e dossiê
 
-**Estado:** Não iniciada. **Checkpoint:** CP1. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento. **Checkpoint:** CP1. **Índice:** [APP](../APP.md).
 
 **Resultado:** O app gera um caso com empresa fictícia e dossiê coerente, pronto para os dois modos.
 
-**Pré-requisito:** CP0 aprovado.
+**Pré-requisito:** CP0 aprovado (autor liberou em 11/12/2026 com a C0.7 adiada).
 
 ## Subfases
 - [ ] **C1.1** Modelo de dados do caso: empresa, setor, nível, pedido, DRE, balanço simplificado, fluxo, dívida, garantias, documentos faltantes, fatos ocultos e gatilhos. (D6)

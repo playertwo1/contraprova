@@ -1,6 +1,6 @@
 # C0 — Fundação
 
-**Estado:** Em andamento (falta C0.8, login e prova no aparelho). **Checkpoint:** CP0. **Índice:** [APP](../APP.md).
+**Estado:** Concluída com pendência: C0.7 adiada pelo autor em 11/12/2026 (seguir sem prova no celular; fazer quando o aparelho estiver conectado). **Checkpoint:** CP0. **Índice:** [APP](../APP.md).
 
 **Resultado:** Projeto Android novo roda no celular do autor e faz uma chamada real à IA com a chave de API, guardando dados localmente.
 
@@ -14,7 +14,7 @@
 - [x] **C0.5** Tela de conta: chave de API mascarada, salvar, sair; "Entrar com ChatGPT" desativado com "Em breve". (D5) — `6b0967d`
 - [x] **C0.6** Modelo por papel nas Configurações (gerador, persona, contraprova, avaliador), com padrão válido na Responses API. (D12) — `c44db4a`
 - [ ] **C0.7** Prova no aparelho: entrar com a conta ChatGPT e confirmar que uma chamada com JSON Schema estrito volta e é lida. Usa o login da C0.8; não registrar tokens ou conteúdo sensível.
-- [ ] **C0.8** Login com a conta ChatGPT (D15): fluxo oficial Sign in with ChatGPT para apps open-source/locais, credenciais no Android Keystore, refresh e inferência Responses API; chave de API secundária.
+- [x] **C0.8** Login com a conta ChatGPT (D15): fluxo oficial Sign in with ChatGPT para apps open-source/locais, credenciais no Android Keystore, refresh e inferência Responses API; chave de API secundária. — `1f93ea2`
 
 ## Aceite (CP0)
 - `assembleDebug` e testes de unidade PASS.
