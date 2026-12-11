@@ -29,8 +29,13 @@ import contraprova.caso.Caso
 import contraprova.caso.TelaDossie
 import contraprova.caso.TelaNovoCaso
 import contraprova.caso.TelaCasoGerado
+import contraprova.analise.SessaoAnalise
+import contraprova.analise.Etapa
+import contraprova.analise.TelaAnalise
+import java.util.UUID
+import kotlinx.coroutines.launch
 
-private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ }
+private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE }
 
 @Composable
 fun App() {
@@ -38,6 +43,14 @@ fun App() {
         var conectada by remember { mutableStateOf(Dependencias.conta.estado() != EstadoConta.DESCONECTADA) }
         var rota by remember(conectada) { mutableStateOf(if (conectada) Rota.INICIO else Rota.CONTA) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
+        var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
+        var avisoInicial by remember { mutableStateOf<String?>(null) }
+        var mostrarAviso by remember { mutableStateOf(false) }
+        var temAnaliseDoCaso by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id) {
+            temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
+        }
         val voltarInicio: () -> Unit = { rota = Rota.INICIO }
 
         when (rota) {
@@ -61,8 +74,17 @@ fun App() {
                 TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio)
             } ?: run { rota = Rota.INICIO }
             Rota.DOSSIÊ -> casoSelecionado?.let { caso ->
-                TelaDossie(caso, Dependencias.arquivoCasos, voltarInicio)
+                TelaDossie(caso, Dependencias.arquivoCasos, voltarInicio, onComecarAnalise = {
+                    scope.launch {
+                        val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
+                        if (existente != null) { sessaoSelecionada = existente; rota = Rota.ANALISE }
+                        else { avisoInicial = Dependencias.avisoCota.aviso(); mostrarAviso = avisoInicial != null; if (avisoInicial == null) iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes) }
+                    }
+                }, textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise")
             } ?: run { rota = Rota.INICIO }
+            Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
+                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, { rota = Rota.DOSSIÊ }, voltarInicio) else rota = Rota.INICIO
+            }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }
                 var recentes by remember { mutableStateOf<List<Caso>>(emptyList()) }
@@ -88,5 +110,18 @@ fun App() {
                 }
             }
         }
+        if (mostrarAviso) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { mostrarAviso = false }, title = { Text("Aviso de cota") },
+            text = { Text(avisoInicial.orEmpty()) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { mostrarAviso = false; casoSelecionado?.let { caso -> scope.launch { iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes) } } }) { Text("Começar mesmo assim") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { mostrarAviso = false }) { Text("Voltar") } },
+        )
     }
+}
+
+private suspend fun iniciarAnalise(caso: Caso, aoIniciar: (SessaoAnalise) -> Unit, arquivo: contraprova.analise.ArquivoSessoes) {
+    val agora = System.currentTimeMillis()
+    val sessao = SessaoAnalise(UUID.randomUUID().toString(), caso.id, Etapa.INVESTIGACAO, criadaEm = agora, atualizadaEm = agora)
+    arquivo.salvar(sessao)
+    aoIniciar(sessao)
 }
