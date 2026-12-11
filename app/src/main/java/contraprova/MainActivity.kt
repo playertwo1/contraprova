@@ -3,6 +3,12 @@ package contraprova
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import contraprova.analise.ArquivoSessoes
+import contraprova.analise.ArquivoSessoesMemoria
+import contraprova.analise.AvisoCota
+import contraprova.analise.Investigador
+import contraprova.analise.InvestigadorIndisponivel
+import contraprova.analise.SemAvisoCota
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
@@ -29,6 +35,12 @@ object Dependencias {
         private set
     lateinit var geradorCaso: GeradorCaso
         private set
+    lateinit var investigador: Investigador
+        private set
+    lateinit var arquivoSessoes: ArquivoSessoes
+        private set
+    lateinit var avisoCota: AvisoCota
+        private set
 
     fun inicializar(context: android.content.Context) {
         if (::conta.isInitialized) return
@@ -41,6 +53,9 @@ object Dependencias {
         provedorIa = ProvedorOpenAi(contaUnificada) { papel -> repo.carregar().modelos.getValue(papel) }
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
         geradorCaso = GeradorCasoIa(provedorIa)
+        investigador = InvestigadorIndisponivel
+        arquivoSessoes = ArquivoSessoesMemoria()
+        avisoCota = SemAvisoCota
     }
 }
 
