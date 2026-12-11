@@ -2,7 +2,7 @@
 
 Documentação de produto, decisões de arquitetura e protótipo visual do **Contraprova** (repositório privado `playertwo1/contraprova`).
 
-Este repositório contém **apenas documentação e protótipo HTML**. Não há código do aplicativo aqui: a implementação planejada será feita no repositório privado [playertwo1/negotiation-arena](https://github.com/playertwo1/negotiation-arena) (decisão D4), evoluindo o Negotiation Arena para rodar de forma autônoma no Android.
+Este repositório guarda a documentação, o protótipo e, a partir da fase C0, o código do aplicativo Android (decisão D14, que revisa a D4). O Negotiation Arena fica congelado como está; dele só se copiam peças já testadas.
 
 ## O que é e para quem
 
@@ -39,11 +39,8 @@ flowchart LR
 
 ## Estado atual
 
-- **O que existe:** proposta original ([docs/proposta.md](docs/proposta.md)), questionário de decisões D1–D13 ([docs/questionario/2026-12-08-contraprova.md](docs/questionario/2026-12-08-contraprova.md)), 15 telas HTML em `design/telas/`, 4 documentos de UX em `design/ux/`, índice navegável ([design/index.html](design/index.html)), briefing ([design/BRIEF-telas-ux.md](design/BRIEF-telas-ux.md)) e prompts de tela ([design/STITCH-PROMPTS.md](design/STITCH-PROMPTS.md)). As telas e a UX foram aprovadas em 08/12/2026. O Negotiation Arena encontra-se na versão v2.2.0 e o alvo desktop Windows está congelado.
-- **Fase A0 iniciada (11/12/2026):** o autor aprovou a etapa. A0.1 (inventário) e A0.2 (login) estão registradas em [docs/reviews/A0.md](https://github.com/playertwo1/negotiation-arena/blob/main/docs/reviews/A0.md) no Negotiation Arena:
-  - **A0.1:** levar o Arena para rodar sozinho no Android parece barato. O `Motor` só depende de interfaces e o Android já usa a mesma UI. Falta trocar as CLIs por login, o SQLite por persistência local e tirar o pareamento com o PC. A A0.4 precisa incluir também configurações e conteúdo do autor.
-  - **A0.2:** login "Sign in with ChatGPT" (plano Plus/Pro) com chave de API da OpenAI como reserva, atrás da interface `Llm`. Uso do plano em app Android ainda não documentado pela OpenAI; a A0.3 começa com uma prova no aparelho.
-- **O que falta:** A0.3 a A0.6 e as fases A1 a A8. Ainda não existem aplicativo Android autônomo, modo Análise funcional, geração de casos nem contraprova por IA.
+- **Pronto:** proposta, questionário D1–D14, protótipo de 15 telas com UX e as 24 telas de referência do Stitch em claro e escuro.
+- **Próximo:** fase C0 (Fundação) do [roadmap do app](docs/roadmap/APP.md). Ainda não há código do app neste repositório.
 
 ## Como abrir o protótipo
 
@@ -60,21 +57,22 @@ Abra o arquivo [design/index.html](design/index.html) com um duplo clique no nav
 - `design/assets/` — folhas de estilo e script compartilhados do protótipo.
 - `design/BRIEF-telas-ux.md` e `design/STITCH-PROMPTS.md` — especificações visuais e prompts de geração das telas.
 
-## Fases planejadas (etapa Android)
+## Fases planejadas
 
-As fases abaixo serão implementadas no repositório `negotiation-arena`:
+| Fase | Entrega |
+|---|---|
+| C0 | Projeto Android novo, chave de API e uma chamada real à IA no celular |
+| C1 | Caso gerado com dossiê validado |
+| C2 | Investigação e decisão, com rascunho salvo |
+| C3 | Contraprova e nota de 100 pontos |
+| C4 | Modo Conversa sobre o mesmo caso |
+| C5 | Pontos cegos, progresso e diário |
+| C6 | Calibração com o autor |
+| C7 | Acabamento visual e release v1.0.0 |
+| C8 | 1 mês de uso real |
+| C9 | Gemini (condicional) |
 
-| Fase | Escopo planejado | Situação |
-| :--- | :--- | :--- |
-| **A0** | Conversa completa no celular sem PC | Em andamento (A0.1 e A0.2 feitas) |
-| **A1** | Caso e dossiê validado | Não iniciada |
-| **A2** | Investigação e decisão | Não iniciada |
-| **A3** | Contraprova e nota | Não iniciada |
-| **A4** | Pontos cegos e progresso | Não iniciada |
-| **A5** | Calibração | Não iniciada |
-| **A6** | Acabamento e release v3.0.0 | Não iniciada |
-| **A7** | Um mês de uso real | Não iniciada |
-| **A8** | Gemini como segundo provedor | Não iniciada (condicional a A7) |
+Detalhes e estado de cada fase: [docs/roadmap/APP.md](docs/roadmap/APP.md).
 
 ## Documentação de referência
 

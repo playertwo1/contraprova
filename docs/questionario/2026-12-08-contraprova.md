@@ -106,6 +106,15 @@ Combinado: sem limite de perguntas · ritmo normal · saída obrigatória: AGENT
 - Mão única: o modo Análise não chega ao PC; reativar o desktop depois exige reconciliar o código.
 - Revisar se: o usuário sentir falta de treinar no PC.
 
+### D14 - App novo no repositório contraprova (revisa D3 e D4)
+- Pergunta: seguir evoluindo o Negotiation Arena ou fazer o app no contraprova? Com quais modos e de que base?
+- Decisão: o app nasce neste repositório (`contraprova`), com os modos **Análise e Conversa**, como projeto Android novo e enxuto, copiando do Negotiation Arena só as peças já testadas (chave de API no Keystore, Responses API, Room, motor de conversa). O Negotiation Arena fica congelado como está.
+- Por quê: decisão do autor em 11/12/2026, depois da fase A0 no Arena.
+- Descartado: evoluir o Arena (D4); cópia do Arena inteiro (traz desktop, servidor do PC e código que o Contraprova não usa); só o modo Análise.
+- Mão única: duas bases de código; melhorias no motor de conversa não voltam sozinhas para o Arena.
+- Revisar se: copiar o motor de conversa custar mais que reescrevê-lo.
+- Roadmap: [docs/roadmap/APP.md](../roadmap/APP.md) (C0–C9).
+
 ## Decidir vendo
 - Visual e UX do app unificado (Conversa + Análise) — aprovado quando: o usuário aprovar as telas em `C:\Users\notefael\projetos\contraprova\design\telas\`.
 
@@ -125,3 +134,4 @@ Combinado: sem limite de perguntas · ritmo normal · saída obrigatória: AGENT
 - Telas e UX aprovadas pelo autor (2026-12-08): `C:\Users\notefael\projetos\contraprova\design\` e `design/STITCH-PROMPTS.md`.
 - Docs atualizados no `negotiation-arena` (2026-12-08): `PRODUCT.md`, `DESIGN.md` (seção Android e modo Análise), `AGENTS.md`, `ROADMAP.md` e a etapa `docs/roadmap/ANDROID.md` (A0–A8).
 - Próximo: autor aprova a etapa; depois skill `plano` para a A0.
+- 2026-12-11 (D14): o app passa a nascer neste repositório; próximo passo é a fase C0 de [docs/roadmap/APP.md](../roadmap/APP.md).
