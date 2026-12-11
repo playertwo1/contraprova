@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
-fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, contraditor: Contraditor, avaliador: Avaliador, onDossie: () -> Unit, onInicio: () -> Unit) {
+fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, contraditor: Contraditor, avaliador: Avaliador, onDossie: () -> Unit, onInicio: () -> Unit, onMapaPontosCegos: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var sessao by remember(caso.id) { mutableStateOf(inicial) }
     var pergunta by remember { mutableStateOf("") }
@@ -72,6 +72,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
             },
             onDossie = onDossie,
             somenteLeitura = sessao.etapa == Etapa.CONCLUIDA,
+            onMapaPontosCegos = onMapaPontosCegos,
         )
         return
     }

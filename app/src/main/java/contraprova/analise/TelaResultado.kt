@@ -22,6 +22,7 @@ fun TelaResultado(
     onConcluir: () -> Unit,
     onDossie: () -> Unit,
     somenteLeitura: Boolean = false,
+    onMapaPontosCegos: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var avaliacao by remember(sessao.id) { mutableStateOf(sessao.avaliacao) }
@@ -52,6 +53,7 @@ fun TelaResultado(
         Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
         Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium)
+        if (avaliacao != null) OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) { Text("Ver pontos cegos") }
         if (carregando) {
             CircularProgressIndicator()
             Text("Avaliando sua análise…")

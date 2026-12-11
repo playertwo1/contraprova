@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
  val scope= rememberCoroutineScope(); var mapa by remember(sessaoId){ mutableStateOf<MapaPontosCegos?>(null) }; var erro by remember { mutableStateOf<String?>(null) }; var carregando by remember { mutableStateOf(true) }
  fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId) ?: progresso.aposAnalise(caso,sessao) } catch(e:Exception){ erro=e.message ?: "Não foi possível carregar o mapa." } finally { carregando=false } } }
  LaunchedEffect(sessaoId){ carregar() }
- Pagina("Perguntas que você não fez", voltar) {
+ Pagina("Pontos cegos deste caso", voltar) {
  if(carregando) CircularProgressIndicator()
  erro?.let { Text(it,color=MaterialTheme.colorScheme.error); Button(onClick=::carregar){Text("Tentar de novo")} }
  mapa?.let { m ->

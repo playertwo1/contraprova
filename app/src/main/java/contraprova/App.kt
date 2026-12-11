@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,8 +37,9 @@ import contraprova.analise.TelaAnalise
 import java.util.UUID
 import contraprova.conversa.*
 import kotlinx.coroutines.launch
+import contraprova.progresso.*
 
-private enum class Rota { INICIO, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE, PERSONA, CONVERSA, RESULTADO_CONVERSA, REPLAY }
+private enum class Rota { INICIO, CASOS, PROGRESSO, AJUSTES, REVISOES, DIARIO, HISTORICO, MAPA, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE, PERSONA, CONVERSA, RESULTADO_CONVERSA, REPLAY }
 
 @Composable
 fun App() {
@@ -77,6 +80,12 @@ fun App() {
             )
             Rota.CONFIGURACOES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio)
             Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio)
+            Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
+            Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
+            Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
+            Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
+            Rota.HISTORICO -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
+            Rota.AJUSTES -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Ajustes", style = MaterialTheme.typography.headlineMedium); Button(onClick={rota=Rota.CONTA}){Text("Conta")}; Button(onClick={rota=Rota.CONFIGURACOES}){Text("Configurações")}; Button(onClick={rota=Rota.TESTE_IA}){Text("Testar IA")}; TextButton(onClick=voltarInicio){Text("Início")} }
             Rota.NOVO_CASO -> TelaNovoCaso(
                 Dependencias.geradorCaso,
                 Dependencias.arquivoCasos,
@@ -98,23 +107,35 @@ fun App() {
                 })
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
-                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio) else rota = Rota.INICIO
+                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio) { rota = Rota.MAPA } else rota = Rota.INICIO
             }
+            Rota.MAPA -> { val c=casoSelecionado; val s=sessaoSelecionada; if(c!=null&&s!=null) TelaMapaPontosCegos(s.id,c,s,Dependencias.progresso,voltarInicio,{it},{null}) else rota=Rota.INICIO }
             Rota.PERSONA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaPersona(c,s,Dependencias.geradorPersona,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.CONVERSA},voltarInicio) else rota=Rota.INICIO }
             Rota.CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaConversa(c,s,Dependencias.clienteVirtual,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.RESULTADO_CONVERSA},voltarInicio) else rota=Rota.INICIO }
-            Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio) else rota=Rota.INICIO }
+            Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio) { Dependencias.progresso.aposConversa(it) } else rota=Rota.INICIO }
             Rota.REPLAY -> conversaSelecionada?.let { TelaReplay(it) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }
                 var recentes by remember { mutableStateOf<List<Caso>>(emptyList()) }
+                var metricas by remember { mutableStateOf<MetricasD9?>(null) }
+                var casoDoDia by remember { mutableStateOf<Caso?>(null) }
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     recentes = Dependencias.arquivoCasos.listar()
+                    metricas = Dependencias.progresso.metricas()
+                    val idsAnalise = recentes.filter { Dependencias.arquivoSessoes.doCaso(it.id) != null }.map { it.id }.toSet()
+                    val idsConversa = recentes.filter { Dependencias.arquivoConversas.doCaso(it.id)?.avaliacao != null }.map { it.id }.toSet()
+                    casoDoDia = escolherCasoDoDia(recentes, idsAnalise, idsConversa)
                 }
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text("Início", style = MaterialTheme.typography.headlineMedium)
+                    Text("${textoMetaSemanal(metricas?.sessoesNaSemana ?: 0, metricas?.metaSemanal ?: 3)} nesta semana", style = MaterialTheme.typography.titleLarge)
+                    Text("Caso do dia", style = MaterialTheme.typography.titleLarge)
+                    casoDoDia?.let { Button(onClick={casoSelecionado=it;rota=Rota.DOSSIÊ}) { Text("${it.empresa.nomeFantasia} · abrir caso") } } ?: Text("Você está em dia com seus casos.")
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick={rota=Rota.CASOS}) { Text("Analisar") }; OutlinedButton(onClick={ recentes.firstOrNull()?.let { abrirConversa(it) } ?: Unit }) { Text("Conversar") } }
+                    TextButton(onClick={rota=Rota.REVISOES}) { Text("Revisões pendentes") }
                     Button(onClick = { rota = Rota.NOVO_CASO }, modifier = Modifier.fillMaxWidth()) { Text("Novo caso") }
                     Text("Casos recentes", style = MaterialTheme.typography.titleLarge)
                     if (recentes.isEmpty()) Text("Seus casos gerados aparecerão aqui.")
@@ -123,9 +144,9 @@ fun App() {
                             Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
                         }
                     }
-                    Button(onClick = { rota = Rota.TESTE_IA }) { Text("Testar IA") }
-                    Button(onClick = { rota = Rota.CONFIGURACOES }) { Text("Configurações") }
-                    TextButton(onClick = { rota = Rota.CONTA }) { Text("Conta") }
+                    Button(onClick = { rota = Rota.REVISOES }) { Text("Revisões pendentes") }
+                    Button(onClick = { rota = Rota.HISTORICO }) { Text("Histórico de casos") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton(onClick={rota=Rota.INICIO}){Text("Início")}; TextButton(onClick={rota=Rota.CASOS}){Text("Casos")}; TextButton(onClick={rota=Rota.PROGRESSO}){Text("Progresso")}; TextButton(onClick={rota=Rota.AJUSTES}){Text("Ajustes")} }
                 }
             }
         }

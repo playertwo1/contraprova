@@ -14,10 +14,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorConversa,arquivo:ArquivoConversas,onSessao:(SessaoConversa)->Unit,onReplay:(SessaoConversa)->Unit,onVoltar:()->Unit){
+fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorConversa,arquivo:ArquivoConversas,onSessao:(SessaoConversa)->Unit,onReplay:(SessaoConversa)->Unit,onVoltar:()->Unit,aposAvaliar:suspend (SessaoConversa)->Unit={}){
  val scope=rememberCoroutineScope();var s by remember(inicial.id){mutableStateOf(inicial)};var carregando by remember{mutableStateOf(false)};var erro by remember{mutableStateOf<String?>(null)};var job by remember{mutableStateOf<Job?>(null)}
  fun avaliar(){carregando=true;erro=null;job=scope.launch{try{val a=avaliador.avaliar(caso,s);val atualizado=s.copy(avaliacao=a,atualizadaEm=System.currentTimeMillis());arquivo.salvar(atualizado);s=atualizado;onSessao(atualizado)}catch(_:CancellationException){}catch(e:Exception){s=s.copy(avaliacao=null);erro=e.message ?: "A avaliação não pôde ser validada."}finally{carregando=false;job=null}}}
- BackHandler{if(carregando)job?.cancel() else onVoltar()};LaunchedEffect(s.id){if(s.avaliacao==null&&erro==null)avaliar()}
+ BackHandler{if(carregando)job?.cancel() else onVoltar()};LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao==null&&erro==null)avaliar()}; LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao!=null) runCatching { aposAvaliar(s) }}
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
  TextButton(onClick=onVoltar){Text("← Voltar")};Text("Resultado da conversa",style=MaterialTheme.typography.headlineMedium)
  if(carregando){CircularProgressIndicator();Text("Avaliando a conversa…");TextButton(onClick={job?.cancel()}){Text("Cancelar")}}
