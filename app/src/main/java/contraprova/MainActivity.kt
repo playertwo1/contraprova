@@ -13,6 +13,14 @@ import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
+import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.ArquivoConversasMemoria
+import contraprova.conversa.AvaliadorConversa
+import contraprova.conversa.AvaliadorConversaIndisponivel
+import contraprova.conversa.ClienteVirtual
+import contraprova.conversa.ClienteVirtualIndisponivel
+import contraprova.conversa.GeradorPersona
+import contraprova.conversa.GeradorPersonaIndisponivel
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
@@ -52,6 +60,14 @@ object Dependencias {
         private set
     lateinit var avaliador: Avaliador
         private set
+    lateinit var geradorPersona: GeradorPersona
+        private set
+    lateinit var clienteVirtual: ClienteVirtual
+        private set
+    lateinit var avaliadorConversa: AvaliadorConversa
+        private set
+    lateinit var arquivoConversas: ArquivoConversas
+        private set
 
     fun inicializar(context: android.content.Context) {
         if (::conta.isInitialized) return
@@ -70,6 +86,10 @@ object Dependencias {
         avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
         contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
         avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
+        geradorPersona = GeradorPersonaIndisponivel
+        clienteVirtual = ClienteVirtualIndisponivel
+        avaliadorConversa = AvaliadorConversaIndisponivel
+        arquivoConversas = ArquivoConversasMemoria()
     }
 }
 
