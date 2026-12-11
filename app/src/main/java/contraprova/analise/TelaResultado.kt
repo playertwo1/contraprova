@@ -1,0 +1,108 @@
+package contraprova.analise
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import contraprova.caso.Caso
+import contraprova.ia.ErroIa
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+@Composable
+fun TelaResultado(
+    caso: Caso,
+    sessao: SessaoAnalise,
+    avaliador: Avaliador,
+    onSessao: (SessaoAnalise) -> Unit,
+    onConcluir: () -> Unit,
+    onDossie: () -> Unit,
+    somenteLeitura: Boolean = false,
+) {
+    val scope = rememberCoroutineScope()
+    var avaliacao by remember(sessao.id) { mutableStateOf(sessao.avaliacao) }
+    var carregando by remember(sessao.id) { mutableStateOf(false) }
+    var erro by remember(sessao.id) { mutableStateOf<String?>(null) }
+    var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
+    fun avaliar() {
+        pedido?.cancel(); carregando = true; erro = null
+        pedido = scope.launch {
+            try {
+                val resultado = avaliador.avaliar(caso, sessao)
+                avaliacao = resultado
+                onSessao(sessao.copy(avaliacao = resultado, atualizadaEm = System.currentTimeMillis()))
+            } catch (_: CancellationException) {
+            } catch (e: ErroIa) {
+                erro = e.message ?: "A avaliação não pôde ser validada."
+                avaliacao = null
+            } catch (_: Exception) {
+                erro = "A avaliação não pôde ser concluída. Tente novamente."
+                avaliacao = null
+            } finally { carregando = false }
+        }
+    }
+    LaunchedEffect(sessao.id, avaliacao, somenteLeitura) { if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar() }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = onConcluir) { Text("← Voltar ao Início") }
+        Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
+        Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium)
+        if (carregando) {
+            CircularProgressIndicator()
+            Text("Avaliando sua análise…")
+            TextButton(onClick = { pedido?.cancel(); carregando = false }) { Text("Cancelar") }
+        }
+        if (avaliacao == null && somenteLeitura) {
+            Text("Não há uma avaliação salva para esta sessão.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!somenteLeitura && avaliacao == null && erro != null) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Não vou mostrar uma nota sem evidência", style = MaterialTheme.typography.titleLarge)
+                    Text(erro.orEmpty())
+                    Text("Nenhuma nota foi dada", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Button(enabled = !carregando, onClick = ::avaliar, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+        }
+        avaliacao?.let { a ->
+            Text("${a.total}/100", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+            Text("Avaliação com evidências da sua análise", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Critérios", style = MaterialTheme.typography.titleLarge)
+            a.criterios.forEach { n ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(n.criterio.rotulo, style = MaterialTheme.typography.titleMedium)
+                            Text("${n.pontos}/${n.criterio.maximo}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text("“${n.evidencia}”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(n.comentario)
+                    }
+                }
+            }
+            BlocoResultado("Observado", a.observado)
+            BlocoResultado("Inferência", a.inferencia)
+            BlocoResultado("Desconhecido", a.desconhecido)
+            BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
+            if (!somenteLeitura) Button(onClick = onConcluir, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
+            OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) { Text("Ver dossiê") }
+        }
+    }
+}
+
+@Composable
+private fun BlocoResultado(titulo: String, itens: List<String>) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            if (itens.isEmpty()) Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else itens.forEach { Text("• $it") }
+        }
+    }
+}

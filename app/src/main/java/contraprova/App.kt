@@ -83,7 +83,7 @@ fun App() {
                 }, textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise")
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
-                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, { rota = Rota.DOSSIÊ }, voltarInicio) else rota = Rota.INICIO
+                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio) else rota = Rota.INICIO
             }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }

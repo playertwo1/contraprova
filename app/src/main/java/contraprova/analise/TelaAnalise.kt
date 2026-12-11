@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
-fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, onDossie: () -> Unit, onInicio: () -> Unit) {
+fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, contraditor: Contraditor, avaliador: Avaliador, onDossie: () -> Unit, onInicio: () -> Unit) {
     val scope = rememberCoroutineScope()
     var sessao by remember(caso.id) { mutableStateOf(inicial) }
     var pergunta by remember { mutableStateOf("") }
@@ -51,12 +51,28 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
         TelaDossie(caso, arquivoCasos, { folha = false })
         return
     }
-    if (sessao.etapa == Etapa.CONCLUIDA) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Decisão registrada", style = MaterialTheme.typography.headlineMedium)
-            Text("A Contraprova vem na próxima versão")
-            Button(onClick = onInicio) { Text("Voltar ao Início") }
-        }
+    if (sessao.etapa == Etapa.CONTRAPROVA) {
+        TelaContraprova(caso, sessao, contraditor, { atualizar(it) }, { atualizar(it) }, onInicio)
+        return
+    }
+    if (sessao.etapa == Etapa.RESULTADO || sessao.etapa == Etapa.CONCLUIDA) {
+        TelaResultado(
+            caso = caso,
+            sessao = sessao,
+            avaliador = avaliador,
+            onSessao = ::atualizar,
+            onConcluir = {
+                if (sessao.etapa == Etapa.CONCLUIDA) onInicio()
+                else scope.launch {
+                    val concluida = sessao.copy(etapa = Etapa.CONCLUIDA, atualizadaEm = System.currentTimeMillis())
+                    arquivo.salvar(concluida)
+                    sessao = concluida
+                    onInicio()
+                }
+            },
+            onDossie = onDossie,
+            somenteLeitura = sessao.etapa == Etapa.CONCLUIDA,
+        )
         return
     }
     val passos = when (sessao.etapa) { Etapa.INVESTIGACAO -> "1/3 Investigar"; Etapa.HIPOTESES -> "2/3 Hipóteses"; else -> "3/3 Decidir" }
@@ -102,7 +118,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 Text("Confiança: ${sessao.decisao.confianca}%")
                 Slider(sessao.decisao.confianca.toFloat(), { atualizar(sessao.copy(decisao = sessao.decisao.copy(confianca = it.toInt())), true) }, valueRange = 0f..100f)
                 if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = MaterialTheme.colorScheme.error)
-                Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONCLUIDA)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
+                Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONTRAPROVA)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
             }
             Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
         }
