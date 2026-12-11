@@ -1,0 +1,63 @@
+package contraprova.analise
+
+import contraprova.caso.Caso
+import contraprova.ia.ErroIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import java.text.Normalizer
+
+class InvestigadorIa(
+    private val provedor: ProvedorIa,
+    private val agora: () -> Long,
+    private val novoId: () -> String,
+) : Investigador {
+    override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String): Pergunta {
+        val liberados = fatosLiberados(sessao)
+        val prompt = buildString {
+            appendLine("Você é o sócio ou gestor da empresa fictícia deste caso e responderá à pergunta do gerente.")
+            appendLine("Use somente o que o dossiê e os fatos ocultos já liberados sustentam. Não invente dados nem insinue fatos não liberados.")
+            appendLine("Libere um fato oculto SOMENTE se a pergunta trata diretamente do assunto descrito no gatilho daquele fato.")
+            appendLine("Responda somente JSON conforme o schema estrito, sem propriedades adicionais.")
+            appendLine("Dossiê completo (inclui gatilhos para decidir liberação; não revele fato sem pergunta correspondente):")
+            appendLine(Json.encodeToString(caso))
+            appendLine("Perguntas anteriores e respostas:")
+            appendLine(Json.encodeToString(sessao.perguntas))
+            appendLine("Fatos ocultos com id e gatilho:")
+            appendLine(Json.encodeToString(caso.fatosOcultos.map { FatoComGatilho(it.id, it.gatilho) }))
+            appendLine("Ids já liberados: ${Json.encodeToString(liberados.toList())}")
+            appendLine("Pergunta atual: $texto")
+        }
+        val resposta = provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)
+        val dados = try { Json.decodeFromString<RespostaInvestigador>(resposta) }
+        catch (e: Exception) { throw ErroIa("A resposta da investigação veio em formato inválido") }
+        val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
+        val novosLiberados = dados.fatosLiberados.filter { it in idsValidos && it !in liberados }.distinct()
+        return Pergunta(novoId(), texto, dados.resposta, novosLiberados, agora())
+    }
+
+    override fun sugestoes(caso: Caso, sessao: SessaoAnalise): List<String> {
+        val candidatas = listOf(
+            "Qual é a participação dos principais clientes na receita e como essa concentração mudou nos últimos períodos?",
+            "Como os prazos médios de recebimento e pagamento afetam o caixa da empresa?",
+            "Qual será o destino detalhado dos recursos solicitados e que resultado operacional se espera?",
+            "Quais são as dívidas bancárias atuais, parcelas, vencimentos e limites ainda disponíveis?",
+            "Como a empresa reagiria a uma queda de receita ou atraso de recebimentos?",
+            "Que garantias podem ser oferecidas e quais documentos comprovam sua titularidade e valor?",
+        )
+        val feitas = sessao.perguntas.map { normalizar(it.texto) }.toSet()
+        return candidatas.filterNot { normalizar(it) in feitas }
+    }
+
+    companion object {
+        const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosLiberados":{"type":"array","items":{"type":"string"}}},"required":["resposta","fatosLiberados"],"additionalProperties":false}"""
+        private fun normalizar(s: String) = Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
+            .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
+    }
+}
+
+@Serializable private data class RespostaInvestigador(val resposta: String, val fatosLiberados: List<String>)
+@Serializable private data class FatoComGatilho(val id: String, val gatilho: String)

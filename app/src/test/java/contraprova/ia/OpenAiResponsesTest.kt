@@ -80,4 +80,17 @@ class OpenAiResponsesTest {
         assertTrue(erro429.message!!.contains("limite de uso")); assertFalse(erro429.message!!.contains(corpoSensivel))
     }
 
+    @Test fun falhaDeCotaNoStreamRegistraEEscondeMensagemDaResposta() {
+        val stream = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"detalhe interno sensível\"}}}\n\n"
+        var registrou = false
+        try {
+            lerStreamOpenAiResponses(stream) { registrou = true }
+            fail("esperava falha de cota")
+        } catch (e: ErroIa) {
+            assertTrue(registrou)
+            assertTrue(e.message!!.contains("limite de uso"))
+            assertFalse(e.message!!.contains("detalhe interno sensível"))
+        }
+    }
+
 }

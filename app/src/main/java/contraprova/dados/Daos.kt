@@ -33,6 +33,9 @@ interface SessaoDao {
     @Query("SELECT * FROM sessao ORDER BY criadaEm DESC, id")
     suspend fun listar(): List<SessaoEntidade>
 
+    @Query("SELECT * FROM sessao WHERE casoId = :casoId AND modo = :modo ORDER BY criadaEm DESC, id")
+    suspend fun doCaso(casoId: String, modo: String): List<SessaoEntidade>
+
     @Query("DELETE FROM sessao WHERE id = :id")
     suspend fun excluir(id: String)
 }

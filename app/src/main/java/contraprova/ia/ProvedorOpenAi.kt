@@ -8,7 +8,11 @@ import io.ktor.http.*
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-class ProvedorOpenAi(private val conta: Conta, private val modeloDe: suspend (Papel) -> String) : ProvedorIa {
+class ProvedorOpenAi(
+    private val conta: Conta,
+    private val aoFalharCota: () -> Unit = {},
+    private val modeloDe: suspend (Papel) -> String,
+) : ProvedorIa {
     private val client = HttpClient(CIO)
     override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
         val credencial = conta.credencialParaUso()
@@ -26,7 +30,10 @@ class ProvedorOpenAi(private val conta: Conta, private val modeloDe: suspend (Pa
             }
         } catch (_: TimeoutCancellationException) { throw ErroIa("Tempo limite excedido ao chamar OpenAI") }
         catch (_: Exception) { throw ErroIa("Falha de rede ao chamar OpenAI") }
-        if (resposta.first !in 200..299) throw erroHttpOpenAiResponses(resposta.first, resposta.second)
-        return lerStreamOpenAiResponses(resposta.second)
+        if (resposta.first !in 200..299) {
+            if (resposta.first == 429) aoFalharCota()
+            throw erroHttpOpenAiResponses(resposta.first, resposta.second)
+        }
+        return lerStreamOpenAiResponses(resposta.second, aoFalharCota)
     }
 }

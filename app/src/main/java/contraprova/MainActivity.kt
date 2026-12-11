@@ -4,11 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import contraprova.analise.ArquivoSessoes
-import contraprova.analise.ArquivoSessoesMemoria
+import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
-import contraprova.analise.InvestigadorIndisponivel
-import contraprova.analise.SemAvisoCota
+import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
@@ -16,12 +15,16 @@ import contraprova.caso.GeradorCasoIa
 import contraprova.dados.RepositorioCasos
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.RepositorioConfigRoom
+import contraprova.dados.RepositorioSessoes
 import contraprova.dados.abrirBanco
 import contraprova.ia.ContaKeystore
 import contraprova.ia.ContaChatGpt
 import contraprova.ia.ContaUnificada
+import contraprova.ia.AvisoCotaRecente
 import contraprova.ia.ProvedorIa
 import contraprova.ia.ProvedorOpenAi
+import contraprova.ia.RegistroCota
+import java.util.UUID
 
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
@@ -50,12 +53,13 @@ object Dependencias {
         val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
         conta = contaUnificada
         repositorioConfig = repo
-        provedorIa = ProvedorOpenAi(contaUnificada) { papel -> repo.carregar().modelos.getValue(papel) }
+        val registroCota = RegistroCota(context.applicationContext)
+        provedorIa = ProvedorOpenAi(contaUnificada, registroCota::registrarFalhaCota) { papel -> repo.carregar().modelos.getValue(papel) }
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
         geradorCaso = GeradorCasoIa(provedorIa)
-        investigador = InvestigadorIndisponivel
-        arquivoSessoes = ArquivoSessoesMemoria()
-        avisoCota = SemAvisoCota
+        investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+        arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
+        avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
     }
 }
 

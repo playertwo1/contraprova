@@ -17,5 +17,6 @@ class RepositorioSessoes(private val dao: SessaoDao) {
 
     /** Mais recentes primeiro. */
     suspend fun listar(): List<SessaoEntidade> = dao.listar()
+    suspend fun doCaso(casoId: String, modo: String): List<SessaoEntidade> = dao.doCaso(casoId, modo)
     suspend fun excluir(id: String) = dao.excluir(id)
 }

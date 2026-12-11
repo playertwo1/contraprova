@@ -21,7 +21,9 @@ fun montarPedidoOpenAiResponses(modelo: String, prompt: String, schema: String, 
     }.toString()
 }
 
-fun lerStreamOpenAiResponses(sse: String): String {
+private val codigosCota = setOf("subscription_sharing_usage_limit_exceeded", "insufficient_quota", "rate_limit_exceeded")
+
+fun lerStreamOpenAiResponses(sse: String, aoFalharCota: () -> Unit = {}): String {
     val texto = StringBuilder(); var concluida = false; var erro: String? = null
     for (bloco in sse.replace("\r\n", "\n").split("\n\n")) {
         val dados = bloco.lineSequence().filter { it.startsWith("data:") }.map { it.removePrefix("data:").trimStart() }.joinToString("\n")
@@ -32,11 +34,15 @@ fun lerStreamOpenAiResponses(sse: String): String {
             "response.completed" -> concluida = true
             "response.failed", "response.incomplete", "error" -> {
                 val e = obj["response"]?.jsonObject?.get("error")?.jsonObject ?: obj["error"]?.jsonObject
-                erro = e?.get("message")?.jsonPrimitive?.contentOrNull ?: e?.get("code")?.jsonPrimitive?.contentOrNull ?: "resposta não concluída"
+                val codigo = e?.get("code")?.jsonPrimitive?.contentOrNull
+                if (codigo in codigosCota) {
+                    aoFalharCota()
+                    erro = "limite de uso da OpenAI atingido; aguarde ou confira sua conta"
+                } else erro = e?.get("message")?.jsonPrimitive?.contentOrNull ?: codigo ?: "resposta não concluída"
             }
         }
     }
-    if (erro != null) throw ErroIa("OpenAI: $erro")
+    if (erro != null) throw ErroIa(if (erro == "limite de uso da OpenAI atingido; aguarde ou confira sua conta") erro else "OpenAI: $erro")
     if (!concluida) throw ErroIa("Resposta interrompida antes de response.completed")
     if (texto.isBlank()) throw ErroIa("OpenAI devolveu resposta vazia")
     return texto.toString()
