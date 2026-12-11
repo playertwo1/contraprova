@@ -1,0 +1,30 @@
+package contraprova.ia
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.request.*
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.*
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+
+class ProvedorOpenAi(private val conta: ContaKeystore, private val modeloDe: suspend (Papel) -> String) : ProvedorIa {
+    private val client = HttpClient(CIO)
+    override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+        val chave = conta.chaveParaUso()
+        val resposta = try {
+            withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
+                val response = client.post("https://api.openai.com/v1/responses") {
+                    header(HttpHeaders.Authorization, "Bearer $chave")
+                    header(HttpHeaders.Accept, "text/event-stream")
+                    contentType(ContentType.Application.Json)
+                    setBody(montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema))
+                }
+                response.status.value to response.bodyAsText()
+            }
+        } catch (_: TimeoutCancellationException) { throw ErroIa("Tempo limite excedido ao chamar OpenAI") }
+        catch (_: Exception) { throw ErroIa("Falha de rede ao chamar OpenAI") }
+        if (resposta.first !in 200..299) throw erroHttpOpenAiResponses(resposta.first, resposta.second)
+        return lerStreamOpenAiResponses(resposta.second)
+    }
+}
