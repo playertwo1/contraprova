@@ -17,10 +17,14 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.ArquivoConversasMemoria
 import contraprova.conversa.AvaliadorConversa
 import contraprova.conversa.AvaliadorConversaIndisponivel
+import contraprova.conversa.AvaliadorConversaIa
 import contraprova.conversa.ClienteVirtual
 import contraprova.conversa.ClienteVirtualIndisponivel
+import contraprova.conversa.ClienteVirtualIa
 import contraprova.conversa.GeradorPersona
 import contraprova.conversa.GeradorPersonaIndisponivel
+import contraprova.conversa.GeradorPersonaIa
+import contraprova.conversa.ArquivoConversasRoom
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
@@ -86,10 +90,10 @@ object Dependencias {
         avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
         contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
         avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
-        geradorPersona = GeradorPersonaIndisponivel
-        clienteVirtual = ClienteVirtualIndisponivel
-        avaliadorConversa = AvaliadorConversaIndisponivel
-        arquivoConversas = ArquivoConversasMemoria()
+        geradorPersona = GeradorPersonaIa(provedorIa)
+        clienteVirtual = ClienteVirtualIa(provedorIa)
+        avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
+        arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
     }
 }
 

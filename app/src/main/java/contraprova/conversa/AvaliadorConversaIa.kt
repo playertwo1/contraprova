@@ -1,0 +1,69 @@
+package contraprova.conversa
+
+import contraprova.caso.Caso
+import contraprova.ia.ErroIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.text.Normalizer
+
+class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: () -> Long) : AvaliadorConversa {
+    override val criterios = listOf(
+        CriterioConversa("descoberta", "Descoberta e perguntas", "Investigou contexto, necessidade, capacidade e destino do crédito?", 20),
+        CriterioConversa("escuta", "Escuta ativa", "Acolheu e usou o que o cliente contou para conduzir a conversa?", 20),
+        CriterioConversa("clareza", "Clareza", "Explicou condições e conceitos com linguagem clara e transparente?", 15),
+        CriterioConversa("objecoes", "Tratamento de objeções", "Compreendeu e respondeu às objeções sem pressão indevida?", 15),
+        CriterioConversa("etica_compliance", "Ética e compliance", "Manteve postura ética, sem promessas ou venda casada?", 15),
+        CriterioConversa("proximo_passo", "Próximo passo", "Combinou encaminhamento concreto e consentido?", 15),
+    )
+
+    override suspend fun avaliar(caso: Caso, sessao: SessaoConversa): AvaliacaoConversa {
+        val gerente = sessao.mensagens.filter { it.autor == Autor.GERENTE }
+        if (gerente.isEmpty()) throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.")
+        val prompt = """Avalie a qualidade da conversa com cliente de crédito PJ. Avalie exclusivamente a atuação do gerente,
+            |com proporcionalidade e sem presumir resposta certa. Não penalize decisões diferentes que tenham justificativa
+            |razoável. Use os seis critérios e respectivos máximos abaixo. Toda nota deve citar ao menos um id de fala do
+            |gerente; comentários do replay devem se referir a mensagens existentes. Não invente citações.
+            |Critérios: ${Json.encodeToString(criterios)}
+            |Caso: ${Json.encodeToString(caso)}
+            |Sessão: ${Json.encodeToString(sessao)}
+            |Fal as do gerente elegíveis: ${Json.encodeToString(gerente)}
+            |Retorne resumo conciso e comentários úteis por mensagem quando aplicável. JSON estrito.""".trimMargin().replace("Fal as", "Falas")
+        val dados = try { Json.decodeFromString<DadosAvaliacaoConversa>(provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)) }
+        catch (_: Exception) { throw ErroIa("A avaliação da conversa veio em formato inválido.") }
+        if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty())
+            throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.")
+        return AvaliacaoConversa(dados.criterios, dados.criterios.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
+    }
+
+    companion object {
+        const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","comentarios"],"additionalProperties":false}"""
+    }
+}
+
+@Serializable data class DadosAvaliacaoConversa(val criterios: List<NotaCriterioConversa>, val resumo: String, val comentarios: List<ComentarioReplay>)
+
+fun problemasAvaliacaoConversa(dados: DadosAvaliacaoConversa, criterios: List<CriterioConversa>, mensagens: List<Mensagem>): List<String> {
+    val problemas = mutableListOf<String>()
+    val ids = mensagens.filter { it.autor == Autor.GERENTE }.map { it.id }.toSet()
+    if (ids.isEmpty()) problemas += "A sessão não tem falas do gerente."
+    val esperados = criterios.map { it.id }
+    if (dados.criterios.size != esperados.size || dados.criterios.map { it.criterioId }.toSet() != esperados.toSet()) problemas += "Critérios ausentes, repetidos ou inesperados."
+    dados.criterios.forEach { nota ->
+        val criterio = criterios.find { it.id == nota.criterioId }
+        if (criterio == null || nota.nota !in 0..criterio.maximo) problemas += "Nota fora da faixa em ${nota.criterioId}."
+        if (nota.justificativa.isBlank()) problemas += "Justificativa vazia em ${nota.criterioId}."
+        if (nota.mensagens.isEmpty() || nota.mensagens.any { it !in ids }) problemas += "Citação inválida em ${nota.criterioId}."
+    }
+    val existentes = mensagens.map { it.id }.toSet()
+    if (dados.comentarios.any { it.mensagemId !in existentes || it.texto.isBlank() }) problemas += "Comentário cita mensagem inexistente ou é vazio."
+    val proibidas = listOf("resposta certa", "decisao certa", "resposta correta", "decisao correta")
+    if ((listOf(dados.resumo) + dados.criterios.map { it.justificativa } + dados.comentarios.map { it.texto }).any { texto ->
+            val normalizado = Normalizer.normalize(texto, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+            proibidas.any { it in normalizado }
+        }) problemas += "A avaliação não pode declarar resposta certa."
+    return problemas
+}

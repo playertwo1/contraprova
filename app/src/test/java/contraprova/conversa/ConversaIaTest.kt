@@ -1,0 +1,72 @@
+package contraprova.conversa
+
+import contraprova.caso.*
+import contraprova.ia.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class ConversaIaTest {
+    private class Falso(var saida: String) : ProvedorIa {
+        var schema = ""; var prompt = ""
+        override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+            this.schema = schema; this.prompt = prompt; return saida
+        }
+    }
+
+    @Test fun schemasSaoEstritos() {
+        validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorPersonaIa.SCHEMA))
+        validarSchemaEstritoCompartilhado(Json.parseToJsonElement(ClienteVirtualIa.SCHEMA))
+        validarSchemaEstritoCompartilhado(Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA))
+    }
+
+    @Test fun personaInvalidaViraErro() = runBlocking {
+        try { GeradorPersonaIa(Falso("""{"nome":"","idade":17,"cargo":"","temperamento":"","estiloFala":"","prioridades":[],"irritaCom":[],"objecoes":[],"naoAceita":""}""")).gerar(caso()); fail("esperava ErroIa") }
+        catch (_: ErroIa) { }
+    }
+
+    @Test fun clienteFiltraFatosERecusaAposLimite() = runBlocking {
+        val falso = Falso("""{"resposta":"Entendi.","fatosRevelados":["f1","fantasma","f1","f2"],"humor":"neutro","encerrar":""}""")
+        val turno = ClienteVirtualIa(falso).responder(caso(), sessao(), "Como está o caixa?")
+        assertEquals(listOf("f1"), turno.fatosRevelados); assertNull(turno.encerrar)
+        try { ClienteVirtualIa(falso).responder(caso(), sessao().copy(mensagens = (1..12).map { Mensagem("m$it", Autor.GERENTE, "oi", it.toLong()) }), "oi"); fail("esperava ErroIa") }
+        catch (_: ErroIa) { }
+    }
+
+    @Test fun avaliacaoCalculaTotalEAceitaCitacoesValidas() = runBlocking {
+        val notas = AvaliadorConversaIa(Falso("{}"), { 8 }).criterios.joinToString(",") { """{"criterioId":"${it.id}","nota":${it.maximo},"justificativa":"Boa condução", "mensagens":["g1"]}""" }
+        val fala = """{"criterios":[$notas],"resumo":"Conversa clara","comentarios":[{"mensagemId":"g1","tipo":"PONTO_FORTE","texto":"Boa pergunta","reescrita":""}]}"""
+        val dados = Json.decodeFromString<DadosAvaliacaoConversa>(fala)
+        val mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Como posso ajudar?", 1), Mensagem("c1", Autor.CLIENTE, "Preciso de crédito", 2))
+        assertTrue(problemasAvaliacaoConversa(dados, AvaliadorConversaIa(Falso("{}"), { 8 }).criterios, mensagens).isEmpty())
+        val avaliador = AvaliadorConversaIa(Falso(fala), { 8 })
+        assertEquals(100, avaliador.avaliar(caso(), sessao().copy(mensagens = mensagens)).total)
+        assertEquals("", Json.decodeFromString<DadosAvaliacaoConversa>(fala).comentarios.single().reescrita)
+        assertTrue(provedorSchema(avaliador).isNotBlank())
+    }
+
+    @Test fun validacaoRecusaCitacaoInexistenteClienteCriterioAusenteENotaForaDaFaixa() {
+        val criterios = AvaliadorConversaIa(Falso("{}"), { 0 }).criterios
+        val baseline = criterios.map { NotaCriterioConversa(it.id, 1, "Justificativa", listOf("g")) }
+        val mensagens = listOf(Mensagem("g", Autor.GERENTE, "pergunta", 1), Mensagem("c", Autor.CLIENTE, "resposta", 2))
+        fun dados(n: List<NotaCriterioConversa>) = DadosAvaliacaoConversa(n, "Resumo", emptyList())
+        assertTrue(problemasAvaliacaoConversa(dados(baseline.map { it.copy(mensagens = listOf("x")) }), criterios, mensagens).isNotEmpty())
+        assertTrue(problemasAvaliacaoConversa(dados(baseline.map { it.copy(mensagens = listOf("c")) }), criterios, mensagens).isNotEmpty())
+        assertTrue(problemasAvaliacaoConversa(dados(baseline.dropLast(1)), criterios, mensagens).isNotEmpty())
+        assertTrue(problemasAvaliacaoConversa(dados(baseline.mapIndexed { i, n -> if (i == 0) n.copy(nota = criterios[0].maximo + 1) else n }), criterios, mensagens).isNotEmpty())
+    }
+
+    @Test fun sessaoSerializaEDesserializa() {
+        val original = sessao().copy(mensagens = listOf(Mensagem("1", Autor.GERENTE, "Oi", 3)))
+        assertEquals(original, Json.decodeFromString<SessaoConversa>(Json.encodeToString(original)))
+    }
+
+    private fun provedorSchema(a: AvaliadorConversaIa) = Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA).toString()
+    private fun sessao() = SessaoConversa("s", "c", persona = PersonaCliente("Ana", 40, "Sócia", "prudente", "direta", listOf("caixa"), emptyList(), listOf("garantias"), "promessa"), criadaEm = 1, atualizadaEm = 1)
+    private fun caso() = Caso("c", Empresa("Fictícia", "Fictícia LTDA", "serviços", "Cidade/BR", 2000, 5, "Negócio fictício"), Nivel.INICIANTE, false,
+        Pedido("capital", 1000, 12, "caixa", 0), Dre("2025", 10000, 0, 10000, 5000, 2000, 3000, 0, 0, 3000),
+        Balanco("2025", 1, 1, 2, 1, 0, 1, 2, 30, 20, 0), FluxoCaixa("2025", 3000, 0, 0), emptyList(), emptyList(), emptyList(),
+        listOf(FatoOculto("f1", "Reinvestiu dividendos", "destinação do lucro", "alto")), 1)
+}
