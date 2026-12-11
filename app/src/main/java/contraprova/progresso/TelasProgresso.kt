@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  erro?.let { Text(it,color=MaterialTheme.colorScheme.error); Button(onClick=::carregar){Text("Tentar de novo")} }
  mapa?.let { m ->
  listOf(TipoPonto.PERGUNTA to "Perguntas que você não fez", TipoPonto.RISCO to "Riscos que você não citou").forEach { (tipo,titulo)-> Text(titulo,style=MaterialTheme.typography.titleLarge); val itens=m.esquecidos.filter { tipoDoPonto(it)==tipo }; if(itens.isEmpty()) Text("Nenhum ponto registrado.") else itens.forEach { Text("• ${textoDoPonto(it)}") } }
- Text("Riscos deste caso",style=MaterialTheme.typography.titleLarge); m.riscosDoCaso.forEach{Text("• ${textoDoPonto(it)}")}
+ Text("Riscos deste caso",style=MaterialTheme.typography.titleLarge); m.riscosDoCaso.forEach{Text("• $it")}
  var expandido by remember { mutableStateOf(false) }; TextButton(onClick={expandido=!expandido}){Text(if(expandido) "Ocultar pontos cobertos" else "Ver pontos cobertos")}; if(expandido)m.cobertos.forEach{Text("• ${textoDoPonto(it)}")}
  }
  }
