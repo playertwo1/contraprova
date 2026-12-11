@@ -6,7 +6,7 @@ import androidx.activity.compose.setContent
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
-import contraprova.caso.GeradorCasoIndisponivel
+import contraprova.caso.GeradorCasoIa
 import contraprova.dados.RepositorioCasos
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.RepositorioConfigRoom
@@ -40,7 +40,7 @@ object Dependencias {
         repositorioConfig = repo
         provedorIa = ProvedorOpenAi(contaUnificada) { papel -> repo.carregar().modelos.getValue(papel) }
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
-        geradorCaso = GeradorCasoIndisponivel
+        geradorCaso = GeradorCasoIa(provedorIa)
     }
 }
 

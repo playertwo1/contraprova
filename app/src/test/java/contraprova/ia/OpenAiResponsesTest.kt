@@ -16,7 +16,7 @@ class OpenAiResponsesTest {
         assertEquals("json_schema", format["type"]!!.jsonPrimitive.content)
         assertEquals(true, format["strict"]!!.jsonPrimitive.boolean)
         assertEquals("olá", body["input"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
-        validarSchemaEstrito(format["schema"]!!)
+        validarSchemaEstritoCompartilhado(format["schema"]!!)
     }
 
     @Test fun corpoDoPlanoUsaInputDeTextoEOMinimoSuportado() {
@@ -80,18 +80,4 @@ class OpenAiResponsesTest {
         assertTrue(erro429.message!!.contains("limite de uso")); assertFalse(erro429.message!!.contains(corpoSensivel))
     }
 
-    private fun validarSchemaEstrito(element: JsonElement) {
-        when (element) {
-            is JsonObject -> {
-                if (element["type"]?.jsonPrimitive?.contentOrNull == "object") {
-                    val props = element["properties"]!!.jsonObject
-                    assertEquals(false, element["additionalProperties"]!!.jsonPrimitive.boolean)
-                    assertEquals(props.keys, element["required"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet())
-                }
-                element.values.forEach(::validarSchemaEstrito)
-            }
-            is JsonArray -> element.forEach(::validarSchemaEstrito)
-            else -> Unit
-        }
-    }
 }

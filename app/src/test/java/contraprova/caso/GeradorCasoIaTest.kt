@@ -1,0 +1,71 @@
+package contraprova.caso
+
+import contraprova.ia.ErroIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import contraprova.ia.validarSchemaEstritoCompartilhado
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.random.Random
+
+class GeradorCasoIaTest {
+    private val valido = """{"empresa":{"nomeFantasia":"Sítio Ipê","razaoSocial":"Sítio Ipê Ltda.","setor":"agro","cidadeUf":"Santa Aurora, MG","fundadaEm":2012,"funcionarios":8,"historia":"Empresa fictícia familiar."},"nivel":"INICIANTE","pedido":{"linha":"capital de giro","valor":120000,"prazoMeses":24,"finalidade":"estoque","carenciaMeses":2},"dre":{"periodo":"ano encerrado em 2025","receitaBruta":1000000,"deducoes":100000,"receitaLiquida":900000,"cmv":400000,"despesasOperacionais":300000,"ebitda":200000,"depreciacao":20000,"resultadoFinanceiro":-30000,"lucroLiquido":150000},"balanco":{"dataBase":"31/12/2025","ativoCirculante":300000,"ativoNaoCirculante":500000,"ativoTotal":800000,"passivoCirculante":200000,"passivoNaoCirculante":250000,"patrimonioLiquido":350000,"passivoTotalMaisPl":800000,"prazoMedioRecebimentoDias":25,"prazoMedioPagamentoDias":30,"prazoMedioEstoqueDias":40},"fluxo":{"periodo":"ano encerrado em 2025","geracaoOperacional":180000,"servicoDividaAtual":24000,"servicoDividaComPedido":96000},"dividas":[{"credor":"Cooperativa fictícia","saldo":50000,"parcelaMensal":2000,"vencimentoFinal":"2027-12"}],"garantias":[{"tipo":"equipamento","descricao":"Trator fictício","valorAvaliado":90000}],"documentosFaltantes":["extrato bancário recente"],"fatosOcultos":[{"id":"f1","descricao":"Há concentração de vendas em um comprador.","gatilho":"Perguntar sobre concentração de clientes.","impacto":"Risco de receita."},{"id":"f2","descricao":"Uma máquina precisa de manutenção.","gatilho":"Perguntar sobre paradas e manutenção.","impacto":"Possível custo extraordinário."}]}"""
+
+    private class Falso(vararg respostas: String) : ProvedorIa {
+        private val fila = ArrayDeque(respostas.toList())
+        val prompts = mutableListOf<String>()
+        override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+            assertEquals(Papel.GERADOR, papel)
+            validarSchemaEstritoCompartilhado(Json.parseToJsonElement(schema))
+            prompts += prompt
+            return fila.removeFirst()
+        }
+    }
+
+    @Test fun casoValidoNaPrimeiraTentativaEControladoPeloApp() = runBlocking {
+        val gerador = GeradorCasoIa(Falso(valido), Random(1)) { 1234L }
+        val caso = gerador.gerar(Nivel.INICIANTE)
+        assertTrue(caso.id.isNotBlank()); assertEquals(1234L, caso.criadoEm)
+        assertEquals("agro", caso.empresa.setor)
+        assertEquals(sortearPerfil(Random(1)).incomum, caso.incomum)
+    }
+
+    @Test fun casoInvalidoGeraNovamenteComFalhasNoPrompt() = runBlocking {
+        val falso = Falso(valido.replace("\"ebitda\":200000", "\"ebitda\":1"), valido)
+        val caso = GeradorCasoIa(falso, Random(1)).gerar(Nivel.INTERMEDIARIO)
+        assertEquals(2, falso.prompts.size)
+        assertTrue(falso.prompts[1].contains("ebitda"))
+        assertTrue(validarCaso(caso).isEmpty())
+    }
+
+    @Test fun tresRespostasInvalidasLancamErroIa() = runBlocking {
+        val falso = Falso("{}", "{}", "{}")
+        try { GeradorCasoIa(falso).gerar(Nivel.AVANCADO); fail("esperava ErroIa") }
+        catch (e: ErroIa) { assertEquals("Não foi possível gerar um caso consistente. Tente de novo.", e.message) }
+        assertEquals(3, falso.prompts.size)
+    }
+
+    @Test fun erroDoProvedorNaoRegera() = runBlocking {
+        var chamadas = 0
+        val provedor = object : ProvedorIa {
+            override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+                chamadas++; throw ErroIa("falha de rede")
+            }
+        }
+        try { GeradorCasoIa(provedor).gerar(Nivel.INICIANTE); fail("esperava erro do provedor") }
+        catch (e: ErroIa) { assertEquals("falha de rede", e.message) }
+        assertEquals(1, chamadas)
+    }
+
+    @Test fun sorteioMantemProporcaoIncomumEntreVinteESeteETrintaETresPorCento() {
+        val random = Random(9081)
+        val incomuns = (0 until 10_000).count { sortearPerfil(random).incomum }
+        assertTrue("incomuns=$incomuns", incomuns in 2700..3300)
+    }
+
+    @Test fun schemaDoGeradorEValidoComoSchemaEstrito() {
+        validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorCasoIa.SCHEMA))
+    }
+}
