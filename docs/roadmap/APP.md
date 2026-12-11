@@ -1,6 +1,6 @@
 # Etapa: App Contraprova (Android)
 
-**Estado:** C3 em andamento (C0.7, CP1 e CP2 pendentes no aparelho). Atualizado em 11/12/2026.
+**Estado:** C4 a seguir (C0.7, CP1, CP2 e CP3 pendentes no aparelho). Atualizado em 11/12/2026.
 
 **Objetivo:** um app Android novo, neste repositório, com os modos Análise e Conversa sobre casos gerados por IA, rodando sozinho no celular; depois de 1 mês, as 4 metas da D9.
 
@@ -13,7 +13,7 @@ Este arquivo é só um índice. Para trabalhar numa fase, leia apenas o document
 | C0 | Projeto Android novo roda no celular do autor e faz uma chamada real à IA com a chave de API, guardando dados localmente. | CP0 | Concluída (C0.7 adiada) | [C0 — Fundação](app/C0-FUNDACAO.md) |
 | C1 | O app gera um caso com empresa fictícia e dossiê coerente, pronto para os dois modos. | CP1 | Código pronto (aceite no aparelho pendente) | [C1 — Caso e dossiê](app/C1-CASO-DOSSIE.md) |
 | C2 | O autor investiga o caso, registra hipóteses e decide, sem perder nada ao sair do app. | CP2 | Código pronto (aceite no aparelho pendente) | [C2 — Investigação e decisão](app/C2-INVESTIGACAO-DECISAO.md) |
-| C3 | Depois da decisão, a IA defende o lado oposto e revela um fato novo; o autor sustenta ou revisa e recebe nota de 100 pontos com evidência. | CP3 | Em andamento | [C3 — Contraprova e nota](app/C3-CONTRAPROVA-NOTA.md) |
+| C3 | Depois da decisão, a IA defende o lado oposto e revela um fato novo; o autor sustenta ou revisa e recebe nota de 100 pontos com evidência. | CP3 | Código pronto (aceite no aparelho pendente) | [C3 — Contraprova e nota](app/C3-CONTRAPROVA-NOTA.md) |
 | C4 | O mesmo caso pode ser treinado como conversa com o cliente virtual, avaliada por 6 critérios com citação das mensagens. | CP4 | Não iniciada | [C4 — Conversa](app/C4-CONVERSA.md) |
 | C5 | O autor vê o que esqueceu neste caso e ao longo do tempo, a meta da semana e o diário de uso real. | CP5 | Não iniciada | [C5 — Pontos cegos e progresso](app/C5-PONTOS-CEGOS-PROGRESSO.md) |
 | C6 | Personagens, casos e contraprova foram conferidos pelo autor e estão bons para virar hábito. (pré-mortem) | CP6 | Não iniciada | [C6 — Calibração](app/C6-CALIBRACAO.md) |
