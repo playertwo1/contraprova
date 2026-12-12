@@ -51,12 +51,15 @@ class GeradorCasoIa(
     private val sorteio: Random = Random.Default,
     private val agora: () -> Long = System::currentTimeMillis
 ) : GeradorCaso {
-    override suspend fun gerar(nivel: Nivel): Caso {
+    override suspend fun gerar(nivel: Nivel): Caso = gerarComFoco(nivel, null)
+
+    /** [focoCompetencia] é opcional. Nulo mantém o sorteio de setor de sempre (treino livre). */
+    suspend fun gerarComFoco(nivel: Nivel, focoCompetencia: String?): Caso {
         var feedback = ""
         val perfil = sortearPerfil(sorteio) // um sorteio por caso, mantido nas novas tentativas
         val situacao = sortearSituacaoCredito(sorteio)
         repeat(3) {
-            val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, situacao, feedback), SCHEMA)
+            val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, situacao, feedback, focoCompetencia), SCHEMA)
             val dados = try {
                 Json.decodeFromString<DadosCasoIa>(resposta)
             } catch (e: Exception) {
@@ -85,7 +88,7 @@ class GeradorCasoIa(
         throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.", TipoErroIa.CASO_INVALIDO)
     }
 
-    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String): String = """
+    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String, focoCompetencia: String? = null): String = """
         Gere um dossiê de análise de crédito empresarial em português do Brasil. Todo conteúdo deve ser
         100% fictício, incluindo empresa, pessoas, credores e documentos; situe a empresa em uma cidade
         brasileira do interior. Nível: $nivel. Setor sugerido pelo app: ${perfil.setor}. Trate o setor
@@ -107,6 +110,7 @@ class GeradorCasoIa(
         para a atividade e datas coerentes. Inclua de 2 a 4 fatos ocultos; cada fato precisa ter um gatilho
         concreto, isto é, a pergunta certa do gerente que faria a informação ser revelada. Informe documentos
         faltantes plausíveis para uma análise de crédito.
+        ${if (focoCompetencia.isNullOrBlank()) "" else "Foco de competência definido pelo app: $focoCompetencia O setor continua sendo o sorteado acima; não troque o setor por causa do foco e não escreva a conclusão desse foco no dossiê visível."}
         $feedback
     """.trimIndent()
 

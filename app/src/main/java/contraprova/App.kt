@@ -39,9 +39,20 @@ import contraprova.caso.TelaNovoCaso
 import contraprova.caso.garantirCasoReferenciaSalvo
 import contraprova.caso.TelaCasoGerado
 import contraprova.analise.SessaoAnalise
-import contraprova.analise.Etapa
 import contraprova.analise.TelaAnalise
 import java.util.UUID
+import java.io.File
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import contraprova.treino.CartaoTreinoDeHoje
+import contraprova.treino.RecomendacaoDia
+import contraprova.treino.RegistroTreinoArquivo
+import contraprova.treino.TelaExerciciosRapidos
+import contraprova.treino.TelaTreino
+import contraprova.treino.calcularPerfil
+import contraprova.treino.novaSessaoAnalise
+import contraprova.treino.novaSessaoConversa
+import contraprova.treino.recomendarTreino
 import contraprova.conversa.*
 import kotlinx.coroutines.launch
 import contraprova.progresso.*
@@ -85,6 +96,9 @@ fun App() {
         var acaoAvisoPendente by remember { mutableStateOf<AcaoAvisoPendente?>(null) }
         var temAnaliseDoCaso by remember { mutableStateOf(false) }
         var revisoesPendentes by remember { mutableStateOf(0) }
+        var recomendacao by remember { mutableStateOf<RecomendacaoDia?>(null) }
+        val contexto = LocalContext.current
+        val registroTreino = remember { RegistroTreinoArquivo(File(contexto.applicationContext.filesDir, "treino-rapido.json")) }
         val scope = rememberCoroutineScope()
         androidx.compose.runtime.LaunchedEffect(Unit) {
             navegacao.restaurar(scope, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas) { rotaRestaurada, caso, analise, conversa ->
@@ -117,6 +131,22 @@ fun App() {
         }
         androidx.compose.runtime.LaunchedEffect(rota) {
             if (rota == Rota.INICIO) revisoesPendentes = Dependencias.progresso.revisoesPendentes().size
+            if (rota == Rota.INICIO || rota == Rota.TREINO) {
+                recomendacao = try {
+                    recomendarTreino(
+                        calcularPerfil(
+                            Dependencias.arquivoSessoes.listar(),
+                            Dependencias.arquivoConversas.listar(),
+                            Dependencias.progresso.exportarMapas(),
+                            Dependencias.progresso.exportarRevisoes(),
+                        ),
+                    )
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (_: Exception) {
+                    recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
+                }
+            }
         }
         val voltarInicio: () -> Unit = { rota = Rota.INICIO }
 
@@ -138,6 +168,18 @@ fun App() {
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
             Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
             Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
+            Rota.TREINO -> recomendacao?.let { rec ->
+                TelaTreino(
+                    rec,
+                    Dependencias.geradorCaso,
+                    Dependencias.arquivoCasos,
+                    onCasoGerado = { casoSelecionado = it; rota = Rota.CASO_GERADO },
+                    onLivre = { rota = Rota.NOVO_CASO },
+                    onExercicios = { rota = Rota.EXERCICIOS_RAPIDOS },
+                    onVoltar = voltarInicio,
+                )
+            } ?: Text("Calculando o treino…", Modifier.padding(24.dp))
+            Rota.EXERCICIOS_RAPIDOS -> TelaExerciciosRapidos(registroTreino, voltarInicio)
             Rota.NOVO_CASO -> TelaNovoCaso(
                 Dependencias.geradorCaso,
                 Dependencias.arquivoCasos,
@@ -190,6 +232,7 @@ fun App() {
                 ) {
                     Text("Início", style = MaterialTheme.typography.headlineMedium)
                     Text("${textoMetaSemanal(metricas?.sessoesNaSemana ?: 0, metricas?.metaSemanal ?: 3)} nesta semana", style = MaterialTheme.typography.titleLarge)
+                    CartaoTreinoDeHoje(recomendacao, onAbrir = { rota = Rota.TREINO }, onRapidos = { rota = Rota.EXERCICIOS_RAPIDOS })
                     Text("Caso do dia", style = MaterialTheme.typography.titleLarge)
                     casoDoDia?.let { Button(onClick={casoSelecionado=it;rota=Rota.DOSSIÊ}) { Text("${it.empresa.nomeFantasia} · abrir caso") } } ?: Text("Você está em dia com seus casos.")
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -240,14 +283,15 @@ fun App() {
 }
 
 private suspend fun iniciarAnalise(caso: Caso, aoIniciar: (SessaoAnalise) -> Unit, arquivo: contraprova.analise.ArquivoSessoes) {
-    val agora = System.currentTimeMillis()
-    val sessao = SessaoAnalise(UUID.randomUUID().toString(), caso.id, Etapa.INVESTIGACAO, criadaEm = agora, atualizadaEm = agora)
+    val sessao = novaSessaoAnalise(caso.id, Dependencias.repositorioConfig.carregar(), System.currentTimeMillis()) { UUID.randomUUID().toString() }
     arquivo.salvar(sessao)
     aoIniciar(sessao)
 }
 
 private suspend fun iniciarConversa(caso: Caso, arquivo: ArquivoConversas, aoIniciar: (SessaoConversa) -> Unit) {
-    val agora=System.currentTimeMillis(); val sessao=SessaoConversa(UUID.randomUUID().toString(),caso.id,criadaEm=agora,atualizadaEm=agora); arquivo.salvar(sessao); aoIniciar(sessao)
+    val sessao = novaSessaoConversa(caso.id, Dependencias.repositorioConfig.carregar(), System.currentTimeMillis()) { UUID.randomUUID().toString() }
+    arquivo.salvar(sessao)
+    aoIniciar(sessao)
 }
 
 internal fun sessaoConversaPertenceAoCaso(casoId: String, sessao: SessaoConversa): Boolean = sessao.casoId == casoId

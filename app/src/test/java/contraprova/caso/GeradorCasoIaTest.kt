@@ -125,4 +125,24 @@ class GeradorCasoIaTest {
     @Test fun schemaDoGeradorEValidoComoSchemaEstrito() {
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorCasoIa.SCHEMA))
     }
+
+    @Test fun focoDeCompetenciaEntraNoPromptEMantemOSetorSorteado() = runBlocking {
+        val semente = sementeSaudavel()
+        val setor = sortearPerfil(Random(semente)).setor
+        val foco = "Pratique risco, inclusive concentração comercial. Não anuncie a conclusão no dossiê visível."
+        val falso = Falso(resposta(semente))
+        val caso = GeradorCasoIa(falso, Random(semente)).gerarComFoco(Nivel.INICIANTE, foco)
+        val prompt = falso.prompts.single()
+        assertEquals(setor, caso.empresa.setor)
+        assertTrue(prompt.contains("Setor sugerido pelo app: $setor"))
+        assertTrue(prompt.contains("Foco de competência definido pelo app: $foco"))
+        assertTrue(prompt.contains("não troque o setor"))
+    }
+
+    @Test fun gerarSemFocoNaoCitaCompetencia() = runBlocking {
+        val semente = sementeSaudavel()
+        val falso = Falso(resposta(semente))
+        GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        assertFalse(falso.prompts.single().contains("Foco de competência"))
+    }
 }
