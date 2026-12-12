@@ -6,12 +6,28 @@
 
 **Pré-requisito:** CP4, CP5 e [CP6A](C6A-CONFIABILIDADE-TREINAMENTO.md) aprovados. As simulações de [Análise](../../reviews/C6-simulacao.md) e [Conversa](../../reviews/C6-simulacao-conversa.md) servem de referência para as regressões. O aceite exige os exercícios do autor.
 
+**Referência de método:** [melanieyes/grading-tool](https://github.com/melanieyes/grading-tool) (`docs/CALIBRATION.md`). Aproveitamos o erro normalizado pelo máximo, o sentido do erro, o foco de revisão com casos concordantes e a melhor versão guardada. Não copiamos o loop automático de reescrita: com 10 casos ele aprenderia o estilo de um só avaliador, e o próprio projeto alerta para esse viés.
+
 ## Subfases
-- [ ] **C6.1** 10 casos jogados e notados pelo autor (5 Análise, 5 Conversa), em pelo menos 3 dias. Outra IA no papel do autor não conta.
-- [ ] **C6.2** Comparar nota da IA × nota do autor por critério; registrar em `docs/reviews/C6.md`.
-- [ ] **C6.3** Para cada caso fraco ou persona genérica, ajustar prompt ou modelo do papel e versionar o prompt.
-- [ ] **C6.4** Medir de novo depois do ajuste.
+- [ ] **C6.0** Antes da nota do autor, rodar o avaliador 3 vezes no mesmo caso, em 2 casos de cada modo. Se um critério variar mais que a tolerância, tratar como instabilidade do papel (modelo ou prompt), não como divergência com o autor. Registrar em `docs/reviews/C6.md`.
+- [ ] **C6.1** 10 casos jogados e notados pelo autor (5 Análise, 5 Conversa), em pelo menos 3 dias. Outra IA no papel do autor não conta. O autor dá a nota por critério antes de ver a nota da IA.
+- [ ] **C6.2** Comparar nota da IA × nota do autor por critério em [`docs/reviews/C6.md`](../../reviews/C6.md): diferença em pontos e em % do máximo, sentido (IA acima ou abaixo) e MAE normalizado por critério.
+- [ ] **C6.3** Para cada critério fora da tolerância, caso fraco ou persona genérica, ajustar prompt ou modelo do papel e versionar o prompt. O ajuste segue o foco de revisão abaixo.
+- [ ] **C6.4** Medir de novo depois do ajuste, nos mesmos casos. Se a versão nova piorar o MAE normalizado ou mudar a nota de um caso concordante, voltar à melhor versão registrada.
+
+## Foco de revisão (C6.3)
+Cada ajuste de prompt do avaliador parte de um registro com:
+1. **Sentido do erro por critério.** IA acima, abaixo ou nos dois sentidos, com a média de cada lado. Erro só para um lado pede descrição de nota cheia, parcial e baixa mais rígida ou mais generosa. Erro nos dois sentidos indica critério ambíguo: reescrever a pergunta do critério.
+2. **Até 3 casos discordantes** com o trecho do autor ou as mensagens citadas, a justificativa da IA e o comentário do autor.
+3. **Até 2 casos concordantes** do mesmo critério. A versão nova precisa manter a nota deles.
+4. **Diagnóstico separado.** Rubrica frouxa ou rígida (corrige no prompt) ou leitura errada de um caso isolado (não muda o prompt; registra como ruído).
+
+Limite de 3 rodadas de ajuste por papel. Depois disso, a decisão sobre modelo ou critério é do autor.
 
 ## Aceite (CP6)
-- Diferença ≤ 1 ponto (escala do critério) em 4 de 5 critérios da Análise e 5 de 6 da Conversa, ou ajuste registrado com nova medição.
+- **Tolerância por critério:** diferença ≤ 10% do máximo do critério, arredondada para baixo em pontos inteiros.
+  - Análise: Capacidade de pagamento ≤ 3, Evidências ≤ 2, Risco ≤ 2, Justificativa ≤ 1, Incerteza ≤ 1.
+  - Conversa: Descoberta ≤ 2, Escuta ≤ 2, Clareza, Objeções, Ética e Próximo passo ≤ 1.
+- Dentro da tolerância, na média dos casos, em 4 de 5 critérios da Análise e 5 de 6 da Conversa, ou ajuste registrado com nova medição.
+- Nenhum critério com erro sempre no mesmo sentido em todos os 5 casos do modo.
 - No máximo 2 dos últimos 10 casos marcados "caso fraco".
