@@ -9,8 +9,9 @@ import androidx.room.RoomDatabase
     entities = [
         CasoEntidade::class, SessaoEntidade::class, DocumentoEntidade::class,
         MapaEntidade::class, RevisaoEntidade::class, DiarioEntidade::class,
+        CicloEntidade::class, TrechoEntidade::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class BancoContraprova : RoomDatabase() {
@@ -26,12 +27,12 @@ private const val NOME_BANCO = "contraprova.db"
 @Volatile
 private var instancia: BancoContraprova? = null
 
-/** Devolve a instância única do banco. Sem consultas na thread principal e sem migração destrutiva (a versão 1 migra por [MIGRACAO_1_2]). */
+/** Devolve a instância única do banco. Sem consultas na thread principal e sem migração destrutiva (a versão 1 migra por [MIGRACAO_1_2] e a 2 por [MIGRACAO_2_3]). */
 fun abrirBanco(context: Context): BancoContraprova =
     instancia ?: synchronized(BancoContraprova::class.java) {
         instancia ?: Room.databaseBuilder(
             context.applicationContext,
             BancoContraprova::class.java,
             NOME_BANCO,
-        ).addMigrations(MIGRACAO_1_2).build().also { instancia = it }
+        ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3).build().also { instancia = it }
     }

@@ -2,6 +2,7 @@ package contraprova.progresso
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -42,8 +44,37 @@ import contraprova.ui.PainelErroIa
 }
 
 @Composable fun TelaProgresso(progresso:ServicoProgresso, voltar:()->Unit, abrirDiario:()->Unit) {
- var m by remember { mutableStateOf<MetricasD9?>(null) }; LaunchedEffect(Unit){m=progresso.metricas()}
- Pagina("Progresso",voltar){ m?.let { Text("Hábito · ${textoMetaSemanal(it.sessoesNaSemana,it.metaSemanal)}",style=MaterialTheme.typography.titleLarge); val fracao=(it.sessoesNaSemana.toFloat()/it.metaSemanal.coerceAtLeast(1)).coerceIn(0f,1f); LinearProgressIndicator(progress={ fracao }, modifier=Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${it.sessoesNaSemana} de ${it.metaSemanal} sessões" }); Text("Pontos cegos recorrentes",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() }); if(it.recorrentesAtuais.isEmpty())Text("Ainda não há pontos recorrentes.") else it.recorrentesAtuais.forEach{p->Text("• ${p.texto}")}; Text("Mês anterior: ${it.recorrentesMesAnterior}"); Text("Contraprova · ${it.casosComNaoTinhaPensado} de ${it.casosComContraprova} casos (meta 1 em 4)",style=MaterialTheme.typography.titleLarge); Text("Diário · ${it.entradasDiarioNoMes} entradas nos últimos 30 dias",style=MaterialTheme.typography.titleLarge) }; Button(onClick=abrirDiario){Text("Registrar no diário")} }
+ var m by remember { mutableStateOf<MetricasD9?>(null) }; val zona = remember { ZoneId.systemDefault() }; LaunchedEffect(Unit){m=progresso.metricas()}
+ Pagina("Progresso",voltar){
+  m?.let { d9 ->
+   Text("Hábito · ${textoMetaSemanal(d9.sessoesNaSemana,d9.metaSemanal)} nesta semana",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() })
+   val fracao=(d9.sessoesNaSemana.toFloat()/d9.metaSemanal.coerceAtLeast(1)).coerceIn(0f,1f)
+   LinearProgressIndicator(progress={ fracao }, modifier=Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões" })
+   Text("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   d9.ciclo?.let { PainelCiclo(it, zona) } ?: Text("Nenhum ciclo de 4 semanas começou. Ele começa na primeira análise concluída.")
+  }
+  Button(onClick=abrirDiario){Text("Registrar no diário")}
+ }
+}
+
+@Composable private fun PainelCiclo(m: MetricasCiclo, zona: ZoneId) {
+ var resumo by remember(m) { mutableStateOf<String?>(null) }
+ Text("Ciclo de 4 semanas · ${textoPeriodo(m, zona)}",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() })
+ resultadoDasMetas(m).forEach { meta ->
+  Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${meta.nome}: ${meta.status.rotulo}. ${meta.detalhe}" }) {
+   Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    Text("${meta.nome} · ${meta.status.rotulo}",style=MaterialTheme.typography.titleMedium)
+    Text(meta.detalhe)
+   }
+  }
+ }
+ val r = m.recorrencia
+ if (r.recorrentesSemana4.isNotEmpty()) { Text("Pontos recorrentes na semana 4",style=MaterialTheme.typography.titleMedium); r.recorrentesSemana4.forEach { Text("• ${it.texto}") } }
+ Text("Semana a semana",style=MaterialTheme.typography.titleMedium, modifier=Modifier.semantics { heading() })
+ m.semanas.forEach { Text(textoSemana(it)) }
+ Text("Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}")
+ OutlinedButton(onClick={ resumo = resumoCiclo(m, System.currentTimeMillis(), zona) }, modifier=Modifier.fillMaxWidth()){Text("Gerar resumo do ciclo")}
+ resumo?.let { SelectionContainer { Text(it, style=MaterialTheme.typography.bodyMedium) } }
 }
 
 @Composable fun TelaDiario(progresso:ServicoProgresso, voltar:()->Unit) {

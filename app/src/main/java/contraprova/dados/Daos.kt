@@ -70,6 +70,19 @@ interface ProgressoDao {
 
     @Query("SELECT * FROM progresso_diario")
     suspend fun diario(): List<DiarioEntidade>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvarCiclos(itens: List<CicloEntidade>)
+
+    @Query("SELECT * FROM progresso_ciclo ORDER BY inicioMs")
+    suspend fun ciclos(): List<CicloEntidade>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvarTrechos(itens: List<TrechoEntidade>)
+
+    /** Todos os trechos em uma consulta, agrupados depois por sessão: evita uma consulta por sessão. */
+    @Query("SELECT * FROM progresso_trecho ORDER BY sessaoId, inicioMs")
+    suspend fun trechos(): List<TrechoEntidade>
 }
 
 /**

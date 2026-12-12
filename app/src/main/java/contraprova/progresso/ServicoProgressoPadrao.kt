@@ -27,6 +27,11 @@ class ServicoProgressoPadrao(
         arquivo.salvarRevisoes(mesclarRevisoes(arquivo.revisoes(), itens).valores)
     override suspend fun importarDiario(entradas: List<EntradaDiario>) =
         arquivo.salvarDiario(mesclarDiario(arquivo.diario(), entradas).valores)
+
+    /**
+     * Lê casos, sessões, conversas, mapas, diário, ciclos e trechos em uma consulta cada, sem consulta por caso (M05),
+     * e calcula a D9. O ciclo mostrado é o mais recente que já começou, inclusive um ciclo encerrado.
+     */
     override suspend fun metricas(agora: Long): MetricasD9 {
         val idsCasos = casos.listar().map { it.id }.toSet()
         val sessoesAtuais = sessoes.listar()
@@ -34,7 +39,8 @@ class ServicoProgressoPadrao(
         val mapasValidos = arquivo.mapas().filter { mapa ->
             mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
         }
-        return metricasD9(mapasValidos, sessoesAtuais, conversas.listar(), arquivo.diario(), agora, zona)
+        val ciclo = arquivo.ciclos().filter { it.inicioMs <= agora }.maxByOrNull { it.inicioMs }
+        return metricasD9(mapasValidos, sessoesAtuais, conversas.listar(), arquivo.diario(), agora, zona, arquivo.trechos(), ciclo)
     }
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(arquivo.revisoes(), agora)
@@ -52,20 +58,27 @@ class ServicoProgressoPadrao(
 
     override suspend fun diario(): List<EntradaDiario> = arquivo.diario().sortedByDescending { it.criadaEm }
 
+    /**
+     * Salva o mapa e agenda uma sequência de revisão por ponto esquecido desta avaliação. A referência inclui a sessão
+     * (`sessaoId:pontoId`): reavaliar ou reabrir a mesma análise não cria outra sequência (B12).
+     */
     override suspend fun aposAnalise(caso: contraprova.caso.Caso, sessao: SessaoAnalise): MapaPontosCegos {
         val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
         arquivo.salvarMapa(mapa)
+        garantirCiclo(agora())
         var itens = arquivo.revisoes()
         mapa.esquecidos.forEach { id ->
             val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
-            itens = agendar(itens, OrigemRevisao.PONTO_CEGO, id, texto, agora()) { UUID.randomUUID().toString() }
+            itens = agendar(itens, OrigemRevisao.PONTO_CEGO, "${sessao.id}:$id", texto, agora()) { UUID.randomUUID().toString() }
         }
         arquivo.salvarRevisoes(itens)
         return mapa
     }
 
+    /** Uma sequência por comentário (`mensagemId`): reabrir uma conversa concluída não reagenda a revisão (B12). */
     override suspend fun aposConversa(sessao: SessaoConversa) {
         val comentarios = sessao.avaliacao?.comentarios.orEmpty().filter { it.tipo == contraprova.conversa.TipoComentario.PONTO_FRACO }
+        garantirCiclo(agora())
         var itens = arquivo.revisoes()
         comentarios.forEach { comentario ->
             val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
@@ -76,4 +89,19 @@ class ServicoProgressoPadrao(
 
     override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? =
         arquivo.mapas().firstOrNull { it.sessaoId == sessaoId && (sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm) }
+
+    override suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) {
+        if (trecho.fimMs <= trecho.inicioMs) return
+        garantirCiclo(trecho.inicioMs)
+        arquivo.salvarTrecho(sessaoId, trecho)
+    }
+
+    /**
+     * Devolve o ciclo que cobre [em]; se não houver, começa um novo no dia local de [em] e o persiste.
+     * O id do ciclo é o início, então duas chamadas simultâneas gravam o mesmo registro.
+     */
+    private suspend fun garantirCiclo(em: Long): CicloProgresso {
+        arquivo.ciclos().firstOrNull { em >= it.inicioMs && em < it.fimMs }?.let { return it }
+        return novoCiclo(em, zona).also { arquivo.salvarCiclos(listOf(it)) }
+    }
 }

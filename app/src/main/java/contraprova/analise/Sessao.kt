@@ -53,6 +53,10 @@ import kotlinx.serialization.Serializable
     val modelo: String? = null,
     val versaoPrompt: String? = null,
     val casoReferenciaId: String? = null,
+    /** Confiança (0–100) ao concluir a decisão, antes da contraprova (M11). Nula em sessões anteriores à v0.4.0. */
+    val confiancaAntes: Int? = null,
+    /** Confiança (0–100) registrada depois da contraprova (M11). Indicador exploratório, não probabilidade de acerto. */
+    val confiancaDepois: Int? = null,
 )
 
 /** Versão conjunta dos prompts do modo Análise: muda quando qualquer motor muda a sua. */

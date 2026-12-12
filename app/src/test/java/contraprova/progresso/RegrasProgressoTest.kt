@@ -3,10 +3,12 @@ package contraprova.progresso
 import contraprova.analise.*
 import contraprova.caso.*
 import contraprova.conversa.*
+import contraprova.dados.CicloEntidade
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
 import contraprova.dados.RevisaoEntidade
+import contraprova.dados.TrechoEntidade
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.validarSchemaEstritoCompartilhado
@@ -51,33 +53,32 @@ class RegrasProgressoTest {
         assertEquals(listOf(primeiro), pendentes(listOf(primeiro), DIA_MS))
     }
 
-    @Test fun metricasD9ContaSemanaLocalContraprovaPorCasoEDiarioUltimosTrintaDias() {
+    @Test fun reabrirAvaliacaoConcluidaNaoReagendaRevisaoB12() {
+        val concluido = ItemRevisao("r1", OrigemRevisao.CONVERSA, "msg-7", "Ponto fraco", etapa = 3, proximaEm = 5, concluido = true)
+        val aposReabrir = agendar(listOf(concluido), OrigemRevisao.CONVERSA, "msg-7", "Ponto fraco", 99 * DIA_MS) { "novo" }
+        assertEquals(listOf(concluido), aposReabrir)
+        // Outro comentário ou outra origem com a mesma referência continuam agendando normalmente.
+        assertEquals(2, agendar(listOf(concluido), OrigemRevisao.CONVERSA, "msg-8", "Outro", 0) { "r2" }.size)
+        assertEquals(2, agendar(listOf(concluido), OrigemRevisao.PONTO_CEGO, "msg-7", "Outro", 0) { "r3" }.size)
+    }
+
+    @Test fun metricasD9ContaSessoesDeDezAVinteMinutosNaSemanaLocal() {
         val zone = ZoneId.of("America/Sao_Paulo")
         val agora = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
         val semana = Instant.parse("2026-12-08T14:00:00Z").toEpochMilli()
         val fora = Instant.parse("2026-12-06T14:00:00Z").toEpochMilli()
-        val analises = listOf(
-            analise("a1", "caso1", semana, true), analise("a2", "caso1", semana, false).copy(resposta = RespostaContraprova(Escolha.SUSTENTO, "", naoTinhaPensado = false, respondidaEm = semana)),
-            analise("a3", "caso2", semana, false), analise("a4", "caso3", fora, true).copy(resposta = RespostaContraprova(Escolha.SUSTENTO, "", naoTinhaPensado = false, respondidaEm = fora)),
+        val analises = listOf(analise("a1", "caso1", semana, true), analise("a2", "caso1", semana, false), analise("a3", "caso2", semana, false), analise("a4", "caso3", fora, true))
+        val conversas = listOf(conversa("v1", "caso1", semana), conversa("v2", "caso4", fora), conversa("v3", "caso5", semana))
+        fun minutos(n: Long) = listOf(TrechoAtivo(0, n * 60_000))
+        val tempos = mapOf(
+            "a1" to minutos(15), "a2" to minutos(10), "a3" to listOf(TrechoAtivo(0, 599_000)), // 9:59: fora da faixa
+            "a4" to minutos(15), "v1" to minutos(20), "v2" to minutos(15),                       // v2 e a4 são de domingo, fora da semana
+            // v3 não tem trecho medido: não conta
         )
-        val conversas = listOf(conversa("v1", "caso1", semana), conversa("v2", "caso4", fora))
-        val diario = listOf(EntradaDiario("d1", "Usei", criadaEm = agora), EntradaDiario("d2", "Antiga", criadaEm = agora - 31 * DIA_MS))
-        val mapas = listOf(
-            mapa("nov1", listOf("concentracao_clientes"), Instant.parse("2026-12-01T12:00:00Z").toEpochMilli()),
-            mapa("nov2", listOf("concentracao_clientes"), Instant.parse("2026-12-02T12:00:00Z").toEpochMilli()),
-            mapa("nov3", listOf("concentracao_clientes"), Instant.parse("2026-12-03T12:00:00Z").toEpochMilli()),
-            mapa("ant1", listOf("ciclo_caixa"), Instant.parse("2026-11-01T12:00:00Z").toEpochMilli()),
-            mapa("ant2", listOf("ciclo_caixa"), Instant.parse("2026-11-02T12:00:00Z").toEpochMilli()),
-            mapa("ant3", listOf("ciclo_caixa"), Instant.parse("2026-11-03T12:00:00Z").toEpochMilli()),
-        )
-        val m = metricasD9(mapas, analises, conversas, diario, agora, zone)
-        assertEquals(4, m.sessoesNaSemana)
+        val m = metricasD9(emptyList(), analises, conversas, emptyList(), agora, zone, tempos)
+        assertEquals(3, m.sessoesNaSemana) // a1, a2 e v1
         assertEquals(3, m.metaSemanal)
-        assertEquals(2, m.casosComContraprova)
-        assertEquals(1, m.casosComNaoTinhaPensado)
-        assertEquals(1, m.entradasDiarioNoMes)
-        assertEquals(listOf("concentracao_clientes"), m.recorrentesAtuais.map { it.id })
-        assertEquals(1, m.recorrentesMesAnterior)
+        assertNull(m.ciclo)
     }
 
     @Test fun mapeadorDescartaIdsInvalidosENaoEnviaRespostaDaIa() = runBlocking {
@@ -146,6 +147,12 @@ class RegrasProgressoTest {
         override suspend fun revisoes() = revisoes.values.toList()
         override suspend fun salvarDiario(itens: List<DiarioEntidade>) { itens.forEach { diario[it.id] = it } }
         override suspend fun diario() = diario.values.toList()
+        val ciclos = linkedMapOf<String, CicloEntidade>()
+        val trechos = linkedMapOf<String, TrechoEntidade>()
+        override suspend fun salvarCiclos(itens: List<CicloEntidade>) { itens.forEach { ciclos[it.id] = it } }
+        override suspend fun ciclos() = ciclos.values.sortedBy { it.inicioMs }
+        override suspend fun salvarTrechos(itens: List<TrechoEntidade>) { itens.forEach { trechos[it.id] = it } }
+        override suspend fun trechos() = trechos.values.toList()
     }
 
     private fun mapa(caso: String, esquecidos: List<String>, em: Long) = MapaPontosCegos(caso, "s$caso", esquecidos, emptyList(), emptyList(), em)

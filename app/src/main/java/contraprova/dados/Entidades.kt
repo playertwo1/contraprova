@@ -1,6 +1,7 @@
 package contraprova.dados
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Caso guardado. `dados` é o JSON do caso (formato definido na fase C1). */
@@ -12,7 +13,8 @@ data class CasoEntidade(
 )
 
 /** Sessão de um caso. `modo` é "ANALISE" ou "CONVERSA"; `dados` é o JSON da sessão. */
-@Entity(tableName = "sessao")
+/** O índice (casoId, modo) atende a busca da sessão mais recente de um caso. */
+@Entity(tableName = "sessao", indices = [Index(value = ["casoId", "modo"])])
 data class SessaoEntidade(
     @PrimaryKey val id: String,
     val casoId: String,
@@ -29,7 +31,7 @@ data class DocumentoEntidade(
 )
 
 /** Mapa de pontos cegos de uma sessão de análise: um registro por sessão. `dados` é o JSON do mapa. */
-@Entity(tableName = "progresso_mapa")
+@Entity(tableName = "progresso_mapa", indices = [Index(value = ["casoId"])])
 data class MapaEntidade(
     @PrimaryKey val sessaoId: String,
     val casoId: String,
@@ -38,7 +40,7 @@ data class MapaEntidade(
 )
 
 /** Item de revisão espaçada: um registro por item. `dados` é o JSON do item. */
-@Entity(tableName = "progresso_revisao")
+@Entity(tableName = "progresso_revisao", indices = [Index(value = ["proximaEm"])])
 data class RevisaoEntidade(
     @PrimaryKey val id: String,
     val proximaEm: Long,
@@ -47,9 +49,26 @@ data class RevisaoEntidade(
 )
 
 /** Entrada do diário "levei para o trabalho": um registro por entrada. `dados` é o JSON da entrada. */
-@Entity(tableName = "progresso_diario")
+@Entity(tableName = "progresso_diario", indices = [Index(value = ["criadaEm"])])
 data class DiarioEntidade(
     @PrimaryKey val id: String,
     val criadaEm: Long,
     val dados: String,
+)
+
+/** Ciclo de quatro semanas da D9 (B07): início e fim em epoch ms; as semanas são derivadas. */
+@Entity(tableName = "progresso_ciclo")
+data class CicloEntidade(
+    @PrimaryKey val id: String,
+    val inicioMs: Long,
+    val fimMs: Long,
+)
+
+/** Trecho em primeiro plano de uma sessão (B07). O id é `sessaoId@inicioMs`, então regravar o mesmo trecho não duplica. */
+@Entity(tableName = "progresso_trecho", indices = [Index(value = ["sessaoId"])])
+data class TrechoEntidade(
+    @PrimaryKey val id: String,
+    val sessaoId: String,
+    val inicioMs: Long,
+    val fimMs: Long,
 )

@@ -68,15 +68,91 @@ import kotlinx.serialization.Serializable
 /** Registro "levei para o trabalho" (C5.5, D9). */
 @Serializable data class EntradaDiario(val id: String, val texto: String, val pontoId: String? = null, val criadaEm: Long)
 
-/** As 4 métricas da D9 na semana/mês. */
+/** Trecho em primeiro plano de uma sessão, em epoch ms (B07). Fim sempre maior que início. */
+data class TrechoAtivo(val inicioMs: Long, val fimMs: Long)
+
+/**
+ * Ciclo de quatro semanas da D9. [inicioMs] é o início do dia local da primeira atividade e [fimMs] o início
+ * do dia 29 (exclusivo). As semanas são derivadas: semana n vai de inicio + 7·(n−1) dias até inicio + 7·n dias.
+ */
+data class CicloProgresso(val inicioMs: Long, val fimMs: Long)
+
+/** Resultado de uma semana do ciclo. Denominadores explícitos: sessões avaliadas e análises com mapa. */
+data class SemanaCiclo(
+    val numero: Int,
+    val inicioMs: Long,
+    val fimMs: Long,
+    /** Sessões de análise e conversa com avaliação na semana. */
+    val sessoesAvaliadas: Int,
+    /** Sessões com tempo ativo entre 10 e 20 minutos. */
+    val sessoesNaFaixa: Int,
+    /** Sessões medidas fora da faixa (menos de 10 ou mais de 20 minutos). */
+    val sessoesForaDaFaixa: Int,
+    /** Sessões sem nenhum trecho medido; não entram na faixa nem fora dela. */
+    val sessoesSemMedida: Int,
+    /** Média do tempo ativo das sessões medidas, em minutos; nulo sem medida. */
+    val duracaoMediaMin: Double?,
+    /** Análises avaliadas na semana: denominador da cobertura de mapas. */
+    val analisesAvaliadas: Int,
+    /** Análises avaliadas que têm mapa de pontos cegos válido. */
+    val mapasDisponiveis: Int,
+    /** Primeira análise avaliada de cada caso, em qualquer momento do histórico. */
+    val casosNovos: Int,
+    /** Análises avaliadas de um caso já analisado antes. */
+    val repeticoes: Int,
+)
+
+/** Situação da comparação de pontos cegos recorrentes entre a semana 1 e a semana 4. */
+enum class SituacaoRecorrencia {
+    /** Faltam casos novos com mapa para comparar (menos de 1 na semana 1 ou menos de 10 na semana 4). */
+    AMOSTRA_INSUFICIENTE,
+    /** Amostra suficiente e nenhum ponto recorrente na semana 4: zero esquecimentos recorrentes. */
+    SEM_RECORRENCIA,
+    /** Amostra suficiente, há pontos recorrentes na semana 4 e menos do que na semana 1. */
+    CAINDO,
+    /** Amostra suficiente, há pontos recorrentes na semana 4 e igual ou mais que na semana 1. */
+    ESTAVEL,
+}
+
+data class RecorrenciaCiclo(
+    val situacao: SituacaoRecorrencia,
+    val recorrentesSemana1: List<PontoChave>,
+    val recorrentesSemana4: List<PontoChave>,
+    /** Casos novos com mapa até o fim da semana 1 e da semana 4; a janela da regra 3-de-10 usa os dez mais recentes. */
+    val casosNovosAteSemana1: Int,
+    val casosNovosAteSemana4: Int,
+)
+
+/** Contraprova do ciclo. A contagem é por caso: marcar "não tinha pensado nisso" várias vezes no mesmo caso conta uma vez. */
+data class ContraprovaCiclo(
+    val contraprovasRespondidas: Int,
+    val casosComContraprova: Int,
+    val casosComNaoTinhaPensado: Int,
+) {
+    val proporcao: Double? get() = if (casosComContraprova == 0) null else casosComNaoTinhaPensado.toDouble() / casosComContraprova
+}
+
+/** Métricas D9 do ciclo, com totais, denominadores e resultados por semana. */
+data class MetricasCiclo(
+    val ciclo: CicloProgresso,
+    val semanas: List<SemanaCiclo>,
+    /** Semanas com ao menos três sessões de 10–20 minutos ativos. */
+    val semanasComHabito: Int,
+    val recorrencia: RecorrenciaCiclo,
+    val contraprova: ContraprovaCiclo,
+    val entradasDiario: Int,
+    val casosNovos: Int,
+    val repeticoes: Int,
+    /** Análises avaliadas no ciclo sem mapa de pontos cegos válido. */
+    val casosSemMapa: Int,
+)
+
+/** As métricas da D9: sessões da semana civil atual (Início) e o ciclo de quatro semanas (Progresso). */
 data class MetricasD9(
     val sessoesNaSemana: Int,
-    val metaSemanal: Int,
-    val recorrentesAtuais: List<PontoChave>,
-    val recorrentesMesAnterior: Int,
-    val casosComNaoTinhaPensado: Int,
-    val casosComContraprova: Int,
-    val entradasDiarioNoMes: Int,
+    val metaSemanal: Int = 3,
+    /** Nulo enquanto nenhum ciclo começou. */
+    val ciclo: MetricasCiclo? = null,
 )
 
 /** Gera o mapa de pontos cegos depois da avaliação da análise. */
@@ -93,6 +169,11 @@ interface ArquivoProgresso {
     suspend fun salvarRevisoes(itens: List<ItemRevisao>)
     suspend fun diario(): List<EntradaDiario>
     suspend fun salvarDiario(entradas: List<EntradaDiario>)
+    suspend fun ciclos(): List<CicloProgresso>
+    suspend fun salvarCiclos(itens: List<CicloProgresso>)
+    /** Trechos de tempo ativo de todas as sessões, em uma consulta. */
+    suspend fun trechos(): Map<String, List<TrechoAtivo>>
+    suspend fun salvarTrecho(sessaoId: String, trecho: TrechoAtivo)
 }
 
 /** Junta casos, sessões e progresso para Início, Progresso e Histórico. */
@@ -112,4 +193,6 @@ interface ServicoProgresso {
     /** Depois da avaliação da conversa: agenda revisões dos pontos fracos. */
     suspend fun aposConversa(sessao: SessaoConversa)
     suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long? = null): MapaPontosCegos?
+    /** Guarda um trecho de tempo ativo de uma sessão (B07); começa o ciclo se ainda não houver um para o momento. */
+    suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) = Unit
 }

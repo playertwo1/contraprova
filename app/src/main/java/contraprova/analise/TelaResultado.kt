@@ -59,6 +59,7 @@ fun TelaResultado(
         Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso da análise: 100 por cento" })
         Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        BlocoConfianca(sessao, editavel = !somenteLeitura && !carregando, onSessao = onSessao)
         if (avaliacao != null) OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) { Text("Ver pontos cegos") }
         if (carregando) {
             CircularProgressIndicator()
@@ -104,6 +105,42 @@ internal fun textoAjusteNota(n: NotaCriterio): String? {
     val original = n.pontosOriginais?.let { "de $it para ${n.pontos} pontos" } ?: "para ${n.pontos} pontos"
     val teto = n.teto?.let { " (teto $it)" }.orEmpty()
     return "Ajuste do app: nota reduzida $original$teto: $razao."
+}
+
+/** Aviso fixo junto da mudança de confiança (M11): a variação não é probabilidade de acerto. */
+internal const val AVISO_CONFIANCA = "Indicador exploratório: mostra só como a sua confiança mudou depois da contraprova. Não é a probabilidade de a decisão estar certa e não mede a nota da IA."
+
+/** Variação em pontos (depois menos antes); nula quando falta um dos dois registros. */
+internal fun variacaoConfianca(antes: Int?, depois: Int?): Int? = if (antes == null || depois == null) null else depois - antes
+
+internal fun textoMudancaConfianca(antes: Int?, depois: Int?): String {
+    val antesTexto = antes?.let { "$it%" } ?: "não registrada"
+    val depoisTexto = depois?.let { "$it%" } ?: "não registrada"
+    val variacao = variacaoConfianca(antes, depois)
+        ?: return "Confiança antes da contraprova: $antesTexto · depois: $depoisTexto."
+    val mudanca = when {
+        variacao > 0 -> "subiu $variacao ${if (variacao == 1) "ponto" else "pontos"}"
+        variacao < 0 -> "caiu ${-variacao} ${if (variacao == -1) "ponto" else "pontos"}"
+        else -> "não mudou"
+    }
+    return "Confiança antes da contraprova: $antesTexto · depois: $depoisTexto · $mudanca."
+}
+
+@Composable
+private fun BlocoConfianca(sessao: SessaoAnalise, editavel: Boolean, onSessao: (SessaoAnalise) -> Unit) {
+    var valor by remember(sessao.id) { mutableStateOf((sessao.confiancaDepois ?: sessao.confiancaAntes ?: sessao.decisao.confianca).toFloat()) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Confiança antes e depois da contraprova", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois))
+            if (editavel && sessao.confiancaDepois == null) {
+                Text("Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%")
+                Slider(valor, { valor = it }, valueRange = 0f..100f, modifier = Modifier.semantics { contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento" })
+                Button(onClick = { onSessao(sessao.copy(confiancaDepois = valor.toInt())) }, modifier = Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
+            }
+            Text(AVISO_CONFIANCA, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable

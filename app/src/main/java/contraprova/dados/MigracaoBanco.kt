@@ -59,3 +59,20 @@ val MIGRACAO_1_2: Migration = object : Migration(1, 2) {
         gravar(itens)
     }
 }
+
+/**
+ * Versão 2 → 3 (C6A.6): cria as tabelas do ciclo e dos trechos de tempo ativo e os índices de consulta.
+ * Não altera nem apaga nenhuma linha existente. Os nomes dos índices seguem o padrão do Room
+ * (`index_<tabela>_<colunas>`), que o Room confere ao abrir o banco.
+ */
+val MIGRACAO_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)")
+    }
+}

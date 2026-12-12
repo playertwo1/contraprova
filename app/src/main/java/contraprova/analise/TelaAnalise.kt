@@ -14,6 +14,7 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.TelaDossie
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -39,6 +40,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
     var condicao by remember { mutableStateOf("") }
     var folha by remember { mutableStateOf(false) }
     LaunchedEffect(inicial.id) { modelo.restaurar(inicial.id, inicial) }
+    RegistrarTempoAtivo(inicial.id)
     fun atualizar(nova: SessaoAnalise, debounce: Boolean = false) = modelo.atualizar(nova, if (debounce) 500 else 0)
     if (estado.restaurando) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), verticalArrangement = Arrangement.Center) {
@@ -143,10 +145,10 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                     sessao.decisao.condicoes.forEach { c -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("• $c"); TextButton(onClick = { atualizar(sessao.copy(decisao = sessao.decisao.copy(condicoes = sessao.decisao.condicoes - c)), true) }) { Text("Remover") } } }
                 }
                 OutlinedTextField(sessao.decisao.justificativa, { atualizar(sessao.copy(decisao = sessao.decisao.copy(justificativa = it)), true) }, label = { Text("Justificativa (mínimo 30 caracteres)") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                Text("Confiança: ${sessao.decisao.confianca}%")
+                Text("Confiança antes da contraprova: ${sessao.decisao.confianca}%")
                 Slider(sessao.decisao.confianca.toFloat(), { atualizar(sessao.copy(decisao = sessao.decisao.copy(confianca = it.toInt())), true) }, valueRange = 0f..100f)
                 if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = contraprova.ui.LocalCoresContraprova.current.warning)
-                Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONTRAPROVA)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
+                Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONTRAPROVA, confiancaAntes = sessao.decisao.confianca)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
             }
             Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
         }

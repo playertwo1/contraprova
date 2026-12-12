@@ -7,7 +7,7 @@ import contraprova.ia.ErroIa
 
 /** Substituído pela implementação real da C5. */
 object ServicoProgressoIndisponivel : ServicoProgresso {
-    override suspend fun metricas(agora: Long) = MetricasD9(0, 3, emptyList(), 0, 0, 0, 0)
+    override suspend fun metricas(agora: Long) = MetricasD9(0, 3)
     override suspend fun revisoesPendentes(agora: Long) = emptyList<ItemRevisao>()
     override suspend fun concluirRevisao(id: String, agora: Long) {}
     override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {}
