@@ -6,6 +6,8 @@
 
 **Pré-requisito:** CP6 aprovado.
 
+A [v0.2.0](../../releases/v0.2.0.md) foi publicada para testes. As versões v0.3.0 a v0.5.0 estão planejadas na [C6A](C6A-CONFIABILIDADE-TREINAMENTO.md). A publicação dessas versões não fecha o CP7.
+
 ## Subfases
 - [x] **C7.1** Tema Compose com os tokens de `design/stitch/DESIGN-SYSTEM.md` (claro e escuro) e barra inferior Início, Casos, Progresso, Ajustes. (D11) — commit `8e97637`.
 - [x] **C7.2** Erros: sem internet, cota ou saldo esgotado, avaliação inválida, dossiê que não validou (referência 21–23). (D12)

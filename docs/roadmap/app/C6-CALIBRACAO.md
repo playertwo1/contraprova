@@ -4,7 +4,7 @@
 
 **Resultado:** Personagens, casos e contraprova foram conferidos pelo autor e estão bons para virar hábito. (pré-mortem)
 
-**Pré-requisito:** CP4 e CP5 aprovados.
+**Pré-requisito:** CP4, CP5 e [CP6A](C6A-CONFIABILIDADE-TREINAMENTO.md) aprovados. As simulações de [Análise](../../reviews/C6-simulacao.md) e [Conversa](../../reviews/C6-simulacao-conversa.md) servem de referência para as regressões. O aceite exige os exercícios do autor.
 
 ## Subfases
 - [ ] **C6.1** 10 casos jogados e notados pelo autor (5 Análise, 5 Conversa), em pelo menos 3 dias. Outra IA no papel do autor não conta.

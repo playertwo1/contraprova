@@ -7,7 +7,7 @@
 **Pré-requisito:** CP7 aprovado.
 
 ## Subfases
-- [ ] **C8.1** Registrar a data de início da medição.
+- [ ] **C8.1** Iniciar o ciclo real de quatro semanas no painel da [C6A.6](C6A-CONFIABILIDADE-TREINAMENTO.md#c6a6--progresso-e-medição-confiáveis). Registrar a data e conferir no fim os quatro indicadores do mesmo ciclo, incluindo a cobertura dos mapas. Excluir os exercícios de teste e calibração anteriores ao início.
 - [ ] **C8.2** Diário de atritos em `docs/reviews/C8.md` (data, tela, o que doeu).
 - [ ] **C8.3** Triagem: cada atrito vira tarefa, ideia ou "não fazer"; decidir se entra o ciclo completo conversa → análise (D7) e se a C9 entra.
 
