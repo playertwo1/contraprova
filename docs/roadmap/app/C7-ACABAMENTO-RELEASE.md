@@ -7,9 +7,9 @@
 **Pré-requisito:** CP6 aprovado.
 
 ## Subfases
-- [ ] **C7.1** Tema Compose com os tokens de `design/stitch/DESIGN-SYSTEM.md` (claro e escuro) e barra inferior Início, Casos, Progresso, Ajustes. (D11)
+- [x] **C7.1** Tema Compose com os tokens de `design/stitch/DESIGN-SYSTEM.md` (claro e escuro) e barra inferior Início, Casos, Progresso, Ajustes. (D11) — commit `8e97637`.
 - [ ] **C7.2** Erros: sem internet, cota ou saldo esgotado, avaliação inválida, dossiê que não validou (referência 21–23). (D12)
-- [ ] **C7.3** Configurações: conta, modelos por papel, tema, backup (sem chave).
+- [x] **C7.3** Configurações: conta, modelos por papel, tema, backup (sem chave). — commit `8e97637`.
 - [ ] **C7.4** Acessibilidade: TalkBack lê tabelas e gráficos, fonte 200%, alvos ≥ 48 dp, contraste AA.
 - [ ] **C7.5** APK de release assinado (chave fora do repositório) e GitHub Release `v1.0.0` com aprovação do autor.
 
