@@ -3,6 +3,7 @@ package contraprova.caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -71,7 +72,7 @@ class GeradorCasoIa(
             if (!dentroFaixa) erros += "coberturaDivida $cobertura fora da faixa ${situacao.coberturaMinima}–${situacao.coberturaMaxima} (${situacao})"
             feedback = "A validação determinística reprovou a resposta anterior: " + erros.joinToString("; ")
         }
-        throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.")
+        throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.", TipoErroIa.CASO_INVALIDO)
     }
 
     private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String): String = """

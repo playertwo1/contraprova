@@ -89,7 +89,7 @@ fun App() {
                 onVoltar = if (conectada) voltarInicio else null,
             )
             Rota.CONFIGURACOES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { rota = Rota.TESTE_IA })
-            Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio)
+            Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio) { rota = Rota.AJUSTES }
             Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
             Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
@@ -101,6 +101,7 @@ fun App() {
                 Dependencias.arquivoCasos,
                 onCasoGerado = { casoSelecionado = it; rota = Rota.CASO_GERADO },
                 onVoltar = voltarInicio,
+                onSecundaria = { rota = Rota.AJUSTES },
             )
             Rota.CASO_GERADO -> casoSelecionado?.let { caso ->
                 TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
@@ -117,12 +118,12 @@ fun App() {
                 })
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
-                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio) { rota = Rota.MAPA } else rota = Rota.INICIO
+                if (caso != null && sessao != null) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio, { rota = Rota.MAPA }, { rota = Rota.AJUSTES }) else rota = Rota.INICIO
             }
-            Rota.MAPA -> { val c=casoSelecionado; val s=sessaoSelecionada; if(c!=null&&s!=null) TelaMapaPontosCegos(s.id,c,s,Dependencias.progresso,voltarInicio,{ id -> contraprova.progresso.CATALOGO_PONTOS.find { it.id == id }?.texto ?: id },{ id -> contraprova.progresso.CATALOGO_PONTOS.find { it.id == id }?.tipo }) else rota=Rota.INICIO }
-            Rota.PERSONA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaPersona(c,s,Dependencias.geradorPersona,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.CONVERSA},voltarInicio) else rota=Rota.INICIO }
-            Rota.CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaConversa(c,s,Dependencias.clienteVirtual,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.RESULTADO_CONVERSA},voltarInicio) else rota=Rota.INICIO }
-            Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio) { Dependencias.progresso.aposConversa(it) } else rota=Rota.INICIO }
+            Rota.MAPA -> { val c=casoSelecionado; val s=sessaoSelecionada; if(c!=null&&s!=null) TelaMapaPontosCegos(s.id,c,s,Dependencias.progresso,voltarInicio,{ id -> contraprova.progresso.CATALOGO_PONTOS.find { it.id == id }?.texto ?: id },{ id -> contraprova.progresso.CATALOGO_PONTOS.find { it.id == id }?.tipo },{ rota = Rota.AJUSTES }) else rota=Rota.INICIO }
+            Rota.PERSONA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaPersona(c,s,Dependencias.geradorPersona,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.CONVERSA},voltarInicio) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
+            Rota.CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaConversa(c,s,Dependencias.clienteVirtual,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.RESULTADO_CONVERSA},voltarInicio) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
+            Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio,{ Dependencias.progresso.aposConversa(it) }) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
             Rota.REPLAY -> conversaSelecionada?.let { TelaReplay(it) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }

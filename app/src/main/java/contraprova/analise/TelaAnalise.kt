@@ -12,6 +12,8 @@ import contraprova.caso.Caso
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.TelaDossie
 import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -19,13 +21,13 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
-fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, contraditor: Contraditor, avaliador: Avaliador, onDossie: () -> Unit, onInicio: () -> Unit, onMapaPontosCegos: () -> Unit = {}) {
+fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, arquivo: ArquivoSessoes, arquivoCasos: ArquivoCasos, contraditor: Contraditor, avaliador: Avaliador, onDossie: () -> Unit, onInicio: () -> Unit, onMapaPontosCegos: () -> Unit = {}, onSecundaria: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var sessao by remember(caso.id) { mutableStateOf(inicial) }
     var pergunta by remember { mutableStateOf("") }
     var carregando by remember { mutableStateOf(false) }
     var investigacaoPendente by remember { mutableStateOf<Job?>(null) }
-    var erro by remember { mutableStateOf<String?>(null) }
+    var erro by remember { mutableStateOf<ErroIa?>(null) }
     var textoNota by remember { mutableStateOf("") }
     var tipoNota by remember { mutableStateOf(TipoNota.HIPOTESE) }
     var citadas by remember { mutableStateOf(setOf<String>()) }
@@ -52,7 +54,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
         return
     }
     if (sessao.etapa == Etapa.CONTRAPROVA) {
-        TelaContraprova(caso, sessao, contraditor, { atualizar(it) }, { atualizar(it) }, onInicio)
+        TelaContraprova(caso, sessao, contraditor, { atualizar(it) }, { atualizar(it) }, onInicio, onSecundaria)
         return
     }
     if (sessao.etapa == Etapa.RESULTADO || sessao.etapa == Etapa.CONCLUIDA) {
@@ -73,6 +75,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
             onDossie = onDossie,
             somenteLeitura = sessao.etapa == Etapa.CONCLUIDA,
             onMapaPontosCegos = onMapaPontosCegos,
+            onSecundaria = onSecundaria,
         )
         return
     }
@@ -87,10 +90,10 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 investigador.sugestoes(caso, sessao).forEach { sugestao -> SuggestionChip(onClick = { pergunta = sugestao }, label = { Text(sugestao) }) }
                 Button(enabled = !carregando && pergunta.isNotBlank(), onClick = {
                     val texto = pergunta.trim(); carregando = true; erro = null
-                    investigacaoPendente = scope.launch { try { val resposta = investigador.perguntar(caso, sessao, texto); atualizar(sessao.copy(perguntas = sessao.perguntas + resposta)); pergunta = "" } catch (_: CancellationException) { } catch (e: ErroIa) { erro = e.message ?: "Não foi possível responder." } catch (_: Exception) { erro = "Não foi possível responder. Tente novamente." } finally { carregando = false } }
+                    investigacaoPendente = scope.launch { try { val resposta = investigador.perguntar(caso, sessao, texto); atualizar(sessao.copy(perguntas = sessao.perguntas + resposta)); pergunta = "" } catch (_: CancellationException) { } catch (e: ErroIa) { erro = e } catch (_: Exception) { erro = ErroIa("Não foi possível responder. Tente novamente.", TipoErroIa.OUTRO) } finally { carregando = false } }
                 }) { Text(if (carregando) "Investigando…" else "Perguntar") }
                 if (carregando) TextButton(onClick = { investigacaoPendente?.cancel(); carregando = false }) { Text("Cancelar") }
-                erro?.let { Text("$it · tente novamente", color = MaterialTheme.colorScheme.error) }
+                erro?.let { PainelErroIa(it, onTentarDeNovo = { val texto = pergunta.trim(); carregando = true; investigacaoPendente = scope.launch { try { val resposta = investigador.perguntar(caso, sessao, texto); atualizar(sessao.copy(perguntas = sessao.perguntas + resposta)); pergunta = "" } catch (_: CancellationException) { } catch (e: ErroIa) { erro = e } catch (_: Exception) { erro = ErroIa("Não foi possível responder. Tente novamente.", TipoErroIa.OUTRO) } finally { carregando = false } } }, onSecundaria = onSecundaria) }
                 sessao.perguntas.forEach { p -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Você perguntou", style = MaterialTheme.typography.labelLarge); Text(p.texto); Text("Resposta", style = MaterialTheme.typography.labelLarge); Text(p.resposta); p.fatosLiberados.mapNotNull { id -> caso.fatosOcultos.find { it.id == id } }.forEach { Text("Fato novo · ${it.descricao}", color = MaterialTheme.colorScheme.primary) } } } }
                 OutlinedButton(onClick = { folha = true }, modifier = Modifier.fillMaxWidth()) { Text("Abrir dossiê") }
                 Button(onClick = { atualizar(sessao.copy(etapa = Etapa.HIPOTESES)) }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }

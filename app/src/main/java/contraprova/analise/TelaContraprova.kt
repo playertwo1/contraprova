@@ -14,6 +14,8 @@ import androidx.compose.ui.text.style.TextAlign
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ui.LocalCoresContraprova
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -26,12 +28,13 @@ fun TelaContraprova(
     onSessao: (SessaoAnalise) -> Unit,
     onResposta: (SessaoAnalise) -> Unit,
     onInicio: () -> Unit,
+    onSecundaria: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val foco = LocalFocusManager.current
     var contraprova by remember(sessao.id) { mutableStateOf(sessao.contraprova) }
     var carregando by remember(sessao.id) { mutableStateOf(false) }
-    var erro by remember(sessao.id) { mutableStateOf<String?>(null) }
+    var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
     var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
     var escolha by rememberSaveable(sessao.id) { mutableStateOf<Escolha?>(sessao.resposta?.escolha) }
     var argumento by rememberSaveable(sessao.id) { mutableStateOf(sessao.resposta?.argumento.orEmpty()) }
@@ -55,9 +58,9 @@ fun TelaContraprova(
                 onSessao(atualizada)
             } catch (_: CancellationException) {
             } catch (e: ErroIa) {
-                erro = e.message ?: "Não foi possível preparar a contraprova."
+                erro = e
             } catch (_: Exception) {
-                erro = "Não foi possível preparar a contraprova. Tente novamente."
+                erro = ErroIa("Não foi possível preparar a contraprova. Tente novamente.", TipoErroIa.OUTRO)
             } finally {
                 carregando = false
             }
@@ -80,10 +83,7 @@ fun TelaContraprova(
             Text("Preparando a contraprova…")
             TextButton(onClick = { pedido?.cancel(); carregando = false }) { Text("Cancelar") }
         }
-        erro?.let { msg ->
-            Text(msg, color = MaterialTheme.colorScheme.error)
-            Button(onClick = ::gerar, enabled = !carregando) { Text("Tentar de novo") }
-        }
+        erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
         contraprova?.let { cp ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

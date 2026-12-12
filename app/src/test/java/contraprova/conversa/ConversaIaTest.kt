@@ -62,6 +62,14 @@ class ConversaIaTest {
         assertTrue(problemasAvaliacaoConversa(dados(baseline.mapIndexed { i, n -> if (i == 0) n.copy(nota = criterios[0].maximo + 1) else n }), criterios, mensagens).isNotEmpty())
     }
 
+    @Test fun avaliacaoConversaRejeitadaRecebeTipoEspecifico() = runBlocking {
+        val mensagem = Mensagem("gerente", Autor.GERENTE, "pergunta válida", 1)
+        val notas = AvaliadorConversaIa(Falso("{}"), { 1 }).criterios.joinToString(",") { """{"criterioId":"${it.id}","nota":1,"justificativa":"ok","mensagens":["inexistente"]}""" }
+        val dados = """{"criterios":[$notas],"resumo":"ok","comentarios":[]}"""
+        try { AvaliadorConversaIa(Falso(dados), { 1 }).avaliar(caso(), sessao().copy(mensagens = listOf(mensagem))); fail("esperava rejeição") }
+        catch (e: ErroIa) { assertEquals(TipoErroIa.AVALIACAO_INVALIDA, e.tipo) }
+    }
+
     @Test fun sessaoSerializaEDesserializa() {
         val original = sessao().copy(mensagens = listOf(Mensagem("1", Autor.GERENTE, "Oi", 3)))
         assertEquals(original, Json.decodeFromString<SessaoConversa>(Json.encodeToString(original)))

@@ -4,6 +4,7 @@ import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -26,8 +27,8 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
             appendLine("Resposta à contraprova: ${Json.encodeToString(resposta)}")
         }
         val json = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
-        val dados = try { Json.decodeFromString<DadosAvaliacao>(json) } catch (_: Exception) { throw ErroIa("A avaliação veio em formato inválido") }
-        if (problemasAvaliacao(dados, textos).isNotEmpty()) throw ErroIa("A avaliação veio inconsistente e não foi aceita. Tente avaliar de novo.")
+        val dados = try { Json.decodeFromString<DadosAvaliacao>(json) } catch (_: Exception) { throw ErroIa("A avaliação veio em formato inválido", TipoErroIa.AVALIACAO_INVALIDA) }
+        if (problemasAvaliacao(dados, textos).isNotEmpty()) throw ErroIa("A avaliação veio inconsistente e não foi aceita. Tente avaliar de novo.", TipoErroIa.AVALIACAO_INVALIDA)
         val decisaoFinal = if (resposta.escolha == Escolha.REVISO) resposta.novaDecisao ?: sessao.decisao else sessao.decisao
         val aval = Avaliacao(dados.criterios, dados.criterios.sumOf { it.pontos }, dados.observado, dados.inferencia, dados.desconhecido, dados.desfechosAlternativos, agora())
         return ajustarIncerteza(aval, decisaoFinal.confianca, caso.documentosFaltantes.size)

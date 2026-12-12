@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -23,11 +25,12 @@ fun TelaResultado(
     onDossie: () -> Unit,
     somenteLeitura: Boolean = false,
     onMapaPontosCegos: () -> Unit = {},
+    onSecundaria: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var avaliacao by remember(sessao.id) { mutableStateOf(sessao.avaliacao) }
     var carregando by remember(sessao.id) { mutableStateOf(false) }
-    var erro by remember(sessao.id) { mutableStateOf<String?>(null) }
+    var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
     var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
     fun avaliar() {
         pedido?.cancel(); carregando = true; erro = null
@@ -38,10 +41,10 @@ fun TelaResultado(
                 onSessao(sessao.copy(avaliacao = resultado, atualizadaEm = System.currentTimeMillis()))
             } catch (_: CancellationException) {
             } catch (e: ErroIa) {
-                erro = e.message ?: "A avaliação não pôde ser validada."
+                erro = e
                 avaliacao = null
             } catch (_: Exception) {
-                erro = "A avaliação não pôde ser concluída. Tente novamente."
+                erro = ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
                 avaliacao = null
             } finally { carregando = false }
         }
@@ -63,14 +66,7 @@ fun TelaResultado(
             Text("Não há uma avaliação salva para esta sessão.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!somenteLeitura && avaliacao == null && erro != null) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Não vou mostrar uma nota sem evidência", style = MaterialTheme.typography.titleLarge)
-                    Text(erro.orEmpty())
-                    Text("Nenhuma nota foi dada", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            Button(enabled = !carregando, onClick = ::avaliar, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+            erro?.let { PainelErroIa(it, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria) }
         }
         avaliacao?.let { a ->
             Text("${a.total}/100", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)

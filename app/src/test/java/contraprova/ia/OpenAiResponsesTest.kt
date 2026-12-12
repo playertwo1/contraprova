@@ -78,6 +78,9 @@ class OpenAiResponsesTest {
         val erro429 = erroHttpOpenAiResponses(429, corpoSensivel)
         assertTrue(erro401.message!!.contains("inválida ou expirada")); assertFalse(erro401.message!!.contains(corpoSensivel))
         assertTrue(erro429.message!!.contains("limite de uso")); assertFalse(erro429.message!!.contains(corpoSensivel))
+        assertEquals(TipoErroIa.AUTENTICACAO, erro401.tipo)
+        assertEquals(TipoErroIa.COTA, erro429.tipo)
+        assertEquals(TipoErroIa.AUTENTICACAO, erroHttpOpenAiResponses(403, corpoSensivel).tipo)
     }
 
     @Test fun falhaDeCotaNoStreamRegistraEEscondeMensagemDaResposta() {
@@ -90,6 +93,16 @@ class OpenAiResponsesTest {
             assertTrue(registrou)
             assertTrue(e.message!!.contains("limite de uso"))
             assertFalse(e.message!!.contains("detalhe interno sensível"))
+            assertEquals(TipoErroIa.COTA, e.tipo)
+        }
+    }
+
+    @Test fun erroDeAutenticacaoNoStreamTemTipoETextoSanitizado() {
+        val stream = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"invalid_token\",\"message\":\"token secreto\"}}}\n\n"
+        try { lerStreamOpenAiResponses(stream); fail("esperava falha de autenticação") }
+        catch (e: ErroIa) {
+            assertEquals(TipoErroIa.AUTENTICACAO, e.tipo)
+            assertFalse(e.message!!.contains("token secreto"))
         }
     }
 

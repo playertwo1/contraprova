@@ -5,6 +5,7 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.validarSchemaEstritoCompartilhado
+import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -85,6 +86,12 @@ class ContraprovaAvaliacaoIaTest {
     @Test fun rejeitaEvidenciaQueNaoFoiEscrita() {
         val d = dados().copy(criterios = dados().criterios.map { if (it.criterio == Criterio.RISCO) it.copy(evidencia = "texto que nunca escrevi") else it })
         assertTrue(problemasAvaliacao(d, textos()).isNotEmpty())
+    }
+
+    @Test fun avaliacaoRejeitadaRecebeTipoEspecifico() = runBlocking {
+        val jsonInvalido = avaliacaoJson().replace("receita líquida anual", "trecho inventado")
+        try { AvaliadorIa(Falso(jsonInvalido)) { 1 }.avaliar(caso(), sessaoComResposta()); fail("esperava rejeição") }
+        catch (e: ErroIa) { assertEquals(TipoErroIa.AVALIACAO_INVALIDA, e.tipo) }
     }
 
     @Test fun aceitaEvidenciaComAcentoECaixaDiferentes() {

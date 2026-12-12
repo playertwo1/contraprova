@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -37,11 +39,12 @@ fun TelaNovoCaso(
     arquivo: ArquivoCasos,
     onCasoGerado: (Caso) -> Unit,
     onVoltar: () -> Unit,
+    onSecundaria: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var nivel by remember { mutableStateOf(Nivel.INICIANTE) }
     var gerando by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<String?>(null) }
+    var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     BackHandler(onBack = { if (gerando) job?.cancel() else onVoltar() })
 
@@ -76,9 +79,9 @@ fun TelaNovoCaso(
                     } catch (cancelamento: CancellationException) {
                         throw cancelamento
                     } catch (falha: ErroIa) {
-                        erro = falha.message ?: "Não foi possível gerar o caso."
+                        erro = falha
                     } catch (falha: Exception) {
-                        erro = falha.message ?: "Não foi possível salvar o caso. Tente novamente."
+                        erro = ErroIa("Não foi possível concluir a operação. Tente novamente.", TipoErroIa.OUTRO)
                     } finally {
                         gerando = false
                         job = null
@@ -94,11 +97,8 @@ fun TelaNovoCaso(
                 OutlinedButton(onClick = { job?.cancel() }) { Text("Cancelar") }
             }
         }
-        erro?.let { mensagem ->
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(mensagem, color = MaterialTheme.colorScheme.error)
-                    Button(onClick = {
+        erro?.let { falha ->
+            PainelErroIa(falha, onTentarDeNovo = {
                         erro = null
                         gerando = true
                         job = scope.launch {
@@ -107,12 +107,11 @@ fun TelaNovoCaso(
                                 arquivo.salvar(caso)
                                 onCasoGerado(caso)
                             } catch (cancelamento: CancellationException) { throw cancelamento }
-                            catch (falha: Exception) { erro = falha.message ?: "Não foi possível gerar o caso." }
+                            catch (falha: ErroIa) { erro = falha }
+                            catch (_: Exception) { erro = ErroIa("Não foi possível gerar o caso.", TipoErroIa.OUTRO) }
                             finally { gerando = false; job = null }
                         }
-                    }) { Text("Tentar de novo") }
-                }
-            }
+                    }, onSecundaria = onSecundaria)
         }
     }
 }

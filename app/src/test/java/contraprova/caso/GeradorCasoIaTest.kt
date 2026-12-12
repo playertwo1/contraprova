@@ -43,7 +43,7 @@ class GeradorCasoIaTest {
     @Test fun tresRespostasInvalidasLancamErroIa() = runBlocking {
         val falso = Falso("{}", "{}", "{}")
         try { GeradorCasoIa(falso).gerar(Nivel.AVANCADO); fail("esperava ErroIa") }
-        catch (e: ErroIa) { assertEquals("Não foi possível gerar um caso consistente. Tente de novo.", e.message) }
+        catch (e: ErroIa) { assertEquals("Não foi possível gerar um caso consistente. Tente de novo.", e.message); assertEquals(contraprova.ia.TipoErroIa.CASO_INVALIDO, e.tipo) }
         assertEquals(3, falso.prompts.size)
     }
 

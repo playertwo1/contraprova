@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 
 @Composable private fun Pagina(titulo: String, voltar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -15,13 +18,13 @@ import kotlinx.coroutines.launch
  }
 }
 
-@Composable fun TelaMapaPontosCegos(sessaoId:String, caso:contraprova.caso.Caso, sessao:contraprova.analise.SessaoAnalise, progresso:ServicoProgresso, voltar:()->Unit, textoDoPonto:(String)->String={it}, tipoDoPonto:(String)->TipoPonto?={null}) {
- val scope= rememberCoroutineScope(); var mapa by remember(sessaoId){ mutableStateOf<MapaPontosCegos?>(null) }; var erro by remember { mutableStateOf<String?>(null) }; var carregando by remember { mutableStateOf(true) }
- fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId) ?: progresso.aposAnalise(caso,sessao) } catch(e:Exception){ erro=e.message ?: "Não foi possível carregar o mapa." } finally { carregando=false } } }
+@Composable fun TelaMapaPontosCegos(sessaoId:String, caso:contraprova.caso.Caso, sessao:contraprova.analise.SessaoAnalise, progresso:ServicoProgresso, voltar:()->Unit, textoDoPonto:(String)->String={it}, tipoDoPonto:(String)->TipoPonto?={null}, onSecundaria:(()->Unit)?=null) {
+ val scope= rememberCoroutineScope(); var mapa by remember(sessaoId){ mutableStateOf<MapaPontosCegos?>(null) }; var erro by remember { mutableStateOf<ErroIa?>(null) }; var carregando by remember { mutableStateOf(true) }
+ fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId) ?: progresso.aposAnalise(caso,sessao) } catch(e:ErroIa){ erro=e } catch(_:Exception){ erro=ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO) } finally { carregando=false } } }
  LaunchedEffect(sessaoId){ carregar() }
  Pagina("Pontos cegos deste caso", voltar) {
  if(carregando) CircularProgressIndicator()
- erro?.let { Text(it,color=MaterialTheme.colorScheme.error); Button(onClick=::carregar){Text("Tentar de novo")} }
+ erro?.let { PainelErroIa(it, onTentarDeNovo=::carregar, onSecundaria=onSecundaria) }
  mapa?.let { m ->
  listOf(TipoPonto.PERGUNTA to "Perguntas que você não fez", TipoPonto.RISCO to "Riscos que você não citou").forEach { (tipo,titulo)-> Text(titulo,style=MaterialTheme.typography.titleLarge); val itens=m.esquecidos.filter { tipoDoPonto(it)==tipo }; if(itens.isEmpty()) Text("Nenhum ponto registrado.") else itens.forEach { Text("• ${textoDoPonto(it)}") } }
  Text("Riscos deste caso",style=MaterialTheme.typography.titleLarge); m.riscosDoCaso.forEach{Text("• $it")}

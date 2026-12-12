@@ -6,6 +6,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 
 class ProvedorOpenAi(
@@ -28,8 +29,9 @@ class ProvedorOpenAi(
                 }
                 response.status.value to response.bodyAsText()
             }
-        } catch (_: TimeoutCancellationException) { throw ErroIa("Tempo limite excedido ao chamar OpenAI") }
-        catch (_: Exception) { throw ErroIa("Falha de rede ao chamar OpenAI") }
+        } catch (_: TimeoutCancellationException) { throw erroRedeIa("Tempo limite excedido ao chamar OpenAI") }
+        catch (cancelamento: CancellationException) { throw cancelamento }
+        catch (_: Exception) { throw erroRedeIa("Falha de rede ao chamar OpenAI") }
         if (resposta.first !in 200..299) {
             if (resposta.first == 429) aoFalharCota()
             throw erroHttpOpenAiResponses(resposta.first, resposta.second)

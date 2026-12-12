@@ -22,9 +22,10 @@ fun montarPedidoOpenAiResponses(modelo: String, prompt: String, schema: String, 
 }
 
 private val codigosCota = setOf("subscription_sharing_usage_limit_exceeded", "insufficient_quota", "rate_limit_exceeded")
+private val codigosAutenticacao = setOf("invalid_api_key", "invalid_token", "unauthorized", "authentication_error")
 
 fun lerStreamOpenAiResponses(sse: String, aoFalharCota: () -> Unit = {}): String {
-    val texto = StringBuilder(); var concluida = false; var erro: String? = null
+    val texto = StringBuilder(); var concluida = false; var erro: String? = null; var tipoErro = TipoErroIa.OUTRO
     for (bloco in sse.replace("\r\n", "\n").split("\n\n")) {
         val dados = bloco.lineSequence().filter { it.startsWith("data:") }.map { it.removePrefix("data:").trimStart() }.joinToString("\n")
         if (dados.isBlank() || dados == "[DONE]") continue
@@ -38,11 +39,15 @@ fun lerStreamOpenAiResponses(sse: String, aoFalharCota: () -> Unit = {}): String
                 if (codigo in codigosCota) {
                     aoFalharCota()
                     erro = "limite de uso da OpenAI atingido; aguarde ou confira sua conta"
-                } else erro = e?.get("message")?.jsonPrimitive?.contentOrNull ?: codigo ?: "resposta não concluída"
+                    tipoErro = TipoErroIa.COTA
+                } else if (codigo in codigosAutenticacao) {
+                    erro = "Sessão OpenAI inválida; entre novamente"
+                    tipoErro = TipoErroIa.AUTENTICACAO
+                } else erro = "OpenAI não concluiu a resposta."
             }
         }
     }
-    if (erro != null) throw ErroIa(if (erro == "limite de uso da OpenAI atingido; aguarde ou confira sua conta") erro else "OpenAI: $erro")
+    if (erro != null) throw ErroIa(erro, tipoErro)
     if (!concluida) throw ErroIa("Resposta interrompida antes de response.completed")
     if (texto.isBlank()) throw ErroIa("OpenAI devolveu resposta vazia")
     return texto.toString()
@@ -51,5 +56,6 @@ fun lerStreamOpenAiResponses(sse: String, aoFalharCota: () -> Unit = {}): String
 fun erroHttpOpenAiResponses(status: Int, body: String): ErroIa = ErroIa(when (status) {
     401 -> "credencial OpenAI inválida ou expirada; entre novamente"
     429 -> "limite de uso da OpenAI atingido; aguarde ou confira sua conta"
+    403 -> "Acesso OpenAI não autorizado"
     else -> "erro HTTP $status da OpenAI"
-})
+}, when(status) { 401, 403 -> TipoErroIa.AUTENTICACAO; 429 -> TipoErroIa.COTA; else -> TipoErroIa.OUTRO })

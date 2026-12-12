@@ -10,7 +10,11 @@ enum class Papel {
     AVALIADOR,
 }
 
-class ErroIa(msg: String) : Exception(msg)
+enum class TipoErroIa { SEM_INTERNET, COTA, AUTENTICACAO, AVALIACAO_INVALIDA, CASO_INVALIDO, OUTRO }
+
+class ErroIa(msg: String, val tipo: TipoErroIa = TipoErroIa.OUTRO) : Exception(msg)
+
+fun erroRedeIa(msg: String): ErroIa = ErroIa(msg, TipoErroIa.SEM_INTERNET)
 
 interface ProvedorIa {
     suspend fun gerarJson(

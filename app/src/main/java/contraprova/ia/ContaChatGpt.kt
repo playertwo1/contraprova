@@ -110,18 +110,18 @@ class ContaChatGpt(context: Context) {
 
     suspend fun token(): String = refreshMutex.withLock { withContext(Dispatchers.IO) {
         try {
-            val access = ler("access") ?: throw ErroIa("Entre com ChatGPT para continuar")
+            val access = ler("access") ?: throw ErroIa("Entre com ChatGPT para continuar", TipoErroIa.AUTENTICACAO)
             val exp = ler("expires")?.toLongOrNull() ?: 0L
             if (exp > System.currentTimeMillis() / 1000 + 60) return@withContext access
-            val clientId = ler("client_id") ?: throw ErroIa("Entre com ChatGPT novamente")
-            val refresh = ler("refresh") ?: throw ErroIa("Entre com ChatGPT novamente")
+            val clientId = ler("client_id") ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
+            val refresh = ler("refresh") ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
             val body = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf("grant_type" to "refresh_token", "client_id" to clientId, "refresh_token" to refresh, "resource" to "https://api.openai.com/v1"))
             val novo = body["access_token"]!!.jsonPrimitive.content
             val renovacao = body["refresh_token"]!!.jsonPrimitive.content
             val expira = System.currentTimeMillis() / 1000 + (body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)
             gravar(mapOf("access" to novo, "refresh" to renovacao, "expires" to expira.toString()))
             novo
-        } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Sessão ChatGPT inválida; entre novamente") }
+        } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Sessão ChatGPT inválida; entre novamente", TipoErroIa.AUTENTICACAO) }
     } }
 
     suspend fun sair(): Boolean = withContext(Dispatchers.IO) {

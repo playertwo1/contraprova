@@ -4,6 +4,7 @@ import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -22,7 +23,7 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
 
     override suspend fun avaliar(caso: Caso, sessao: SessaoConversa): AvaliacaoConversa {
         val gerente = sessao.mensagens.filter { it.autor == Autor.GERENTE }
-        if (gerente.isEmpty()) throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.")
+        if (gerente.isEmpty()) throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
         val prompt = """Avalie a qualidade da conversa com cliente de crédito PJ. Avalie exclusivamente a atuação do gerente,
             |com proporcionalidade e sem presumir resposta certa. Não penalize decisões diferentes que tenham justificativa
             |razoável. Use os seis critérios e respectivos máximos abaixo. Toda nota deve citar ao menos um id de fala do
@@ -33,9 +34,9 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
             |Fal as do gerente elegíveis: ${Json.encodeToString(gerente)}
             |Retorne resumo conciso e comentários úteis por mensagem quando aplicável. JSON estrito.""".trimMargin().replace("Fal as", "Falas")
         val dados = try { Json.decodeFromString<DadosAvaliacaoConversa>(provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)) }
-        catch (_: Exception) { throw ErroIa("A avaliação da conversa veio em formato inválido.") }
+        catch (_: Exception) { throw ErroIa("A avaliação da conversa veio em formato inválido.", TipoErroIa.AVALIACAO_INVALIDA) }
         if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty())
-            throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.")
+            throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
         return AvaliacaoConversa(dados.criterios, dados.criterios.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
     }
 
