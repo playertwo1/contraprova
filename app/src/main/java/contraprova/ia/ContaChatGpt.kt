@@ -70,6 +70,7 @@ class ContaChatGpt(context: Context) {
     private val refreshMutex = Mutex()
 
     suspend fun entrar(abrir: (Uri) -> Unit) = withContext(Dispatchers.IO) {
+        var etapa = "preparar o login"
         try {
             val hostId = prefs.getString("host_id", null) ?: "urn:uuid:${UUID.randomUUID()}".also {
                 if (!prefs.edit().putString("host_id", it).commit()) throw ErroIa("Não foi possível preparar o login")
@@ -85,27 +86,34 @@ class ContaChatGpt(context: Context) {
                 withContext(Dispatchers.Main) {
                     abrir(Uri.parse(urlAutorizacaoChatGpt(oldClient ?: "dynamic_agent_client", hostId, callbackUri, state, nonce, verifier, oldClient == null)))
                 }
+                etapa = "receber a volta do navegador"
                 val callback = server.use { lerCallbackLoopback(it, callbackUri, state) }
                 val issued = if (oldClient == null) callback.clientId ?: throw ErroIa("Registro ChatGPT não foi concluído") else {
                     if (callback.clientId != null && callback.clientId != oldClient) throw ErroIa("Registro ChatGPT não corresponde a esta conta")
                     oldClient
                 }
+                etapa = "trocar o código por credenciais"
                 val tokenResponse = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf(
                     "grant_type" to "authorization_code", "client_id" to issued, "code" to callback.code,
                     "code_verifier" to verifier, "redirect_uri" to callbackUri, "resource" to "https://api.openai.com/v1",
                 ))
-                val granted = tokenResponse["scope"]?.jsonPrimitive?.contentOrNull.orEmpty().split(' ').toSet()
+                // RFC 6749 §5.1: sem "scope" na resposta, vale o escopo pedido.
+                val granted = tokenResponse["scope"]?.jsonPrimitive?.contentOrNull?.split(' ')?.toSet()
+                    ?: setOf("openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct")
                 val access = tokenResponse["access_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não devolveu credenciais")
                 val refresh = tokenResponse["refresh_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não autorizou sessão renovável")
                 val idToken = tokenResponse["id_token"]?.jsonPrimitive?.contentOrNull ?: throw ErroIa("OpenAI não devolveu identidade")
                 if (!granted.containsAll(setOf("openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"))) throw ErroIa("Permissão de uso do plano ChatGPT não concedida")
+                etapa = "validar a identidade"
                 val claims = validarIdToken(idToken, issued, nonce)
+                etapa = "guardar a sessão"
                 val subAntigo = ler("subject")
                 if (subAntigo != null && oldClient == issued && claims["sub"]?.jsonPrimitive?.content != subAntigo) throw ErroIa("A conta ChatGPT mudou durante o login")
                 gravar(mapOf("client_id" to issued, "access" to access, "refresh" to refresh, "id" to idToken,
                     "subject" to claims["sub"]!!.jsonPrimitive.content, "expires" to (System.currentTimeMillis() / 1000 + (tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)).toString()))
             } finally { runCatching { server.close() } }
-        } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Não foi possível concluir o login com ChatGPT") }
+        } catch (e: ErroIa) { throw e } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { throw ErroIa("Não foi possível $etapa (${e.javaClass.simpleName})") }
     }
 
     suspend fun token(): String = refreshMutex.withLock { withContext(Dispatchers.IO) {
@@ -176,7 +184,11 @@ class ContaChatGpt(context: Context) {
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
         c.outputStream.use { it.write(query(fields).toByteArray(Charsets.UTF_8)) }
-        if (c.responseCode !in 200..299) throw ErroIa("OpenAI recusou a operação de login")
+        if (c.responseCode !in 200..299) {
+            // Só o código de erro OAuth (ex.: invalid_grant); nunca tokens.
+            val codigo = runCatching { json.parseToJsonElement(c.errorStream.bufferedReader().use { it.readText() }).jsonObject["error"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            throw ErroIa("OpenAI recusou a operação de login (HTTP ${c.responseCode}${codigo?.let { ", $it" } ?: ""})")
+        }
         return json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() }).jsonObject
     }
     private fun validarIdToken(jwt: String, clientId: String, nonce: String): JsonObject {

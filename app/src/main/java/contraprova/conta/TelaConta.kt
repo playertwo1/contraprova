@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import contraprova.ia.Conta
+import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import kotlinx.coroutines.launch
 
@@ -21,6 +22,7 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
     val context = LocalContext.current
     var chave by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
+    var detalheErro by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
     var revisao by remember { mutableIntStateOf(0) }
     var mostrarChave by remember { mutableStateOf(false) }
@@ -32,13 +34,15 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
         Text("Conta", style = MaterialTheme.typography.headlineMedium)
         if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
         else Button(enabled = !ocupado, onClick = {
-            scope.launch { ocupado = true; erro = false
+            scope.launch { ocupado = true; erro = false; detalheErro = null
                 try { conta.entrarComChatGpt { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }; revisao++; onConcluido() }
+                catch (e: ErroIa) { erro = true; detalheErro = e.message }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { erro = true }
                 finally { ocupado = false }
             }
         }) { Text("Entrar com ChatGPT") }
-        if (erro) Text("Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
+        if (erro) Text(detalheErro ?: "Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
         aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!conectada) {
             TextButton(onClick = { mostrarChave = !mostrarChave }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
