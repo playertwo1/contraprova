@@ -84,4 +84,50 @@ class ImportacaoBackupTest {
         val msg = recusa(DadosBackup(analises = listOf(analiseFicticia("segredo-id", "caso-segredo"))))
         assertFalse(msg.contains("segredo"))
     }
+    @Test fun cicloEmConflitoMantemOFimMaisRecente() {
+        val curto = cicloFicticio("1", inicioMs = 10, fimMs = 20)
+        val longo = cicloFicticio("1", inicioMs = 10, fimMs = 40)
+        val backupVence = planejarImportacao(DadosBackup(ciclos = listOf(longo)), DadosBackup(ciclos = listOf(curto)))
+        assertEquals(40L, backupVence.pacote.ciclos.single().fimMs)
+        assertEquals(1, resumo(backupVence, "Ciclo").substituidos)
+        val atualVence = planejarImportacao(DadosBackup(ciclos = listOf(curto)), DadosBackup(ciclos = listOf(longo)))
+        assertEquals(40L, atualVence.pacote.ciclos.single().fimMs)
+        assertEquals(1, resumo(atualVence, "Ciclo").mantidos)
+        val empate = cicloFicticio("1", inicioMs = 99, fimMs = 40)
+        val plano = planejarImportacao(DadosBackup(ciclos = listOf(empate)), DadosBackup(ciclos = listOf(longo)))
+        assertEquals(10L, plano.pacote.ciclos.single().inicioMs)
+    }
+    @Test fun trechoIgualPorIdEhMantidoEFimMaiorVence() {
+        val igual = trechoFicticio("a1", 1, 5)
+        val base = DadosBackup(casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")), trechos = listOf(igual))
+        val planoIgual = planejarImportacao(DadosBackup(trechos = listOf(igual)), base)
+        assertEquals(ResumoImportacao("Trecho", 0, 0, 0, 1), resumo(planoIgual, "Trecho"))
+        assertEquals(igual, planoIgual.pacote.trechos.single())
+        assertTrue(planoIgual.conflitos.none { it.tipo == "Trecho" })
+        val curto = trechoFicticio("a1", 1, 5)
+        val longo = trechoFicticio("a1", 1, 9)
+        val backupVence = planejarImportacao(base.copy(trechos = listOf(longo)), base.copy(trechos = listOf(curto)))
+        assertEquals(9L, backupVence.pacote.trechos.single().fimMs)
+        val atualVence = planejarImportacao(base.copy(trechos = listOf(curto)), base.copy(trechos = listOf(longo)))
+        assertEquals(9L, atualVence.pacote.trechos.single().fimMs)
+        assertEquals(1, resumo(atualVence, "Trecho").mantidos)
+    }
+    @Test fun backupSemCiclosNemTrechosMantemOsDoBanco() {
+        val ciclo = cicloFicticio("1", 10, 20)
+        val trecho = trechoFicticio("a1", 1, 2)
+        val atual = DadosBackup(casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")), ciclos = listOf(ciclo), trechos = listOf(trecho))
+        val plano = planejarImportacao(DadosBackup(), atual)
+        assertEquals(listOf(ciclo), plano.pacote.ciclos)
+        assertEquals(listOf(trecho), plano.pacote.trechos)
+        assertEquals(0, resumo(plano, "Ciclo").novos + resumo(plano, "Trecho").novos)
+    }
+    @Test fun trechoOrfaoRecusaOBackupSemRepetirConteudo() {
+        val msg = recusa(DadosBackup(casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")), trechos = listOf(trechoFicticio("sessao-segredo", 1, 2, id = "segredo-id"))))
+        assertTrue(msg, msg.contains("trecho") && msg.contains("Nada foi importado"))
+        assertFalse(msg.contains("segredo"))
+        val noBackup = trechoFicticio("a1", 1, 2)
+        assertEquals(listOf(noBackup), planejarImportacao(DadosBackup(casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")), trechos = listOf(noBackup)), DadosBackup()).pacote.trechos)
+        val noBanco = trechoFicticio("v1", 3, 4)
+        assertEquals(listOf(noBanco), planejarImportacao(DadosBackup(trechos = listOf(noBanco)), DadosBackup(casos = listOf(casoFicticio("c1")), conversas = listOf(conversaFicticia("v1", "c1")))).pacote.trechos)
+    }
 }

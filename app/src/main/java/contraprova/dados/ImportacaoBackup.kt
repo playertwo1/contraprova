@@ -68,6 +68,13 @@ internal val ordemMapa: Comparator<MapaPontosCegos> = compareBy { it.geradoEm }
 /** Revisão avança por etapas; a que está mais adiante (e, no empate, com data mais tardia) é a mais recente. */
 internal val ordemRevisao: Comparator<ItemRevisao> = compareBy<ItemRevisao> { it.etapa }.thenBy { it.proximaEm }
 internal val ordemDiario: Comparator<EntradaDiario> = compareBy { it.criadaEm }
+/** Mesmo id: fica o ciclo cujo fim é mais tardio. Empate de fim mantém o registro atual. */
+internal val ordemCiclo: Comparator<CicloBackup> = compareBy { it.fimMs }
+/**
+ * Mesmo id e mesmo conteúdo contam como iguais e o registro fica.
+ * Se o fim diferir, fica o fim mais tardio; empate de fim mantém o atual.
+ */
+internal val ordemTrecho: Comparator<TrechoBackup> = compareBy { it.fimMs }
 
 internal fun mesclarRevisoes(atuais: List<ItemRevisao>, recebidas: List<ItemRevisao>) =
     mesclarMaisRecente("Revisão", atuais, recebidas, { it.id }, ordemRevisao, { trecho(it.texto) })
@@ -77,8 +84,8 @@ internal fun mesclarDiario(atuais: List<EntradaDiario>, recebidas: List<EntradaD
 
 /**
  * Monta a prévia de uma restauração sem gravar nada.
- * Recusa o backup inteiro (IllegalArgumentException) se sessões, mapas ou revisões apontarem para casos ou
- * mensagens que não existem nem no backup nem no banco atual.
+ * Recusa o backup inteiro (IllegalArgumentException) se sessões, mapas, revisões ou trechos apontarem para casos,
+ * mensagens ou sessões que não existem nem no backup nem no banco atual.
  */
 fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup): PlanoImportacao {
     val casos = mesclarMaisRecente("Caso", atual.casos, recebido.casos, { it.id }, ordemCaso, { it.empresa.nomeFantasia })
@@ -87,23 +94,31 @@ fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup): PlanoImportac
     val mapas = mesclarMaisRecente("Mapa", atual.mapas, recebido.mapas, { it.sessaoId }, ordemMapa, { "Mapa da sessão ${trecho(it.sessaoId)}" })
     val revisoes = mesclarRevisoes(atual.revisoes, recebido.revisoes)
     val diario = mesclarDiario(atual.diario, recebido.diario)
+    val ciclos = mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, { it.id }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
+    val trechosAtivos = mesclarMaisRecente("Trecho", atual.trechos, recebido.trechos, { it.id }, ordemTrecho, { "Trecho de ${trecho(it.sessaoId)}" })
 
     val idsCasos = casos.valores.mapTo(HashSet()) { it.id }
     val idsMensagens = conversas.valores.flatMapTo(HashSet()) { s -> s.mensagens.map { it.id } }
+    val idsSessoes = HashSet<String>(analises.valores.size + conversas.valores.size)
+    analises.valores.forEach { idsSessoes += it.id }
+    conversas.valores.forEach { idsSessoes += it.id }
     fun exigir(quantidade: Int, descricao: String) =
         require(quantidade == 0) { "Backup inconsistente: $quantidade $descricao. Nada foi importado." }
     exigir(recebido.analises.count { it.casoId !in idsCasos }, "análise(s) apontam para casos que não existem")
     exigir(recebido.conversas.count { it.casoId !in idsCasos }, "conversa(s) apontam para casos que não existem")
     exigir(recebido.mapas.count { it.casoId !in idsCasos }, "mapa(s) apontam para casos que não existem")
     exigir(recebido.revisoes.count { it.origem == OrigemRevisao.CONVERSA && it.referencia !in idsMensagens }, "revisão(ões) apontam para mensagens de conversa que não existem")
+    exigir(recebido.trechos.count { it.sessaoId !in idsSessoes }, "trecho(s) apontam para sessões que não existem")
 
     val pacote = DadosBackup(
         casos = casos.valores, analises = analises.valores, conversas = conversas.valores,
         mapas = mapas.valores, revisoes = revisoes.valores, diario = diario.valores,
+        ciclos = ciclos.valores, trechos = trechosAtivos.valores,
         configuracao = recebido.configuracao,
     )
     val todos = listOf(casos.resumo to casos.conflitos, analises.resumo to analises.conflitos, conversas.resumo to conversas.conflitos,
-        mapas.resumo to mapas.conflitos, revisoes.resumo to revisoes.conflitos, diario.resumo to diario.conflitos)
+        mapas.resumo to mapas.conflitos, revisoes.resumo to revisoes.conflitos, diario.resumo to diario.conflitos,
+        ciclos.resumo to ciclos.conflitos, trechosAtivos.resumo to trechosAtivos.conflitos)
     return PlanoImportacao(pacote, todos.map { it.first }, todos.flatMap { it.second })
 }
 
@@ -121,6 +136,8 @@ class ImportadorBackup(private val dao: RestauracaoDao) {
             mapas = p.mapas.map { MapaEntidade(it.sessaoId, it.casoId, it.geradoEm, jsonImportacao.encodeToString(MapaPontosCegos.serializer(), it)) },
             revisoes = p.revisoes.map { RevisaoEntidade(it.id, it.proximaEm, it.concluido, jsonImportacao.encodeToString(ItemRevisao.serializer(), it)) },
             diario = p.diario.map { DiarioEntidade(it.id, it.criadaEm, jsonImportacao.encodeToString(EntradaDiario.serializer(), it)) },
+            ciclos = p.ciclos.map { CicloEntidade(it.id, it.inicioMs, it.fimMs) },
+            trechos = p.trechos.map { TrechoEntidade(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
             configuracao = DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
             aposEtapa = aposEtapa,
         )

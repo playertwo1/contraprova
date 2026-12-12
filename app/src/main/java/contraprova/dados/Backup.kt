@@ -18,17 +18,26 @@ import java.io.InputStream
 const val FORMATO_BACKUP = "contraprova-backup"
 
 /**
- * Versão 2 acrescenta [FORMATO_BACKUP]. A versão 1, gerada pela v0.2.0, não tinha identificador:
- * continua aceita, mas só com todas as seções presentes.
+ * Versão 3 acrescenta as seções [DadosBackup.ciclos] e [DadosBackup.trechos].
+ * A versão 2 tem [FORMATO_BACKUP] e as seções anteriores; sem ciclos nem trechos, a importação segue sem eles.
+ * A versão 1, gerada pela v0.2.0, não tinha identificador: continua aceita, mas só com as seções daquela época.
  */
-const val VERSAO_BACKUP = 2
+const val VERSAO_BACKUP = 3
+private const val VERSAO_SEM_CICLO = 2
 private const val VERSAO_LEGADA = 1
 
 /** Maior arquivo de backup lido; a checagem acontece antes de carregar o conteúdo inteiro. */
 const val LIMITE_BACKUP_BYTES = 32 * 1024 * 1024
 
-private val SECOES_OBRIGATORIAS = listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
+private val SECOES_BASE = listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
+private val SECOES_CICLO = listOf("ciclos", "trechos")
 private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contraprova válido."
+
+/** Ciclo de quatro semanas, com o mesmo id gravado em `progresso_ciclo`. */
+@Serializable data class CicloBackup(val id: String, val inicioMs: Long, val fimMs: Long)
+
+/** Trecho de tempo ativo de uma sessão, com o mesmo id gravado em `progresso_trecho`. */
+@Serializable data class TrechoBackup(val id: String, val sessaoId: String, val inicioMs: Long, val fimMs: Long)
 
 @Serializable data class DadosBackup(
     val formato: String = FORMATO_BACKUP,
@@ -39,6 +48,8 @@ private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contrapro
     val mapas: List<MapaPontosCegos> = emptyList(),
     val revisoes: List<ItemRevisao> = emptyList(),
     val diario: List<EntradaDiario> = emptyList(),
+    val ciclos: List<CicloBackup> = emptyList(),
+    val trechos: List<TrechoBackup> = emptyList(),
     val configuracao: ConfigApp = ConfigApp(),
 )
 
@@ -58,10 +69,12 @@ fun lerBackup(texto: String): DadosBackup {
     val versao = (raiz["versao"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
         ?: throw IllegalArgumentException(MENSAGEM_NAO_E_BACKUP)
     val formato = (raiz["formato"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val completo = SECOES_OBRIGATORIAS.all { raiz.containsKey(it) }
+    val base = SECOES_BASE.all { raiz.containsKey(it) }
+    val comCiclos = SECOES_CICLO.all { raiz.containsKey(it) }
     when (versao) {
-        VERSAO_LEGADA -> require(formato == null && completo) { MENSAGEM_NAO_E_BACKUP }
-        VERSAO_BACKUP -> require(formato == FORMATO_BACKUP && completo) { MENSAGEM_NAO_E_BACKUP }
+        VERSAO_LEGADA -> require(formato == null && base) { MENSAGEM_NAO_E_BACKUP }
+        VERSAO_SEM_CICLO -> require(formato == FORMATO_BACKUP && base) { MENSAGEM_NAO_E_BACKUP }
+        VERSAO_BACKUP -> require(formato == FORMATO_BACKUP && base && comCiclos) { MENSAGEM_NAO_E_BACKUP }
         else -> throw IllegalArgumentException("Versão de backup não suportada: $versao.")
     }
     return try {

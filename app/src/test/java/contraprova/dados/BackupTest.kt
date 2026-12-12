@@ -1,5 +1,8 @@
 package contraprova.dados
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -18,7 +21,7 @@ class BackupTest {
         assertTrue(recusa(futuro).contains("não suportada"))
     }
     @Test fun rejeitaJsonVazioEJsonEstranho() {
-        listOf("{}", """{"qualquer":true}""", "[]", "123", "texto solto", "", """{"versao":"1"}""", """{"versao":1}""", """{"versao":2}""")
+        listOf("{}", """{"qualquer":true}""", "[]", "123", "texto solto", "", """{"versao":"1"}""", """{"versao":1}""", """{"versao":2}""", """{"versao":3}""")
             .forEach { assertTrue(it, recusa(it).contains("não é um backup")) }
     }
     @Test fun rejeitaVersaoDoisSemIdentificadorDeFormato() {
@@ -37,6 +40,25 @@ class BackupTest {
         val lido = lerBackup(v020)
         assertEquals(ModoTema.ESCURO, lido.configuracao.modoTema)
         assertEquals("gpt-6-luna", lido.configuracao.modelos[contraprova.ia.Papel.AVALIADOR])
+        assertTrue(lido.ciclos.isEmpty() && lido.trechos.isEmpty())
+    }
+    @Test fun aceitaBackupVersaoDoisSemCiclosNemTrechos() {
+        val v2 = """{
+            "formato": "contraprova-backup",
+            "versao": 2,
+            "casos": [], "analises": [], "conversas": [], "mapas": [], "revisoes": [], "diario": [],
+            "configuracao": {"modelos": {"GERADOR": "gpt-6.2-astra", "PERSONA": "gpt-6.2-astra", "CONTRAPROVA": "gpt-6.2-astra", "AVALIADOR": "gpt-6-luna"}, "modoTema": "ESCURO"}
+        }"""
+        val lido = lerBackup(v2)
+        assertEquals(2, lido.versao)
+        assertEquals(ModoTema.ESCURO, lido.configuracao.modoTema)
+        assertTrue(lido.ciclos.isEmpty() && lido.trechos.isEmpty())
+    }
+    @Test fun versaoTresSemSecaoDeCicloOuTrechoEhRecusada() {
+        val raiz = Json.parseToJsonElement(montarBackup(DadosBackup())).jsonObject
+        fun sem(chave: String) = Json.encodeToString(JsonObject.serializer(), JsonObject(raiz.filterKeys { it != chave }))
+        assertTrue(recusa(sem("ciclos")).contains("não é um backup"))
+        assertTrue(recusa(sem("trechos")).contains("não é um backup"))
     }
     @Test fun backupDaV020SemSecaoEhRecusado() {
         assertTrue(recusa("""{"versao":1,"casos":[],"configuracao":{}}""").contains("não é um backup"))
@@ -56,8 +78,12 @@ class BackupTest {
             casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")),
             conversas = listOf(conversaFicticia("v1", "c1", mensagens = listOf("m1"))), mapas = listOf(mapaFicticio("c1", "a1")),
             revisoes = listOf(revisaoFicticia("r1")), diario = listOf(diarioFicticio("d1")),
+            ciclos = listOf(cicloFicticio("1700000000000", 1_700_000_000_000, 1_700_000_000_000 + 28L * 24 * 60 * 60 * 1000)),
+            trechos = listOf(trechoFicticio("a1", 10, 70_000), trechoFicticio("v1", 80_000, 120_000)),
         )
-        assertEquals(dados, lerBackup(montarBackup(dados)))
+        val json = montarBackup(dados)
+        assertTrue(json.contains("\"versao\": $VERSAO_BACKUP") && json.contains("\"ciclos\"") && json.contains("\"trechos\""))
+        assertEquals(dados, lerBackup(json))
     }
     @Test fun leituraLimitadaAceitaDentroDoLimiteERecusaAcima() {
         assertEquals("abc", lerTextoLimitado(ByteArrayInputStream("abc".toByteArray()), limite = 3))

@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import contraprova.dados.ConfigApp
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.ModoTema
+import contraprova.dados.CicloBackup
 import contraprova.dados.DadosBackup
+import contraprova.dados.TrechoBackup
 import contraprova.dados.ImportadorBackup
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RegistroFalhas
@@ -91,8 +93,16 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
     var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
     val backupDisponivel = casos != null && sessoes != null && conversas != null && progresso != null
 
-    suspend fun capturarDadosAtuais(): DadosBackup =
-        DadosBackup(casos = casos!!.listar(), analises = sessoes!!.listar(), conversas = conversas!!.listar(), mapas = progresso!!.exportarMapas(), revisoes = progresso.exportarRevisoes(), diario = progresso.diario(), configuracao = repo.carregar())
+    suspend fun capturarDadosAtuais(): DadosBackup {
+        val progressoDao = abrirBanco(context).progressoDao()
+        return DadosBackup(
+            casos = casos!!.listar(), analises = sessoes!!.listar(), conversas = conversas!!.listar(),
+            mapas = progresso!!.exportarMapas(), revisoes = progresso.exportarRevisoes(), diario = progresso.diario(),
+            ciclos = progressoDao.ciclos().map { CicloBackup(it.id, it.inicioMs, it.fimMs) },
+            trechos = progressoDao.trechos().map { TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
+            configuracao = repo.carregar(),
+        )
+    }
 
     suspend fun prepararPrevia(texto: String) {
         val plano = withContext(Dispatchers.IO) { planejarImportacao(lerBackup(texto), capturarDadosAtuais()) }

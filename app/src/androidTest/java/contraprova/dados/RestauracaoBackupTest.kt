@@ -53,6 +53,7 @@ class RestauracaoBackupTest {
     private suspend fun fotografia() = listOf(
         banco.casoDao().listar(), banco.sessaoDao().listar(), banco.progressoDao().mapas().sortedBy { it.sessaoId },
         banco.progressoDao().revisoes().sortedBy { it.id }, banco.progressoDao().diario().sortedBy { it.id },
+        banco.progressoDao().ciclos(), banco.progressoDao().trechos(),
         listOfNotNull(banco.documentoDao().buscar(CHAVE_CONFIG)),
     )
 
@@ -63,6 +64,8 @@ class RestauracaoBackupTest {
         mapas = ArquivoProgressoRoom(banco.progressoDao()).mapas(),
         revisoes = ArquivoProgressoRoom(banco.progressoDao()).revisoes(),
         diario = ArquivoProgressoRoom(banco.progressoDao()).diario(),
+        ciclos = banco.progressoDao().ciclos().map { CicloBackup(it.id, it.inicioMs, it.fimMs) },
+        trechos = banco.progressoDao().trechos().map { TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
         configuracao = RepositorioConfigRoom(banco.documentoDao()).carregar(),
     )
 
@@ -73,6 +76,8 @@ class RestauracaoBackupTest {
         mapas = listOf(MapaPontosCegos("c1", "a1", listOf("ciclo_caixa"), emptyList(), emptyList(), 6, 3)),
         revisoes = listOf(ItemRevisao("r1", OrigemRevisao.CONVERSA, "m1", "revisar", 0, 50)),
         diario = listOf(EntradaDiario("d1", "anotação fictícia", null, 8)),
+        ciclos = listOf(CicloBackup("1700000000000", 1_700_000_000_000, 1_700_000_000_000 + 28L * 24 * 60 * 60 * 1000)),
+        trechos = listOf(TrechoBackup("a1@10", "a1", 10, 70_000), TrechoBackup("v1@80", "v1", 80, 140_000)),
         configuracao = ConfigApp(modelos = MODELOS_PADRAO + (Papel.AVALIADOR to "gpt-6-luna"), modoTema = ModoTema.ESCURO),
     )
 
@@ -111,7 +116,7 @@ class RestauracaoBackupTest {
         val plano = planejarImportacao(backup, lerTudo())
 
         // Falha em cada etapa possível: casos, sessões e mapas já gravados na transação devem ser desfeitos.
-        listOf("casos", "sessoes", "mapas", "revisoes", "diario", "configuracao").forEach { etapa ->
+        listOf("casos", "sessoes", "mapas", "revisoes", "diario", "ciclos", "trechos", "configuracao").forEach { etapa ->
             try {
                 importador.aplicar(plano) { if (it == etapa) throw IllegalStateException("falha injetada em $etapa") }
                 fail("a falha injetada em $etapa deveria interromper a importação")

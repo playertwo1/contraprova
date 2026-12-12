@@ -107,6 +107,12 @@ abstract class RestauracaoDao {
     abstract suspend fun inserirDiario(itens: List<DiarioEntidade>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun inserirCiclos(itens: List<CicloEntidade>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun inserirTrechos(itens: List<TrechoEntidade>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun inserirDocumento(documento: DocumentoEntidade)
 
     /** [aposEtapa] recebe o nome de cada etapa concluída; serve para injetar falhas em testes. */
@@ -117,6 +123,8 @@ abstract class RestauracaoDao {
         mapas: List<MapaEntidade>,
         revisoes: List<RevisaoEntidade>,
         diario: List<DiarioEntidade>,
+        ciclos: List<CicloEntidade>,
+        trechos: List<TrechoEntidade>,
         configuracao: DocumentoEntidade,
         aposEtapa: (String) -> Unit,
     ) {
@@ -125,6 +133,8 @@ abstract class RestauracaoDao {
         inserirMapas(mapas); aposEtapa("mapas")
         inserirRevisoes(revisoes); aposEtapa("revisoes")
         inserirDiario(diario); aposEtapa("diario")
+        inserirCiclos(ciclos); aposEtapa("ciclos")
+        inserirTrechos(trechos); aposEtapa("trechos")
         inserirDocumento(configuracao); aposEtapa("configuracao")
     }
 }

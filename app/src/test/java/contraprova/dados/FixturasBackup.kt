@@ -21,3 +21,5 @@ internal fun mapaFicticio(casoId: String, sessaoId: String, geradoEm: Long = 1) 
 internal fun revisaoFicticia(id: String, origem: OrigemRevisao = OrigemRevisao.PONTO_CEGO, referencia: String = "ciclo_caixa", etapa: Int = 0, proximaEm: Long = 10) =
     ItemRevisao(id, origem, referencia, "revisar $id", etapa, proximaEm)
 internal fun diarioFicticio(id: String, criadaEm: Long = 1, texto: String = "anotação fictícia") = EntradaDiario(id, texto, null, criadaEm)
+internal fun cicloFicticio(id: String, inicioMs: Long = 1, fimMs: Long = 100) = CicloBackup(id, inicioMs, fimMs)
+internal fun trechoFicticio(sessaoId: String, inicioMs: Long = 1, fimMs: Long = 2, id: String = "$sessaoId@$inicioMs") = TrechoBackup(id, sessaoId, inicioMs, fimMs)
