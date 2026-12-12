@@ -1,6 +1,6 @@
 # C7 — Acabamento e release
 
-**Estado:** Não iniciada. **Checkpoint:** CP7. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento (CP6 pendente: autor pediu para seguir; a release v1.0.0 espera CP6 e aprovação do autor). **Checkpoint:** CP7. **Índice:** [APP](../APP.md).
 
 **Resultado:** O app segue as telas de referência nos dois temas, trata os erros previstos, passa na revisão de acessibilidade e sai como v1.0.0.
 

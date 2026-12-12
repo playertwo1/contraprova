@@ -17,7 +17,7 @@ Este arquivo é só um índice. Para trabalhar numa fase, leia apenas o document
 | C4 | O mesmo caso pode ser treinado como conversa com o cliente virtual, avaliada por 6 critérios com citação das mensagens. | CP4 | Código pronto (aceite no aparelho pendente) | [C4 — Conversa](app/C4-CONVERSA.md) |
 | C5 | O autor vê o que esqueceu neste caso e ao longo do tempo, a meta da semana e o diário de uso real. | CP5 | Código pronto (aceite no aparelho pendente) | [C5 — Pontos cegos e progresso](app/C5-PONTOS-CEGOS-PROGRESSO.md) |
 | C6 | Personagens, casos e contraprova foram conferidos pelo autor e estão bons para virar hábito. (pré-mortem) | CP6 | Não iniciada | [C6 — Calibração](app/C6-CALIBRACAO.md) |
-| C7 | O app segue as telas de referência nos dois temas, trata os erros previstos, passa na revisão de acessibilidade e sai como v1.0.0. | CP7 | Não iniciada | [C7 — Acabamento e release](app/C7-ACABAMENTO-RELEASE.md) |
+| C7 | O app segue as telas de referência nos dois temas, trata os erros previstos, passa na revisão de acessibilidade e sai como v1.0.0. | CP7 | Em andamento | [C7 — Acabamento e release](app/C7-ACABAMENTO-RELEASE.md) |
 | C8 | 1 mês de uso medido contra as metas e triagem do que doeu. | CP8 | Não iniciada | [C8 — Uso real](app/C8-USO-REAL.md) |
 | C9 | Gemini disponível como segundo provedor de IA, por papel. | CP9 | Condicional a CP8 | [C9 — Gemini](app/C9-GEMINI.md) |
 
