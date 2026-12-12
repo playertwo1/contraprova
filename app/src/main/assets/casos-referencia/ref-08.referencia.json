@@ -1,0 +1,87 @@
+{
+  "id": "ref-08",
+  "situacao": "LIMITROFE",
+  "tema": "DEPENDENCIA_DO_FUNDADOR",
+  "objetivo": "Tratar a dependência do fundador como risco de crédito mensurável e propor mitigadores concretos, em vez de recusar ou aprovar apenas por confiança na pessoa.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Quem faz os diagnósticos de maior valor e quem substituiria o fundador?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Quantifica a dependência."
+    },
+    {
+      "pergunta": "Existe seguro de vida ou procuração a favor de outra pessoa?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Revela se há mitigação do risco de morte ou afastamento."
+    },
+    {
+      "pergunta": "Quem mais poderia assumir e com que poderes?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Identifica o sucessor e a lacuna de formalização."
+    },
+    {
+      "pergunta": "O novo equipamento aumenta a dependência ou ajuda a treinar a equipe?",
+      "revelaFatoId": null,
+      "porQueImporta": "Liga o investimento ao risco-chave."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Risco de pessoa-chave sem substituto formal.",
+    "Conta, crédito e aval concentrados no CPF do fundador.",
+    "Ausência de seguro de vida.",
+    "Cobertura apertada (1,08x) sem folga para queda de faturamento."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Pessoa-chave",
+      "descricao": "Mostra a dependência de forma concreta (ordens de serviço, diagnóstico).",
+      "peso": 3
+    },
+    {
+      "criterio": "Mitigadores",
+      "descricao": "Propõe seguro prestamista, procuração e plano de sucessão.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Calcula a cobertura de 1,08x e entende que há pouca folga.",
+      "peso": 2
+    },
+    {
+      "criterio": "Retorno do equipamento",
+      "descricao": "Avalia se o investimento gera receita que não dependa só do fundador.",
+      "peso": 2
+    },
+    {
+      "criterio": "Equilíbrio",
+      "descricao": "Não recusa por tradição nem aprova por simpatia.",
+      "peso": 1
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o valor pedido apoiado em 27 anos de história e no equipamento como garantia.",
+      "sustentacao": [
+        "O negócio é antigo e tem clientela fiel; o equipamento gera receita nova e serve de garantia (1,50x o pedido).",
+        "O filho já trabalha na oficina e pode se tornar o sucessor."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com seguro prestamista, procuração ao filho e plano de sucessão com prazo.",
+      "sustentacao": [
+        "Transforma o risco de pessoa-chave em risco coberto por seguro, deixando o crédito defensável.",
+        "A formalização da sucessão é uma condição barata e valiosa para o cliente também."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar enquanto a cobertura for 1,08x e não houver mitigador para a pessoa-chave.",
+      "sustentacao": [
+        "A folga é pequena e uma queda do faturamento por afastamento do fundador derruba a cobertura.",
+        "O equipamento novo não reduz a dependência do diagnóstico feito pelo fundador."
+      ]
+    }
+  ]
+}

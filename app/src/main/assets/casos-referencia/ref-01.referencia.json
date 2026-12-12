@@ -1,0 +1,87 @@
+{
+  "id": "ref-01",
+  "situacao": "SAUDAVEL",
+  "tema": "CAPITAL_DE_GIRO",
+  "objetivo": "Decidir se um empréstimo de 24 meses é a ferramenta certa para uma necessidade de caixa que se paga em ciclos curtos, e reconhecer que o desconto do fornecedor é o que justifica a operação.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Quanto o fornecedor oferece de desconto para pagamento antecipado e qual é a compra do semestre?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Confirma se a finalidade se paga sozinha."
+    },
+    {
+      "pergunta": "Quanto do estoque não girou nos últimos 180 dias?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Calibra o valor real do ativo circulante."
+    },
+    {
+      "pergunta": "Quais clientes atrasam e qual o atraso médio?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Explica o prazo médio de recebimento e testa a qualidade da carteira dada em garantia."
+    },
+    {
+      "pergunta": "Qual é o ciclo financeiro e como ele muda com a compra antecipada?",
+      "revelaFatoId": null,
+      "porQueImporta": "Liga o pedido ao descasamento real entre pagar e receber."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Descasamento entre prazo do empréstimo (24 meses) e finalidade pontual (compra de um semestre).",
+    "Estoque obsoleto inflando o ativo circulante.",
+    "Atraso recorrente de dois clientes relevantes sobre a carteira oferecida em garantia.",
+    "Dependência de um único fornecedor de papel."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Ciclo financeiro",
+      "descricao": "Calcula PME + PMR − PMP e relaciona com o valor pedido.",
+      "peso": 3
+    },
+    {
+      "criterio": "Finalidade versus retorno",
+      "descricao": "Compara o desconto de 6% com o custo do crédito e conclui se o pedido se paga.",
+      "peso": 3
+    },
+    {
+      "criterio": "Qualidade do ativo",
+      "descricao": "Questiona estoque parado e carteira atrasada antes de aceitar liquidez corrente.",
+      "peso": 2
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Usa a cobertura de 1,62x e testa sensibilidade a atraso de clientes.",
+      "peso": 2
+    },
+    {
+      "criterio": "Proporção da resposta",
+      "descricao": "Propõe condição proporcional ao risco, sem punir um caso fundamentalmente saudável.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o valor integral nas condições pedidas.",
+      "sustentacao": [
+        "A cobertura de 1,62x absorve o serviço novo com folga e a finalidade gera economia maior que os juros.",
+        "A garantia de recebíveis e a empilhadeira cobrem a operação; o histórico de 14 anos é limpo."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com liberação vinculada às notas de compra do papel e cláusula de revisão do estoque parado.",
+      "sustentacao": [
+        "Amarrar o crédito à compra descontada garante que o dinheiro faça o que a proposta promete.",
+        "O estoque descontinuado e o atraso de dois clientes pedem monitoramento, não recusa."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar a estrutura de empréstimo de 24 meses e reapresentar como limite rotativo ou desconto de duplicatas.",
+      "sustentacao": [
+        "Uma necessidade sazonal e curta não deveria virar dívida fixa de dois anos; o risco é a empresa carregar parcelas sem o benefício.",
+        "Um limite rotativo acompanha o ciclo, custa menos e deixa a empresa sem parcela fixa nos meses fracos."
+      ]
+    }
+  ]
+}

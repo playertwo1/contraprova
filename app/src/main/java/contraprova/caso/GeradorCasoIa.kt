@@ -57,13 +57,23 @@ class GeradorCasoIa(
         val situacao = sortearSituacaoCredito(sorteio)
         repeat(3) {
             val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, situacao, feedback), SCHEMA)
-            val caso = try {
-                val dados = Json.decodeFromString<DadosCasoIa>(resposta)
-                dados.comoCaso(UUID.randomUUID().toString(), agora(), perfil.incomum)
+            val dados = try {
+                Json.decodeFromString<DadosCasoIa>(resposta)
             } catch (e: Exception) {
                 feedback = "A resposta anterior não pôde ser decodificada como o formato exigido: ${e.message ?: "JSON inválido"}."
                 return@repeat
             }
+            // Setor e nível são decisões do app e do usuário; a IA não pode trocá-los.
+            val divergencias = buildList {
+                if (!dados.empresa.setor.trim().equals(perfil.setor, ignoreCase = true))
+                    add("empresa.setor deve ser exatamente '${perfil.setor}', mas veio '${dados.empresa.setor}'")
+                if (dados.nivel != nivel) add("nivel deve ser $nivel, mas veio ${dados.nivel}")
+            }
+            if (divergencias.isNotEmpty()) {
+                feedback = "A resposta anterior divergiu do que o app definiu: " + divergencias.joinToString("; ") + "."
+                return@repeat
+            }
+            val caso = dados.comoCaso(UUID.randomUUID().toString(), agora(), perfil.incomum)
             val falhas = validarCaso(caso)
             val cobertura = coberturaDivida(caso)
             val dentroFaixa = situacao.contem(cobertura)

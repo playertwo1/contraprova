@@ -1,0 +1,104 @@
+{
+  "id": "ref-07",
+  "empresa": {
+    "nomeFantasia": "Clínica Dental Aurora",
+    "razaoSocial": "Aurora Serviços Odontológicos Ltda.",
+    "setor": "clínica odontológica",
+    "cidadeUf": "Votuporanga/SP",
+    "fundadaEm": 2014,
+    "funcionarios": 19,
+    "historia": "Clínica com seis consultórios, atendimento por convênio e particular. Mais da metade das consultas vem de uma operadora de planos odontológicos."
+  },
+  "nivel": "INICIANTE",
+  "incomum": false,
+  "pedido": {
+    "linha": "Financiamento de equipamentos",
+    "valor": 350000,
+    "prazoMeses": 36,
+    "finalidade": "Radiologia digital e reforma de duas salas de atendimento.",
+    "carenciaMeses": 3
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 3270000,
+    "deducoes": 261600,
+    "receitaLiquida": 3008400,
+    "cmv": 1353780,
+    "despesasOperacionais": 1263528,
+    "ebitda": 391092,
+    "depreciacao": 120336,
+    "resultadoFinanceiro": -52066,
+    "lucroLiquido": 218690
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 490000,
+    "ativoNaoCirculante": 1472000,
+    "ativoTotal": 1962000,
+    "passivoCirculante": 490000,
+    "passivoNaoCirculante": 719000,
+    "patrimonioLiquido": 753000,
+    "passivoTotalMaisPl": 1962000,
+    "prazoMedioRecebimentoDias": 40,
+    "prazoMedioPagamentoDias": 25,
+    "prazoMedioEstoqueDias": 15
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 332643,
+    "servicoDividaAtual": 130164,
+    "servicoDividaComPedido": 289255
+  },
+  "dividas": [
+    {
+      "credor": "Cooperativa Sorriso da Terra (fictícia)",
+      "saldo": 175700,
+      "parcelaMensal": 6508,
+      "vencimentoFinal": "06/2028"
+    },
+    {
+      "credor": "Financeira Equipa Saúde (fictícia)",
+      "saldo": 78100,
+      "parcelaMensal": 4339,
+      "vencimentoFinal": "08/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Equipamentos de radiologia digital",
+      "valorAvaliado": 280000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval da sócia-administradora",
+      "valorAvaliado": 140000
+    }
+  ],
+  "documentosFaltantes": [
+    "Contrato com a operadora de planos",
+    "Contrato de locação do imóvel",
+    "Relação de dentistas com tipo de vínculo"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "O contrato com a operadora de planos, responsável por cerca de 55% da receita, vence em cinco meses; ela propôs reduzir a tabela em 12%.",
+      "gatilho": "Perguntar quanto da receita vem de convênios e quando o contrato vence.",
+      "impacto": "A renovação com tabela menor derruba a margem e a cobertura."
+    },
+    {
+      "id": "f2",
+      "descricao": "Três dentistas sócios são contratados como pessoa jurídica, sem cláusula de não concorrência, e um deles avisou que pode abrir consultório próprio.",
+      "gatilho": "Perguntar como os dentistas são contratados e se algum pretende sair.",
+      "impacto": "A perda de um profissional reduz a capacidade instalada que o equipamento novo pretende ampliar."
+    },
+    {
+      "id": "f3",
+      "descricao": "A locação do imóvel vence em 14 meses e não tem opção de renovação garantida.",
+      "gatilho": "Perguntar o prazo restante da locação do imóvel.",
+      "impacto": "A reforma e a radiologia seriam instaladas em um imóvel que a empresa pode perder."
+    }
+  ],
+  "criadoEm": 0
+}

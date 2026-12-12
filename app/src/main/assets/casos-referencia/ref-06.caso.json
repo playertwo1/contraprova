@@ -1,0 +1,116 @@
+{
+  "id": "ref-06",
+  "empresa": {
+    "nomeFantasia": "Rodo Planalto Transportes",
+    "razaoSocial": "Rodo Planalto Transportes Rodoviários Ltda.",
+    "setor": "transportadora regional",
+    "cidadeUf": "Rondonópolis/MT",
+    "fundadaEm": 2007,
+    "funcionarios": 48,
+    "historia": "Transporta grãos e insumos agrícolas no centro-oeste, com 22 caminhões próprios e agregados. A frota envelheceu e vários veículos foram financiados em momentos distintos."
+  },
+  "nivel": "AVANCADO",
+  "incomum": false,
+  "pedido": {
+    "linha": "Financiamento de veículos",
+    "valor": 1200000,
+    "prazoMeses": 48,
+    "finalidade": "Comprar três cavalos mecânicos usados e refinanciar parte do saldo de caminhões antigos.",
+    "carenciaMeses": 4
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 13460000,
+    "deducoes": 1211400,
+    "receitaLiquida": 12248600,
+    "cmv": 8574020,
+    "despesasOperacionais": 2327234,
+    "ebitda": 1347346,
+    "depreciacao": 612430,
+    "resultadoFinanceiro": -245453,
+    "lucroLiquido": 489463
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 2423000,
+    "ativoNaoCirculante": 6730000,
+    "ativoTotal": 9153000,
+    "passivoCirculante": 2961000,
+    "passivoNaoCirculante": 4038000,
+    "patrimonioLiquido": 2154000,
+    "passivoTotalMaisPl": 9153000,
+    "prazoMedioRecebimentoDias": 45,
+    "prazoMedioPagamentoDias": 30,
+    "prazoMedioEstoqueDias": 5
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 1145450,
+    "servicoDividaAtual": 613632,
+    "servicoDividaComPedido": 1022723
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 552300,
+      "parcelaMensal": 15341,
+      "vencimentoFinal": "04/2029"
+    },
+    {
+      "credor": "Consórcio Caminhos do Sul (fictício)",
+      "saldo": 345200,
+      "parcelaMensal": 12784,
+      "vencimentoFinal": "06/2028"
+    },
+    {
+      "credor": "Financeira Eixo Pesado (fictícia)",
+      "saldo": 299100,
+      "parcelaMensal": 12784,
+      "vencimentoFinal": "02/2028"
+    },
+    {
+      "credor": "Leasing Rodar Mais (fictício)",
+      "saldo": 147300,
+      "parcelaMensal": 10227,
+      "vencimentoFinal": "04/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Três cavalos mecânicos a adquirir",
+      "valorAvaliado": 1080000
+    },
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Carretas já quitadas",
+      "valorAvaliado": 480000
+    }
+  ],
+  "documentosFaltantes": [
+    "Relação da frota com ano, valor e credor de cada veículo",
+    "Contratos de frete dos dois maiores clientes",
+    "Apólices de seguro da frota"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Nove dos 22 caminhões têm mais de 12 anos e o custo de manutenção sobe cerca de 18% ao ano; seis veículos estão alienados a credores diferentes.",
+      "gatilho": "Perguntar a idade da frota e quem é o credor de cada veículo.",
+      "impacto": "A frota velha corrói a margem e a garantia dispersa dificulta qualquer execução."
+    },
+    {
+      "id": "f2",
+      "descricao": "Alguns caminhões alienados estão subarrendados a motoristas agregados, o que o contrato de financiamento proíbe.",
+      "gatilho": "Perguntar se algum veículo financiado é operado por terceiros.",
+      "impacto": "Descumprimento contratual pode antecipar o vencimento da dívida existente."
+    },
+    {
+      "id": "f3",
+      "descricao": "Dois contratos de frete que somam 40% da receita têm cláusula de reajuste do diesel defasada em 60 dias.",
+      "gatilho": "Perguntar como o contrato de frete repassa a variação do diesel.",
+      "impacto": "O custo sobe antes do repasse e a margem fica espremida em picos do combustível."
+    }
+  ],
+  "criadoEm": 0
+}

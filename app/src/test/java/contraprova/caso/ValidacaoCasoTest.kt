@@ -56,6 +56,33 @@ class ValidacaoCasoTest {
         assertEquals(setOf("prazos"), validarCaso(c).map { it.regra }.toSet())
     }
 
+    @Test fun carenciaNegativaFalha() {
+        val c0 = casoQueFecha()
+        val c = c0.copy(pedido = c0.pedido.copy(carenciaMeses = -1))
+        assertEquals(setOf("prazos"), validarCaso(c).map { it.regra }.toSet())
+    }
+
+    @Test fun carenciaZeroEPermitida() {
+        val c0 = casoQueFecha()
+        assertTrue(validarCaso(c0.copy(pedido = c0.pedido.copy(carenciaMeses = 0))).isEmpty())
+    }
+
+    @Test fun anoDeFundacaoUsaAnoDeReferenciaInjetavel() {
+        val c0 = casoQueFecha()
+        val c = c0.copy(empresa = c0.empresa.copy(fundadaEm = 2027))
+        assertEquals(setOf("prazos"), validarCaso(c, anoReferencia = 2026).map { it.regra }.toSet())
+        assertTrue(validarCaso(c, anoReferencia = 2027).isEmpty())
+        assertTrue(validarCaso(c, anoReferencia = 2030).isEmpty())
+        assertTrue(validarCaso(c, anoReferencia = 2026).single().detalhe.contains("2026"))
+    }
+
+    @Test fun anoDeReferenciaPadraoEOAnoAtual() {
+        val c0 = casoQueFecha()
+        val anoAtual = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        assertTrue(validarCaso(c0.copy(empresa = c0.empresa.copy(fundadaEm = anoAtual))).isEmpty())
+        assertFalse(validarCaso(c0.copy(empresa = c0.empresa.copy(fundadaEm = anoAtual + 1))).isEmpty())
+    }
+
     @Test fun dadosMinimosDeCoerenciaFalham() {
         val c = casoQueFecha().copy(fatosOcultos = emptyList(), pedido = casoQueFecha().pedido.copy(valor = 0))
         assertEquals(setOf("coerencia"), validarCaso(c).map { it.regra }.toSet())

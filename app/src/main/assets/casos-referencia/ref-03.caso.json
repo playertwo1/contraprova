@@ -1,0 +1,104 @@
+{
+  "id": "ref-03",
+  "empresa": {
+    "nomeFantasia": "Laticínios Ribeira Alta",
+    "razaoSocial": "Ribeira Alta Laticínios e Derivados Ltda.",
+    "setor": "laticínio artesanal",
+    "cidadeUf": "Carmo do Paranaíba/MG",
+    "fundadaEm": 2005,
+    "funcionarios": 31,
+    "historia": "Queijaria artesanal premiada em feiras regionais, com 40 produtores de leite fornecedores. Opera em imóvel rural do fundador e expandiu duas vezes com recursos próprios."
+  },
+  "nivel": "AVANCADO",
+  "incomum": false,
+  "pedido": {
+    "linha": "Financiamento de investimento",
+    "valor": 900000,
+    "prazoMeses": 60,
+    "finalidade": "Câmara de maturação refrigerada e tanque de expansão para estocar queijo curado e vender com mais margem.",
+    "carenciaMeses": 6
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 5890000,
+    "deducoes": 530100,
+    "receitaLiquida": 5359900,
+    "cmv": 3430336,
+    "despesasOperacionais": 1071980,
+    "ebitda": 857584,
+    "depreciacao": 160797,
+    "resultadoFinanceiro": -66667,
+    "lucroLiquido": 630120
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 1531000,
+    "ativoNaoCirculante": 2003000,
+    "ativoTotal": 3534000,
+    "passivoCirculante": 884000,
+    "passivoNaoCirculante": 1060000,
+    "patrimonioLiquido": 1590000,
+    "passivoTotalMaisPl": 3534000,
+    "prazoMedioRecebimentoDias": 32,
+    "prazoMedioPagamentoDias": 28,
+    "prazoMedioEstoqueDias": 70
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 729169,
+    "servicoDividaAtual": 166668,
+    "servicoDividaComPedido": 416668
+  },
+  "dividas": [
+    {
+      "credor": "Banco Regional Alto Paranaíba (fictício)",
+      "saldo": 275000,
+      "parcelaMensal": 7639,
+      "vencimentoFinal": "04/2029"
+    },
+    {
+      "credor": "Cooperativa Terra Boa (fictícia)",
+      "saldo": 135000,
+      "parcelaMensal": 6250,
+      "vencimentoFinal": "12/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Hipoteca",
+      "descricao": "Imóvel rural onde funciona a queijaria",
+      "valorAvaliado": 990000
+    },
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Equipamentos novos da câmara de maturação",
+      "valorAvaliado": 540000
+    }
+  ],
+  "documentosFaltantes": [
+    "Matrícula atualizada do imóvel com certidão de ônus",
+    "Laudo de avaliação recente",
+    "Anuência do cônjuge do proprietário"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "O imóvel oferecido já tem hipoteca de primeiro grau com um banco regional, cujo saldo equivale a cerca de 35% do valor avaliado.",
+      "gatilho": "Perguntar se o imóvel tem algum ônus ou hipoteca registrada.",
+      "impacto": "A hipoteca ofertada seria de segundo grau e vale menos do que o laudo sugere."
+    },
+    {
+      "id": "f2",
+      "descricao": "A matrícula está em nome do fundador pessoa física e a esposa não assinou a anuência.",
+      "gatilho": "Perguntar em nome de quem está a matrícula e se há anuência do cônjuge.",
+      "impacto": "Sem anuência a garantia pode ser contestada; a formalização trava."
+    },
+    {
+      "id": "f3",
+      "descricao": "O laudo de avaliação foi encomendado há três anos pelo próprio cliente, antes da valorização do bairro rural, e usa critérios que o banco não adota.",
+      "gatilho": "Perguntar quem fez o laudo e quando.",
+      "impacto": "O valor da garantia é incerto e a política exige laudo próprio e recente."
+    }
+  ],
+  "criadoEm": 0
+}

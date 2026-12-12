@@ -1,0 +1,87 @@
+{
+  "id": "ref-03",
+  "situacao": "SAUDAVEL",
+  "tema": "GARANTIAS",
+  "objetivo": "Reconhecer que o fluxo sozinho sustenta a operação e que o problema está na qualidade jurídica da garantia, decidindo entre exigir regularização, dispensar a garantia como condição essencial ou recusar por política.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "O imóvel tem ônus ou hipoteca registrada?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Define o grau e o valor líquido da garantia."
+    },
+    {
+      "pergunta": "Em nome de quem está a matrícula e há anuência do cônjuge?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Verifica se a garantia pode ser formalizada."
+    },
+    {
+      "pergunta": "Quem fez o laudo, quando e com que critério?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Testa a confiabilidade do valor da garantia."
+    },
+    {
+      "pergunta": "A cobertura de 1,75x depende de alguma receita que a nova câmara ainda não gera?",
+      "revelaFatoId": null,
+      "porQueImporta": "Separa a avaliação do fluxo da avaliação da garantia."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Garantia de segundo grau com valor líquido menor que o declarado.",
+    "Pendência jurídica de anuência que pode anular a garantia.",
+    "Laudo desatualizado e encomendado pelo cliente.",
+    "Concentração do patrimônio da empresa em um imóvel do fundador."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Grau da garantia",
+      "descricao": "Descobre a hipoteca anterior e recalcula o valor líquido da garantia.",
+      "peso": 3
+    },
+    {
+      "criterio": "Aspectos jurídicos",
+      "descricao": "Identifica anuência e titularidade como condições para formalizar.",
+      "peso": 3
+    },
+    {
+      "criterio": "Independência do fluxo",
+      "descricao": "Mostra que a cobertura de 1,75x sustenta o pedido mesmo com garantia reduzida.",
+      "peso": 2
+    },
+    {
+      "criterio": "Política versus risco",
+      "descricao": "Distingue o que é risco econômico do que é exigência normativa da garantia.",
+      "peso": 2
+    },
+    {
+      "criterio": "Saída formal",
+      "descricao": "Propõe passos concretos para regularizar ou compensar a garantia.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar com a garantia como está, ancorando a decisão na capacidade de pagamento.",
+      "sustentacao": [
+        "O fluxo paga o serviço novo com cobertura de 1,75x; a garantia é complementar, não a fonte de pagamento.",
+        "A alienação dos equipamentos novos soma mais uma camada de garantia, e o cliente tem 20 anos de histórico."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar condicionado à anuência do cônjuge, a novo laudo e à formalização da hipoteca de segundo grau.",
+      "sustentacao": [
+        "Resolve as pendências jurídicas e de valor sem recusar um cliente forte.",
+        "O desembolso só ocorre com a garantia registrada, o que protege a instituição se o fluxo falhar."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar enquanto a garantia não estiver regular e com laudo próprio.",
+      "sustentacao": [
+        "A política de garantias real não aceita pendência de titularidade, e a hipoteca anterior reduz muito o valor líquido.",
+        "Aprovar com garantia contestável abre exceção de política e cria um precedente difícil de defender."
+      ]
+    }
+  ]
+}

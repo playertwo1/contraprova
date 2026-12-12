@@ -1,0 +1,103 @@
+{
+  "id": "ref-01",
+  "empresa": {
+    "nomeFantasia": "Caixa Certa Embalagens",
+    "razaoSocial": "Caixa Certa Embalagens Ltda.",
+    "setor": "distribuidora de embalagens",
+    "cidadeUf": "Ituverava/SP",
+    "fundadaEm": 2011,
+    "funcionarios": 22,
+    "historia": "Distribui caixas de papelão e filme plástico para comércios de seis cidades vizinhas. Cresceu devagar, sem sócios novos, e mantém estoque próprio para entregar em 24 horas."
+  },
+  "nivel": "INICIANTE",
+  "incomum": false,
+  "pedido": {
+    "linha": "Capital de giro",
+    "valor": 200000,
+    "prazoMeses": 24,
+    "finalidade": "Antecipar a compra de papel kraft do primeiro semestre aproveitando o desconto de volume do fornecedor.",
+    "carenciaMeses": 3
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 3840000,
+    "deducoes": 307200,
+    "receitaLiquida": 3532800,
+    "cmv": 2190336,
+    "despesasOperacionais": 847872,
+    "ebitda": 494592,
+    "depreciacao": 70656,
+    "resultadoFinanceiro": -46752,
+    "lucroLiquido": 377184
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 1152000,
+    "ativoNaoCirculante": 845000,
+    "ativoTotal": 1997000,
+    "passivoCirculante": 653000,
+    "passivoNaoCirculante": 461000,
+    "patrimonioLiquido": 883000,
+    "passivoTotalMaisPl": 1997000,
+    "prazoMedioRecebimentoDias": 38,
+    "prazoMedioPagamentoDias": 52,
+    "prazoMedioEstoqueDias": 45
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 420774,
+    "servicoDividaAtual": 116880,
+    "servicoDividaComPedido": 259737
+  },
+  "dividas": [
+    {
+      "credor": "Cooperativa Vale Sereno (fictícia)",
+      "saldo": 157800,
+      "parcelaMensal": 5844,
+      "vencimentoFinal": "06/2028"
+    },
+    {
+      "credor": "Financeira Planalto Máquinas (fictícia)",
+      "saldo": 70100,
+      "parcelaMensal": 3896,
+      "vencimentoFinal": "08/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Recebíveis",
+      "descricao": "Duplicatas de clientes comerciais da carteira fictícia",
+      "valorAvaliado": 160000
+    },
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Empilhadeira elétrica usada",
+      "valorAvaliado": 70000
+    }
+  ],
+  "documentosFaltantes": [
+    "Relação de duplicatas a receber por vencimento",
+    "Posição de estoque por item e data da última saída"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "O fornecedor de papel kraft dá 6% de desconto para pagamento em 10 dias; hoje a empresa paga em 52 dias e perde o desconto.",
+      "gatilho": "Perguntar se o fornecedor oferece condição melhor para pagamento antecipado.",
+      "impacto": "Mostra que a finalidade tem retorno acima do custo do crédito."
+    },
+    {
+      "id": "f2",
+      "descricao": "Cerca de 18% do estoque são caixas de medidas descontinuadas de um cliente que saiu, sem giro há mais de 180 dias.",
+      "gatilho": "Perguntar qual parcela do estoque não gira há mais de seis meses.",
+      "impacto": "Parte do ativo circulante vale menos que o contábil e consome espaço e caixa."
+    },
+    {
+      "id": "f3",
+      "descricao": "Dois clientes grandes pagam sempre com 15 dias de atraso, sem nunca ter ficado inadimplentes.",
+      "gatilho": "Perguntar quais clientes atrasam e há quanto tempo.",
+      "impacto": "Alonga o prazo médio de recebimento e pressiona o caixa nos meses de compra pesada."
+    }
+  ],
+  "criadoEm": 0
+}

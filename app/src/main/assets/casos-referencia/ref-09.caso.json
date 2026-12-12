@@ -1,0 +1,110 @@
+{
+  "id": "ref-09",
+  "empresa": {
+    "nomeFantasia": "Depósito Aliança Materiais",
+    "razaoSocial": "Aliança Comércio de Materiais de Construção Ltda.",
+    "setor": "loja de materiais de construção",
+    "cidadeUf": "Catanduva/SP",
+    "fundadaEm": 2010,
+    "funcionarios": 38,
+    "historia": "Loja de materiais de construção com pátio grande e vendas a prazo para pequenos construtores. Apertou o caixa depois de ampliar o prazo de venda para ganhar clientes."
+  },
+  "nivel": "AVANCADO",
+  "incomum": false,
+  "pedido": {
+    "linha": "Capital de giro",
+    "valor": 700000,
+    "prazoMeses": 36,
+    "finalidade": "Reforçar o capital de giro e regularizar contas com fornecedores.",
+    "carenciaMeses": 0
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 11870000,
+    "deducoes": 1068300,
+    "receitaLiquida": 10801700,
+    "cmv": 7993258,
+    "despesasOperacionais": 2160340,
+    "ebitda": 648102,
+    "depreciacao": 216034,
+    "resultadoFinanceiro": -142594,
+    "lucroLiquido": 289474
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 3086000,
+    "ativoNaoCirculante": 2255000,
+    "ativoTotal": 5341000,
+    "passivoCirculante": 3561000,
+    "passivoNaoCirculante": 1424000,
+    "patrimonioLiquido": 356000,
+    "passivoTotalMaisPl": 5341000,
+    "prazoMedioRecebimentoDias": 70,
+    "prazoMedioPagamentoDias": 28,
+    "prazoMedioEstoqueDias": 95
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 550928,
+    "servicoDividaAtual": 356484,
+    "servicoDividaComPedido": 648151
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 320800,
+      "parcelaMensal": 14854,
+      "vencimentoFinal": "12/2027"
+    },
+    {
+      "credor": "Factoring Pronto Caixa (fictícia)",
+      "saldo": 66800,
+      "parcelaMensal": 7427,
+      "vencimentoFinal": "10/2026"
+    },
+    {
+      "credor": "Cooperativa Alvenaria (fictícia)",
+      "saldo": 133700,
+      "parcelaMensal": 7426,
+      "vencimentoFinal": "08/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Recebíveis",
+      "descricao": "Duplicatas de construtores clientes",
+      "valorAvaliado": 490000
+    },
+    {
+      "tipo": "Estoque",
+      "descricao": "Penhor de estoque de materiais",
+      "valorAvaliado": 350000
+    }
+  ],
+  "documentosFaltantes": [
+    "Relação de contas a pagar vencidas por fornecedor",
+    "Contratos de factoring e desconto de duplicatas",
+    "Inventário de estoque por idade"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Existem contas vencidas há mais de 60 dias com fornecedores que somam cerca de 5% da receita; não aparecem como atraso no balanço.",
+      "gatilho": "Perguntar se há fornecedores com pagamento em atraso e de quanto.",
+      "impacto": "O pedido é, na prática, rolagem de passivo, e não capital de giro novo."
+    },
+    {
+      "id": "f2",
+      "descricao": "Parte das duplicatas foi descontada em factoring, com regresso, a taxa de cerca de 4,5% ao mês.",
+      "gatilho": "Perguntar se algum recebível já foi descontado ou cedido.",
+      "impacto": "Os recebíveis oferecidos em garantia já estão comprometidos e o custo financeiro real é maior."
+    },
+    {
+      "id": "f3",
+      "descricao": "Cerca de 30% do estoque são itens sem venda há mais de um ano.",
+      "gatilho": "Perguntar quanto do estoque não vende há um ano.",
+      "impacto": "O ativo circulante está inflado e a liquidez corrente real é menor do que parece."
+    }
+  ],
+  "criadoEm": 0
+}

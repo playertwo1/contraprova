@@ -1,0 +1,79 @@
+{
+  "id": "ref-12",
+  "situacao": "FRAGIL",
+  "tema": "RENOVACAO_DE_CONTRATOS",
+  "objetivo": "Reconhecer que o risco central é a renovação de poucos contratos e que o pedido aumenta o custo fixo exatamente antes dessa incerteza, decidindo entre recusar e liberar condicionado à formalização dos contratos.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Quais contratos geram a maior parte da receita e quando vencem?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Define o nível de risco da receita."
+    },
+    {
+      "pergunta": "Quais as condições dos contratos de locação dos galpões?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Revela o aumento de custo fixo e o prazo de cinco anos."
+    },
+    {
+      "pergunta": "Todo o acervo é próprio e quem tem a titularidade?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Verifica o valor real da garantia."
+    },
+    {
+      "pergunta": "Como fica a cobertura de 0,90x se um dos três contratos não renovar?",
+      "revelaFatoId": null,
+      "porQueImporta": "Mede o impacto da não renovação."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Três contratos vencendo em sete meses sem renovação formalizada.",
+    "Custo fixo maior com a locação nova antes de nova receita.",
+    "Garantia de acervo que inclui itens de terceiros.",
+    "Cobertura de 0,90x, abaixo de 1,0, sem folga para perda de contrato."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Renovação",
+      "descricao": "Conecta a data dos contratos ao desembolso e ao risco de queda da receita.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Aponta que 0,90x não suporta a perda de um dos três contratos.",
+      "peso": 3
+    },
+    {
+      "criterio": "Garantia",
+      "descricao": "Identifica o comodato verbal e o efeito sobre o penhor.",
+      "peso": 2
+    },
+    {
+      "criterio": "Estrutura",
+      "descricao": "Propõe liberação condicionada à renovação de ao menos dois contratos.",
+      "peso": 2
+    },
+    {
+      "criterio": "Locação",
+      "descricao": "Avalia o compromisso de cinco anos com fiador e o aumento de custo.",
+      "peso": 1
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar agora; reapresentar com contratos renovados e acervo regularizado.",
+      "sustentacao": [
+        "Sem renovação, a cobertura de 0,90x não sustenta o serviço novo, e o galpão novo prende a empresa por cinco anos.",
+        "O penhor alcança só o acervo próprio, e a titularidade de 30% está incerta."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com desembolso após a renovação formal de ao menos dois contratos e a regularização do comodato.",
+      "sustentacao": [
+        "Os contratos renovados definem a receita dos próximos anos e permitem recalcular a cobertura com segurança.",
+        "A regularização do comodato aumenta o valor real do penhor e protege a instituição."
+      ]
+    }
+  ]
+}

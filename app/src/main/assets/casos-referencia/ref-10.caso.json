@@ -1,0 +1,104 @@
+{
+  "id": "ref-10",
+  "empresa": {
+    "nomeFantasia": "Cogumelaria Vale Úmido",
+    "razaoSocial": "Vale Úmido Produção de Cogumelos Ltda.",
+    "setor": "cultivo de cogumelos exóticos",
+    "cidadeUf": "Mogi das Cruzes/SP",
+    "fundadaEm": 2018,
+    "funcionarios": 9,
+    "historia": "Produz shimeji, shiitake e cogumelo-do-sol em estufa climatizada e vende a restaurantes e feiras. Vende melhor no inverno, quando a demanda por pratos quentes cresce."
+  },
+  "nivel": "INICIANTE",
+  "incomum": true,
+  "pedido": {
+    "linha": "Financiamento de investimento",
+    "valor": 220000,
+    "prazoMeses": 48,
+    "finalidade": "Segunda estufa climatizada para aumentar a produção.",
+    "carenciaMeses": 6
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 1250000,
+    "deducoes": 87500,
+    "receitaLiquida": 1162500,
+    "cmv": 639375,
+    "despesasOperacionais": 406875,
+    "ebitda": 116250,
+    "depreciacao": 58125,
+    "resultadoFinanceiro": -13469,
+    "lucroLiquido": 44656
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 225000,
+    "ativoNaoCirculante": 575000,
+    "ativoTotal": 800000,
+    "passivoCirculante": 250000,
+    "passivoNaoCirculante": 325000,
+    "patrimonioLiquido": 225000,
+    "passivoTotalMaisPl": 800000,
+    "prazoMedioRecebimentoDias": 25,
+    "prazoMedioPagamentoDias": 20,
+    "prazoMedioEstoqueDias": 5
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 98774,
+    "servicoDividaAtual": 33672,
+    "servicoDividaComPedido": 112243
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 33300,
+      "parcelaMensal": 1684,
+      "vencimentoFinal": "10/2027"
+    },
+    {
+      "credor": "Cooperativa Raízes (fictícia)",
+      "saldo": 14100,
+      "parcelaMensal": 1122,
+      "vencimentoFinal": "02/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Equipamentos da nova estufa",
+      "valorAvaliado": 176000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval dos dois sócios",
+      "valorAvaliado": 66000
+    }
+  ],
+  "documentosFaltantes": [
+    "Receita mensal por produto dos últimos 24 meses",
+    "Contas de energia dos últimos 12 meses",
+    "Orçamento da nova estufa"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Cerca de 58% das vendas do ano se concentram entre junho e setembro; de dezembro a março a receita cai uns 70%.",
+      "gatilho": "Perguntar como as vendas se distribuem ao longo do ano.",
+      "impacto": "A estufa nova dobra o custo fixo antes de a empresa resolver a baixa temporada."
+    },
+    {
+      "id": "f2",
+      "descricao": "A energia da climatização é cerca de 28% do custo e sobe no verão, justamente quando a receita é menor.",
+      "gatilho": "Perguntar quanto a energia pesa no custo e em quais meses.",
+      "impacto": "A margem encolhe na baixa temporada e o fluxo mensal é negativo."
+    },
+    {
+      "id": "f3",
+      "descricao": "Cerca de 15% da produção se perde por perecibilidade, por falta de câmara fria.",
+      "gatilho": "Perguntar quanto da colheita é descartado.",
+      "impacto": "O gargalo é a conservação, não a capacidade de cultivo; a segunda estufa agrava a perda."
+    }
+  ],
+  "criadoEm": 0
+}

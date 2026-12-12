@@ -1,0 +1,87 @@
+{
+  "id": "ref-07",
+  "situacao": "LIMITROFE",
+  "tema": "RENOVACAO_DE_CONTRATOS",
+  "objetivo": "Perceber que a continuidade dos contratos-chave (operadora e imóvel) pesa mais do que o desempenho histórico, e decidir como lidar com um investimento que depende de renovações ainda não garantidas.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Quanto da receita vem da operadora e quando o contrato vence?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Mede dependência e prazo."
+    },
+    {
+      "pergunta": "Como os dentistas são contratados e algum pretende sair?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Testa a estabilidade da capacidade de atendimento."
+    },
+    {
+      "pergunta": "Quanto tempo falta para o contrato de locação vencer?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Liga o investimento à segurança do local."
+    },
+    {
+      "pergunta": "Como fica a cobertura com a tabela 12% menor?",
+      "revelaFatoId": null,
+      "porQueImporta": "Transforma a renovação em risco numérico."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Renovação do contrato da operadora com tabela menor.",
+    "Perda de profissionais-chave sem cláusula de não concorrência.",
+    "Locação sem renovação garantida e investimento fixo no imóvel.",
+    "Cobertura apertada (1,15x) com pouca folga para queda de receita."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Contrato principal",
+      "descricao": "Identifica o peso da operadora e a data de vencimento.",
+      "peso": 3
+    },
+    {
+      "criterio": "Estresse de tabela",
+      "descricao": "Recalcula a cobertura de 1,15x com redução de 12% na tabela.",
+      "peso": 3
+    },
+    {
+      "criterio": "Profissionais e imóvel",
+      "descricao": "Cruza a saída de dentistas e o prazo de locação com o investimento.",
+      "peso": 2
+    },
+    {
+      "criterio": "Garantia",
+      "descricao": "Avalia o valor de revenda do equipamento instalado em local incerto.",
+      "peso": 1
+    },
+    {
+      "criterio": "Estrutura",
+      "descricao": "Propõe condicionar à renovação contratual ou ajustar prazo e valor.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o valor pedido; a clínica tem onze anos de operação e fluxo positivo.",
+      "sustentacao": [
+        "A cobertura de 1,15x já cobre o serviço novo e a radiologia digital aumenta a receita por atendimento.",
+        "A alienação dos equipamentos e o aval da sócia dão garantia razoável para o porte da operação."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com desembolso condicionado à renovação do contrato da operadora e à prorrogação da locação.",
+      "sustentacao": [
+        "Os dois contratos-chave definem a viabilidade do investimento; condicionar protege a operação e a instituição.",
+        "Se as renovações vierem, o cliente fica bem estruturado e o risco cai imediatamente."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar agora e reavaliar depois da renovação do convênio e do aluguel.",
+      "sustentacao": [
+        "Com tabela 12% menor a cobertura fica abaixo de 1,0, e o investimento seria feito em imóvel que pode ser perdido.",
+        "Esperar poucos meses evita assumir risco que o cliente também ainda não conhece."
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ data class FalhaValidacao(val regra: String, val detalhe: String)
  * Impostos são ignorados nesta versão; o lucro líquido esperado é EBITDA menos depreciação,
  * acrescido do resultado financeiro já com sinal.
  */
-fun validarCaso(c: Caso): List<FalhaValidacao> = buildList {
+fun validarCaso(c: Caso, anoReferencia: Int = anoAtual()): List<FalhaValidacao> = buildList {
     fun falha(regra: String, detalhe: String) { add(FalhaValidacao(regra, detalhe)) }
     fun confere(regra: String, nome: String, atual: Long, esperado: Long) {
         if (!aproximadamenteIgual(atual, esperado)) falha(regra, "$nome: esperado $esperado, recebido $atual")
@@ -43,8 +43,9 @@ fun validarCaso(c: Caso): List<FalhaValidacao> = buildList {
     if (b.prazoMedioPagamentoDias !in 0..365) falha("prazos", "PMP deve estar entre 0 e 365 dias")
     if (b.prazoMedioEstoqueDias !in 0..365) falha("prazos", "PME deve estar entre 0 e 365 dias")
     if (c.pedido.prazoMeses !in 1..120) falha("prazos", "prazoMeses deve estar entre 1 e 120")
+    if (c.pedido.carenciaMeses < 0) falha("prazos", "carenciaMeses não pode ser negativa")
     if (c.pedido.carenciaMeses >= c.pedido.prazoMeses) falha("prazos", "carenciaMeses deve ser menor que prazoMeses")
-    if (c.empresa.fundadaEm > 2026) falha("prazos", "fundadaEm não pode ser posterior a 2026")
+    if (c.empresa.fundadaEm > anoReferencia) falha("prazos", "fundadaEm não pode ser posterior a $anoReferencia")
 
     if (c.fatosOcultos.isEmpty()) falha("coerencia", "Deve haver ao menos um fato oculto")
     c.fatosOcultos.forEach { if (it.gatilho.isBlank()) falha("coerencia", "O gatilho do fato '${it.id}' não pode estar vazio") }
@@ -57,6 +58,8 @@ private fun aproximadamenteIgual(atual: Long, esperado: Long): Boolean {
     val base = maxOf(kotlin.math.abs(atual.toDouble()), kotlin.math.abs(esperado.toDouble()))
     return if (base == 0.0) atual == esperado else kotlin.math.abs(atual.toDouble() - esperado.toDouble()) / base <= 0.01
 }
+
+private fun anoAtual(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
 
 fun coberturaDivida(c: Caso): Double = c.fluxo.geracaoOperacional.toDouble() / c.fluxo.servicoDividaComPedido
 

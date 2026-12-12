@@ -34,7 +34,9 @@ import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
 import contraprova.caso.Caso
 import contraprova.caso.TelaDossie
+import contraprova.caso.TelaCasosReferencia
 import contraprova.caso.TelaNovoCaso
+import contraprova.caso.garantirCasoReferenciaSalvo
 import contraprova.caso.TelaCasoGerado
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.Etapa
@@ -132,6 +134,7 @@ fun App() {
             Rota.AJUSTES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { rota = Rota.TESTE_IA })
             Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio) { rota = Rota.AJUSTES }
             Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
+            Rota.CASOS_REFERENCIA -> TelaCasosReferencia(voltarInicio) { ref -> scope.launch { casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos); rota = Rota.DOSSIÊ } }
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
             Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
             Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
@@ -203,6 +206,7 @@ fun App() {
                         }
                     }
                     Button(onClick = { rota = Rota.CASOS }) { Text("Histórico de casos") }
+                    OutlinedButton(onClick = { rota = Rota.CASOS_REFERENCIA }) { Text("Casos de referência") }
                 }
             }
         }

@@ -1,0 +1,110 @@
+{
+  "id": "ref-05",
+  "empresa": {
+    "nomeFantasia": "Costura Nova Aurora",
+    "razaoSocial": "Nova Aurora Confecções de Uniformes Ltda.",
+    "setor": "confecção de uniformes",
+    "cidadeUf": "Cianorte/PR",
+    "fundadaEm": 2003,
+    "funcionarios": 54,
+    "historia": "Confecciona uniformes profissionais e escolares. Cresceu quando fechou fornecimento com uma rede regional de supermercados, hoje o seu principal cliente."
+  },
+  "nivel": "INTERMEDIARIO",
+  "incomum": false,
+  "pedido": {
+    "linha": "Capital de giro",
+    "valor": 500000,
+    "prazoMeses": 36,
+    "finalidade": "Comprar tecido e matéria-prima para atender um novo pedido grande da rede de supermercados.",
+    "carenciaMeses": 6
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 7710000,
+    "deducoes": 771000,
+    "receitaLiquida": 6939000,
+    "cmv": 4579740,
+    "despesasOperacionais": 1665360,
+    "ebitda": 693900,
+    "depreciacao": 173475,
+    "resultadoFinanceiro": -99998,
+    "lucroLiquido": 420427
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 2467000,
+    "ativoNaoCirculante": 1542000,
+    "ativoTotal": 4009000,
+    "passivoCirculante": 1850000,
+    "passivoNaoCirculante": 925000,
+    "patrimonioLiquido": 1234000,
+    "passivoTotalMaisPl": 4009000,
+    "prazoMedioRecebimentoDias": 62,
+    "prazoMedioPagamentoDias": 40,
+    "prazoMedioEstoqueDias": 55
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 589995,
+    "servicoDividaAtual": 249996,
+    "servicoDividaComPedido": 499996
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 281200,
+      "parcelaMensal": 10416,
+      "vencimentoFinal": "06/2028"
+    },
+    {
+      "credor": "Cooperativa Fio Condutor (fictícia)",
+      "saldo": 123800,
+      "parcelaMensal": 6250,
+      "vencimentoFinal": "10/2027"
+    },
+    {
+      "credor": "Financeira Tear (fictícia)",
+      "saldo": 45000,
+      "parcelaMensal": 4167,
+      "vencimentoFinal": "12/2026"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Recebíveis",
+      "descricao": "Duplicatas da rede de supermercados",
+      "valorAvaliado": 450000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval dos dois sócios (valor patrimonial declarado)",
+      "valorAvaliado": 250000
+    }
+  ],
+  "documentosFaltantes": [
+    "Contrato de fornecimento com a rede de supermercados",
+    "Carteira de recebíveis por cliente",
+    "Relação de devoluções dos últimos 12 meses"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Cerca de 62% da receita vem de uma única rede de supermercados, que pediu para alongar o prazo de pagamento de 45 para 90 dias.",
+      "gatilho": "Perguntar qual parcela da receita vem do maior cliente e como ele paga.",
+      "impacto": "A concentração e o alongamento do prazo derrubam a cobertura em um cenário de estresse."
+    },
+    {
+      "id": "f2",
+      "descricao": "O contrato com a rede vence em oito meses e não tem volume mínimo nem exclusividade.",
+      "gatilho": "Perguntar quando vence o contrato do maior cliente e quais são as cláusulas.",
+      "impacto": "A receita principal pode cair sem multa ou aviso prévio longo."
+    },
+    {
+      "id": "f3",
+      "descricao": "A rede devolveu dois lotes no último ano alegando não conformidade, sem multa formal, o que gerou retrabalho de 3% da produção.",
+      "gatilho": "Perguntar se houve devoluções ou disputas com o maior cliente.",
+      "impacto": "Sinaliza poder de barganha do cliente e margem real menor que a declarada."
+    }
+  ],
+  "criadoEm": 0
+}

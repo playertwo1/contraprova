@@ -25,16 +25,17 @@ class GeradorCasoIaTest {
     }
 
     @Test fun casoValidoNaPrimeiraTentativaEControladoPeloApp() = runBlocking {
-        val gerador = GeradorCasoIa(Falso(valido), Random(sementeSaudavel())) { 1234L }
+        val gerador = GeradorCasoIa(Falso(resposta(sementeSaudavel())), Random(sementeSaudavel())) { 1234L }
         val caso = gerador.gerar(Nivel.INICIANTE)
         assertTrue(caso.id.isNotBlank()); assertEquals(1234L, caso.criadoEm)
-        assertEquals("agro", caso.empresa.setor)
+        assertEquals(sortearPerfil(Random(sementeSaudavel())).setor, caso.empresa.setor)
         assertEquals(sortearPerfil(Random(sementeSaudavel())).incomum, caso.incomum)
     }
 
     @Test fun casoInvalidoGeraNovamenteComFalhasNoPrompt() = runBlocking {
-        val falso = Falso(valido.replace("\"ebitda\":200000", "\"ebitda\":1"), valido)
-        val caso = GeradorCasoIa(falso, Random(sementeSaudavel())).gerar(Nivel.INTERMEDIARIO)
+        val semente = sementeSaudavel()
+        val falso = Falso(resposta(semente, "INTERMEDIARIO", valido.replace("\"ebitda\":200000", "\"ebitda\":1")), resposta(semente, "INTERMEDIARIO"))
+        val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INTERMEDIARIO)
         assertEquals(2, falso.prompts.size)
         assertTrue(falso.prompts[1].contains("ebitda"))
         assertTrue(validarCaso(caso).isEmpty())
@@ -80,12 +81,43 @@ class GeradorCasoIaTest {
         sortearPerfil(situacaoRandom)
         assertEquals(SituacaoCredito.SAUDAVEL, sortearSituacaoCredito(situacaoRandom))
         val fora = valido.replace("\"geracaoOperacional\":180000", "\"geracaoOperacional\":100000")
-        val falso = Falso(fora, valido)
+        val falso = Falso(resposta(semente, base = fora), resposta(semente))
         val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
         assertEquals(2, falso.prompts.size)
         assertTrue(falso.prompts[0].contains("SAUDAVEL"))
         assertTrue(falso.prompts[1].contains("fora da faixa 1.3–2.0"))
         assertEquals(1.875, coberturaDivida(caso), 0.001)
+    }
+
+    /** Resposta válida da IA já alinhada ao setor sorteado pela semente e ao nível pedido. */
+    private fun resposta(semente: Int, nivel: String = "INICIANTE", base: String = valido) = base
+        .replace("\"setor\":\"agro\"", "\"setor\":\"${sortearPerfil(Random(semente)).setor}\"")
+        .replace("\"nivel\":\"INICIANTE\"", "\"nivel\":\"$nivel\"")
+
+    @Test fun setorDivergenteDoSorteioRegeraComFeedback() = runBlocking {
+        val semente = sementeSaudavel()
+        val falso = Falso(valido, resposta(semente)) // "agro" não é o setor sorteado
+        val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        assertEquals(2, falso.prompts.size)
+        assertTrue(falso.prompts[1].contains("empresa.setor deve ser exatamente '${sortearPerfil(Random(semente)).setor}'"))
+        assertEquals(sortearPerfil(Random(semente)).setor, caso.empresa.setor)
+    }
+
+    @Test fun nivelDivergenteDaEscolhaDoUsuarioRegeraComFeedback() = runBlocking {
+        val semente = sementeSaudavel()
+        val falso = Falso(resposta(semente, "AVANCADO"), resposta(semente, "INICIANTE"))
+        val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        assertEquals(2, falso.prompts.size)
+        assertTrue(falso.prompts[1].contains("nivel deve ser INICIANTE, mas veio AVANCADO"))
+        assertEquals(Nivel.INICIANTE, caso.nivel)
+    }
+
+    @Test fun setorENivelDivergentesTresVezesLancamErroIa() = runBlocking {
+        val semente = sementeSaudavel()
+        val falso = Falso(valido, valido, valido)
+        try { GeradorCasoIa(falso, Random(semente)).gerar(Nivel.AVANCADO); fail("esperava ErroIa") }
+        catch (e: ErroIa) { assertEquals(contraprova.ia.TipoErroIa.CASO_INVALIDO, e.tipo) }
+        assertEquals(3, falso.prompts.size)
     }
 
     private fun sementeSaudavel() = (0..1000).first { seed -> val r = Random(seed); sortearPerfil(r); sortearSituacaoCredito(r) == SituacaoCredito.SAUDAVEL }

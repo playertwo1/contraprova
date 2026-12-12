@@ -1,0 +1,104 @@
+{
+  "id": "ref-11",
+  "empresa": {
+    "nomeFantasia": "Revoada Ecoturismo",
+    "razaoSocial": "Revoada Turismo de Observação de Aves Ltda.",
+    "setor": "observação turística de aves",
+    "cidadeUf": "Alto Paraíso de Goiás/GO",
+    "fundadaEm": 2015,
+    "funcionarios": 11,
+    "historia": "Organiza expedições guiadas de observação de aves para turistas nacionais e estrangeiros. Opera em área arrendada e quer ter seu próprio local de hospedagem."
+  },
+  "nivel": "INTERMEDIARIO",
+  "incomum": true,
+  "pedido": {
+    "linha": "Financiamento de investimento",
+    "valor": 520000,
+    "prazoMeses": 60,
+    "finalidade": "Construir pousada-observatório e torre de observação em nova região de cerrado.",
+    "carenciaMeses": 12
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 2370000,
+    "deducoes": 189600,
+    "receitaLiquida": 2180400,
+    "cmv": 1090200,
+    "despesasOperacionais": 828552,
+    "ebitda": 261648,
+    "depreciacao": 87216,
+    "resultadoFinanceiro": -43334,
+    "lucroLiquido": 131098
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 474000,
+    "ativoNaoCirculante": 995000,
+    "ativoTotal": 1469000,
+    "passivoCirculante": 474000,
+    "passivoNaoCirculante": 664000,
+    "patrimonioLiquido": 331000,
+    "passivoTotalMaisPl": 1469000,
+    "prazoMedioRecebimentoDias": 20,
+    "prazoMedioPagamentoDias": 25,
+    "prazoMedioEstoqueDias": 0
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 222086,
+    "servicoDividaAtual": 108336,
+    "servicoDividaComPedido": 270836
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 179600,
+      "parcelaMensal": 5868,
+      "vencimentoFinal": "10/2028"
+    },
+    {
+      "credor": "Cooperativa Cerrado Vivo (fictícia)",
+      "saldo": 56900,
+      "parcelaMensal": 3160,
+      "vencimentoFinal": "08/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Hipoteca",
+      "descricao": "Terreno da nova pousada (matrícula do sócio)",
+      "valorAvaliado": 468000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval dos dois sócios",
+      "valorAvaliado": 156000
+    }
+  ],
+  "documentosFaltantes": [
+    "Licença ambiental da área da pousada",
+    "Contratos com agências de turismo",
+    "Orçamento e cronograma da obra"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "A licença ambiental da pousada ainda não saiu; a área fica em zona de amortecimento de unidade de conservação e o prazo estimado é de 14 meses.",
+      "gatilho": "Perguntar se as licenças ambientais e de obra já estão emitidas.",
+      "impacto": "A obra e o desembolso podem ficar parados e a carência de 12 meses acabar antes de a pousada gerar receita."
+    },
+    {
+      "id": "f2",
+      "descricao": "Cerca de metade das reservas do ano passado vieram de uma agência europeia que foi vendida e ainda não renovou o contrato.",
+      "gatilho": "Perguntar de onde vêm as reservas e quem são os maiores canais.",
+      "impacto": "A demanda que justificaria a pousada está em renegociação."
+    },
+    {
+      "id": "f3",
+      "descricao": "Um dos sócios deu aval pessoal em outro empreendimento (um hotel-fazenda) que não foi declarado no cadastro.",
+      "gatilho": "Perguntar se os sócios têm outras dívidas ou avais.",
+      "impacto": "O patrimônio dos garantidores pode estar comprometido com passivo oculto."
+    }
+  ],
+  "criadoEm": 0
+}

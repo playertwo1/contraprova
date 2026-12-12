@@ -1,0 +1,79 @@
+{
+  "id": "ref-10",
+  "situacao": "FRAGIL",
+  "tema": "SAZONALIDADE",
+  "objetivo": "Enxergar que a empresa tem um problema sazonal e de perda antes de ter um problema de capacidade, e escolher entre recusar a expansão e redirecionar o crédito ao gargalo real.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Como as vendas se distribuem ao longo do ano?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Quantifica a sazonalidade."
+    },
+    {
+      "pergunta": "Quanto a energia pesa no custo e em quais meses?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Mostra o custo fixo nos meses de baixa."
+    },
+    {
+      "pergunta": "Quanto da colheita é descartado e por quê?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Identifica o gargalo real."
+    },
+    {
+      "pergunta": "Como fica a cobertura de 0,88x se a segunda estufa não vender tudo?",
+      "revelaFatoId": null,
+      "porQueImporta": "Testa a expansão no cenário ruim."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Expansão de capacidade sem resolver a sazonalidade.",
+    "Custo fixo de energia nos meses de receita baixa.",
+    "Perda de 15% por falta de câmara fria.",
+    "Cobertura abaixo de 1,0 (0,88x) com carência curta."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Sazonalidade",
+      "descricao": "Quantifica a concentração das vendas e o efeito na parcela.",
+      "peso": 3
+    },
+    {
+      "criterio": "Gargalo real",
+      "descricao": "Identifica perda e conservação como prioridade sobre capacidade.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Mostra que 0,88x não sustenta o pedido nem com a estufa cheia.",
+      "peso": 2
+    },
+    {
+      "criterio": "Alternativa",
+      "descricao": "Propõe financiar câmara fria ou ajustar prazo e carência.",
+      "peso": 2
+    },
+    {
+      "criterio": "Garantia",
+      "descricao": "Avalia o valor de revenda de uma estufa climatizada.",
+      "peso": 1
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar o financiamento da segunda estufa.",
+      "sustentacao": [
+        "A cobertura de 0,88x já está abaixo de 1,0 e a expansão aumenta custo fixo antes de resolver sazonalidade e perda.",
+        "A garantia é um equipamento específico, de baixa liquidez em caso de execução."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar apenas a câmara fria, em parcela menor, com carência cobrindo a baixa temporada.",
+      "sustentacao": [
+        "A câmara fria ataca o gargalo real (perda de 15%) e melhora a margem sem aumentar o custo fixo.",
+        "Parcelas ajustadas à sazonalidade permitem que a cobertura fique próxima de 1,0 no ano."
+      ]
+    }
+  ]
+}

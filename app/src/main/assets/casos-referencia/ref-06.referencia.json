@@ -1,0 +1,87 @@
+{
+  "id": "ref-06",
+  "situacao": "LIMITROFE",
+  "tema": "FROTA_FINANCIADA",
+  "objetivo": "Avaliar se financiar mais caminhões melhora a empresa (frota nova, manutenção menor) ou só aumenta uma pilha de dívida já dispersa, com descumprimentos contratuais escondidos.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Qual a idade da frota e quem financia cada veículo?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Define a qualidade e a distribuição da garantia."
+    },
+    {
+      "pergunta": "Algum veículo financiado é operado por terceiros?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Descobre o descumprimento contratual."
+    },
+    {
+      "pergunta": "Como o frete repassa a variação do diesel?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Testa a margem sob choque de combustível."
+    },
+    {
+      "pergunta": "A renovação reduz o custo de manutenção o bastante para se pagar?",
+      "revelaFatoId": null,
+      "porQueImporta": "Conecta o investimento ao retorno."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Frota envelhecida e custo de manutenção crescente.",
+    "Descumprimento contratual com cláusula de vencimento antecipado.",
+    "Garantias pulverizadas entre vários credores.",
+    "Margem espremida pelo diesel e por contratos defasados."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Frota",
+      "descricao": "Mapeia idade, credores e valor da garantia, não só o saldo da dívida.",
+      "peso": 3
+    },
+    {
+      "criterio": "Conformidade",
+      "descricao": "Descobre a subarrendamento e entende o risco de vencimento antecipado.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Calcula a cobertura de 1,12x e simula alta do diesel e queda de frete.",
+      "peso": 2
+    },
+    {
+      "criterio": "Retorno da compra",
+      "descricao": "Estima se a frota nova melhora margem o bastante para pagar a dívida.",
+      "peso": 2
+    },
+    {
+      "criterio": "Estrutura",
+      "descricao": "Propõe tranche, cláusula de seguro e regularização dos contratos.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o financiamento integral dos três cavalos e do refinanciamento.",
+      "sustentacao": [
+        "A frota nova reduz manutenção e melhora cobertura; o refinanciamento alonga prazo e alivia a parcela mensal.",
+        "A alienação dos veículos novos e das carretas quitadas dá garantia 1,30x o valor pedido."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar em tranches, a primeira só após regularizar o subarrendamento e apresentar apólices vigentes.",
+      "sustentacao": [
+        "Regulariza o descumprimento antes de ampliar a exposição.",
+        "A renovação gradual da frota controla o risco de execução e mantém o cliente operando."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar enquanto houver descumprimento contratual e cobertura abaixo de 1,2 sem folga.",
+      "sustentacao": [
+        "A cobertura de 1,12x não sobrevive a uma alta do diesel com repasse atrasado.",
+        "O descumprimento pode antecipar dívidas existentes e deixar a instituição com garantia pulverizada."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "ref-02",
+  "situacao": "SAUDAVEL",
+  "tema": "EXPANSAO",
+  "objetivo": "Separar a capacidade de pagamento atual (forte) do risco de demanda e câmbio da expansão, e decidir se o crédito deve acompanhar a prova de demanda.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "De onde vem a fibra e como o preço é reajustado?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Revela exposição cambial e concentração de fornecimento."
+    },
+    {
+      "pergunta": "Que pedidos firmes existem para a capacidade nova?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Distingue expansão com demanda de expansão especulativa."
+    },
+    {
+      "pergunta": "Como as vendas se distribuem ao longo do ano?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Mostra a sazonalidade que o fluxo anual esconde."
+    },
+    {
+      "pergunta": "O serviço do financiamento fecha sem nenhuma receita incremental?",
+      "revelaFatoId": null,
+      "porQueImporta": "Testa se a cobertura sobrevive ao pior cenário de volume."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Demanda adicional não comprovada para a capacidade nova.",
+    "Exposição cambial na matéria-prima.",
+    "Concentração de fornecimento em um único importador.",
+    "Sazonalidade que concentra caixa em três meses."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Capacidade atual",
+      "descricao": "Calcula a cobertura de 1,45x e verifica que ela vale sem receita incremental.",
+      "peso": 3
+    },
+    {
+      "criterio": "Demanda da expansão",
+      "descricao": "Questiona a carta não vinculante e o que cobre os outros 60% do volume extra.",
+      "peso": 3
+    },
+    {
+      "criterio": "Câmbio e fornecedor",
+      "descricao": "Identifica o risco de moeda e de fornecedor único e seu efeito na margem.",
+      "peso": 2
+    },
+    {
+      "criterio": "Sazonalidade",
+      "descricao": "Relaciona a concentração de vendas ao perfil da parcela.",
+      "peso": 2
+    },
+    {
+      "criterio": "Estrutura",
+      "descricao": "Propõe tranches, prazo ou garantia que acompanhem a prova de demanda.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o financiamento integral, com garantia na própria máquina.",
+      "sustentacao": [
+        "A cobertura de 1,45x já inclui o serviço novo, então a expansão se paga mesmo sem receita adicional.",
+        "O equipamento financiado é garantia líquida (1,40x o valor pedido, somando recebíveis) e o negócio é lucrativo há anos."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar em duas tranches: CNC agora e segunda linha após pedidos firmes que cubram parte relevante da capacidade nova.",
+      "sustentacao": [
+        "Desembolsar contra evidência de demanda reduz o risco da parte especulativa.",
+        "Exigir hedge parcial ou estoque de fibra mitiga o risco cambial sem frear o projeto."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar agora e reapresentar quando houver pedidos firmes para a capacidade extra.",
+      "sustentacao": [
+        "A demanda adicional é só intenção e o custo de matéria-prima depende do dólar; a decisão ainda é de aposta, não de crédito.",
+        "Com carência de seis meses e sazonalidade forte, um tropeço em um verão fraco já pressiona a primeira parcela."
+      ]
+    }
+  ]
+}

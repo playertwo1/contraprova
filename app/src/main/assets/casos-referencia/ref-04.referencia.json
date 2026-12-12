@@ -1,0 +1,87 @@
+{
+  "id": "ref-04",
+  "situacao": "SAUDAVEL",
+  "tema": "SAZONALIDADE",
+  "objetivo": "Desenhar a decisão olhando o caixa mensal e não o anual, entendendo que o produto certo para um negócio sazonal é um cronograma de parcelas e não uma parcela fixa.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Como o caixa se comporta mês a mês?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Revela os meses em que a cobertura anual não protege."
+    },
+    {
+      "pergunta": "Alguma parcela já foi paga com atraso?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Prova se há histórico de estresse na entressafra."
+    },
+    {
+      "pergunta": "O que a empresa cede para conseguir adiantamento do exportador?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Quantifica o custo de capital que o crédito novo pode substituir."
+    },
+    {
+      "pergunta": "Qual a reserva de caixa no início da entressafra?",
+      "revelaFatoId": null,
+      "porQueImporta": "Mede o colchão para absorver as parcelas de meses fracos."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Parcela fixa mensal em negócio sazonal.",
+    "Atrasos recorrentes na entressafra.",
+    "Queda de preço do café ou de produtividade da safra.",
+    "Dependência de adiantamento de exportadores."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Visão mensal",
+      "descricao": "Olha o fluxo mês a mês e identifica os meses de pressão.",
+      "peso": 3
+    },
+    {
+      "criterio": "Histórico de atrasos",
+      "descricao": "Conecta os atrasos de fevereiro e março ao desenho da parcela nova.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura anual",
+      "descricao": "Usa a cobertura de 1,50x sem tratá-la como proteção para meses isolados.",
+      "peso": 2
+    },
+    {
+      "criterio": "Estrutura sazonal",
+      "descricao": "Sugere parcelas concentradas na colheita ou carência alinhada à entressafra.",
+      "peso": 2
+    },
+    {
+      "criterio": "Custo implícito",
+      "descricao": "Reconhece o desconto de 3% como custo de capital que o crédito pode reduzir.",
+      "peso": 1
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o valor com as parcelas como pedidas, confiando na cobertura anual e na garantia de café armazenado.",
+      "sustentacao": [
+        "A cobertura de 1,50x vale para o ano e o penhor do café beneficiado é líquido (1,70x o valor pedido).",
+        "O crédito substitui um adiantamento caro e melhora a margem do cliente."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com cronograma sazonal (parcelas maiores entre junho e setembro) e reserva correspondente a três parcelas.",
+      "sustentacao": [
+        "Alinha o desembolso ao caixa real e elimina o risco de repetir os atrasos de fevereiro e março.",
+        "Preserva o relacionamento com um cliente rentável e ainda reduz o custo implícito do adiantamento."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar a estrutura de parcela mensal fixa e reapresentar como crédito de safra com pagamento no fim da colheita.",
+      "sustentacao": [
+        "O histórico de atrasos mostra que a parcela fixa não combina com o caixa do negócio.",
+        "Uma estrutura errada gera inadimplência técnica mesmo em empresa saudável."
+      ]
+    }
+  ]
+}

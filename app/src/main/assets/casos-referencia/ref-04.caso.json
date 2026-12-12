@@ -1,0 +1,104 @@
+{
+  "id": "ref-04",
+  "empresa": {
+    "nomeFantasia": "Beneficiadora Pé de Serra",
+    "razaoSocial": "Pé de Serra Beneficiamento de Café Ltda.",
+    "setor": "beneficiadora de café",
+    "cidadeUf": "Carmo de Minas/MG",
+    "fundadaEm": 2009,
+    "funcionarios": 17,
+    "historia": "Beneficia e prepara café de pequenos produtores para exportadores. A colheita começa em maio e quase toda a receita chega entre junho e setembro."
+  },
+  "nivel": "INICIANTE",
+  "incomum": false,
+  "pedido": {
+    "linha": "Capital de giro sazonal",
+    "valor": 250000,
+    "prazoMeses": 18,
+    "finalidade": "Pagar equipe temporária e energia durante a entressafra e comprar sacaria antes da próxima colheita.",
+    "carenciaMeses": 4
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 6850000,
+    "deducoes": 548000,
+    "receitaLiquida": 6302000,
+    "cmv": 4285360,
+    "despesasOperacionais": 1071340,
+    "ebitda": 945300,
+    "depreciacao": 189060,
+    "resultadoFinanceiro": -107141,
+    "lucroLiquido": 649099
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 1918000,
+    "ativoNaoCirculante": 2055000,
+    "ativoTotal": 3973000,
+    "passivoCirculante": 1096000,
+    "passivoNaoCirculante": 822000,
+    "patrimonioLiquido": 2055000,
+    "passivoTotalMaisPl": 3973000,
+    "prazoMedioRecebimentoDias": 42,
+    "prazoMedioPagamentoDias": 35,
+    "prazoMedioEstoqueDias": 30
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 803564,
+    "servicoDividaAtual": 267852,
+    "servicoDividaComPedido": 535709
+  },
+  "dividas": [
+    {
+      "credor": "Cooperativa Cafeeira Serra Alta (fictícia)",
+      "saldo": 421900,
+      "parcelaMensal": 15625,
+      "vencimentoFinal": "06/2028"
+    },
+    {
+      "credor": "Financeira Colheita (fictícia)",
+      "saldo": 84400,
+      "parcelaMensal": 6696,
+      "vencimentoFinal": "02/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Penhor",
+      "descricao": "Café beneficiado em armazém próprio (penhor mercantil)",
+      "valorAvaliado": 300000
+    },
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Máquina de beneficiamento",
+      "valorAvaliado": 125000
+    }
+  ],
+  "documentosFaltantes": [
+    "Fluxo de caixa mensal projetado de 12 meses",
+    "Contratos de compra com exportadores",
+    "Extrato de movimentação por mês dos últimos 24 meses"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Cerca de 70% da receita entra em quatro meses (junho a setembro); nos outros oito meses a empresa vive de adiantamentos de exportadores.",
+      "gatilho": "Perguntar como a receita e o caixa se distribuem mês a mês.",
+      "impacto": "O fluxo anual esconde meses de caixa negativo; parcela fixa pesa na entressafra."
+    },
+    {
+      "id": "f2",
+      "descricao": "Em dois dos últimos três anos a empresa atrasou as parcelas de fevereiro e março e regularizou em abril, com multa.",
+      "gatilho": "Perguntar se alguma parcela já foi paga com atraso.",
+      "impacto": "Mostra falha de gestão de caixa no período mais frágil e o risco de repetir com parcelas novas."
+    },
+    {
+      "id": "f3",
+      "descricao": "Para obter os adiantamentos, a empresa aceita preço de venda cerca de 3% abaixo do mercado.",
+      "gatilho": "Perguntar o que a empresa troca ao pedir adiantamento ao exportador.",
+      "impacto": "Custo implícito de capital que a nova linha poderia substituir."
+    }
+  ],
+  "criadoEm": 0
+}

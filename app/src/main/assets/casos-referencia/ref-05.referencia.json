@@ -1,0 +1,87 @@
+{
+  "id": "ref-05",
+  "situacao": "LIMITROFE",
+  "tema": "CONCENTRACAO_COMERCIAL",
+  "objetivo": "Medir quanto da capacidade de pagamento depende de um único cliente e decidir se o pedido financia justamente o crescimento dessa dependência.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Qual a participação do maior cliente na receita e como ele paga?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Quantifica a concentração e o prazo."
+    },
+    {
+      "pergunta": "Quando vence o contrato com ele e quais as cláusulas?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Mede a estabilidade da receita principal."
+    },
+    {
+      "pergunta": "Houve devoluções ou disputas com ele?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Revela o poder de barganha do cliente e o risco de margem."
+    },
+    {
+      "pergunta": "O que acontece com a cobertura se esse cliente pagar com 90 dias?",
+      "revelaFatoId": null,
+      "porQueImporta": "Transforma a concentração em número."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Concentração em um cliente (62% da receita).",
+    "Alongamento de prazo imposto pelo cliente.",
+    "Contrato sem volume mínimo vencendo em oito meses.",
+    "Retrabalho e devoluções reduzindo a margem."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Concentração",
+      "descricao": "Quantifica a dependência do maior cliente e ligações com o pedido.",
+      "peso": 3
+    },
+    {
+      "criterio": "Teste de estresse",
+      "descricao": "Recalcula a cobertura de 1,18x com prazo de 90 dias ou perda do cliente.",
+      "peso": 3
+    },
+    {
+      "criterio": "Contrato",
+      "descricao": "Questiona vigência, volume mínimo e exclusividade do contrato.",
+      "peso": 2
+    },
+    {
+      "criterio": "Garantia",
+      "descricao": "Avalia se os recebíveis da própria rede são uma garantia boa ou concentrada demais.",
+      "peso": 2
+    },
+    {
+      "criterio": "Estrutura",
+      "descricao": "Propõe limite, trava de recebíveis ou diversificação como contrapartida.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "APROVAR",
+      "decisao": "Aprovar o valor integral com recebíveis da rede como garantia.",
+      "sustentacao": [
+        "A cobertura de 1,18x positiva, os 22 anos de história e o relacionamento com a rede indicam continuidade.",
+        "O pedido atende uma demanda real e a trava de recebíveis protege a instituição."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar um valor menor, com trava de recebíveis da rede e meta de diversificação da receita.",
+      "sustentacao": [
+        "Reduzir o valor limita a exposição sem recusar um cliente com fluxo positivo.",
+        "A meta de diversificação ataca a causa do risco, não só o sintoma."
+      ]
+    },
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar até a renovação do contrato com a rede e a definição do prazo de pagamento.",
+      "sustentacao": [
+        "Sem contrato renovado a receita principal é incerta e o novo pedido financia uma dependência ainda maior.",
+        "Com 90 dias de prazo a cobertura cai abaixo de 1,0 em estresse, e a instituição ficaria exposta ao poder de barganha do cliente."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "id": "ref-02",
+  "empresa": {
+    "nomeFantasia": "Ventania Pipas Acrobáticas",
+    "razaoSocial": "Ventania Indústria de Pipas Esportivas Ltda.",
+    "setor": "fabricação de pipas acrobáticas",
+    "cidadeUf": "Barra do Garças/MT",
+    "fundadaEm": 2016,
+    "funcionarios": 14,
+    "historia": "Fabrica pipas de competição e kits de iniciação vendidos a lojas de esporte de aventura e a escolas de pipa. Lucrativa desde o terceiro ano, mas sem folga de capacidade nos meses de pico."
+  },
+  "nivel": "INTERMEDIARIO",
+  "incomum": true,
+  "pedido": {
+    "linha": "Financiamento de máquinas e equipamentos",
+    "valor": 600000,
+    "prazoMeses": 48,
+    "finalidade": "Máquina de corte CNC e segunda linha de costura para dobrar a capacidade de produção.",
+    "carenciaMeses": 6
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 2960000,
+    "deducoes": 207200,
+    "receitaLiquida": 2752800,
+    "cmv": 1514040,
+    "despesasOperacionais": 715728,
+    "ebitda": 523032,
+    "depreciacao": 82584,
+    "resultadoFinanceiro": -36734,
+    "lucroLiquido": 403714
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 1006000,
+    "ativoNaoCirculante": 770000,
+    "ativoTotal": 1776000,
+    "passivoCirculante": 474000,
+    "passivoNaoCirculante": 414000,
+    "patrimonioLiquido": 888000,
+    "passivoTotalMaisPl": 1776000,
+    "prazoMedioRecebimentoDias": 35,
+    "prazoMedioPagamentoDias": 40,
+    "prazoMedioEstoqueDias": 60
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 443877,
+    "servicoDividaAtual": 91836,
+    "servicoDividaComPedido": 306122
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 173600,
+      "parcelaMensal": 5357,
+      "vencimentoFinal": "12/2028"
+    },
+    {
+      "credor": "Leasing Aero Fio (fictício)",
+      "saldo": 37200,
+      "parcelaMensal": 2296,
+      "vencimentoFinal": "06/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Máquina de corte CNC a ser adquirida",
+      "valorAvaliado": 600000
+    },
+    {
+      "tipo": "Recebíveis",
+      "descricao": "Duplicatas de lojistas",
+      "valorAvaliado": 240000
+    }
+  ],
+  "documentosFaltantes": [
+    "Carta de intenção do distribuidor assinada",
+    "Orçamento detalhado da linha de costura",
+    "Projeção de vendas por canal"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Cerca de 70% do custo de matéria-prima é fibra importada, comprada de um único importador e reajustada pelo dólar.",
+      "gatilho": "Perguntar de onde vem a fibra e como o preço é reajustado.",
+      "impacto": "A expansão aumenta a exposição cambial e a dependência de um fornecedor."
+    },
+    {
+      "id": "f2",
+      "descricao": "A capacidade nova só tem demanda 'de intenção': uma carta não vinculante de um distribuidor cobre 40% do volume extra.",
+      "gatilho": "Perguntar que pedidos firmes ou contratos existem para a capacidade adicional.",
+      "impacto": "O fluxo atual aguenta o financiamento, mas a receita incremental não está contratada."
+    },
+    {
+      "id": "f3",
+      "descricao": "45% das vendas acontecem entre novembro e janeiro, época de férias e de torneios.",
+      "gatilho": "Perguntar como as vendas se distribuem ao longo do ano.",
+      "impacto": "O caixa fica concentrado; a parcela mensal fixa pesa fora do pico."
+    }
+  ],
+  "criadoEm": 0
+}

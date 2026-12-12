@@ -1,0 +1,104 @@
+{
+  "id": "ref-08",
+  "empresa": {
+    "nomeFantasia": "Retífica Bom Torque",
+    "razaoSocial": "Bom Torque Retífica de Motores Ltda.",
+    "setor": "oficina mecânica",
+    "cidadeUf": "Patos de Minas/MG",
+    "fundadaEm": 1998,
+    "funcionarios": 16,
+    "historia": "Retífica e oficina de motores diesel e a gasolina com clientela de frotistas da região. Fundada e conduzida por uma pessoa que ainda faz os diagnósticos mais difíceis."
+  },
+  "nivel": "INTERMEDIARIO",
+  "incomum": false,
+  "pedido": {
+    "linha": "Financiamento de equipamentos",
+    "valor": 280000,
+    "prazoMeses": 36,
+    "finalidade": "Dinamômetro de bancada e elevador de grande porte para atender caminhões e máquinas agrícolas.",
+    "carenciaMeses": 3
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 2900000,
+    "deducoes": 203000,
+    "receitaLiquida": 2697000,
+    "cmv": 1348500,
+    "despesasOperacionais": 1024860,
+    "ebitda": 323640,
+    "depreciacao": 80910,
+    "resultadoFinanceiro": -50909,
+    "lucroLiquido": 191821
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 638000,
+    "ativoNaoCirculante": 1044000,
+    "ativoTotal": 1682000,
+    "passivoCirculante": 464000,
+    "passivoNaoCirculante": 435000,
+    "patrimonioLiquido": 783000,
+    "passivoTotalMaisPl": 1682000,
+    "prazoMedioRecebimentoDias": 28,
+    "prazoMedioPagamentoDias": 30,
+    "prazoMedioEstoqueDias": 40
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 274909,
+    "servicoDividaAtual": 127272,
+    "servicoDividaComPedido": 254545
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 147000,
+      "parcelaMensal": 5833,
+      "vencimentoFinal": "04/2028"
+    },
+    {
+      "credor": "Cooperativa Mecânica Unida (fictícia)",
+      "saldo": 77300,
+      "parcelaMensal": 4773,
+      "vencimentoFinal": "06/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Alienação fiduciária",
+      "descricao": "Dinamômetro e elevador a adquirir",
+      "valorAvaliado": 252000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval do fundador e do filho (valor patrimonial declarado)",
+      "valorAvaliado": 168000
+    }
+  ],
+  "documentosFaltantes": [
+    "Plano de sucessão ou acordo societário",
+    "Apólice de seguro de vida do fundador",
+    "Ordens de serviço por técnico nos últimos 12 meses"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "O fundador, de 63 anos, faz sozinho os diagnósticos complexos e responde por cerca de 70% das ordens de serviço de maior valor; não há sucessor formal.",
+      "gatilho": "Perguntar quem faz os diagnósticos de maior valor e quem substituiria o fundador.",
+      "impacto": "A receita mais rentável depende de uma pessoa, e a ausência dela reduz a geração de caixa."
+    },
+    {
+      "id": "f2",
+      "descricao": "As contas bancárias, o crédito e o aval da empresa estão todos no CPF do fundador, e não existe seguro de vida.",
+      "gatilho": "Perguntar se existe seguro de vida ou procuração para outra pessoa.",
+      "impacto": "O falecimento ou a incapacitação travaria o acesso ao caixa e ao crédito."
+    },
+    {
+      "id": "f3",
+      "descricao": "O filho, de 29 anos, trabalha na oficina, mas não tem procuração nem poder de assinatura.",
+      "gatilho": "Perguntar quem mais poderia assumir e com que poderes.",
+      "impacto": "Há um possível sucessor, mas sem formalização o risco é tratado como se não existisse."
+    }
+  ],
+  "criadoEm": 0
+}

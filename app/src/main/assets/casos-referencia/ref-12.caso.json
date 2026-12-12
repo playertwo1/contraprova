@@ -1,0 +1,104 @@
+{
+  "id": "ref-12",
+  "empresa": {
+    "nomeFantasia": "Teatro de Retalhos Figurinos",
+    "razaoSocial": "Teatro de Retalhos Figurinos Históricos Ltda.",
+    "setor": "aluguel de figurinos históricos",
+    "cidadeUf": "Tiradentes/MG",
+    "fundadaEm": 2012,
+    "funcionarios": 14,
+    "historia": "Aluga figurinos de época para produções de TV, teatro, eventos e festivais. A receita vem de poucos contratos anuais com produtoras e com um teatro municipal."
+  },
+  "nivel": "AVANCADO",
+  "incomum": true,
+  "pedido": {
+    "linha": "Financiamento de investimento",
+    "valor": 400000,
+    "prazoMeses": 60,
+    "finalidade": "Renovação do acervo (cerca de 200 figurinos) e locação de um galpão maior.",
+    "carenciaMeses": 6
+  },
+  "dre": {
+    "periodo": "12 meses até 31/12/2025",
+    "receitaBruta": 2130000,
+    "deducoes": 170400,
+    "receitaLiquida": 1959600,
+    "cmv": 823032,
+    "despesasOperacionais": 901416,
+    "ebitda": 235152,
+    "depreciacao": 78384,
+    "resultadoFinanceiro": -44443,
+    "lucroLiquido": 112325
+  },
+  "balanco": {
+    "dataBase": "31/12/2025",
+    "ativoCirculante": 341000,
+    "ativoNaoCirculante": 1065000,
+    "ativoTotal": 1406000,
+    "passivoCirculante": 426000,
+    "passivoNaoCirculante": 554000,
+    "patrimonioLiquido": 426000,
+    "passivoTotalMaisPl": 1406000,
+    "prazoMedioRecebimentoDias": 55,
+    "prazoMedioPagamentoDias": 30,
+    "prazoMedioEstoqueDias": 0
+  },
+  "fluxo": {
+    "periodo": "12 meses até 31/12/2025",
+    "geracaoOperacional": 199997,
+    "servicoDividaAtual": 111108,
+    "servicoDividaComPedido": 222219
+  },
+  "dividas": [
+    {
+      "credor": "Banco Veredas (fictício)",
+      "saldo": 116700,
+      "parcelaMensal": 4630,
+      "vencimentoFinal": "04/2028"
+    },
+    {
+      "credor": "Cooperativa Palco & Arte (fictícia)",
+      "saldo": 75000,
+      "parcelaMensal": 4629,
+      "vencimentoFinal": "06/2027"
+    }
+  ],
+  "garantias": [
+    {
+      "tipo": "Penhor",
+      "descricao": "Acervo de figurinos (penhor mercantil)",
+      "valorAvaliado": 240000
+    },
+    {
+      "tipo": "Aval",
+      "descricao": "Aval do casal de sócios",
+      "valorAvaliado": 160000
+    }
+  ],
+  "documentosFaltantes": [
+    "Três contratos anuais com produtoras e teatro",
+    "Contrato de locação do galpão atual e do novo",
+    "Inventário do acervo com titularidade"
+  ],
+  "fatosOcultos": [
+    {
+      "id": "f1",
+      "descricao": "Cerca de 70% da receita vem de três contratos anuais com produtoras e com o teatro municipal, todos vencendo nos próximos sete meses sem renovação formalizada.",
+      "gatilho": "Perguntar quais contratos geram a maior parte da receita e quando vencem.",
+      "impacto": "A renovação define o fluxo; sem ela a cobertura cai abaixo do que já é baixo."
+    },
+    {
+      "id": "f2",
+      "descricao": "O galpão atual vence em dez meses com reajuste anual por IGP-M, e o galpão novo exige contrato de cinco anos com fiador.",
+      "gatilho": "Perguntar o prazo e as condições dos contratos de locação dos galpões.",
+      "impacto": "O custo fixo sobe antes de a receita incremental existir e prende a empresa por cinco anos."
+    },
+    {
+      "id": "f3",
+      "descricao": "Cerca de 30% do acervo é de propriedade de um ateliê parceiro, em comodato verbal, sem contrato.",
+      "gatilho": "Perguntar se todo o acervo é próprio e quem tem a titularidade.",
+      "impacto": "O penhor mercantil só alcança o que é próprio, e o ateliê pode retirar o acervo."
+    }
+  ],
+  "criadoEm": 0
+}

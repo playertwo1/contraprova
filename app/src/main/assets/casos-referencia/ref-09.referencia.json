@@ -1,0 +1,79 @@
+{
+  "id": "ref-09",
+  "situacao": "FRAGIL",
+  "tema": "CAPITAL_DE_GIRO",
+  "objetivo": "Reconhecer que o pedido quer quitar atrasos, não financiar crescimento, e decidir entre recusar uma rolagem sem fonte de pagamento e propor uma reestruturação com ações do cliente.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "Existem fornecedores em atraso e quanto devem?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Revela o uso real do dinheiro."
+    },
+    {
+      "pergunta": "Algum recebível já foi descontado ou cedido?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Descobre garantia comprometida e custo oculto."
+    },
+    {
+      "pergunta": "Quanto do estoque não gira há um ano?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Mede a qualidade do ativo e a fonte de caixa possível."
+    },
+    {
+      "pergunta": "Qual é o ciclo financeiro e o que o pedido muda nele?",
+      "revelaFatoId": null,
+      "porQueImporta": "Mostra que o problema é estrutural, não pontual."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Rolagem de passivo travestida de capital de giro.",
+    "Garantia (recebíveis) já descontada em factoring.",
+    "Estoque encalhado e liquidez corrente abaixo de 1.",
+    "Cobertura abaixo de 1,0 (0,85x): o serviço novo não se paga."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Finalidade real",
+      "descricao": "Descobre que o dinheiro quita atraso e o liga ao prazo de pagamento.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Conclui que 0,85x não sustenta o serviço novo.",
+      "peso": 3
+    },
+    {
+      "criterio": "Garantias",
+      "descricao": "Identifica factoring e estoque encalhado como garantias frágeis.",
+      "peso": 2
+    },
+    {
+      "criterio": "Alternativa",
+      "descricao": "Se não recusa, propõe reestruturação com ações do cliente (venda de estoque, aporte).",
+      "peso": 2
+    },
+    {
+      "criterio": "Linguagem",
+      "descricao": "Comunica a decisão de forma objetiva, sem acusar.",
+      "peso": 1
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar o pedido de capital de giro como apresentado.",
+      "sustentacao": [
+        "A cobertura de 0,85x mostra que o serviço novo não se paga; o dinheiro só adia o problema.",
+        "Os recebíveis já estão em parte descontados e o estoque está inflado, o que enfraquece as garantias."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar um valor menor pago direto aos fornecedores, com venda do estoque parado e aporte dos sócios como contrapartidas.",
+      "sustentacao": [
+        "Pagar fornecedores direto garante que o recurso resolva o problema e destrava o crédito comercial.",
+        "Transformar estoque parado em caixa e reduzir o factoring reduz o custo financeiro e a cobertura melhora."
+      ]
+    }
+  ]
+}

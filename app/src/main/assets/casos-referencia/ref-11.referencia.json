@@ -1,0 +1,79 @@
+{
+  "id": "ref-11",
+  "situacao": "FRAGIL",
+  "tema": "EXPANSAO",
+  "objetivo": "Distinguir um negócio saudável de um projeto ainda sem licença e sem demanda assegurada, e decidir entre recusar agora e estruturar o crédito para depois dos marcos que faltam.",
+  "perguntasEssenciais": [
+    {
+      "pergunta": "As licenças ambientais e de obra estão emitidas?",
+      "revelaFatoId": "f1",
+      "porQueImporta": "Define se a obra pode sequer começar."
+    },
+    {
+      "pergunta": "De onde vêm as reservas e qual a participação dos maiores canais?",
+      "revelaFatoId": "f2",
+      "porQueImporta": "Testa a demanda da expansão."
+    },
+    {
+      "pergunta": "Os sócios têm outras dívidas ou avais?",
+      "revelaFatoId": "f3",
+      "porQueImporta": "Reavalia as garantias pessoais."
+    },
+    {
+      "pergunta": "Como fica o fluxo durante a carência se a pousada não abre?",
+      "revelaFatoId": null,
+      "porQueImporta": "Mostra o custo de uma obra atrasada."
+    }
+  ],
+  "riscosAplicaveis": [
+    "Licença ambiental pendente por 14 meses.",
+    "Concentração de reservas em um canal em reestruturação.",
+    "Avais ocultos nos garantidores.",
+    "Cobertura de 0,82x, abaixo de 1,0, quando a parcela cheia começar."
+  ],
+  "rubrica": [
+    {
+      "criterio": "Marcos do projeto",
+      "descricao": "Identifica licença e demanda como pré-condições do desembolso.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cobertura",
+      "descricao": "Registra que 0,82x não fecha a parcela cheia.",
+      "peso": 2
+    },
+    {
+      "criterio": "Garantias pessoais",
+      "descricao": "Descobre os avais ocultos e reavalia o valor das garantias.",
+      "peso": 3
+    },
+    {
+      "criterio": "Cronograma",
+      "descricao": "Propõe liberação por etapas atrelada a marcos verificáveis.",
+      "peso": 2
+    },
+    {
+      "criterio": "Prudência",
+      "descricao": "Evita desembolso inicial antes de a licença sair.",
+      "peso": 2
+    }
+  ],
+  "decisoesAlternativas": [
+    {
+      "postura": "RECUSAR",
+      "decisao": "Recusar agora e reapresentar com licença emitida e contrato de agência renovado.",
+      "sustentacao": [
+        "Sem licença a obra pode não existir e a carência de 12 meses se consome sem receita.",
+        "A cobertura de 0,82x e os avais ocultos tornam a operação frágil para qualquer cenário adverso."
+      ]
+    },
+    {
+      "postura": "APROVAR_COM_CONDICOES",
+      "decisao": "Aprovar com liberação por tranches: terreno e projeto primeiro, obra só após a licença e a renovação do contrato.",
+      "sustentacao": [
+        "Atrelar cada tranche a um marco verificável limita a exposição aos riscos que o cliente não controla.",
+        "O negócio central de expedições já existe e é rentável; o crédito acompanha a evolução do projeto."
+      ]
+    }
+  ]
+}
