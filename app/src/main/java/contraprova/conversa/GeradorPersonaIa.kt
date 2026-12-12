@@ -4,7 +4,9 @@ import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
@@ -15,8 +17,19 @@ class GeradorPersonaIa(private val provedor: ProvedorIa) : GeradorPersona {
             |e da situação da empresa. Os fatos ocultos precisam permanecer coerentes com o dossiê.
             |Responda somente JSON estrito, sem propriedades adicionais.
             |Caso: ${Json.encodeToString(Caso.serializer(), caso)}""".trimMargin()
-        val dados = try { Json.decodeFromString<PersonaCliente>(provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)) }
-        catch (_: Exception) { throw ErroIa("Não foi possível gerar uma persona válida para este caso.") }
+        // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
+        val bruto = provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)
+        val dados = try {
+            Json.decodeFromString<PersonaCliente>(bruto)
+        } catch (erro: ErroIa) {
+            throw erro
+        } catch (cancelamento: CancellationException) {
+            throw cancelamento
+        } catch (_: SerializationException) {
+            throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+        } catch (_: IllegalArgumentException) {
+            throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+        }
         if (dados.nome.isBlank() || dados.cargo.isBlank() || dados.temperamento.isBlank() || dados.estiloFala.isBlank() ||
             dados.naoAceita.isBlank() || dados.prioridades.any(String::isBlank) || dados.irritaCom.any(String::isBlank) ||
             dados.objecoes.isEmpty() || dados.objecoes.any(String::isBlank) || dados.idade !in 18..90) {

@@ -20,11 +20,15 @@ import contraprova.progresso.OrigemRevisao
 import contraprova.progresso.TrechoAtivo
 import contraprova.progresso.metricasD9
 import contraprova.progresso.novoCiclo
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 import java.time.LocalDateTime
@@ -195,8 +199,39 @@ class TreinoAdaptativoTest {
             assertFalse(texto.contains("SessaoAnalise"))
             assertFalse(texto.contains("\"casoId\""))
             assertFalse(texto.contains("etapa"))
+            assertFalse(File(arquivo.parentFile, "${arquivo.name}.tmp").exists())
         } finally {
             arquivo.delete()
+        }
+    }
+
+    @Test fun parseFalhoNaoApagaOHistoricoEEscritasConcorrentesNaoSePerdem() = runBlocking {
+        val arquivo = File.createTempFile("treino-corrupto", ".json")
+        val original = "{ isto nao e uma lista"
+        arquivo.writeText(original)
+        try {
+            val registro = RegistroTreinoArquivo(arquivo)
+            try { registro.listar(); fail("parse deveria falhar") } catch (_: SerializationException) { }
+            val item = concluirExercicioRapido(TipoExercicioRapido.REESCRITA, "ref-01", 1L) { "novo" }
+            try { registro.registrar(item); fail("não deveria sobrescrever") } catch (_: SerializationException) { }
+            assertEquals(original, arquivo.readText())
+        } finally {
+            arquivo.delete()
+        }
+
+        val limpo = File.createTempFile("treino-concorrente", ".json")
+        limpo.delete()
+        try {
+            val registro = RegistroTreinoArquivo(limpo)
+            coroutineScope {
+                listOf("a", "b", "c").map { id ->
+                    async { registro.registrar(concluirExercicioRapido(TipoExercicioRapido.REESCRITA, id, 1L) { id }) }
+                }.forEach { it.await() }
+            }
+            assertEquals(setOf("a", "b", "c"), registro.listar().map { it.id }.toSet())
+            assertFalse(File(limpo.parentFile, "${limpo.name}.tmp").exists())
+        } finally {
+            limpo.delete()
         }
     }
 

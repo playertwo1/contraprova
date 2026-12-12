@@ -50,7 +50,7 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
             if (problema == null) {
                 val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
                 return TurnoCliente(resposta.resposta, resposta.fatosRevelados.firstOrNull { it in idsValidos && it !in revelados }?.let(::listOf).orEmpty(),
-                    resposta.humor, resposta.encerrar.ifBlank { null })
+                    resposta.humor, motivoEncerramento(resposta.encerrar))
             }
             correcao = "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, e sem contar no texto nenhum fato que não declarar."
         }
@@ -90,6 +90,12 @@ internal fun problemaRevelacao(texto: String, declarados: List<String>, fatosOcu
     }
     if (vazados.isNotEmpty()) return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString { it.id }})"
     return null
+}
+
+/** "false", "não" e "null" mantêm a conversa aberta. Qualquer outro texto é o motivo do encerramento. */
+internal fun motivoEncerramento(encerrar: String): String? {
+    val normalizado = Normalizer.normalize(encerrar.trim(), Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+    return if (normalizado == "" || normalizado == "false" || normalizado == "nao" || normalizado == "null") null else encerrar.trim()
 }
 
 private fun normalizarRevelacao(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)

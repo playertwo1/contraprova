@@ -7,6 +7,8 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.mesclarDiario
 import contraprova.dados.mesclarRevisoes
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import java.util.UUID
 
@@ -19,6 +21,8 @@ class ServicoProgressoPadrao(
     private val agora: () -> Long = System::currentTimeMillis,
     private val zona: ZoneId = ZoneId.systemDefault(),
 ) : ServicoProgresso {
+    private val revisoesEmCurso = mutableSetOf<String>()
+    private val travaRevisao = Mutex()
     override suspend fun exportarMapas() = arquivo.mapas()
     override suspend fun exportarRevisoes() = arquivo.revisoes()
     override suspend fun importarMapa(mapa: MapaPontosCegos) = arquivo.salvarMapa(mapa)
@@ -52,9 +56,15 @@ class ServicoProgressoPadrao(
     }
 
     override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
-        val itens = arquivo.revisoes()
-        val alvo = itens.find { it.id == id && !it.concluido } ?: return
-        arquivo.salvarRevisoes(itens.map { if (it.id == id) responder(alvo, resposta, agora) else it })
+        val entrou = travaRevisao.withLock { if (id in revisoesEmCurso) false else { revisoesEmCurso += id; true } }
+        if (!entrou) return
+        try {
+            val itens = arquivo.revisoes()
+            val alvo = itens.find { it.id == id && !it.concluido } ?: return
+            arquivo.salvarRevisoes(itens.map { if (it.id == id) responder(alvo, resposta, agora) else it })
+        } finally {
+            travaRevisao.withLock { revisoesEmCurso -= id }
+        }
     }
 
     override suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(arquivo.revisoes())
