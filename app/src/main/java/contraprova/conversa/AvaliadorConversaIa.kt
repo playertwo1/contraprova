@@ -28,6 +28,9 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
             |com proporcionalidade e sem presumir resposta certa. Não penalize decisões diferentes que tenham justificativa
             |razoável. Use os seis critérios e respectivos máximos abaixo. Toda nota deve citar ao menos um id de fala do
             |gerente; comentários do replay devem se referir a mensagens existentes. Não invente citações.
+            |Fatos ocultos do caso: ${caso.fatosOcultos.size}; fatos revelados na sessão: ${sessao.fatosRevelados.distinct().intersect(caso.fatosOcultos.map { it.id }.toSet()).size} de ${caso.fatosOcultos.size}. IDs ocultos: ${Json.encodeToString(caso.fatosOcultos.map { it.id })}; IDs revelados válidos: ${Json.encodeToString(sessao.fatosRevelados.distinct().intersect(caso.fatosOcultos.map { it.id }.toSet()))}.
+            |"Descoberta" mede sobretudo se o gerente fez as perguntas que trazem à tona esses fatos; considere a proporção descoberta na nota.
+            |Referências para a nota total: 90+ excepcional e raro; 75–89 bom com lacunas; 60–74 regular; abaixo de 60 fraco. Use a escala inteira, distribuindo notas conforme a qualidade observada.
             |Critérios: ${Json.encodeToString(criterios)}
             |Caso: ${Json.encodeToString(caso)}
             |Sessão: ${Json.encodeToString(sessao)}
@@ -37,13 +40,22 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
         catch (_: Exception) { throw ErroIa("A avaliação da conversa veio em formato inválido.", TipoErroIa.AVALIACAO_INVALIDA) }
         if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty())
             throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
-        return AvaliacaoConversa(dados.criterios, dados.criterios.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
+        val totalFatos = caso.fatosOcultos.map { it.id }.toSet().size
+        val reveladosValidos = sessao.fatosRevelados.toSet().intersect(caso.fatosOcultos.map { it.id }.toSet()).size
+        val criteriosAjustados = if (caso.fatosOcultos.isNotEmpty()) {
+            val teto = tetoDescoberta(reveladosValidos, totalFatos)
+            dados.criterios.map { if (it.criterioId == "descoberta" && it.nota > teto) it.copy(nota = teto) else it }
+        } else dados.criterios
+        return AvaliacaoConversa(criteriosAjustados, criteriosAjustados.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
     }
 
     companion object {
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","comentarios"],"additionalProperties":false}"""
     }
 }
+
+fun tetoDescoberta(revelados: Int, total: Int): Int =
+    if (total <= 0) 20 else 8 + (12L * revelados.coerceIn(0, total) / total).toInt()
 
 @Serializable data class DadosAvaliacaoConversa(val criterios: List<NotaCriterioConversa>, val resumo: String, val comentarios: List<ComentarioReplay>)
 

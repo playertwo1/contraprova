@@ -21,8 +21,14 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
         val persona = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
         val revelados = sessao.fatosRevelados.toSet()
         val prompt = """Você interpreta o cliente fictício numa conversa de crédito PJ. Permaneça no personagem, use respostas
-            |naturais e concisas, não ajude o gerente e não invente informação. Revele um fato oculto somente quando a fala
-            |atual fizer uma boa pergunta diretamente ligada ao gatilho. Nunca repita fato já revelado. Encerre quando
+            |naturais e concisas, não ajude o gerente e não invente informação. Nunca revele fatos por iniciativa própria
+            |nem aproveite a resposta para emendar outro assunto. Revele somente o fato cujo gatilho corresponda ao assunto
+            |da FALA ATUAL do gerente; a correspondência é semântica, não exige palavras exatas. Nunca revele mais de um
+            |fato por fala e nunca repita fato já revelado.
+            |Exemplo fictício: gatilho "destino do lucro"; gerente pergunta onde foi aplicado o lucro: revele esse fato.
+            |Exemplo fictício: gatilho "canais de venda"; gerente pergunta sobre adiantamentos: não revele, mesmo que
+            |pareça conveniente emendar esse assunto na resposta.
+            |Encerre quando
             |houver acordo/encaminhamento natural, ou diante de pressão, desrespeito ou promessa suspeita.
             |PERSONA: ${Json.encodeToString(persona)}
             |DOSSIÊ: ${Json.encodeToString(caso)}
@@ -37,7 +43,7 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
         catch (_: Exception) { throw ErroIa("A resposta do cliente virtual veio em formato inválido.") }
         if (resposta.resposta.isBlank()) throw ErroIa("A resposta do cliente virtual veio em formato inválido.")
         val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
-        return TurnoCliente(resposta.resposta, resposta.fatosRevelados.filter { it in idsValidos && it !in revelados }.distinct(),
+        return TurnoCliente(resposta.resposta, resposta.fatosRevelados.firstOrNull { it in idsValidos && it !in revelados }?.let(::listOf).orEmpty(),
             resposta.humor, resposta.encerrar.ifBlank { null })
     }
 

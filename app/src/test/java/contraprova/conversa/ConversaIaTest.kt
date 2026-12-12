@@ -39,6 +39,34 @@ class ConversaIaTest {
         Unit
     }
 
+    @Test fun clienteAceitaNoMaximoUmFatoNovoPorTurno() = runBlocking {
+        val falso = Falso("""{"resposta":"Entendi.","fatosRevelados":["f1","f2"],"humor":"neutro","encerrar":""}""")
+        val turno = ClienteVirtualIa(falso).responder(caso().copy(fatosOcultos = listOf(
+            FatoOculto("f1", "Fato um", "gatilho um", "alto"), FatoOculto("f2", "Fato dois", "gatilho dois", "alto")
+        )), sessao(), "Pergunta")
+        assertEquals(listOf("f1"), turno.fatosRevelados)
+    }
+
+    @Test fun tetoDescobertaEAplicadoAposValidacao() = runBlocking {
+        assertEquals(8, tetoDescoberta(0, 3))
+        assertEquals(14, tetoDescoberta(1, 2))
+        assertEquals(20, tetoDescoberta(2, 2))
+        assertEquals(20, tetoDescoberta(0, 0))
+        val avaliadorBase = AvaliadorConversaIa(Falso("{}"), { 8 })
+        val notas = avaliadorBase.criterios.joinToString(",") {
+            val nota = if (it.id == "descoberta") 18 else 1
+            """{"criterioId":"${it.id}","nota":$nota,"justificativa":"Avaliação fictícia válida","mensagens":["g1"]}"""
+        }
+        val bruto = """{"criterios":[$notas],"resumo":"Conversa fictícia","comentarios":[]}"""
+        val doisFatos = caso().copy(fatosOcultos = listOf(
+            FatoOculto("f1", "Fato um", "gatilho um", "alto"), FatoOculto("f2", "Fato dois", "gatilho dois", "alto")
+        ))
+        val resultado = AvaliadorConversaIa(Falso(bruto), { 8 }).avaliar(doisFatos,
+            sessao().copy(mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Pergunta", 1))))
+        assertEquals(8, resultado.criterios.single { it.criterioId == "descoberta" }.nota)
+        assertEquals(13, resultado.total)
+    }
+
     @Test fun avaliacaoCalculaTotalEAceitaCitacoesValidas() = runBlocking {
         val notas = AvaliadorConversaIa(Falso("{}"), { 8 }).criterios.joinToString(",") { """{"criterioId":"${it.id}","nota":${it.maximo},"justificativa":"Boa condução", "mensagens":["g1"]}""" }
         val fala = """{"criterios":[$notas],"resumo":"Conversa clara","comentarios":[{"mensagemId":"g1","tipo":"PONTO_FORTE","texto":"Boa pergunta","reescrita":""}]}"""
@@ -46,7 +74,7 @@ class ConversaIaTest {
         val mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Como posso ajudar?", 1), Mensagem("c1", Autor.CLIENTE, "Preciso de crédito", 2))
         assertTrue(problemasAvaliacaoConversa(dados, AvaliadorConversaIa(Falso("{}"), { 8 }).criterios, mensagens).isEmpty())
         val avaliador = AvaliadorConversaIa(Falso(fala), { 8 })
-        assertEquals(100, avaliador.avaliar(caso(), sessao().copy(mensagens = mensagens)).total)
+        assertEquals(100, avaliador.avaliar(caso(), sessao().copy(mensagens = mensagens, fatosRevelados = listOf("f1"))).total)
         assertEquals("", Json.decodeFromString<DadosAvaliacaoConversa>(fala).comentarios.single().reescrita)
         assertTrue(provedorSchema(avaliador).isNotBlank())
     }
