@@ -15,7 +15,8 @@ class ProvedorOpenAi(
     private val modeloDe: suspend (Papel) -> String,
     private val aoConcluirComSucesso: () -> Unit = {},
 ) : ProvedorIa {
-    private val client = HttpClient(CIO)
+    // O CIO corta cada requisição em 15 s por padrão; o limite real é o withTimeout abaixo.
+    private val client = HttpClient(CIO) { engine { requestTimeout = 0 } }
     override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
         val credencial = conta.credencialParaUso()
         // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
@@ -30,9 +31,9 @@ class ProvedorOpenAi(
                 }
                 response.status.value to response.bodyAsText()
             }
-        } catch (_: TimeoutCancellationException) { throw erroRedeIa("Tempo limite excedido ao chamar OpenAI") }
+        } catch (_: TimeoutCancellationException) { throw ErroIa("A OpenAI não respondeu em ${timeoutSegundos}s. Tente de novo.") }
         catch (cancelamento: CancellationException) { throw cancelamento }
-        catch (_: Exception) { throw erroRedeIa("Falha de rede ao chamar OpenAI") }
+        catch (e: Exception) { throw erroChamadaOpenAi(e) }
         if (resposta.first !in 200..299) {
             val erro = erroHttpOpenAiResponses(resposta.first, resposta.second)
             if (erro.tipo == TipoErroIa.COTA) aoFalharCota()
@@ -42,4 +43,12 @@ class ProvedorOpenAi(
         aoConcluirComSucesso()
         return saida
     }
+}
+
+/** Só falha de alcance (DNS, conexão recusada, sem rota) é "sem internet"; o resto mostra a causa. */
+internal fun erroChamadaOpenAi(e: Throwable): ErroIa = when (e) {
+    is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException,
+    is java.nio.channels.UnresolvedAddressException ->
+        erroRedeIa("Não foi possível alcançar api.openai.com (${e.javaClass.simpleName}).")
+    else -> ErroIa("Falha ao chamar a OpenAI (${e.javaClass.simpleName}).")
 }

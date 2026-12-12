@@ -35,7 +35,8 @@ fun PainelErroIa(erro: ErroIa, onTentarDeNovo: () -> Unit, onSecundaria: (() -> 
             Text("ⓘ", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text(texto.titulo, style = MaterialTheme.typography.titleLarge)
             val descricao = when (erro.tipo) {
-                TipoErroIa.SEM_INTERNET -> "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet."
+                TipoErroIa.SEM_INTERNET -> "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
+                    (erro.message?.let { "\n$it" } ?: "")
                 TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
                 TipoErroIa.AUTENTICACAO -> "Sua sessão expirou ou precisa ser renovada."
                 TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
