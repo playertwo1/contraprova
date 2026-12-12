@@ -85,9 +85,9 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 3–5 dias · v0.4.0 · D8, D12 e D15**
 
-- [ ] **M03 · Alta · 2–4 dias** Criar testes Kotlin com respostas fixas e verificações por cenário inspiradas no [Promptfoo](https://github.com/promptfoo/promptfoo) e em suas [asserções](https://github.com/promptfoo/promptfoo/blob/main/site/docs/configuration/expected-outputs/index.md). Usar como base as simulações de [10 análises](../../reviews/C6-simulacao.md) e [20 conversas](../../reviews/C6-simulacao-conversa.md).
-- [ ] Cobrir caixa forte com dívida baixa, lucro sem caixa, concentração perguntada diretamente e por sinônimo, pergunta genérica, promessa antecipada de aprovação, excesso de confiança com documentos ausentes, decisões opostas fundamentadas e citação inexistente.
-- [ ] **M07 · Média · 1–2 dias** Versionar prompts por papel e registrar modelo, versão e cenário por exercício. Comparar antes e depois por critério, com contagens, denominadores, falhas de formato, revelações espontâneas, fatos indevidamente retidos e citações inválidas. Origem nos ajustes dos motores relatados nas simulações.
+- [x] **M03 · Alta · 2–4 dias** Criar testes Kotlin com respostas fixas e verificações por cenário inspiradas no [Promptfoo](https://github.com/promptfoo/promptfoo) e em suas [asserções](https://github.com/promptfoo/promptfoo/blob/main/site/docs/configuration/expected-outputs/index.md). Usar como base as simulações de [10 análises](../../reviews/C6-simulacao.md) e [20 conversas](../../reviews/C6-simulacao-conversa.md). Evidência: app/src/test/java/contraprova/laboratorio (16 cenários, 122/122 verificações) e relatório em app/build/laboratorio/.
+- [x] Cobrir caixa forte com dívida baixa, lucro sem caixa, concentração perguntada diretamente e por sinônimo, pergunta genérica, promessa antecipada de aprovação, excesso de confiança com documentos ausentes, decisões opostas fundamentadas e citação inexistente.
+- [x] **M07 · Média · 1–2 dias** Versionar prompts por papel e registrar modelo, versão e cenário por exercício. Comparar antes e depois por critério, com contagens, denominadores, falhas de formato, revelações espontâneas, fatos indevidamente retidos e citações inválidas. Origem nos ajustes dos motores relatados nas simulações. VERSAO_PROMPT por motor; modelo, versão e caso de referência gravados ao criar sessão (treino/Procedencia.kt).
 - [x] **M08 · Média · 4–8h** Executar testes determinísticos a cada mudança, sem credenciais de IA ou assinatura. Separar calibração real deliberada quando mudar modelo ou prompt. O [workflow atual](../../../.github/workflows/release.yml) roda por tag ou disparo manual. .github/workflows/ci.yml.
 - [x] **F11 · Baixa · 1–2h** Reduzir a permissão do workflow de artefatos para `contents: read` enquanto não publicar releases. Conferir compilação e armazenamento do APK. release.yml com contents: read.
 
@@ -97,12 +97,12 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 3–5 dias · v0.4.0 · D9 e D12**
 
-- [ ] **B07 · Alta · 2–4 dias** Persistir início, fim e quatro semanas do mesmo ciclo. Contar sessões de 10–20 minutos ativos, descontar períodos prolongados em segundo plano e registrar a regra de pausa. Comparar recorrência nas semanas 1 e 4 mantendo a regra de 3 dos últimos 10 casos novos. Separar repetições e informar casos sem mapa. progresso/Regras.kt:37–77 e TelasProgresso.kt:44–46.
-- [ ] Medir no mesmo ciclo a proporção de contraprovas marcadas uma vez por caso e as aplicações registradas no diário. Exibir totais, denominadores, duração média e cobertura dos mapas por semana. Distinguir amostra insuficiente de zero esquecimentos e gerar resumo final para o [CP8](C8-USO-REAL.md).
-- [ ] **B12 · Média · 4–8h** Garantir uma sequência de revisões por avaliação e comentário mesmo após conclusão e reabertura. conversa/TelaResultadoConversa.kt:22–23, progresso/ServicoProgressoPadrao.kt:63–70 e Regras.kt:23–31.
-- [ ] **M11 · Alta · 2–3 dias** Registrar confiança antes e depois da contraprova. Mostrar mudanças diante de evidências, lacunas e nota por critério. Tratar a diferença como indicador exploratório, sem atribuir probabilidade de acerto à nota da IA. analise/TelaAnalise.kt:141–145 e AvaliadorIa.kt:42–50.
-- [ ] **M05 · Média · 1–2 dias** Buscar estados e IDs em lote, conferir índices e usar LazyColumn. Comparar contagem de consultas e tempo com 100 casos fictícios. App.kt:133–138 e progresso/TelaHistorico.kt:14.
-- [ ] **F06 · Média · 2–4h** Tornar todos os filtros de setor acessíveis com quebra ou rolagem, inclusive com fonte a 200%. progresso/TelaHistorico.kt:14–15.
+- [x] **B07 · Alta · 2–4 dias** Persistir início, fim e quatro semanas do mesmo ciclo. Contar sessões de 10–20 minutos ativos, descontar períodos prolongados em segundo plano e registrar a regra de pausa. Comparar recorrência nas semanas 1 e 4 mantendo a regra de 3 dos últimos 10 casos novos. Separar repetições e informar casos sem mapa. progresso/Regras.kt:37–77 e TelasProgresso.kt:44–46. Ciclo persistido (Room v3), TempoAtivo.kt e ResumoCiclo.kt; CicloD9Test com limites 9:59/10:00/20:00/20:01.
+- [x] Medir no mesmo ciclo a proporção de contraprovas marcadas uma vez por caso e as aplicações registradas no diário. Exibir totais, denominadores, duração média e cobertura dos mapas por semana. Distinguir amostra insuficiente de zero esquecimentos e gerar resumo final para o [CP8](C8-USO-REAL.md).
+- [x] **B12 · Média · 4–8h** Garantir uma sequência de revisões por avaliação e comentário mesmo após conclusão e reabertura. conversa/TelaResultadoConversa.kt:22–23, progresso/ServicoProgressoPadrao.kt:63–70 e Regras.kt:23–31. Uma sequência por avaliação (sessaoId:pontoId) e por mensagemId; RegrasProgressoTest.
+- [x] **M11 · Alta · 2–3 dias** Registrar confiança antes e depois da contraprova. Mostrar mudanças diante de evidências, lacunas e nota por critério. Tratar a diferença como indicador exploratório, sem atribuir probabilidade de acerto à nota da IA. analise/TelaAnalise.kt:141–145 e AvaliadorIa.kt:42–50. confiancaAntes/confiancaDepois na análise; ConfiancaTest.
+- [x] **M05 · Média · 1–2 dias** Buscar estados e IDs em lote, conferir índices e usar LazyColumn. Comparar contagem de consultas e tempo com 100 casos fictícios. App.kt:133–138 e progresso/TelaHistorico.kt:14. Leituras em lote, índices na migração 2→3 e LazyColumn; ConsultasEmLoteTest (100 casos).
+- [x] **F06 · Média · 2–4h** Tornar todos os filtros de setor acessíveis com quebra ou rolagem, inclusive com fonte a 200%. progresso/TelaHistorico.kt:14–15. Filtros de setor em FlowRow.
 
 **Aceite:** simular um ciclo que atravessa meses, com sessões nos limites de duração, pausas, repetições e mapas ausentes. Conferir as quatro metas D9 com cálculo independente. Reabrir conversa antiga sem reagendar revisão concluída. A simulação não fecha o CP8.
 
@@ -110,9 +110,9 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Média · 4–6 dias · v0.5.0 · D1, D6 e D9**
 
-- [ ] **M09 · Alta · 3–5 dias** Criar perfil de capacidade de pagamento, evidências, investigação, risco, comunicação, negociação, julgamento e incerteza. Usar frequência, gravidade, tempo desde a prática, desempenho e dificuldade para recomendar o exercício do dia. Origem em progresso/Regras.kt:12–21 e caso/GeradorCasoIa.kt:43–58.
-- [ ] Explicar a competência escolhida sem antecipar fatos do novo caso. Permitir treino livre ou recomendado e variar setores.
-- [ ] **M12 · Média · 2–4 dias** Oferecer exercícios de cinco minutos sobre inconsistências financeiras, próxima pergunta, documentos ausentes, risco adicional, reescrita, fato versus inferência e defesa da posição oposta. Referências em [MockMate](https://github.com/JunhaoLiXD/mockmate) e [AnkiDroid](https://github.com/ankidroid/Anki-Android).
+- [x] **M09 · Alta · 3–5 dias** Criar perfil de capacidade de pagamento, evidências, investigação, risco, comunicação, negociação, julgamento e incerteza. Usar frequência, gravidade, tempo desde a prática, desempenho e dificuldade para recomendar o exercício do dia. Origem em progresso/Regras.kt:12–21 e caso/GeradorCasoIa.kt:43–58. treino/Perfil.kt e Recomendacao.kt; cartão Treino de hoje; TreinoAdaptativoTest.
+- [x] Explicar a competência escolhida sem antecipar fatos do novo caso. Permitir treino livre ou recomendado e variar setores.
+- [x] **M12 · Média · 2–4 dias** Oferecer exercícios de cinco minutos sobre inconsistências financeiras, próxima pergunta, documentos ausentes, risco adicional, reescrita, fato versus inferência e defesa da posição oposta. Referências em [MockMate](https://github.com/JunhaoLiXD/mockmate) e [AnkiDroid](https://github.com/ankidroid/Anki-Android). Sete tipos em treino/Exercicios.kt com os casos de referência, fora da D9.
 
 **Aceite:** um perfil fictício com dificuldade recorrente em concentração de clientes recebe treino pertinente com justificativa e sem revelar a resposta. Exercícios rápidos ficam fora da meta de sessões completas e repetições não contam como casos novos.
 
@@ -120,17 +120,17 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Média · 4–7 dias · v0.5.0 · D7–D9 e D12**
 
-- [ ] **M14 · Média · 2–3 dias** Navegar nos dois sentidos entre critério e pergunta, hipótese, mensagem ou decisão citada. Mostrar o que ficou incerto, por que importa e uma pergunta alternativa. Origem em conversa/AvaliadorConversaIa.kt:64–74 e [MockMate](https://github.com/JunhaoLiXD/mockmate).
-- [ ] **M10 · Média · 3–5 dias** Retomar a partir de uma mensagem do replay em uma tentativa separada. Preservar o original, comparar abordagens e excluir a repetição dos casos novos. Origem em conversa/TelaReplay.kt e TelaResultadoConversa.kt:28–30.
-- [ ] **M15 · Média · 2–4 dias** Transformar esquecimentos em perguntas antes de exibir explicações. Registrar “Não lembrei”, “Lembrei parcialmente”, “Acertei” ou “Foi fácil”, ajustar o próximo intervalo e acompanhar retenção. Origem em progresso/TelasProgresso.kt:39–41 e [AnkiDroid](https://github.com/ankidroid/Anki-Android).
+- [x] **M14 · Média · 2–3 dias** Navegar nos dois sentidos entre critério e pergunta, hipótese, mensagem ou decisão citada. Mostrar o que ficou incerto, por que importa e uma pergunta alternativa. Origem em conversa/AvaliadorConversaIa.kt:64–74 e [MockMate](https://github.com/JunhaoLiXD/mockmate). Critério ↔ evidência nas duas telas de resultado; CitacoesResultadoTest e FeedbackTest.
+- [x] **M10 · Média · 3–5 dias** Retomar a partir de uma mensagem do replay em uma tentativa separada. Preservar o original, comparar abordagens e excluir a repetição dos casos novos. Origem em conversa/TelaReplay.kt e TelaResultadoConversa.kt:28–30. Repetir a partir do replay com tentativaDe; original intacta e fora dos casos novos.
+- [x] **M15 · Média · 2–4 dias** Transformar esquecimentos em perguntas antes de exibir explicações. Registrar “Não lembrei”, “Lembrei parcialmente”, “Acertei” ou “Foi fácil”, ajustar o próximo intervalo e acompanhar retenção. Origem em progresso/TelasProgresso.kt:39–41 e [AnkiDroid](https://github.com/ankidroid/Anki-Android). Pergunta antes da explicação, quatro respostas, intervalo por dificuldade e retenção; RevisaoAtivaTest.
 
 **Aceite:** localizar um erro pela evidência, praticar outra abordagem, comparar resultados e recuperar o conhecimento em revisão posterior. Demonstrar que o intervalo responde à dificuldade e a sessão original permanece íntegra.
 
 ## Aceite (CP6A)
 
 - [ ] Demonstrar os oito aceites e anexar evidências dos testes de regressão, incluindo resultados antes e depois das correções, sem usar dados reais de clientes.
-- [ ] Executar `gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`. Registrar separadamente a execução instrumentada, a retomada no aparelho e as chamadas reais. Compilar o APK de testes não comprova sua execução.
-- [ ] **F10 · Baixa · 1–2h** Manter [STATE.md](../../../STATE.md) e o [índice](../APP.md) sincronizados com cada marco, versões publicadas, simulações e pendências. A atualização inicial registra o plano. No fechamento, conferir evidências e registrar o aceite do autor antes da C6.
+- [x] Executar `gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`. Registrar separadamente a execução instrumentada, a retomada no aparelho e as chamadas reais. Compilar o APK de testes não comprova sua execução. Em 12/12/2026: 273 testes unitários e `connectedDebugAndroidTest` com 21 testes no emulador golfinho_api36, sem falhas. Retomada no aparelho e chamadas reais pendentes.
+- [x] **F10 · Baixa · 1–2h** Manter [STATE.md](../../../STATE.md) e o [índice](../APP.md) sincronizados com cada marco, versões publicadas, simulações e pendências. A atualização inicial registra o plano. No fechamento, conferir evidências e registrar o aceite do autor antes da C6.
 - [ ] Confirmar C0.7 e CP1–CP5 com o autor na ordem prevista. Preservar a calibração humana da C6, a revisão dos dois temas, TalkBack e fonte a 200% da C7 e o mês real da C8.
 
 ## Limites e decisões posteriores
