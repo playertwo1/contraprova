@@ -63,13 +63,28 @@ internal fun parseCallbackChatGpt(target: String, expectedState: String): Callba
     return CallbackOAuth(code, expectedState, params["client_id"]?.takeIf(String::isNotBlank))
 }
 
+// Só repetimos a conexão antes de enviar qualquer código ou token.
+private suspend fun conectarComDns(criar: () -> HttpsURLConnection): HttpsURLConnection {
+    for (espera in listOf(0L, 1_000L, 3_000L, 7_000L)) {
+        kotlinx.coroutines.delay(espera)
+        val conexao = criar()
+        try {
+            conexao.connect()
+            return conexao
+        } catch (_: java.net.UnknownHostException) {
+            conexao.disconnect()
+        }
+    }
+    throw erroRedeIa("O celular não conseguiu localizar auth.openai.com. Troque entre Wi-Fi e dados móveis e tente novamente. Se persistir, confira o DNS privado ou a VPN.")
+}
+
 /** Cliente público OSS: tokens, client_id e ID token cifrados em AES-GCM/AndroidKeyStore. */
 class ContaChatGpt(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("contraprova_siwc", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     private val refreshMutex = Mutex()
 
-    suspend fun entrar(abrir: (Uri) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun entrar(aguardarRetorno: suspend () -> Unit, abrir: (Uri) -> Unit) = withContext(Dispatchers.IO) {
         var etapa = "preparar o login"
         try {
             val hostId = prefs.getString("host_id", null) ?: "urn:uuid:${UUID.randomUUID()}".also {
@@ -92,6 +107,8 @@ class ContaChatGpt(context: Context) {
                     if (callback.clientId != null && callback.clientId != oldClient) throw ErroIa("Registro ChatGPT não corresponde a esta conta")
                     oldClient
                 }
+                // O navegador ainda pode estar em primeiro plano, com a rede do app restrita.
+                aguardarRetorno()
                 etapa = "trocar o código por credenciais"
                 val tokenResponse = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf(
                     "grant_type" to "authorization_code", "client_id" to issued, "code" to callback.code,
@@ -169,7 +186,7 @@ class ContaChatGpt(context: Context) {
             val result = try { parseCallbackChatGpt(target, state) } catch (e: ErroIa) {
                 responder(s, "400 Bad Request", "Login inválido. Volte ao Contraprova."); throw e
             }
-            responder(s, "200 OK", "Pode voltar ao Contraprova")
+            responder(s, "200 OK", "Volte agora ao Contraprova para concluir o login.")
             return result
         }
         }
@@ -178,10 +195,12 @@ class ContaChatGpt(context: Context) {
         val html = "<!doctype html><meta charset=utf-8><title>Contraprova</title><p>$text</p>".toByteArray(Charsets.UTF_8)
         socket.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: ${html.size}\r\n\r\n".toByteArray()); write(html); flush() }
     }
-    private fun postForm(url: String, fields: Map<String, String>): JsonObject {
-        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 30_000; doOutput = true
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+    private suspend fun postForm(url: String, fields: Map<String, String>): JsonObject {
+        val c = conectarComDns {
+            (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 30_000; doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            }
         }
         c.outputStream.use { it.write(query(fields).toByteArray(Charsets.UTF_8)) }
         if (c.responseCode !in 200..299) {
@@ -191,11 +210,13 @@ class ContaChatGpt(context: Context) {
         }
         return json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() }).jsonObject
     }
-    private fun validarIdToken(jwt: String, clientId: String, nonce: String): JsonObject {
+    private suspend fun validarIdToken(jwt: String, clientId: String, nonce: String): JsonObject {
         val parts = jwt.split('.'); if (parts.size != 3) throw ErroIa("Identidade ChatGPT inválida")
         val header = json.parseToJsonElement(String(Base64.decode(parts[0], Base64.URL_SAFE or Base64.NO_WRAP))).jsonObject
         if (header["alg"]?.jsonPrimitive?.content != "RS256") throw ErroIa("Assinatura de identidade inválida")
-        val jwksConn = (java.net.URL("https://auth.openai.com/.well-known/jwks.json").openConnection() as HttpsURLConnection).apply { connectTimeout = 10_000; readTimeout = 15_000 }
+        val jwksConn = conectarComDns {
+            (java.net.URL("https://auth.openai.com/.well-known/jwks.json").openConnection() as HttpsURLConnection).apply { connectTimeout = 10_000; readTimeout = 15_000 }
+        }
         val keys = json.parseToJsonElement(jwksConn.inputStream.bufferedReader().use { it.readText() }).jsonObject["keys"]!!.jsonArray
         val jwk = keys.firstOrNull { it.jsonObject["kid"]?.jsonPrimitive?.content == header["kid"]?.jsonPrimitive?.content }?.jsonObject ?: throw ErroIa("Chave de identidade desconhecida")
         val n = java.math.BigInteger(1, Base64.decode(jwk["n"]!!.jsonPrimitive.content, Base64.URL_SAFE or Base64.NO_WRAP))
@@ -237,7 +258,7 @@ class ContaUnificada(private val api: ContaKeystore, private val chatGpt: ContaC
         else -> EstadoConta.DESCONECTADA
     }
     override suspend fun definirChaveApi(chave: String) = api.definirChaveApi(chave)
-    override suspend fun entrarComChatGpt(abrirNavegador: (Uri) -> Unit) = chatGpt.entrar(abrirNavegador)
+    override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) = chatGpt.entrar(aguardarRetorno, abrirNavegador)
     override suspend fun sair(): Boolean {
         val remotoOk = if (chatGpt.conectado()) chatGpt.sair() else true
         api.sair()

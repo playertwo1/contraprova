@@ -32,7 +32,7 @@ class ContaKeystore(context: Context) : Conta {
         true
     }
 
-    override suspend fun entrarComChatGpt(abrirNavegador: (android.net.Uri) -> Unit) {
+    override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (android.net.Uri) -> Unit) {
         throw ErroIa("Login com ChatGPT indisponível")
     }
 

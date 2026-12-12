@@ -9,7 +9,7 @@ enum class EstadoConta {
 interface Conta {
     fun estado(): EstadoConta
     suspend fun definirChaveApi(chave: String)
-    suspend fun entrarComChatGpt(abrirNavegador: (android.net.Uri) -> Unit)
+    suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (android.net.Uri) -> Unit)
     suspend fun sair(): Boolean
     suspend fun credencialParaUso(): CredencialIa
 }
