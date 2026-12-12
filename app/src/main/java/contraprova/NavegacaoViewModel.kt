@@ -45,6 +45,8 @@ class NavegacaoViewModel(
     val estado: StateFlow<EstadoNavegacao> = _estado.asStateFlow()
     private var sequenciaRestauracao = 0L
 
+    fun limparErro() { atualizar(_estado.value.copy(erro = null)) }
+
     /** Atualiza rota e seleção como uma única operação, guardando IDs só do fluxo ativo. */
     fun atualizarContexto(rota: String, casoId: String?, analiseId: String?, conversaId: String?) {
         sequenciaRestauracao++

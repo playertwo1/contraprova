@@ -42,7 +42,7 @@ fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, on
 
     fun testar() {
         scope.launch {
-            ocupado = true; erro = null; json = null
+            ocupado = true; erro = null; json = null; modelo = null; tempoMs = null
             try {
                 val modeloConfigurado = repositorioConfig.carregar().modelos.getValue(Papel.GERADOR)
                 val inicio = System.nanoTime()
