@@ -5,6 +5,8 @@ import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.dados.mesclarDiario
+import contraprova.dados.mesclarRevisoes
 import java.time.ZoneId
 import java.util.UUID
 
@@ -20,14 +22,11 @@ class ServicoProgressoPadrao(
     override suspend fun exportarMapas() = arquivo.mapas()
     override suspend fun exportarRevisoes() = arquivo.revisoes()
     override suspend fun importarMapa(mapa: MapaPontosCegos) = arquivo.salvarMapa(mapa)
-    override suspend fun importarRevisoes(itens: List<ItemRevisao>) {
-        val atuais = arquivo.revisoes().associateBy { it.id }
-        arquivo.salvarRevisoes((atuais + itens.associateBy { it.id }).values.toList())
-    }
-    override suspend fun importarDiario(entradas: List<EntradaDiario>) {
-        val atuais = arquivo.diario().associateBy { it.id }
-        arquivo.salvarDiario((atuais + entradas.associateBy { it.id }).values.toList())
-    }
+    // Em conflito de identificador vence o registro mais recente (mesma regra da prévia de backup).
+    override suspend fun importarRevisoes(itens: List<ItemRevisao>) =
+        arquivo.salvarRevisoes(mesclarRevisoes(arquivo.revisoes(), itens).valores)
+    override suspend fun importarDiario(entradas: List<EntradaDiario>) =
+        arquivo.salvarDiario(mesclarDiario(arquivo.diario(), entradas).valores)
     override suspend fun metricas(agora: Long): MetricasD9 {
         val idsCasos = casos.listar().map { it.id }.toSet()
         val sessoesAtuais = sessoes.listar()

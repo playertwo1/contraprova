@@ -27,3 +27,29 @@ data class DocumentoEntidade(
     @PrimaryKey val chave: String,
     val dados: String,
 )
+
+/** Mapa de pontos cegos de uma sessão de análise: um registro por sessão. `dados` é o JSON do mapa. */
+@Entity(tableName = "progresso_mapa")
+data class MapaEntidade(
+    @PrimaryKey val sessaoId: String,
+    val casoId: String,
+    val geradoEm: Long,
+    val dados: String,
+)
+
+/** Item de revisão espaçada: um registro por item. `dados` é o JSON do item. */
+@Entity(tableName = "progresso_revisao")
+data class RevisaoEntidade(
+    @PrimaryKey val id: String,
+    val proximaEm: Long,
+    val concluido: Boolean,
+    val dados: String,
+)
+
+/** Entrada do diário "levei para o trabalho": um registro por entrada. `dados` é o JSON da entrada. */
+@Entity(tableName = "progresso_diario")
+data class DiarioEntidade(
+    @PrimaryKey val id: String,
+    val criadaEm: Long,
+    val dados: String,
+)

@@ -3,8 +3,10 @@ package contraprova.progresso
 import contraprova.analise.*
 import contraprova.caso.*
 import contraprova.conversa.*
-import contraprova.dados.DocumentoDao
-import contraprova.dados.DocumentoEntidade
+import contraprova.dados.DiarioEntidade
+import contraprova.dados.MapaEntidade
+import contraprova.dados.ProgressoDao
+import contraprova.dados.RevisaoEntidade
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.validarSchemaEstritoCompartilhado
@@ -96,9 +98,36 @@ class RegrasProgressoTest {
         try { MapeadorPontosCegosIa(falso).mapear(caso("c"), sessao("c", "s")); fail("schema extra aceito") } catch (_: contraprova.ia.ErroIa) { }
     }
 
-    @Test fun jsonCorrompidoViraListaVazia() = runBlocking {
-        val arquivo = ArquivoProgressoRoom(DaoFalso().apply { salvar(DocumentoEntidade("progresso.mapas", "{corrompido")) })
+    @Test fun registroIlegivelEhIgnoradoNaLeituraMasPreservado() = runBlocking {
+        val dao = DaoFalso().apply { mapas["s-ruim"] = MapaEntidade("s-ruim", "c", 1, "{corrompido") }
+        val arquivo = ArquivoProgressoRoom(dao)
         assertTrue(arquivo.mapas().isEmpty())
+        arquivo.salvarMapa(mapa("bom", listOf("ciclo_caixa"), 2))
+        assertEquals(listOf("sbom"), arquivo.mapas().map { it.sessaoId })
+        assertEquals("{corrompido", dao.mapas["s-ruim"]?.dados)
+    }
+
+    @Test fun salvarRevisoesEDiarioNuncaApagamRegistrosIlegiveis() = runBlocking {
+        val dao = DaoFalso().apply {
+            revisoes["ruim"] = RevisaoEntidade("ruim", 1, false, "[]")
+            diario["ruim"] = DiarioEntidade("ruim", 1, "nada")
+        }
+        val arquivo = ArquivoProgressoRoom(dao)
+        arquivo.salvarRevisoes(listOf(ItemRevisao("r1", OrigemRevisao.PONTO_CEGO, "ciclo_caixa", "texto", 0, 5)))
+        arquivo.salvarDiario(listOf(EntradaDiario("d1", "anotação", null, 7)))
+        assertEquals(listOf("r1"), arquivo.revisoes().map { it.id })
+        assertEquals(listOf("d1"), arquivo.diario().map { it.id })
+        assertEquals(setOf("ruim", "r1"), dao.revisoes.keys)
+        assertEquals(setOf("ruim", "d1"), dao.diario.keys)
+    }
+
+    @Test fun registrosIndividuaisIdaEVoltaESubstituemPorIdentificador() = runBlocking {
+        val arquivo = ArquivoProgressoRoom(DaoFalso())
+        arquivo.salvarMapa(mapa("1", listOf("a"), 1)); arquivo.salvarMapa(mapa("1", listOf("b"), 2))
+        assertEquals(listOf(listOf("b")), arquivo.mapas().map { it.esquecidos })
+        val item = ItemRevisao("r1", OrigemRevisao.CONVERSA, "m1", "t", 1, 9, concluido = true)
+        arquivo.salvarRevisoes(listOf(item)); arquivo.salvarRevisoes(listOf(item.copy(etapa = 3)))
+        assertEquals(listOf(item.copy(etapa = 3)), arquivo.revisoes())
     }
 
     private class ProvedorFalso(private val resposta: String) : ProvedorIa {
@@ -107,10 +136,16 @@ class RegrasProgressoTest {
             this.papel = papel; this.prompt = prompt; this.schema = schema; return resposta
         }
     }
-    private class DaoFalso : DocumentoDao {
-        private val docs = mutableMapOf<String, DocumentoEntidade>()
-        override suspend fun salvar(documento: DocumentoEntidade) { docs[documento.chave] = documento }
-        override suspend fun buscar(chave: String) = docs[chave]
+    private class DaoFalso : ProgressoDao {
+        val mapas = linkedMapOf<String, MapaEntidade>()
+        val revisoes = linkedMapOf<String, RevisaoEntidade>()
+        val diario = linkedMapOf<String, DiarioEntidade>()
+        override suspend fun salvarMapas(itens: List<MapaEntidade>) { itens.forEach { mapas[it.sessaoId] = it } }
+        override suspend fun mapas() = mapas.values.toList()
+        override suspend fun salvarRevisoes(itens: List<RevisaoEntidade>) { itens.forEach { revisoes[it.id] = it } }
+        override suspend fun revisoes() = revisoes.values.toList()
+        override suspend fun salvarDiario(itens: List<DiarioEntidade>) { itens.forEach { diario[it.id] = it } }
+        override suspend fun diario() = diario.values.toList()
     }
 
     private fun mapa(caso: String, esquecidos: List<String>, em: Long) = MapaPontosCegos(caso, "s$caso", esquecidos, emptyList(), emptyList(), em)

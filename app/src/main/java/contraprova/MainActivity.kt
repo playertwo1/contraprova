@@ -106,7 +106,7 @@ object Dependencias {
         avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
         arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
         progresso = ServicoProgressoPadrao(
-            ArquivoProgressoRoom(banco.documentoDao()), arquivoCasos, arquivoSessoes, arquivoConversas,
+            ArquivoProgressoRoom(banco.progressoDao()), arquivoCasos, arquivoSessoes, arquivoConversas,
             MapeadorPontosCegosIa(provedorIa),
         )
     }

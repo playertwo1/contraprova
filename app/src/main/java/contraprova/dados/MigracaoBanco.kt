@@ -1,0 +1,61 @@
+package contraprova.dados
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import contraprova.progresso.EntradaDiario
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.MapaPontosCegos
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** Chaves dos documentos únicos que a versão 1 do banco usava para o progresso. */
+internal const val CHAVE_LEGADA_MAPAS = "progresso.mapas"
+internal const val CHAVE_LEGADA_REVISOES = "progresso.revisoes"
+internal const val CHAVE_LEGADA_DIARIO = "progresso.diario"
+
+private val jsonMigracao = Json { ignoreUnknownKeys = true }
+
+/**
+ * Versão 1 → 2: cria uma tabela por tipo de registro do progresso e copia os itens dos documentos antigos.
+ * Os documentos antigos continuam na tabela `documento`: um documento ilegível não é copiado, não é apagado
+ * e não vira coleção vazia, então fica disponível para recuperação.
+ */
+val MIGRACAO_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_mapa` (`sessaoId` TEXT NOT NULL, `casoId` TEXT NOT NULL, `geradoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`sessaoId`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_revisao` (`id` TEXT NOT NULL, `proximaEm` INTEGER NOT NULL, `concluido` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_diario` (`id` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
+
+        copiar(db, CHAVE_LEGADA_MAPAS, ListSerializer(MapaPontosCegos.serializer())) { itens ->
+            itens.forEach {
+                db.execSQL("INSERT OR REPLACE INTO progresso_mapa (sessaoId, casoId, geradoEm, dados) VALUES (?, ?, ?, ?)",
+                    arrayOf<Any?>(it.sessaoId, it.casoId, it.geradoEm, jsonMigracao.encodeToString(MapaPontosCegos.serializer(), it)))
+            }
+        }
+        copiar(db, CHAVE_LEGADA_REVISOES, ListSerializer(ItemRevisao.serializer())) { itens ->
+            itens.forEach {
+                db.execSQL("INSERT OR REPLACE INTO progresso_revisao (id, proximaEm, concluido, dados) VALUES (?, ?, ?, ?)",
+                    arrayOf<Any?>(it.id, it.proximaEm, if (it.concluido) 1 else 0, jsonMigracao.encodeToString(ItemRevisao.serializer(), it)))
+            }
+        }
+        copiar(db, CHAVE_LEGADA_DIARIO, ListSerializer(EntradaDiario.serializer())) { itens ->
+            itens.forEach {
+                db.execSQL("INSERT OR REPLACE INTO progresso_diario (id, criadaEm, dados) VALUES (?, ?, ?)",
+                    arrayOf<Any?>(it.id, it.criadaEm, jsonMigracao.encodeToString(EntradaDiario.serializer(), it)))
+            }
+        }
+    }
+
+    private fun <T> copiar(db: SupportSQLiteDatabase, chave: String, serializador: kotlinx.serialization.KSerializer<List<T>>, gravar: (List<T>) -> Unit) {
+        val texto = db.query("SELECT dados FROM documento WHERE chave = ?", arrayOf<Any?>(chave)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: return
+        val itens = try {
+            jsonMigracao.decodeFromString(serializador, texto)
+        } catch (e: Exception) {
+            RegistroFalhas.registrar("migrar $chave", e)
+            return
+        }
+        gravar(itens)
+    }
+}
