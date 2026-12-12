@@ -28,6 +28,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import kotlinx.coroutines.launch
 import contraprova.ui.numero
 
@@ -48,7 +51,7 @@ fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, o
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         TextButton(onClick = onVoltar) { Text("←  Voltar") }
-        Text("Dossiê", style = MaterialTheme.typography.headlineMedium)
+        Text("Dossiê", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
         Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários")
         onComecarAnalise?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(textoAcaoAnalise) } }
@@ -146,7 +149,7 @@ fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, o
 private fun Secao(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             conteudo()
         }
     }
@@ -154,7 +157,7 @@ private fun Secao(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) 
 
 @Composable
 private fun Linha(rotulo: String, valor: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$rotulo, $valor" }) {
         Text(rotulo, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(valor, modifier = Modifier.weight(1f), style = if (valor.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium)
     }

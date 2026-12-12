@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import kotlinx.coroutines.launch
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -14,7 +17,7 @@ import contraprova.ui.PainelErroIa
 
 @Composable private fun Pagina(titulo: String, voltar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
- TextButton(onClick=voltar) { Text("← Voltar") }; Text(titulo, style=MaterialTheme.typography.headlineMedium); conteudo()
+ TextButton(onClick=voltar) { Text("← Voltar") }; Text(titulo, style=MaterialTheme.typography.headlineMedium, modifier=Modifier.semantics { heading() }); conteudo()
  }
 }
 
@@ -40,7 +43,7 @@ import contraprova.ui.PainelErroIa
 
 @Composable fun TelaProgresso(progresso:ServicoProgresso, voltar:()->Unit, abrirDiario:()->Unit) {
  var m by remember { mutableStateOf<MetricasD9?>(null) }; LaunchedEffect(Unit){m=progresso.metricas()}
- Pagina("Progresso",voltar){ m?.let { Text("Hábito · ${textoMetaSemanal(it.sessoesNaSemana,it.metaSemanal)}",style=MaterialTheme.typography.titleLarge); LinearProgressIndicator(progress={ (it.sessoesNaSemana.toFloat()/it.metaSemanal.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier=Modifier.fillMaxWidth()); Text("Pontos cegos recorrentes",style=MaterialTheme.typography.titleLarge); if(it.recorrentesAtuais.isEmpty())Text("Ainda não há pontos recorrentes.") else it.recorrentesAtuais.forEach{p->Text("• ${p.texto}")}; Text("Mês anterior: ${it.recorrentesMesAnterior}"); Text("Contraprova · ${it.casosComNaoTinhaPensado} de ${it.casosComContraprova} casos (meta 1 em 4)",style=MaterialTheme.typography.titleLarge); Text("Diário · ${it.entradasDiarioNoMes} entradas nos últimos 30 dias",style=MaterialTheme.typography.titleLarge) }; Button(onClick=abrirDiario){Text("Registrar no diário")} }
+ Pagina("Progresso",voltar){ m?.let { Text("Hábito · ${textoMetaSemanal(it.sessoesNaSemana,it.metaSemanal)}",style=MaterialTheme.typography.titleLarge); val fracao=(it.sessoesNaSemana.toFloat()/it.metaSemanal.coerceAtLeast(1)).coerceIn(0f,1f); LinearProgressIndicator(progress={ fracao }, modifier=Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${it.sessoesNaSemana} de ${it.metaSemanal} sessões" }); Text("Pontos cegos recorrentes",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() }); if(it.recorrentesAtuais.isEmpty())Text("Ainda não há pontos recorrentes.") else it.recorrentesAtuais.forEach{p->Text("• ${p.texto}")}; Text("Mês anterior: ${it.recorrentesMesAnterior}"); Text("Contraprova · ${it.casosComNaoTinhaPensado} de ${it.casosComContraprova} casos (meta 1 em 4)",style=MaterialTheme.typography.titleLarge); Text("Diário · ${it.entradasDiarioNoMes} entradas nos últimos 30 dias",style=MaterialTheme.typography.titleLarge) }; Button(onClick=abrirDiario){Text("Registrar no diário")} }
 }
 
 @Composable fun TelaDiario(progresso:ServicoProgresso, voltar:()->Unit) {

@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -54,8 +57,8 @@ fun TelaResultado(
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onConcluir) { Text("← Voltar ao Início") }
         Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
-        Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium)
+        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso da análise: 100 por cento" })
+        Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         if (avaliacao != null) OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) { Text("Ver pontos cegos") }
         if (carregando) {
             CircularProgressIndicator()
@@ -69,11 +72,11 @@ fun TelaResultado(
             erro?.let { PainelErroIa(it, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria) }
         }
         avaliacao?.let { a ->
-            Text("${a.total}/100", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+            Text("${a.total}/100", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = "Pontuação total: ${a.total} de 100" })
             Text("Avaliação com evidências da sua análise", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Critérios", style = MaterialTheme.typography.titleLarge)
+            Text("Critérios", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             a.criterios.forEach { n ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos. Evidência: ${n.evidencia}. ${n.comentario}" }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(n.criterio.rotulo, style = MaterialTheme.typography.titleMedium)

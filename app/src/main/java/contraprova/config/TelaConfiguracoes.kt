@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 import contraprova.dados.ConfigApp
 import contraprova.dados.RepositorioConfig
@@ -120,9 +125,9 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         TextButton(onClick = onVoltar) { Text("Voltar") }
-        Text("Configurações", style = MaterialTheme.typography.headlineMedium)
+        Text("Configurações", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         TextButton(onClick=abrirConta) { Text("Conta") }
         TextButton(onClick=testarIa) { Text("Testar IA") }
         Text("Aparência", style=MaterialTheme.typography.titleMedium)
@@ -143,6 +148,7 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .sizeIn(minHeight = 48.dp)
                         .clickable { papelEditando = papel }
                         .padding(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),

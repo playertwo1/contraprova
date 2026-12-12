@@ -18,6 +18,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import java.util.UUID
 
 @Composable
@@ -34,11 +40,25 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
     var condicao by remember { mutableStateOf("") }
     var folha by remember { mutableStateOf(false) }
     var salvamentoPendente by remember { mutableStateOf<Job?>(null) }
+    var ultimaVersaoPendente by remember { mutableStateOf<SessaoAnalise?>(null) }
+    val versaoAoSair = rememberUpdatedState(ultimaVersaoPendente)
+    DisposableEffect(arquivo, caso.id) {
+        onDispose {
+            versaoAoSair.value?.let { pendente ->
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { arquivo.salvar(pendente) }
+            }
+        }
+    }
     fun atualizar(nova: SessaoAnalise, debounce: Boolean = false) {
         val atualizada = nova.copy(atualizadaEm = System.currentTimeMillis())
         sessao = atualizada
-        if (debounce) salvamentoPendente?.cancel()
-        salvamentoPendente = scope.launch { if (debounce) delay(500); arquivo.salvar(atualizada) }
+        ultimaVersaoPendente = atualizada
+        salvamentoPendente?.cancel()
+        salvamentoPendente = scope.launch {
+            if (debounce) delay(500)
+            withContext(Dispatchers.IO) { arquivo.salvar(atualizada) }
+            if (ultimaVersaoPendente == atualizada) ultimaVersaoPendente = null
+        }
     }
     fun voltarEtapa() {
         when (sessao.etapa) {
@@ -82,10 +102,10 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
     val passos = when (sessao.etapa) { Etapa.INVESTIGACAO -> "1/3 Investigar"; Etapa.HIPOTESES -> "2/3 Hipóteses"; else -> "3/3 Decidir" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TextButton(onClick = ::voltarEtapa) { Text("← Voltar") }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(passos, style = MaterialTheme.typography.titleLarge); Text("Salvo", color = MaterialTheme.colorScheme.primary) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(passos, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }); Text(if (ultimaVersaoPendente != null) "Salvando…" else "Salvo", color = MaterialTheme.colorScheme.primary) }
         when (sessao.etapa) {
             Etapa.INVESTIGACAO -> {
-                Text("Investigar", style = MaterialTheme.typography.headlineMedium)
+                Text("Investigar", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 OutlinedTextField(pergunta, { pergunta = it }, label = { Text("Faça uma pergunta sobre o caso") }, modifier = Modifier.fillMaxWidth())
                 investigador.sugestoes(caso, sessao).forEach { sugestao -> SuggestionChip(onClick = { pergunta = sugestao }, label = { Text(sugestao) }) }
                 Button(enabled = !carregando && pergunta.isNotBlank(), onClick = {
@@ -99,7 +119,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 Button(onClick = { atualizar(sessao.copy(etapa = Etapa.HIPOTESES)) }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
             }
             Etapa.HIPOTESES -> {
-                Text("Hipóteses e contradições", style = MaterialTheme.typography.headlineMedium)
+                Text("Hipóteses e contradições", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(tipoNota == TipoNota.HIPOTESE, { tipoNota = TipoNota.HIPOTESE }, { Text("Hipótese") }); FilterChip(tipoNota == TipoNota.CONTRADICAO, { tipoNota = TipoNota.CONTRADICAO }, { Text("Contradição") }) }
                 OutlinedTextField(textoNota, { textoNota = it }, label = { Text("Anotação") }, modifier = Modifier.fillMaxWidth())
                 Text("Perguntas relacionadas")
@@ -109,7 +129,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 Button(onClick = { atualizar(sessao.copy(etapa = Etapa.DECISAO)) }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
             }
             Etapa.DECISAO -> {
-                Text("Decisão", style = MaterialTheme.typography.headlineMedium)
+                Text("Decisão", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text("Recusar-se a decidir sem dados essenciais é válido", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val opcoes = listOf(OpcaoDecisao.APROVAR to "Aprovar", OpcaoDecisao.APROVAR_COM_CONDICOES to "Aprovar com condições", OpcaoDecisao.NEGAR to "Negar", OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações")
                 opcoes.forEach { (op, rotulo) -> Row { RadioButton(sessao.decisao.opcao == op, { atualizar(sessao.copy(decisao = sessao.decisao.copy(opcao = op)), true) }); Text(rotulo, Modifier.padding(top = 12.dp)) } }
