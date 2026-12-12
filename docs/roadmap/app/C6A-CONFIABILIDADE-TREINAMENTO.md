@@ -50,10 +50,10 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 2–4 dias · v0.3.0 · D12 e C7.3**
 
-- [ ] **B05 · Alta · 4–8h** Exigir identificador de formato, versão e estrutura mínima. Manter leitura dos backups legítimos da v0.2.0. Recusar `{}`, `{"qualquer":true}` e versões incompatíveis antes de salvar preferências. dados/Backup.kt:13–20 e config/TelaConfiguracoes.kt:84–95.
-- [ ] **B06 · Alta · 1–2 dias** Validar relações entre casos, sessões, mapas e revisões. Exibir prévia de conflitos e preservar dados mais recentes. Restaurar tudo em uma transação Room. dados/Daos.kt:12–28 e progresso/ServicoProgressoPadrao.kt:20–30.
-- [ ] **M04 · Média · 2–4 dias** Migrar gradualmente mapas, revisões, diário e ciclos para registros individuais. Preservar documentos ilegíveis para recuperação e impedir que uma falha de leitura vire uma coleção vazia sobrescrita. progresso/ArquivoProgressoRoom.kt:11–21.
-- [ ] **M06 · Média · 1–3 dias** Limitar tamanho antes da leitura integral, avisar sobre diário e anotações, oferecer backup cifrado e registrar falhas sem conteúdo sensível. Decidir e documentar se o histórico pode abrir em leitura após logout. App.kt:55–56 e config/TelaConfiguracoes.kt:75–95.
+- [x] **B05 · Alta · 4–8h** Exigir identificador de formato, versão e estrutura mínima. Manter leitura dos backups legítimos da v0.2.0. Recusar `{}`, `{"qualquer":true}` e versões incompatíveis antes de salvar preferências. dados/Backup.kt:13–20 e config/TelaConfiguracoes.kt:84–95. Evidência: BackupTest.
+- [x] **B06 · Alta · 1–2 dias** Validar relações entre casos, sessões, mapas e revisões. Exibir prévia de conflitos e preservar dados mais recentes. Restaurar tudo em uma transação Room. dados/Daos.kt:12–28 e progresso/ServicoProgressoPadrao.kt:20–30. Evidência: ImportacaoBackupTest e RestauracaoBackupTest (falha injetada em 6 etapas, banco igual).
+- [x] **M04 · Média · 2–4 dias** Migrar gradualmente mapas, revisões, diário e ciclos para registros individuais. Preservar documentos ilegíveis para recuperação e impedir que uma falha de leitura vire uma coleção vazia sobrescrita. progresso/ArquivoProgressoRoom.kt:11–21. Evidência: MigracaoBancoTest (Room v1→v2).
+- [x] **M06 · Média · 1–3 dias** Limitar tamanho antes da leitura integral, avisar sobre diário e anotações, oferecer backup cifrado e registrar falhas sem conteúdo sensível. Decidir e documentar se o histórico pode abrir em leitura após logout. App.kt:55–56 e config/TelaConfiguracoes.kt:75–95. Cifra AES-GCM/PBKDF2 em CifraBackupTest. Abrir histórico após logout segue como decisão do autor.
 
 **Aceite:** exportar e restaurar dados fictícios de todos os tipos, testar migração da v0.2.0 e injetar falha no meio da importação. Verificar que banco e configurações originais permanecem iguais em caso de erro. Nenhuma credencial em backup ou log.
 
@@ -61,12 +61,12 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 3–5 dias · v0.4.0 · D6, D8, D10 e D12**
 
-- [ ] **B08 · Alta · 1–3 dias** Entregar o contexto do dossiê ao mapeador e usar somente textos do gerente como evidência de cobertura. Classificar cada ponto em investigado, esquecido, não aplicável ou informação insuficiente. Separar riscos observados de inferências. Apenas esquecimentos aplicáveis entram na recorrência. progresso/MapeadorPontosCegosIa.kt:19–38 e Catalogo.kt:3. Referência em [Virtual Standardized Patient](https://github.com/igembitsky/virtual-standardized-patient).
-- [ ] **B09 · Média · 1–2 dias** Rejeitar e regenerar com limite uma fala que declare múltiplos fatos. Testar divergência entre texto e IDs, gatilho indireto e pergunta genérica. Avaliar separar autorização do fato e redação da fala para evitar revelações indevidas. conversa/ClienteVirtualIa.kt:23–47 e analise/InvestigadorIa.kt:18–38.
-- [ ] **F01 · Média · 2–4h** Mostrar a nota original, o teto e a razão do ajuste de descoberta. Recalcular o total e impedir justificativa contraditória. conversa/AvaliadorConversaIa.kt:46–47 e analise/AvaliadorIa.kt:42–50.
-- [ ] **F02 · Média · 2–4h** Recusar carência negativa e substituir o limite fixo de 2026 por ano de referência injetável. caso/ValidacaoCaso.kt:45–52.
-- [ ] **F03 · Média · 2–4h** Conferir setor e nível devolvidos pela IA contra o sorteio e a escolha do usuário antes de salvar. caso/GeradorCasoIa.kt:54–70.
-- [ ] **F05 · Média · 2–4h** Preservar erros de rede, autenticação e cota. Propagar cancelamentos e reservar o erro de formato para resposta inválida. progresso/MapeadorPontosCegosIa.kt:30–34.
+- [x] **B08 · Alta · 1–3 dias** Entregar o contexto do dossiê ao mapeador e usar somente textos do gerente como evidência de cobertura. Classificar cada ponto em investigado, esquecido, não aplicável ou informação insuficiente. Separar riscos observados de inferências. Apenas esquecimentos aplicáveis entram na recorrência. progresso/MapeadorPontosCegosIa.kt:19–38 e Catalogo.kt:3. Referência em [Virtual Standardized Patient](https://github.com/igembitsky/virtual-standardized-patient). Evidência: MapeadorPontosCegosIaTest.
+- [x] **B09 · Média · 1–2 dias** Rejeitar e regenerar com limite uma fala que declare múltiplos fatos. Testar divergência entre texto e IDs, gatilho indireto e pergunta genérica. Avaliar separar autorização do fato e redação da fala para evitar revelações indevidas. conversa/ClienteVirtualIa.kt:23–47 e analise/InvestigadorIa.kt:18–38. Evidência: RevelacaoFalasTest (até 3 tentativas).
+- [x] **F01 · Média · 2–4h** Mostrar a nota original, o teto e a razão do ajuste de descoberta. Recalcular o total e impedir justificativa contraditória. conversa/AvaliadorConversaIa.kt:46–47 e analise/AvaliadorIa.kt:42–50. Evidência: AjusteDescobertaTest e AjusteIncertezaTest.
+- [x] **F02 · Média · 2–4h** Recusar carência negativa e substituir o limite fixo de 2026 por ano de referência injetável. caso/ValidacaoCaso.kt:45–52. Evidência: ValidacaoCasoTest.
+- [x] **F03 · Média · 2–4h** Conferir setor e nível devolvidos pela IA contra o sorteio e a escolha do usuário antes de salvar. caso/GeradorCasoIa.kt:54–70. Evidência: GeradorCasoIaTest.
+- [x] **F05 · Média · 2–4h** Preservar erros de rede, autenticação e cota. Propagar cancelamentos e reservar o erro de formato para resposta inválida. progresso/MapeadorPontosCegosIa.kt:30–34. Evidência: MapeadorPontosCegosIaTest.
 
 **Aceite:** comparar empresas com riscos aplicáveis distintos. Não penalizar risco irrelevante, reconhecer evidência do gerente, rejeitar revelações múltiplas declaradas e explicar toda redução automática de nota.
 
@@ -74,10 +74,10 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 3–5 dias · v0.4.0 · D6 e D10**
 
-- [ ] **M13 · Alta · 3–5 dias** Criar 12 casos fictícios revisados, distribuídos entre situações saudáveis, limítrofes e frágeis. Separar o arquivo de referência do comportamento da persona, como no [Virtual Standardized Patient](https://github.com/igembitsky/virtual-standardized-patient). Origem na necessidade de repetir a calibração com cenários comparáveis.
-- [ ] Definir objetivo, dados públicos, fatos condicionais, gatilhos, perguntas essenciais, riscos aplicáveis, rubrica e decisões alternativas defensáveis para cada caso.
-- [ ] Cobrir capital de giro, concentração comercial, expansão, frota financiada, garantias, dependência do fundador, sazonalidade e renovação de contratos. Variar setor e dificuldade nos demais cenários.
-- [ ] Permitir estudar o dossiê localmente e usar os mesmos casos nas regressões. Manter conversa e avaliação dependentes do provedor e proteger as respostas durante o exercício.
+- [x] **M13 · Alta · 3–5 dias** Criar 12 casos fictícios revisados, distribuídos entre situações saudáveis, limítrofes e frágeis. Separar o arquivo de referência do comportamento da persona, como no [Virtual Standardized Patient](https://github.com/igembitsky/virtual-standardized-patient). Origem na necessidade de repetir a calibração com cenários comparáveis. 12 casos em assets/casos-referencia com CasosReferenciaTest; tela Casos de referência.
+- [x] Definir objetivo, dados públicos, fatos condicionais, gatilhos, perguntas essenciais, riscos aplicáveis, rubrica e decisões alternativas defensáveis para cada caso.
+- [x] Cobrir capital de giro, concentração comercial, expansão, frota financiada, garantias, dependência do fundador, sazonalidade e renovação de contratos. Variar setor e dificuldade nos demais cenários.
+- [x] Permitir estudar o dossiê localmente e usar os mesmos casos nas regressões. Manter conversa e avaliação dependentes do provedor e proteger as respostas durante o exercício.
 
 **Aceite:** os 12 casos passam pela validação financeira, abrem sem rede e têm objetivos revisados. Duas decisões opostas bem sustentadas podem receber notas altas no mesmo cenário.
 
@@ -88,8 +88,8 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 - [ ] **M03 · Alta · 2–4 dias** Criar testes Kotlin com respostas fixas e verificações por cenário inspiradas no [Promptfoo](https://github.com/promptfoo/promptfoo) e em suas [asserções](https://github.com/promptfoo/promptfoo/blob/main/site/docs/configuration/expected-outputs/index.md). Usar como base as simulações de [10 análises](../../reviews/C6-simulacao.md) e [20 conversas](../../reviews/C6-simulacao-conversa.md).
 - [ ] Cobrir caixa forte com dívida baixa, lucro sem caixa, concentração perguntada diretamente e por sinônimo, pergunta genérica, promessa antecipada de aprovação, excesso de confiança com documentos ausentes, decisões opostas fundamentadas e citação inexistente.
 - [ ] **M07 · Média · 1–2 dias** Versionar prompts por papel e registrar modelo, versão e cenário por exercício. Comparar antes e depois por critério, com contagens, denominadores, falhas de formato, revelações espontâneas, fatos indevidamente retidos e citações inválidas. Origem nos ajustes dos motores relatados nas simulações.
-- [ ] **M08 · Média · 4–8h** Executar testes determinísticos a cada mudança, sem credenciais de IA ou assinatura. Separar calibração real deliberada quando mudar modelo ou prompt. O [workflow atual](../../../.github/workflows/release.yml) roda por tag ou disparo manual.
-- [ ] **F11 · Baixa · 1–2h** Reduzir a permissão do workflow de artefatos para `contents: read` enquanto não publicar releases. Conferir compilação e armazenamento do APK.
+- [x] **M08 · Média · 4–8h** Executar testes determinísticos a cada mudança, sem credenciais de IA ou assinatura. Separar calibração real deliberada quando mudar modelo ou prompt. O [workflow atual](../../../.github/workflows/release.yml) roda por tag ou disparo manual. .github/workflows/ci.yml.
+- [x] **F11 · Baixa · 1–2h** Reduzir a permissão do workflow de artefatos para `contents: read` enquanto não publicar releases. Conferir compilação e armazenamento do APK. release.yml com contents: read.
 
 **Aceite:** registrar zero casos inconsistentes exibidos, avaliações inválidas exibidas como nota, citações inexistentes aceitas e perdas de sessão nos testes controlados. Revisar a amostra e confirmar com o autor as metas iniciais de no máximo 5% de revelações espontâneas e pelo menos 90% de reconhecimento de perguntas adequadas antes de usá-las como corte formal. Informar resultados simulados e reais separadamente.
 
