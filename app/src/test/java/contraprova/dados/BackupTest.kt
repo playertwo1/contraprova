@@ -12,4 +12,8 @@ class BackupTest {
         listOf("conta", "apiKey", "api_key", "token", "client_id", "keystore").forEach { assertFalse("campo proibido: $it", json.contains(it, ignoreCase=true)) }
         assertEquals(DadosBackup(), lerBackup(json))
     }
+    @Test fun configuracoesVaoEVoltamNoBackup() {
+        val cfg = ConfigApp(modelos = MODELOS_PADRAO + (contraprova.ia.Papel.AVALIADOR to "gpt-6.1-terra"), modoTema = ModoTema.ESCURO)
+        assertEquals(cfg, lerBackup(montarBackup(DadosBackup(configuracao = cfg))).configuracao)
+    }
 }

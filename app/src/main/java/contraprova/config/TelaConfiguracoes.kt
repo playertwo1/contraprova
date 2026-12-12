@@ -86,7 +86,7 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
                     b.mapas.forEach { progresso.importarMapa(it) }; progresso.importarRevisoes(b.revisoes); progresso.importarDiario(b.diario); repo.salvar(b.configuracao)
                 }
                 val nova = repo.carregar(); config = nova; aoAlterarConfig(nova)
-                mensagemBackup = "${b.casos.size} casos, ${b.analises.size + b.conversas.size} sessões importados."
+                mensagemBackup = "${b.casos.size} casos, ${b.analises.size + b.conversas.size} sessões e as configurações (modelos e tema) importados."
             } catch (e: Exception) { mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}" }
         }
     }
