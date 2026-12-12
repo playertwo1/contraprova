@@ -67,6 +67,8 @@ class InvestigadorIa(
     }
 
     companion object {
+        /** Versão do prompt (M07); incremente ao mudar o texto do prompt de investigador. */
+        const val VERSAO_PROMPT = "investigador-v2"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosLiberados":{"type":"array","items":{"type":"string"}}},"required":["resposta","fatosLiberados"],"additionalProperties":false}"""
         private fun normalizar(s: String) = Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
             .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()

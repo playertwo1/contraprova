@@ -76,7 +76,18 @@ import kotlinx.serialization.Serializable
     val avaliacao: AvaliacaoConversa? = null,
     val criadaEm: Long,
     val atualizadaEm: Long,
+    /** Procedência do exercício (M07): modelo de IA, versão dos prompts e caso de referência. Nulos em sessões antigas. */
+    val modelo: String? = null,
+    val versaoPrompt: String? = null,
+    val casoReferenciaId: String? = null,
 )
+
+/** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */
+const val VERSAO_PROMPT_CONVERSA = "${ClienteVirtualIa.VERSAO_PROMPT}+${AvaliadorConversaIa.VERSAO_PROMPT}"
+
+/** Registra a procedência do exercício; [casoReferenciaId] só quando o caso é da biblioteca de referência. */
+fun SessaoConversa.comProcedencia(modelo: String?, casoReferenciaId: String? = null): SessaoConversa =
+    copy(modelo = modelo, versaoPrompt = VERSAO_PROMPT_CONVERSA, casoReferenciaId = casoReferenciaId)
 
 interface GeradorPersona {
     suspend fun gerar(caso: Caso): PersonaCliente

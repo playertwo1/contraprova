@@ -65,6 +65,8 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
     }
 
     companion object {
+        /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
+        const val VERSAO_PROMPT = "cliente-virtual-v2"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar"],"additionalProperties":false}"""
     }
 }

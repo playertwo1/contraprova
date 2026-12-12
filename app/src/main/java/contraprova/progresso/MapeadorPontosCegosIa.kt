@@ -80,6 +80,8 @@ class MapeadorPontosCegosIa(
     }
 
     companion object {
+        /** Versão do prompt (M07); incremente ao mudar o texto do prompt de mapeador de pontos cegos. */
+        const val VERSAO_PROMPT = "mapeador-pontos-cegos-v1"
         const val SCHEMA = """{"type":"object","properties":{"pontos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"situacao":{"type":"string","enum":["investigado","esquecido","nao_aplicavel","informacao_insuficiente"]},"observado":{"type":"string"},"inferencia":{"type":"string"},"evidenciaGerente":{"type":"string"}},"required":["id","situacao","observado","inferencia","evidenciaGerente"],"additionalProperties":false}},"riscosDoCaso":{"type":"array","items":{"type":"string"}}},"required":["pontos","riscosDoCaso"],"additionalProperties":false}"""
         private val ListSerializerPonto = kotlinx.serialization.builtins.ListSerializer(PontoChave.serializer())
         private val JSON_ESTRITO = Json { ignoreUnknownKeys = false }

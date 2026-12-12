@@ -31,6 +31,8 @@ class ContraditorIa(private val provedor: ProvedorIa, private val agora: () -> L
     }
 
     companion object {
+        /** Versão do prompt (M07); incremente ao mudar o texto do prompt de contraditor. */
+        const val VERSAO_PROMPT = "contraditor-v1"
         const val SCHEMA = """{"type":"object","properties":{"teseOposta":{"type":"string"},"argumentos":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"string"}},"fatoNovo":{"type":"string"}},"required":["teseOposta","argumentos","fatoNovo"],"additionalProperties":false}"""
     }
 }

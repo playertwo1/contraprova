@@ -49,7 +49,18 @@ import kotlinx.serialization.Serializable
     val avaliacao: Avaliacao? = null,
     val criadaEm: Long,
     val atualizadaEm: Long,
+    /** Procedência do exercício (M07): modelo de IA, versão dos prompts e caso de referência. Nulos em sessões antigas. */
+    val modelo: String? = null,
+    val versaoPrompt: String? = null,
+    val casoReferenciaId: String? = null,
 )
+
+/** Versão conjunta dos prompts do modo Análise: muda quando qualquer motor muda a sua. */
+const val VERSAO_PROMPT_ANALISE = "${InvestigadorIa.VERSAO_PROMPT}+${ContraditorIa.VERSAO_PROMPT}+${AvaliadorIa.VERSAO_PROMPT}"
+
+/** Registra a procedência do exercício; [casoReferenciaId] só quando o caso é da biblioteca de referência. */
+fun SessaoAnalise.comProcedencia(modelo: String?, casoReferenciaId: String? = null): SessaoAnalise =
+    copy(modelo = modelo, versaoPrompt = VERSAO_PROMPT_ANALISE, casoReferenciaId = casoReferenciaId)
 
 /** Responde perguntas sobre o caso; fato oculto só é liberado pela pergunta que bate com o gatilho (C2.1). */
 interface Investigador {

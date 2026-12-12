@@ -35,6 +35,8 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
     }
 
     companion object {
+        /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador. */
+        const val VERSAO_PROMPT = "avaliador-v2"
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterio":{"type":"string","enum":["CAPACIDADE_PAGAMENTO","EVIDENCIAS","RISCO","JUSTIFICATIVA","INCERTEZA"]},"pontos":{"type":"integer"},"evidencia":{"type":"string"},"comentario":{"type":"string"}},"required":["criterio","pontos","evidencia","comentario"],"additionalProperties":false}},"observado":{"type":"array","items":{"type":"string"}},"inferencia":{"type":"array","items":{"type":"string"}},"desconhecido":{"type":"array","items":{"type":"string"}},"desfechosAlternativos":{"type":"array","items":{"type":"string"}}},"required":["criterios","observado","inferencia","desconhecido","desfechosAlternativos"],"additionalProperties":false}"""
     }
 }
