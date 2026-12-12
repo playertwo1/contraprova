@@ -17,6 +17,7 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
         val prompt = buildString {
             appendLine("Avalie a qualidade do raciocínio, não uma resposta esperada: decisões diferentes podem receber nota alta.")
             appendLine("Rubrica D8: Capacidade de pagamento (0–30), Evidências e consistência (0–25), Risco e mitigação (0–20), Justificativa (0–15), Incerteza e confiança (0–10).")
+            appendLine("Faixas de referência por critério, proporcionais ao máximo: excelente ≥ 85% do máximo, bom 65–84%, regular 40–64%, fraco < 40%. Use a escala inteira, incluindo notas baixas quando os critérios não forem atendidos.")
             appendLine("A resposta à contraprova (sustento/reviso e argumento) é evidência para Justificativa e Incerteza. Cada critério deve citar LITERALMENTE um trecho escrito pelo autor.")
             appendLine("Separe observado, inferência e desconhecido; proponha ao menos um desfecho alternativo. Nunca fale em decisão certa ou resposta correta. Responda somente o JSON do schema estrito.")
             appendLine("Dossiê: ${Json.encodeToString(caso)}")
@@ -27,12 +28,25 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
         val json = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
         val dados = try { Json.decodeFromString<DadosAvaliacao>(json) } catch (_: Exception) { throw ErroIa("A avaliação veio em formato inválido") }
         if (problemasAvaliacao(dados, textos).isNotEmpty()) throw ErroIa("A avaliação veio inconsistente e não foi aceita. Tente avaliar de novo.")
-        return Avaliacao(dados.criterios, dados.criterios.sumOf { it.pontos }, dados.observado, dados.inferencia, dados.desconhecido, dados.desfechosAlternativos, agora())
+        val decisaoFinal = if (resposta.escolha == Escolha.REVISO) resposta.novaDecisao ?: sessao.decisao else sessao.decisao
+        val aval = Avaliacao(dados.criterios, dados.criterios.sumOf { it.pontos }, dados.observado, dados.inferencia, dados.desconhecido, dados.desfechosAlternativos, agora())
+        return ajustarIncerteza(aval, decisaoFinal.confianca, caso.documentosFaltantes.size)
     }
 
     companion object {
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterio":{"type":"string","enum":["CAPACIDADE_PAGAMENTO","EVIDENCIAS","RISCO","JUSTIFICATIVA","INCERTEZA"]},"pontos":{"type":"integer"},"evidencia":{"type":"string"},"comentario":{"type":"string"}},"required":["criterio","pontos","evidencia","comentario"],"additionalProperties":false}},"observado":{"type":"array","items":{"type":"string"}},"inferencia":{"type":"array","items":{"type":"string"}},"desconhecido":{"type":"array","items":{"type":"string"}},"desfechosAlternativos":{"type":"array","items":{"type":"string"}}},"required":["criterios","observado","inferencia","desconhecido","desfechosAlternativos"],"additionalProperties":false}"""
     }
+}
+
+fun ajustarIncerteza(avaliacao: Avaliacao, confianca: Int, documentosFaltantes: Int): Avaliacao {
+    if (confianca < 90 || documentosFaltantes < 3) return avaliacao
+    val criterios = avaliacao.criterios.map { criterio ->
+        if (criterio.criterio == Criterio.INCERTEZA && criterio.pontos > 4) criterio.copy(
+            pontos = 4,
+            comentario = criterio.comentario + " (ajustado pelo app: confiança de ${confianca}% com ${documentosFaltantes} documentos faltando)"
+        ) else criterio
+    }
+    return if (criterios == avaliacao.criterios) avaliacao else avaliacao.copy(criterios = criterios, total = criterios.sumOf { it.pontos })
 }
 
 @Serializable data class DadosAvaliacao(val criterios: List<NotaCriterio>, val observado: List<String>, val inferencia: List<String>, val desconhecido: List<String>, val desfechosAlternativos: List<String>)

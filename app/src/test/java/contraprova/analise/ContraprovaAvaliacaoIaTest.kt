@@ -46,6 +46,32 @@ class ContraprovaAvaliacaoIaTest {
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(p.schema))
     }
 
+    @Test fun promptPedeEscalaInteiraComFaixasDeReferencia() = runBlocking {
+        val p = Falso(avaliacaoJson())
+        AvaliadorIa(p) { 77 }.avaliar(caso(), sessaoComResposta())
+        assertTrue(p.prompt.contains("excelente ≥ 85%"))
+        assertTrue(p.prompt.contains("bom 65–84%"))
+        assertTrue(p.prompt.contains("regular 40–64%"))
+        assertTrue(p.prompt.contains("fraco < 40%"))
+        assertTrue(p.prompt.contains("Use a escala inteira"))
+    }
+
+    @Test fun ajustaIncertezaERecalculaTotal() {
+        val base = Avaliacao(dados().criterios, 62, emptyList(), emptyList(), emptyList(), emptyList(), 1)
+        val got = ajustarIncerteza(base, 96, 4)
+        assertEquals(4, got.criterios.single { it.criterio == Criterio.INCERTEZA }.pontos)
+        assertTrue(got.criterios.single { it.criterio == Criterio.INCERTEZA }.comentario.contains("confiança de 96% com 4 documentos faltando"))
+        assertEquals(60, got.total)
+    }
+
+    @Test fun naoAjustaIncertezaQuandoAbaixoDoTetoOuSemGatilhos() {
+        val base = Avaliacao(dados().criterios, 62, emptyList(), emptyList(), emptyList(), emptyList(), 1)
+        assertEquals(base, ajustarIncerteza(base, 89, 4))
+        assertEquals(base, ajustarIncerteza(base, 90, 2))
+        val abaixoDoTeto = base.copy(criterios = base.criterios.map { if (it.criterio == Criterio.INCERTEZA) it.copy(pontos = 3) else it }, total = 59)
+        assertEquals(abaixoDoTeto, ajustarIncerteza(abaixoDoTeto, 90, 3))
+    }
+
     @Test fun rejeitaCriterioFaltandoOuDuplicado() {
         assertTrue(problemasAvaliacao(dados().copy(criterios = dados().criterios.dropLast(1)), textos()).isNotEmpty())
         assertTrue(problemasAvaliacao(dados().copy(criterios = dados().criterios.dropLast(1) + dados().criterios.first()), textos()).isNotEmpty())

@@ -20,7 +20,9 @@ class InvestigadorIa(
         val prompt = buildString {
             appendLine("Você é o sócio ou gestor da empresa fictícia deste caso e responderá à pergunta do gerente.")
             appendLine("Use somente o que o dossiê e os fatos ocultos já liberados sustentam. Não invente dados nem insinue fatos não liberados.")
-            appendLine("Libere um fato oculto SOMENTE se a pergunta trata diretamente do assunto descrito no gatilho daquele fato.")
+            appendLine("Libere um fato oculto quando a pergunta trata do MESMO ASSUNTO do gatilho, mesmo com outras palavras, sinônimos ou de forma indireta.")
+            appendLine("Não libere por pergunta genérica (ex.: 'tem algum risco?') nem por assunto vizinho. Se liberar, conte o fato na resposta de forma natural.")
+            appendLine("Exemplo que libera: gatilho 'contratos relevantes dos principais clientes'; pergunta 'tem cliente de frota fechado?'. Exemplo que não libera: o mesmo gatilho; pergunta 'tem algum risco?'.")
             appendLine("Responda somente JSON conforme o schema estrito, sem propriedades adicionais.")
             appendLine("Dossiê completo (inclui gatilhos para decidir liberação; não revele fato sem pergunta correspondente):")
             appendLine(Json.encodeToString(caso))

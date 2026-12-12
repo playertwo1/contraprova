@@ -27,6 +27,10 @@ class InvestigadorIaTest {
         assertEquals(Papel.PERSONA, provedor.papel)
         assertTrue(provedor.prompt.contains("reinvestimento de dividendos"))
         assertTrue(provedor.prompt.contains("Qual o prazo?"))
+        assertTrue(provedor.prompt.contains("MESMO ASSUNTO"))
+        assertTrue(provedor.prompt.contains("sinônimos"))
+        assertTrue(provedor.prompt.contains("tem cliente de frota fechado?"))
+        assertTrue(provedor.prompt.contains("tem algum risco?"))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(provedor.schema))
     }
 

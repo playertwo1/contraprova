@@ -11,6 +11,21 @@ import kotlin.random.Random
 
 data class PerfilCaso(val setor: String, val incomum: Boolean)
 
+enum class SituacaoCredito(val coberturaMinima: Double, val coberturaMaxima: Double) {
+    SAUDAVEL(1.30, 2.00), LIMITROFE(1.00, 1.30), FRAGIL(0.70, 1.00)
+}
+
+fun sortearSituacaoCredito(random: Random): SituacaoCredito = when (random.nextInt(100)) {
+    in 0..39 -> SituacaoCredito.SAUDAVEL
+    in 40..79 -> SituacaoCredito.LIMITROFE
+    else -> SituacaoCredito.FRAGIL
+}
+
+private fun SituacaoCredito.contem(c: Double) = when (this) {
+    SituacaoCredito.SAUDAVEL -> c in coberturaMinima..coberturaMaxima
+    SituacaoCredito.LIMITROFE, SituacaoCredito.FRAGIL -> c >= coberturaMinima && c < coberturaMaxima
+}
+
 private val setoresDiaADia = listOf(
     "mercado de bairro", "oficina mecânica", "loja de materiais de construção", "clínica odontológica",
     "transportadora regional", "cooperativa agrícola", "beneficiadora de café", "confecção de uniformes",
@@ -38,8 +53,9 @@ class GeradorCasoIa(
     override suspend fun gerar(nivel: Nivel): Caso {
         var feedback = ""
         val perfil = sortearPerfil(sorteio) // um sorteio por caso, mantido nas novas tentativas
+        val situacao = sortearSituacaoCredito(sorteio)
         repeat(3) {
-            val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, feedback), SCHEMA)
+            val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, situacao, feedback), SCHEMA)
             val caso = try {
                 val dados = Json.decodeFromString<DadosCasoIa>(resposta)
                 dados.comoCaso(UUID.randomUUID().toString(), agora(), perfil.incomum)
@@ -48,17 +64,24 @@ class GeradorCasoIa(
                 return@repeat
             }
             val falhas = validarCaso(caso)
-            if (falhas.isEmpty()) return caso
-            feedback = "A validação determinística reprovou a resposta anterior: " + falhas.joinToString("; ") { "${it.regra}: ${it.detalhe}" }
+            val cobertura = coberturaDivida(caso)
+            val dentroFaixa = situacao.contem(cobertura)
+            if (falhas.isEmpty() && dentroFaixa) return caso
+            val erros = falhas.map { "${it.regra}: ${it.detalhe}" }.toMutableList()
+            if (!dentroFaixa) erros += "coberturaDivida $cobertura fora da faixa ${situacao.coberturaMinima}–${situacao.coberturaMaxima} (${situacao})"
+            feedback = "A validação determinística reprovou a resposta anterior: " + erros.joinToString("; ")
         }
         throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.")
     }
 
-    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, feedback: String): String = """
+    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String): String = """
         Gere um dossiê de análise de crédito empresarial em português do Brasil. Todo conteúdo deve ser
         100% fictício, incluindo empresa, pessoas, credores e documentos; situe a empresa em uma cidade
         brasileira do interior. Nível: $nivel. Setor sugerido pelo app: ${perfil.setor}. Trate o setor
         sugerido como o setor da empresa. Não determine se o caso é incomum: isso é definido pelo app.
+        Situação de crédito sorteada pelo app: $situacao. A cobertura (fluxo.geracaoOperacional /
+        fluxo.servicoDividaComPedido) deve ficar na faixa ${situacao.coberturaMinima}–${situacao.coberturaMaxima}.
+        Faça a dificuldade vir dos fatos ocultos e de pontos a investigar, não de números obviamente ruins.
         Todos os valores monetários são números inteiros em reais, sem centavos. Responda somente o JSON
         correspondente ao schema, sem propriedades extras.
 

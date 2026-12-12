@@ -25,16 +25,16 @@ class GeradorCasoIaTest {
     }
 
     @Test fun casoValidoNaPrimeiraTentativaEControladoPeloApp() = runBlocking {
-        val gerador = GeradorCasoIa(Falso(valido), Random(1)) { 1234L }
+        val gerador = GeradorCasoIa(Falso(valido), Random(sementeSaudavel())) { 1234L }
         val caso = gerador.gerar(Nivel.INICIANTE)
         assertTrue(caso.id.isNotBlank()); assertEquals(1234L, caso.criadoEm)
         assertEquals("agro", caso.empresa.setor)
-        assertEquals(sortearPerfil(Random(1)).incomum, caso.incomum)
+        assertEquals(sortearPerfil(Random(sementeSaudavel())).incomum, caso.incomum)
     }
 
     @Test fun casoInvalidoGeraNovamenteComFalhasNoPrompt() = runBlocking {
         val falso = Falso(valido.replace("\"ebitda\":200000", "\"ebitda\":1"), valido)
-        val caso = GeradorCasoIa(falso, Random(1)).gerar(Nivel.INTERMEDIARIO)
+        val caso = GeradorCasoIa(falso, Random(sementeSaudavel())).gerar(Nivel.INTERMEDIARIO)
         assertEquals(2, falso.prompts.size)
         assertTrue(falso.prompts[1].contains("ebitda"))
         assertTrue(validarCaso(caso).isEmpty())
@@ -64,6 +64,31 @@ class GeradorCasoIaTest {
         val incomuns = (0 until 10_000).count { sortearPerfil(random).incomum }
         assertTrue("incomuns=$incomuns", incomuns in 2700..3300)
     }
+
+    @Test fun situacaoCreditoRespeitaPesosQuarentaQuarentaVinte() {
+        val random = Random(119)
+        val contagens = (0 until 10_000).map { sortearSituacaoCredito(random) }.groupingBy { it }.eachCount()
+        assertTrue("$contagens", contagens.getValue(SituacaoCredito.SAUDAVEL) in 3700..4300)
+        assertTrue("$contagens", contagens.getValue(SituacaoCredito.LIMITROFE) in 3700..4300)
+        assertTrue("$contagens", contagens.getValue(SituacaoCredito.FRAGIL) in 1700..2300)
+    }
+
+    @Test fun coberturaForaDaFaixaRegeraComFeedbackEDentroAceita() = runBlocking {
+        // Encontrar uma semente que sorteie situação saudável, para usar cobertura 1,875 como válida.
+        val semente = sementeSaudavel()
+        val situacaoRandom = Random(semente)
+        sortearPerfil(situacaoRandom)
+        assertEquals(SituacaoCredito.SAUDAVEL, sortearSituacaoCredito(situacaoRandom))
+        val fora = valido.replace("\"geracaoOperacional\":180000", "\"geracaoOperacional\":100000")
+        val falso = Falso(fora, valido)
+        val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        assertEquals(2, falso.prompts.size)
+        assertTrue(falso.prompts[0].contains("SAUDAVEL"))
+        assertTrue(falso.prompts[1].contains("fora da faixa 1.3–2.0"))
+        assertEquals(1.875, coberturaDivida(caso), 0.001)
+    }
+
+    private fun sementeSaudavel() = (0..1000).first { seed -> val r = Random(seed); sortearPerfil(r); sortearSituacaoCredito(r) == SituacaoCredito.SAUDAVEL }
 
     @Test fun schemaDoGeradorEValidoComoSchemaEstrito() {
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorCasoIa.SCHEMA))
