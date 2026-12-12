@@ -52,7 +52,42 @@ import kotlinx.serialization.Serializable
     @SerialName("informacao_insuficiente") INFORMACAO_INSUFICIENTE,
 }
 
-/** Item de revisão espaçada (C5.4): ponto cego do catálogo ou ponto fraco de uma conversa. */
+/**
+ * Resposta da revisão ativa (M15), da mais difícil para a mais fácil.
+ * A ordem do enum é a ordem do intervalo: Não lembrei < Lembrei parcialmente < Acertei < Foi fácil.
+ */
+@Serializable enum class RespostaRevisao { NAO_LEMBREI, PARCIAL, ACERTEI, FACIL }
+
+fun rotuloResposta(resposta: RespostaRevisao): String = when (resposta) {
+    RespostaRevisao.NAO_LEMBREI -> "Não lembrei"
+    RespostaRevisao.PARCIAL -> "Lembrei parcialmente"
+    RespostaRevisao.ACERTEI -> "Acertei"
+    RespostaRevisao.FACIL -> "Foi fácil"
+}
+
+/** Contagem das respostas já dadas. Calculada na hora; revisões antigas, sem resposta, não entram. */
+data class RetencaoRevisao(
+    val total: Int,
+    val naoLembrei: Int = 0,
+    val parcial: Int = 0,
+    val acertei: Int = 0,
+    val facil: Int = 0,
+) {
+    fun contagem(resposta: RespostaRevisao): Int = when (resposta) {
+        RespostaRevisao.NAO_LEMBREI -> naoLembrei
+        RespostaRevisao.PARCIAL -> parcial
+        RespostaRevisao.ACERTEI -> acertei
+        RespostaRevisao.FACIL -> facil
+    }
+
+    fun taxa(resposta: RespostaRevisao): Double? = if (total == 0) null else contagem(resposta).toDouble() / total
+}
+
+/**
+ * Item de revisão espaçada (C5.4): ponto cego do catálogo ou ponto fraco de uma conversa.
+ * [resposta] e [respostas] ficam vazios em revisões anteriores à C6A.8 e em itens ainda não respondidos.
+ * [texto] é a explicação, mostrada só depois da resposta.
+ */
 @Serializable data class ItemRevisao(
     val id: String,
     val origem: OrigemRevisao,
@@ -61,6 +96,8 @@ import kotlinx.serialization.Serializable
     val etapa: Int = 0,
     val proximaEm: Long,
     val concluido: Boolean = false,
+    val resposta: RespostaRevisao? = null,
+    val respostas: List<RespostaRevisao> = emptyList(),
 )
 
 @Serializable enum class OrigemRevisao { PONTO_CEGO, CONVERSA }
@@ -98,7 +135,7 @@ data class SemanaCiclo(
     val mapasDisponiveis: Int,
     /** Primeira análise avaliada de cada caso, em qualquer momento do histórico. */
     val casosNovos: Int,
-    /** Análises avaliadas de um caso já analisado antes. */
+    /** Análises de um caso já analisado e conversas marcadas como repetição (tentativaDe). */
     val repeticoes: Int,
 )
 
@@ -186,6 +223,10 @@ interface ServicoProgresso {
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
     suspend fun concluirRevisao(id: String, agora: Long = System.currentTimeMillis())
+    /** Registra a resposta da revisão ativa e reagenda pelo intervalo da dificuldade (M15). */
+    suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long = System.currentTimeMillis()) {}
+    /** Taxa de cada resposta sobre o histórico guardado. Revisões antigas, sem resposta, não entram. */
+    suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
     suspend fun registrarDiario(texto: String, pontoId: String? = null, agora: Long = System.currentTimeMillis())
     suspend fun diario(): List<EntradaDiario>
     /** Depois da avaliação da análise: mapeia pontos cegos, salva e agenda revisões. */

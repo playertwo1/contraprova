@@ -52,6 +52,94 @@ fun concluir(item: ItemRevisao, agora: Long): ItemRevisao = when (item.etapa) {
     else -> item.copy(etapa = 3, concluido = true, proximaEm = agora)
 }
 
+/**
+ * Espera até a próxima revisão, na ordem de dificuldade, para a mesma [etapa]:
+ * Não lembrei < Lembrei parcialmente < Acertei < Foi fácil.
+ * Etapas seguintes alongam a base, sem inverter essa ordem.
+ */
+fun intervaloDaResposta(resposta: RespostaRevisao, etapa: Int): Long {
+    val base = (1L shl etapa.coerceIn(0, 4)) * DIA
+    val fator = RespostaRevisao.entries.indexOf(resposta) + 1
+    return base * fator
+}
+
+/**
+ * Registra a resposta, guarda o histórico para a retenção e marca a próxima data pelo intervalo da dificuldade.
+ * "Não lembrei" volta à etapa 0. "Acertei" avança uma etapa e "Foi fácil" avança duas; a terceira etapa conclui.
+ * "Lembrei parcialmente" não avança. Item já concluído não muda.
+ */
+fun responder(item: ItemRevisao, resposta: RespostaRevisao, agora: Long): ItemRevisao {
+    if (item.concluido) return item
+    val espera = intervaloDaResposta(resposta, item.etapa)
+    val (etapa, concluido) = when (resposta) {
+        RespostaRevisao.NAO_LEMBREI -> 0 to false
+        RespostaRevisao.PARCIAL -> item.etapa to false
+        RespostaRevisao.ACERTEI -> {
+            val proxima = item.etapa + 1
+            if (proxima >= 3) 3 to true else proxima to false
+        }
+        RespostaRevisao.FACIL -> {
+            val proxima = item.etapa + 2
+            if (proxima >= 3) 3 to true else proxima to false
+        }
+    }
+    return item.copy(
+        etapa = etapa,
+        proximaEm = agora + espera,
+        concluido = concluido,
+        resposta = resposta,
+        respostas = item.respostas + resposta,
+    )
+}
+
+/** Pergunta mostrada antes da explicação. O [ItemRevisao.texto] fica para depois da resposta. */
+fun perguntaDaRevisao(item: ItemRevisao): String = when (item.origem) {
+    OrigemRevisao.PONTO_CEGO -> {
+        val pista = item.referencia.substringAfterLast(':').replace('_', ' ').trim().ifBlank { "este ponto" }
+        "O que você investigaria sobre $pista?"
+    }
+    OrigemRevisao.CONVERSA -> "Que outra pergunta você faria no lugar desta fala?"
+}
+
+/** Explicação revelada só depois da resposta. Em revisões antigas é o próprio texto salvo. */
+fun explicacaoDaRevisao(item: ItemRevisao): String = item.texto
+
+fun retencaoDe(itens: List<ItemRevisao>): RetencaoRevisao {
+    val respostas = itens.flatMap { it.respostas }
+    return RetencaoRevisao(
+        total = respostas.size,
+        naoLembrei = respostas.count { it == RespostaRevisao.NAO_LEMBREI },
+        parcial = respostas.count { it == RespostaRevisao.PARCIAL },
+        acertei = respostas.count { it == RespostaRevisao.ACERTEI },
+        facil = respostas.count { it == RespostaRevisao.FACIL },
+    )
+}
+
+fun textoRetencao(retencao: RetencaoRevisao): String {
+    if (retencao.total == 0) return "Ainda não há respostas para calcular a retenção."
+    val partes = RespostaRevisao.entries.joinToString(" · ") { resposta ->
+        val n = retencao.contagem(resposta)
+        val pct = n * 100 / retencao.total
+        "${rotuloResposta(resposta)}: $n de ${retencao.total} ($pct%)"
+    }
+    return "Retenção · $partes"
+}
+
+/**
+ * Ids da primeira análise avaliada de cada caso. Uma conversa com [SessaoConversa.tentativaDe]
+ * é repetição e não entra, mesmo que o id coincida com o de uma análise.
+ */
+fun casosNovosIds(analises: List<SessaoAnalise>, conversas: List<SessaoConversa> = emptyList()): Set<String> {
+    val repetidas = conversas.filter { !it.tentativaDe.isNullOrBlank() }.map { it.id }.toSet()
+    return analises.mapNotNull { sessao -> sessao.avaliacao?.let { sessao to it.avaliadaEm } }
+        .sortedBy { it.second }
+        .map { it.first }
+        .filter { it.id !in repetidas }
+        .distinctBy { it.casoId }
+        .map { it.id }
+        .toSet()
+}
+
 fun pendentes(itens: List<ItemRevisao>, agora: Long): List<ItemRevisao> =
     itens.filter { !it.concluido && it.proximaEm <= agora }.sortedBy { it.proximaEm }
 
@@ -144,7 +232,12 @@ internal fun calcularCiclo(
     val avaliadas = sessoesAvaliadas(analises, conversas, tempos)
     val analisesAvaliadas = analises.mapNotNull { s -> s.avaliacao?.let { s to it.avaliadaEm } }.sortedBy { it.second }
     // A primeira análise avaliada de cada caso é caso novo; as demais do mesmo caso são repetições.
-    val idsDeCasosNovos = analisesAvaliadas.distinctBy { it.first.casoId }.map { it.first.id }.toSet()
+    // Conversa com tentativaDe é repetição e não entra em casos novos (M10).
+    val idsDeCasosNovos = casosNovosIds(analises, conversas)
+    val repeticoesDeConversa = conversas.mapNotNull { sessao ->
+        val em = sessao.avaliacao?.avaliadaEm ?: return@mapNotNull null
+        if (sessao.tentativaDe.isNullOrBlank()) null else em
+    }
     val sessoesComMapa = mapas.map { it.sessaoId }.toSet()
 
     val semanas = limites.map { (n, de, ate) ->
@@ -161,7 +254,7 @@ internal fun calcularCiclo(
             analisesAvaliadas = analisesDaSemana.size,
             mapasDisponiveis = analisesDaSemana.count { it.id in sessoesComMapa },
             casosNovos = analisesDaSemana.count { it.id in idsDeCasosNovos },
-            repeticoes = analisesDaSemana.count { it.id !in idsDeCasosNovos },
+            repeticoes = analisesDaSemana.count { it.id !in idsDeCasosNovos } + repeticoesDeConversa.count { it in de until ate },
         )
     }
 

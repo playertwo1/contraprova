@@ -80,6 +80,11 @@ import kotlinx.serialization.Serializable
     val modelo: String? = null,
     val versaoPrompt: String? = null,
     val casoReferenciaId: String? = null,
+    /**
+     * Id da sessão original quando esta é uma repetição a partir de uma mensagem do replay (M10).
+     * Nulo em sessões normais e antigas. A sessão apontada permanece intacta.
+     */
+    val tentativaDe: String? = null,
 )
 
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */

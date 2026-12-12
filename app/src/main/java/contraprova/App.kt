@@ -213,7 +213,7 @@ fun App() {
             Rota.PERSONA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null&&sessaoConversaPertenceAoCaso(c.id,s)) TelaPersona(c,s,Dependencias.geradorPersona,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.CONVERSA},voltarInicio) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
             Rota.CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null&&sessaoConversaPertenceAoCaso(c.id,s)) TelaConversa(c,s,Dependencias.clienteVirtual,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.RESULTADO_CONVERSA},voltarInicio) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
             Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null&&sessaoConversaPertenceAoCaso(c.id,s)) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio,{ Dependencias.progresso.aposConversa(it) }) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
-            Rota.REPLAY -> conversaSelecionada?.let { TelaReplay(it) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
+            Rota.REPLAY -> conversaSelecionada?.let { atual -> TelaReplay(atual, onRepetir={ nova -> scope.launch { Dependencias.arquivoConversas.salvar(nova); conversaSelecionada=nova; rota=if(nova.persona==null) Rota.PERSONA else Rota.CONVERSA } }) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }
                 var recentes by remember { mutableStateOf<List<Caso>>(emptyList()) }

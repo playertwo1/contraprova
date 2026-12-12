@@ -39,8 +39,36 @@ import contraprova.ui.PainelErroIa
 }
 
 @Composable fun TelaRevisoes(progresso:ServicoProgresso, voltar:()->Unit) {
- val scope= rememberCoroutineScope(); var itens by remember { mutableStateOf(emptyList<ItemRevisao>()) }; LaunchedEffect(Unit){itens=progresso.revisoesPendentes()}
- Pagina("Revisões pendentes",voltar){ if(itens.isEmpty()) Text("Você não tem revisões pendentes."); itens.forEach { item -> Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(item.texto);Text(if(item.origem==OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa",style=MaterialTheme.typography.labelMedium);Button(onClick={scope.launch{progresso.concluirRevisao(item.id);itens=progresso.revisoesPendentes()}}){Text("Revisei")}}} } }
+ val scope= rememberCoroutineScope()
+ var itens by remember { mutableStateOf(emptyList<ItemRevisao>()) }
+ var retencao by remember { mutableStateOf(RetencaoRevisao(0)) }
+ var aberta by remember { mutableStateOf<Pair<ItemRevisao, RespostaRevisao>?>(null) }
+ LaunchedEffect(Unit){ itens=progresso.revisoesPendentes(); retencao=progresso.retencaoRevisoes() }
+ Pagina("Revisões pendentes",voltar){
+  Text(textoRetencao(retencao), style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
+  aberta?.let { (item, resposta) ->
+   Card(Modifier.fillMaxWidth()){ Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(perguntaDaRevisao(item), style=MaterialTheme.typography.titleMedium)
+    Text(rotuloResposta(resposta), style=MaterialTheme.typography.labelLarge, color=MaterialTheme.colorScheme.primary)
+    Text("Explicação", style=MaterialTheme.typography.labelLarge)
+    Text(explicacaoDaRevisao(item))
+    Button(onClick={ aberta=null; scope.launch { itens=progresso.revisoesPendentes(); retencao=progresso.retencaoRevisoes() } }, modifier=Modifier.fillMaxWidth()){ Text("Continuar") }
+   } }
+  }
+  if(itens.isEmpty() && aberta==null) Text("Você não tem revisões pendentes.")
+  itens.forEach { item -> Card(Modifier.fillMaxWidth()){ Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Text(perguntaDaRevisao(item), style=MaterialTheme.typography.titleMedium)
+   Text(if(item.origem==OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa", style=MaterialTheme.typography.labelMedium)
+   RespostaRevisao.entries.forEach { resposta ->
+    OutlinedButton(onClick={ scope.launch {
+     progresso.responderRevisao(item.id, resposta)
+     aberta = item to resposta
+     itens = itens.filter { it.id != item.id }
+     retencao = progresso.retencaoRevisoes()
+    } }, modifier=Modifier.fillMaxWidth()){ Text(rotuloResposta(resposta)) }
+   }
+  } } }
+ }
 }
 
 @Composable fun TelaProgresso(progresso:ServicoProgresso, voltar:()->Unit, abrirDiario:()->Unit) {

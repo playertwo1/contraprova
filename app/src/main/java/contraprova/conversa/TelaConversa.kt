@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
+import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.PainelErroIa
 
 @Composable
@@ -29,6 +30,7 @@ fun TelaConversa(caso: Caso, inicial: SessaoConversa, cliente: ClienteVirtual, a
         onDispose { modelo.definirAoSessao(null) }
     }
     val estado by modelo.estado.collectAsState()
+    RegistrarTempoAtivo(inicial.id)
     BackHandler { if (estado.carregando) modelo.cancelar() else onVoltar() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

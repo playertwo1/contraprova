@@ -51,6 +51,14 @@ class ServicoProgressoPadrao(
         arquivo.salvarRevisoes(itens.map { if (it.id == id) concluir(it, agora) else it })
     }
 
+    override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
+        val itens = arquivo.revisoes()
+        val alvo = itens.find { it.id == id && !it.concluido } ?: return
+        arquivo.salvarRevisoes(itens.map { if (it.id == id) responder(alvo, resposta, agora) else it })
+    }
+
+    override suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(arquivo.revisoes())
+
     override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {
         if (texto.isBlank()) return
         arquivo.salvarDiario(arquivo.diario() + EntradaDiario(UUID.randomUUID().toString(), texto.trim(), pontoId, agora))
