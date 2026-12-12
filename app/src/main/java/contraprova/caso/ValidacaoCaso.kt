@@ -31,7 +31,9 @@ fun validarCaso(c: Caso, anoReferencia: Int = anoAtual()): List<FalhaValidacao> 
     confere("balanco", "ativoTotal = passivoTotalMaisPl", b.ativoTotal, b.passivoTotalMaisPl)
 
     val f = c.fluxo
-    if (f.periodo != d.periodo) falha("cobertura", "Períodos do fluxo e da DRE devem ser iguais")
+    if (!f.periodo.trim().equals(d.periodo.trim(), ignoreCase = true)) {
+        falha("cobertura", "Períodos do fluxo e da DRE devem ser iguais: DRE '${d.periodo}', fluxo '${f.periodo}'")
+    }
     if (f.geracaoOperacional <= 0) falha("cobertura", "geracaoOperacional deve ser maior que zero")
     if (f.servicoDividaAtual <= 0) falha("cobertura", "servicoDividaAtual deve ser maior que zero")
     if (f.servicoDividaComPedido <= 0) falha("cobertura", "servicoDividaComPedido deve ser maior que zero")

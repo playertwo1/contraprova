@@ -22,9 +22,17 @@ fun sortearSituacaoCredito(random: Random): SituacaoCredito = when (random.nextI
     else -> SituacaoCredito.FRAGIL
 }
 
-private fun SituacaoCredito.contem(c: Double) = when (this) {
-    SituacaoCredito.SAUDAVEL -> c in coberturaMinima..coberturaMaxima
-    SituacaoCredito.LIMITROFE, SituacaoCredito.FRAGIL -> c >= coberturaMinima && c < coberturaMaxima
+/** SAUDAVEL inclui o teto; as outras faixas são semiabertas para não sobrepor o limite. */
+private fun SituacaoCredito.tetoInclusivo() = this == SituacaoCredito.SAUDAVEL
+
+private fun SituacaoCredito.contem(c: Double): Boolean {
+    if (c < coberturaMinima) return false
+    return if (tetoInclusivo()) c <= coberturaMaxima else c < coberturaMaxima
+}
+
+private fun textoFaixa(situacao: SituacaoCredito): String {
+    val teto = if (situacao.tetoInclusivo()) "<=" else "<"
+    return ">= ${situacao.coberturaMinima} e $teto ${situacao.coberturaMaxima}"
 }
 
 private val setoresDiaADia = listOf(
@@ -82,7 +90,7 @@ class GeradorCasoIa(
             val dentroFaixa = situacao.contem(cobertura)
             if (falhas.isEmpty() && dentroFaixa) return caso
             val erros = falhas.map { "${it.regra}: ${it.detalhe}" }.toMutableList()
-            if (!dentroFaixa) erros += "coberturaDivida $cobertura fora da faixa ${situacao.coberturaMinima}–${situacao.coberturaMaxima} (${situacao})"
+            if (!dentroFaixa) erros += "coberturaDivida recebido $cobertura fora da faixa ${textoFaixa(situacao)} (${situacao})"
             feedback = "A validação determinística reprovou a resposta anterior: " + erros.joinToString("; ")
         }
         throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.", TipoErroIa.CASO_INVALIDO)
@@ -94,7 +102,9 @@ class GeradorCasoIa(
         brasileira do interior. Nível: $nivel. Setor sugerido pelo app: ${perfil.setor}. Trate o setor
         sugerido como o setor da empresa. Não determine se o caso é incomum: isso é definido pelo app.
         Situação de crédito sorteada pelo app: $situacao. A cobertura (fluxo.geracaoOperacional /
-        fluxo.servicoDividaComPedido) deve ficar na faixa ${situacao.coberturaMinima}–${situacao.coberturaMaxima}.
+        fluxo.servicoDividaComPedido) deve satisfazer ${textoFaixa(situacao)}.
+        Margem EBITDA (ebitda / receitaLiquida) deve ficar entre -50% e +60%, inclusive.
+        PMR, PMP e PME devem estar entre 0 e 365 dias, inclusive. pedido.prazoMeses deve estar entre 1 e 120 meses, inclusive.
         Faça a dificuldade vir dos fatos ocultos e de pontos a investigar, não de números obviamente ruins.
         Todos os valores monetários são números inteiros em reais, sem centavos. Responda somente o JSON
         correspondente ao schema, sem propriedades extras.
