@@ -6,10 +6,12 @@ import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.text.Normalizer
 
 class MapeadorPontosCegosIa(
     private val provedor: ProvedorIa,
@@ -20,29 +22,78 @@ class MapeadorPontosCegosIa(
         require(sessao.casoId == caso.id) { "A sessão não pertence ao caso." }
         val textos = textosDoAutor(sessao)
         val prompt = buildString {
-            appendLine("Identifique quais pontos do catálogo foram cobertos explicitamente nos textos do autor.")
-            appendLine("Liste de 1 a 3 riscos específicos deste caso que o autor não citou; sem inventar fatos.")
-            appendLine("Considere somente os textos do autor abaixo. Não use respostas ou conteúdo da IA.")
+            appendLine("Mapeie os pontos cegos de uma análise de crédito PJ fictícia já concluída.")
+            appendLine("Classifique TODOS os pontos do catálogo, um item por id, com uma situação:")
+            appendLine("- investigado: o gerente cobriu o ponto em fala ou hipótese. Em evidenciaGerente cite um trecho LITERAL dos textos do gerente.")
+            appendLine("- esquecido: o ponto se aplica a ESTE dossiê e o gerente não o cobriu. Em observado descreva o fato do dossiê que o torna aplicável.")
+            appendLine("- nao_aplicavel: o dossiê mostra que o ponto não se aplica a esta empresa ou a este pedido; não é falha do gerente.")
+            appendLine("- informacao_insuficiente: o dossiê não permite saber se o ponto se aplica; não é falha do gerente.")
+            appendLine("Em observado ponha só o que está no dossiê ou nos textos do gerente, sem interpretar; em inferencia ponha a sua leitura, que é inferência e não fato. Não misture os dois.")
+            appendLine("A evidência de cobertura vem SOMENTE dos textos do gerente abaixo (falas, hipóteses, decisão e argumento). O dossiê é só contexto e nunca prova cobertura; respostas da IA ao gerente também não.")
+            appendLine("Deixe evidenciaGerente vazio quando a situação não for investigado. Em riscosDoCaso liste de 1 a 3 riscos específicos deste caso que o gerente não citou, sem inventar fatos.")
             appendLine("Retorne apenas o schema estrito.")
+            appendLine("Dossiê do caso (contexto): ${Json.encodeToString(caso)}")
             appendLine("Catálogo: ${Json.encodeToString(ListSerializerPonto, catalogo)}")
-            appendLine("Textos do autor: ${Json.encodeToString(textos)}")
+            appendLine("Textos do gerente: ${Json.encodeToString(textos)}")
         }
+        // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só a decodificação vira erro de formato.
+        val bruto = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
         val dados = try {
-            JSON_ESTRITO.decodeFromString<DadosMapa>(provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA))
-        } catch (_: Exception) {
-            throw ErroIa("O mapa de pontos cegos veio em formato inválido")
+            JSON_ESTRITO.decodeFromString<DadosMapa>(bruto)
+        } catch (_: IllegalArgumentException) {
+            throw ErroIa("O mapa de pontos cegos veio em formato inválido", TipoErroIa.AVALIACAO_INVALIDA)
         }
-        if (dados.riscosDoCaso.size !in 1..3 || dados.riscosDoCaso.any { it.isBlank() }) throw ErroIa("O mapa de pontos cegos veio inconsistente")
-        val idsValidos = catalogo.map { it.id }.toSet()
-        val cobertos = dados.cobertos.filter { it in idsValidos }.distinct()
-        return MapaPontosCegos(caso.id, sessao.id, (idsValidos - cobertos.toSet()).toList(), cobertos, dados.riscosDoCaso.map(String::trim).filter(String::isNotEmpty).take(3), agora())
+        if (dados.riscosDoCaso.size !in 1..3 || dados.riscosDoCaso.any { it.isBlank() })
+            throw ErroIa("O mapa de pontos cegos veio inconsistente", TipoErroIa.AVALIACAO_INVALIDA)
+        val textosNormalizados = textos.map { normalizar(it) }
+        val daIa = dados.pontos.distinctBy { it.id }.associateBy { it.id }
+        val pontos = catalogo.map { classificar(it.id, daIa[it.id], textosNormalizados) }
+        return MapaPontosCegos(
+            casoId = caso.id,
+            sessaoId = sessao.id,
+            esquecidos = pontos.filter { it.situacao == SituacaoPonto.ESQUECIDO }.map { it.id },
+            cobertos = pontos.filter { it.situacao == SituacaoPonto.INVESTIGADO }.map { it.id },
+            riscosDoCaso = dados.riscosDoCaso.map(String::trim),
+            geradoEm = agora(),
+            pontos = pontos,
+        )
+    }
+
+    /** Rebaixa para informação insuficiente, com motivo, o que a IA afirmou sem o respaldo exigido. */
+    private fun classificar(id: String, ia: PontoIa?, textosNormalizados: List<String>): ClassificacaoPonto {
+        if (ia == null) return ClassificacaoPonto(id, SituacaoPonto.INFORMACAO_INSUFICIENTE,
+            motivoAjuste = "A IA não classificou este ponto; ele não conta como esquecido.")
+        val base = ClassificacaoPonto(id, ia.situacao, ia.observado.trim(), ia.inferencia.trim(), ia.evidenciaGerente.trim())
+        return when (ia.situacao) {
+            SituacaoPonto.INVESTIGADO -> {
+                val evidencia = normalizar(base.evidenciaGerente)
+                if (evidencia.length >= 8 && textosNormalizados.any { evidencia in it }) base
+                else base.copy(situacao = SituacaoPonto.INFORMACAO_INSUFICIENTE, evidenciaGerente = "",
+                    motivoAjuste = "A IA indicou cobertura sem citar trecho literal das falas ou hipóteses do gerente; o ponto não conta como esquecido.")
+            }
+            SituacaoPonto.ESQUECIDO ->
+                if (base.observado.isNotEmpty()) base.copy(evidenciaGerente = "")
+                else base.copy(situacao = SituacaoPonto.INFORMACAO_INSUFICIENTE, evidenciaGerente = "",
+                    motivoAjuste = "A IA indicou esquecimento sem apontar o risco observado no dossiê; o ponto não conta como esquecido.")
+            else -> base.copy(evidenciaGerente = "")
+        }
     }
 
     companion object {
-        const val SCHEMA = """{"type":"object","properties":{"cobertos":{"type":"array","items":{"type":"string"}},"riscosDoCaso":{"type":"array","items":{"type":"string"}}},"required":["cobertos","riscosDoCaso"],"additionalProperties":false}"""
+        const val SCHEMA = """{"type":"object","properties":{"pontos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"situacao":{"type":"string","enum":["investigado","esquecido","nao_aplicavel","informacao_insuficiente"]},"observado":{"type":"string"},"inferencia":{"type":"string"},"evidenciaGerente":{"type":"string"}},"required":["id","situacao","observado","inferencia","evidenciaGerente"],"additionalProperties":false}},"riscosDoCaso":{"type":"array","items":{"type":"string"}}},"required":["pontos","riscosDoCaso"],"additionalProperties":false}"""
         private val ListSerializerPonto = kotlinx.serialization.builtins.ListSerializer(PontoChave.serializer())
         private val JSON_ESTRITO = Json { ignoreUnknownKeys = false }
+        private fun normalizar(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
+            .replace("\\p{M}+".toRegex(), "").lowercase().replace("\\s+".toRegex(), " ").trim()
     }
 }
 
-@Serializable private data class DadosMapa(val cobertos: List<String>, val riscosDoCaso: List<String>)
+@Serializable private data class DadosMapa(val pontos: List<PontoIa>, val riscosDoCaso: List<String>)
+
+@Serializable private data class PontoIa(
+    val id: String,
+    val situacao: SituacaoPonto,
+    val observado: String,
+    val inferencia: String,
+    val evidenciaGerente: String,
+)

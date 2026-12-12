@@ -39,12 +39,13 @@ class ConversaIaTest {
         Unit
     }
 
-    @Test fun clienteAceitaNoMaximoUmFatoNovoPorTurno() = runBlocking {
+    @Test fun clienteRejeitaDoisFatosNovosNaMesmaFala() = runBlocking {
         val falso = Falso("""{"resposta":"Entendi.","fatosRevelados":["f1","f2"],"humor":"neutro","encerrar":""}""")
-        val turno = ClienteVirtualIa(falso).responder(caso().copy(fatosOcultos = listOf(
+        val doisFatos = caso().copy(fatosOcultos = listOf(
             FatoOculto("f1", "Fato um", "gatilho um", "alto"), FatoOculto("f2", "Fato dois", "gatilho dois", "alto")
-        )), sessao(), "Pergunta")
-        assertEquals(listOf("f1"), turno.fatosRevelados)
+        ))
+        try { ClienteVirtualIa(falso).responder(doisFatos, sessao(), "Pergunta"); fail("esperava rejeição") }
+        catch (_: ErroIa) { }
     }
 
     @Test fun tetoDescobertaEAplicadoAposValidacao() = runBlocking {

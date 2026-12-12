@@ -76,7 +76,7 @@ fun TelaResultado(
             Text("Avaliação com evidências da sua análise", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Critérios", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             a.criterios.forEach { n ->
-                Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos. Evidência: ${n.evidencia}. ${n.comentario}" }) {
+                Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos. Evidência: ${n.evidencia}. ${n.comentario}${textoAjusteNota(n)?.let { " $it" }.orEmpty()}" }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(n.criterio.rotulo, style = MaterialTheme.typography.titleMedium)
@@ -84,6 +84,7 @@ fun TelaResultado(
                         }
                         Text("“${n.evidencia}”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(n.comentario)
+                        textoAjusteNota(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
@@ -95,6 +96,14 @@ fun TelaResultado(
             OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) { Text("Ver dossiê") }
         }
     }
+}
+
+/** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */
+internal fun textoAjusteNota(n: NotaCriterio): String? {
+    val razao = n.razaoAjuste ?: return null
+    val original = n.pontosOriginais?.let { "de $it para ${n.pontos} pontos" } ?: "para ${n.pontos} pontos"
+    val teto = n.teto?.let { " (teto $it)" }.orEmpty()
+    return "Ajuste do app: nota reduzida $original$teto: $razao."
 }
 
 @Composable

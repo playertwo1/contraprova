@@ -78,13 +78,13 @@ class RegrasProgressoTest {
         assertEquals(1, m.recorrentesMesAnterior)
     }
 
-    @Test fun mapeadorDescartaIdsInvalidosCalculaEsquecidosENaoEnviaRespostaDaIa() = runBlocking {
-        val falso = ProvedorFalso("""{"cobertos":["ciclo_caixa","inventado"],"riscosDoCaso":["Prazo de recebimento pode pressionar o caixa."]}""")
+    @Test fun mapeadorDescartaIdsInvalidosENaoEnviaRespostaDaIa() = runBlocking {
+        val falso = ProvedorFalso("""{"pontos":[{"id":"ciclo_caixa","situacao":"investigado","observado":"Prazo médio perguntado","inferencia":"","evidenciaGerente":"Qual o prazo médio?"},{"id":"inventado","situacao":"esquecido","observado":"x","inferencia":"","evidenciaGerente":""}],"riscosDoCaso":["Prazo de recebimento pode pressionar o caixa."]}""")
         val sessao = sessao("c1", "s1").copy(perguntas = listOf(Pergunta("p", "Qual o prazo médio?", "SEGREDO_DA_IA", emptyList(), 1)))
         val mapa = MapeadorPontosCegosIa(falso) { 42 }.mapear(caso("c1"), sessao)
         assertEquals(listOf("ciclo_caixa"), mapa.cobertos)
-        assertFalse("inventado" in mapa.esquecidos)
-        assertEquals(CATALOGO_PONTOS.map { it.id }.toSet() - "ciclo_caixa", mapa.esquecidos.toSet())
+        assertTrue(mapa.esquecidos.isEmpty())
+        assertEquals(CATALOGO_PONTOS.map { it.id }, mapa.pontos.map { it.id })
         assertFalse(falso.prompt.contains("SEGREDO_DA_IA"))
         assertTrue(falso.prompt.contains("Qual o prazo médio?"))
         assertEquals(Papel.AVALIADOR, falso.papel)
@@ -92,7 +92,7 @@ class RegrasProgressoTest {
     }
 
     @Test fun mapeadorRejeitaSchemaComCampoExtra() = runBlocking {
-        val falso = ProvedorFalso("""{"cobertos":[],"riscosDoCaso":["Risco específico"],"extra":true}""")
+        val falso = ProvedorFalso("""{"pontos":[],"riscosDoCaso":["Risco específico"],"extra":true}""")
         try { MapeadorPontosCegosIa(falso).mapear(caso("c"), sessao("c", "s")); fail("schema extra aceito") } catch (_: contraprova.ia.ErroIa) { }
     }
 

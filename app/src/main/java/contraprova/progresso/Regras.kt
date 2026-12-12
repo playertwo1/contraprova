@@ -16,7 +16,7 @@ fun recorrentes(mapas: List<MapaPontosCegos>, casosNovos: Set<String>): Set<Stri
         .distinctBy { it.casoId }
         .toList()
         .takeLast(10)
-    return unicos.flatMap { it.esquecidos }.groupingBy { it }.eachCount()
+    return unicos.flatMap { it.esquecidosAplicaveis() }.groupingBy { it }.eachCount()
         .filterValues { it >= 3 }.keys
 }
 

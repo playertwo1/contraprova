@@ -36,15 +36,17 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
             |Sessão: ${Json.encodeToString(sessao)}
             |Fal as do gerente elegíveis: ${Json.encodeToString(gerente)}
             |Retorne resumo conciso e comentários úteis por mensagem quando aplicável. JSON estrito.""".trimMargin().replace("Fal as", "Falas")
-        val dados = try { Json.decodeFromString<DadosAvaliacaoConversa>(provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)) }
-        catch (_: Exception) { throw ErroIa("A avaliação da conversa veio em formato inválido.", TipoErroIa.AVALIACAO_INVALIDA) }
+        // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só a decodificação vira erro de formato.
+        val bruto = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
+        val dados = try { Json.decodeFromString<DadosAvaliacaoConversa>(bruto) }
+        catch (_: IllegalArgumentException) { throw ErroIa("A avaliação da conversa veio em formato inválido.", TipoErroIa.AVALIACAO_INVALIDA) }
         if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty())
             throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
         val totalFatos = caso.fatosOcultos.map { it.id }.toSet().size
         val reveladosValidos = sessao.fatosRevelados.toSet().intersect(caso.fatosOcultos.map { it.id }.toSet()).size
         val criteriosAjustados = if (caso.fatosOcultos.isNotEmpty()) {
             val teto = tetoDescoberta(reveladosValidos, totalFatos)
-            dados.criterios.map { if (it.criterioId == "descoberta" && it.nota > teto) it.copy(nota = teto) else it }
+            dados.criterios.map { if (it.criterioId == "descoberta" && it.nota > teto) reduzirDescoberta(it, teto, reveladosValidos, totalFatos) else it }
         } else dados.criterios
         return AvaliacaoConversa(criteriosAjustados, criteriosAjustados.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
     }
@@ -56,6 +58,15 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
 
 fun tetoDescoberta(revelados: Int, total: Int): Int =
     if (total <= 0) 20 else 8 + (12L * revelados.coerceIn(0, total) / total).toInt()
+
+/** Reduz a descoberta ao teto guardando nota original, teto e razão, e acrescenta à justificativa a frase do ajuste. */
+internal fun reduzirDescoberta(nota: NotaCriterioConversa, teto: Int, revelados: Int, total: Int): NotaCriterioConversa {
+    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e a descoberta fica limitada a $teto pontos"
+    return nota.copy(
+        nota = teto, notaOriginal = nota.nota, teto = teto, razaoAjuste = razao,
+        justificativa = "${nota.justificativa.trimEnd()} (Nota ajustada pelo app de ${nota.nota} para $teto: $razao.)",
+    )
+}
 
 @Serializable data class DadosAvaliacaoConversa(val criterios: List<NotaCriterioConversa>, val resumo: String, val comentarios: List<ComentarioReplay>)
 

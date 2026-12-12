@@ -26,7 +26,15 @@ fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorCo
  if(carregando){CircularProgressIndicator();Text("Avaliando a conversa…");TextButton(onClick={job?.cancel()}){Text("Cancelar")}}
  erro?.let { PainelErroIa(it, onTentarDeNovo=::avaliar,onSecundaria=onSecundaria) }
  s.avaliacao?.let{a->Text("${a.total}/100",style=MaterialTheme.typography.displaySmall,color=MaterialTheme.colorScheme.primary);Text(a.resumo);Text("Critérios",style=MaterialTheme.typography.titleLarge)
- a.criterios.forEach{n->val c=avaliador.criterios.firstOrNull{it.id==n.criterioId};Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(c?.nome?:n.criterioId,style=MaterialTheme.typography.titleMedium);Text("${n.nota}/${c?.maximo ?: 0}",color=MaterialTheme.colorScheme.primary)};Text(n.justificativa);n.mensagens.mapNotNull{id->s.mensagens.firstOrNull{it.id==id}}.forEach{Text("“${it.texto}”",color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}
+ a.criterios.forEach{n->val c=avaliador.criterios.firstOrNull{it.id==n.criterioId};Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(c?.nome?:n.criterioId,style=MaterialTheme.typography.titleMedium);Text("${n.nota}/${c?.maximo ?: 0}",color=MaterialTheme.colorScheme.primary)};Text(n.justificativa);textoAjusteConversa(n)?.let{Text(it,color=MaterialTheme.colorScheme.onSurfaceVariant)};n.mensagens.mapNotNull{id->s.mensagens.firstOrNull{it.id==id}}.forEach{Text("“${it.texto}”",color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}
  Button(onClick={onReplay(s)},modifier=Modifier.fillMaxWidth()){Text("Ver replay comentado")} }
  }
+}
+
+/** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */
+internal fun textoAjusteConversa(n: NotaCriterioConversa): String? {
+ val razao = n.razaoAjuste ?: return null
+ val original = n.notaOriginal?.let { "de $it para ${n.nota}" } ?: "para ${n.nota}"
+ val teto = n.teto?.let { " (teto $it)" }.orEmpty()
+ return "Ajuste do app: nota reduzida $original$teto: $razao."
 }

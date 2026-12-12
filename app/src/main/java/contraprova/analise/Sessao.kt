@@ -100,12 +100,19 @@ interface AvisoCota {
     INCERTEZA(10, "Incerteza e confiança"),
 }
 
-/** [evidencia] é um trecho do que o autor escreveu (pergunta, nota, justificativa, condição ou argumento). */
+/**
+ * [evidencia] é um trecho do que o autor escreveu (pergunta, nota, justificativa, condição ou argumento).
+ * Quando o app reduz os pontos da IA, [pontosOriginais], [teto] e [razaoAjuste] guardam o que foi reduzido e por quê;
+ * ficam nulos se não houve ajuste (e em avaliações antigas).
+ */
 @Serializable data class NotaCriterio(
     val criterio: Criterio,
     val pontos: Int,
     val evidencia: String,
     val comentario: String,
+    val pontosOriginais: Int? = null,
+    val teto: Int? = null,
+    val razaoAjuste: String? = null,
 )
 
 /** Resultado (C3.3, C3.4): nunca "a decisão certa". */

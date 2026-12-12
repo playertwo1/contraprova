@@ -3,6 +3,7 @@ package contraprova.progresso
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
 import contraprova.conversa.SessaoConversa
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Pergunta-chave ou risco do catálogo fixo; ids estáveis para contar recorrência entre casos (D6, D12). */
@@ -14,13 +15,42 @@ import kotlinx.serialization.Serializable
 @Serializable data class MapaPontosCegos(
     val casoId: String,
     val sessaoId: String,
+    /** Ids com situação [SituacaoPonto.ESQUECIDO]: só eles são aplicáveis e não cobertos. */
     val esquecidos: List<String>,
+    /** Ids com situação [SituacaoPonto.INVESTIGADO]: cobertos por trecho literal das falas ou hipóteses do gerente. */
     val cobertos: List<String>,
     val riscosDoCaso: List<String>,
     val geradoEm: Long,
     /** Revisão da sessão usada no cálculo; zero identifica mapas legados que devem ser recalculados. */
     val sessaoAtualizadaEm: Long = 0,
+    /** Situação de cada ponto do catálogo (B08). Vazia em mapas salvos antes da classificação. */
+    val pontos: List<ClassificacaoPonto> = emptyList(),
+) {
+    /** Pontos que contam para recorrência: só os esquecidos aplicáveis. Mapas antigos usam [esquecidos] como estão. */
+    fun esquecidosAplicaveis(): List<String> =
+        if (pontos.isEmpty()) esquecidos else pontos.filter { it.situacao == SituacaoPonto.ESQUECIDO }.map { it.id }
+}
+
+/**
+ * Situação de um ponto do catálogo. [observado] é fato do dossiê ou fala do gerente, sem interpretação;
+ * [inferencia] é a leitura da IA. [evidenciaGerente] é trecho literal das falas ou hipóteses do gerente
+ * e só existe quando a situação é investigado. [motivoAjuste] explica quando o app rebaixou a classificação da IA.
+ */
+@Serializable data class ClassificacaoPonto(
+    val id: String,
+    val situacao: SituacaoPonto,
+    val observado: String = "",
+    val inferencia: String = "",
+    val evidenciaGerente: String = "",
+    val motivoAjuste: String = "",
 )
+
+@Serializable enum class SituacaoPonto {
+    @SerialName("investigado") INVESTIGADO,
+    @SerialName("esquecido") ESQUECIDO,
+    @SerialName("nao_aplicavel") NAO_APLICAVEL,
+    @SerialName("informacao_insuficiente") INFORMACAO_INSUFICIENTE,
+}
 
 /** Item de revisão espaçada (C5.4): ponto cego do catálogo ou ponto fraco de uma conversa. */
 @Serializable data class ItemRevisao(

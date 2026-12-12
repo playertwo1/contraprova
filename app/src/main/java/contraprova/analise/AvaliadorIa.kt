@@ -44,7 +44,10 @@ fun ajustarIncerteza(avaliacao: Avaliacao, confianca: Int, documentosFaltantes: 
     val criterios = avaliacao.criterios.map { criterio ->
         if (criterio.criterio == Criterio.INCERTEZA && criterio.pontos > 4) criterio.copy(
             pontos = 4,
-            comentario = criterio.comentario + " (ajustado pelo app: confiança de ${confianca}% com ${documentosFaltantes} documentos faltando)"
+            comentario = criterio.comentario + " (ajustado pelo app: confiança de ${confianca}% com ${documentosFaltantes} documentos faltando)",
+            pontosOriginais = criterio.pontos,
+            teto = 4,
+            razaoAjuste = "confiança de ${confianca}% com ${documentosFaltantes} documentos faltando limita incerteza e confiança a 4 pontos",
         ) else criterio
     }
     return if (criterios == avaliacao.criterios) avaliacao else avaliacao.copy(criterios = criterios, total = criterios.sumOf { it.pontos })
