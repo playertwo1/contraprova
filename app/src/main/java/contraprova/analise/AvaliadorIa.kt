@@ -65,12 +65,12 @@ fun problemasAvaliacao(dados: DadosAvaliacao, textosDoAutor: List<String>): List
         if (n.pontos !in 0..n.criterio.maximo) problemas += "Pontuação fora da faixa em ${n.criterio}."
         if (n.evidencia.trim().length < 8 || textosDoAutor.none { normalizarAvaliacao(it).contains(normalizarAvaliacao(n.evidencia)) }) problemas += "Evidência ausente dos textos do autor em ${n.criterio}."
     }
-    if (dados.observado.isEmpty() || dados.observado.any { it.isBlank() }) problemas += "Observado não pode estar vazio."
-    if (dados.inferencia.isEmpty() || dados.inferencia.any { it.isBlank() }) problemas += "Inferência não pode estar vazia."
-    if (dados.desconhecido.isEmpty() || dados.desconhecido.any { it.isBlank() }) problemas += "Desconhecido não pode estar vazio."
-    if (dados.desfechosAlternativos.isEmpty() || dados.desfechosAlternativos.any { it.isBlank() }) problemas += "Inclua ao menos um desfecho alternativo."
+    if (dados.observado.none { it.isNotBlank() }) problemas += "Observado não pode estar vazio."
+    if (dados.inferencia.none { it.isNotBlank() }) problemas += "Inferência não pode estar vazia."
+    if (dados.desconhecido.none { it.isNotBlank() }) problemas += "Desconhecido não pode estar vazio."
+    if (dados.desfechosAlternativos.none { it.isNotBlank() }) problemas += "Inclua ao menos um desfecho alternativo."
     val saidas = dados.criterios.flatMap { listOf(it.evidencia, it.comentario) } + dados.observado + dados.inferencia + dados.desconhecido + dados.desfechosAlternativos
-    if (saidas.any { val n = normalizarAvaliacao(it); "decisao certa" in n || "resposta correta" in n }) problemas += "A avaliação não pode declarar decisão certa ou resposta correta."
+    if (saidas.any(::afirmaFraseProibida)) problemas += "A avaliação não pode declarar decisão certa ou resposta correta."
     return problemas
 }
 
@@ -81,5 +81,47 @@ internal fun textosDoAutor(s: SessaoAnalise): List<String> = buildList {
     s.resposta?.let { add(it.argumento); it.novaDecisao?.let { d -> add(d.justificativa); addAll(d.condicoes) } }
 }
 
+private val frasesProibidas = listOf("decisao certa", "resposta correta")
+private val negacoes = setOf("nao", "jamais", "nunca", "nem", "sem")
+
+/** Aspas e pontuação saem para a evidência continuar sendo o mesmo trecho. */
 private fun normalizarAvaliacao(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
-    .replace("\\p{M}+".toRegex(), "").lowercase().replace("\\s+".toRegex(), " ").trim()
+    .replace("\\p{M}+".toRegex(), "")
+    .lowercase()
+    .replace("[^\\p{L}\\p{Nd}\\s]".toRegex(), " ")
+    .replace("\\s+".toRegex(), " ")
+    .trim()
+
+/** Igual à normalização da evidência, mas conserva corte de frase para a negação não vazar de outra oração. */
+private fun normalizarParaProibicao(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
+    .replace("\\p{M}+".toRegex(), "")
+    .lowercase()
+    .replace("[.!?;]+".toRegex(), " | ")
+    .replace("[^\\p{L}\\p{Nd}\\s|]".toRegex(), " ")
+    .replace("\\s+".toRegex(), " ")
+    .trim()
+
+private fun afirmaFraseProibida(texto: String): Boolean {
+    val normalizado = normalizarParaProibicao(texto)
+    return frasesProibidas.any { ocorreComoAfirmacao(normalizado, it) }
+}
+
+private fun ocorreComoAfirmacao(texto: String, frase: String): Boolean {
+    var inicio = 0
+    while (inicio < texto.length) {
+        val indice = texto.indexOf(frase, inicio)
+        if (indice < 0) return false
+        val fim = indice + frase.length
+        val palavraInteira = (indice == 0 || !texto[indice - 1].isLetterOrDigit()) &&
+            (fim == texto.length || !texto[fim].isLetterOrDigit())
+        if (palavraInteira && !temNegacaoAntes(texto, indice)) return true
+        inicio = indice + frase.length
+    }
+    return false
+}
+
+private fun temNegacaoAntes(texto: String, indice: Int): Boolean {
+    val clausula = texto.substring(0, indice).substringAfterLast('|')
+    val palavras = clausula.trim().split(Regex("\\s+")).filter { it.isNotEmpty() && it != "|" }
+    return palavras.takeLast(6).any { it in negacoes }
+}

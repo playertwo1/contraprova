@@ -104,6 +104,31 @@ class ContraprovaAvaliacaoIaTest {
         assertTrue(problemasAvaliacao(d, textos()).isNotEmpty())
     }
 
+    @Test fun aceitaEvidenciaComAspasEPontuacao() {
+        val d = dados().copy(criterios = dados().criterios.map {
+            if (it.criterio == Criterio.JUSTIFICATIVA) it.copy(evidencia = "“Receita líquida anual.”") else it
+        })
+        assertTrue(problemasAvaliacao(d, textos()).isEmpty())
+    }
+
+    @Test fun fraseProibidaSoComoAfirmacaoDePalavraInteira() {
+        val certamente = dados().copy(inferencia = listOf("A projeção indica decisão certamente conservadora"))
+        val negada = dados().copy(inferencia = listOf("Não é a decisão certa"))
+        val negadaNaOutraFrase = dados().copy(desconhecido = listOf("Não falhou. A resposta correta é outra."))
+        val afirmada = dados().copy(inferencia = listOf("Esta é a decisão certa."))
+        assertTrue(problemasAvaliacao(certamente, textos()).isEmpty())
+        assertTrue(problemasAvaliacao(negada, textos()).isEmpty())
+        assertTrue(problemasAvaliacao(negadaNaOutraFrase, textos()).isNotEmpty())
+        assertTrue(problemasAvaliacao(afirmada, textos()).isNotEmpty())
+    }
+
+    @Test fun itemEmBrancoNaListaNaoInvalidaORestante() {
+        val comBranco = dados().copy(observado = listOf("observado", "  "), inferencia = listOf("", "inferência"))
+        assertTrue(problemasAvaliacao(comBranco, textos()).isEmpty())
+        val soBranco = dados().copy(desconhecido = listOf(" ", ""))
+        assertTrue(problemasAvaliacao(soBranco, textos()).any { it.contains("Desconhecido") })
+    }
+
     @Test fun avaliadorExigeRespostaAContraprova() = runBlocking {
         assertThrows(ErroIa::class.java) { runBlocking { AvaliadorIa(Falso(avaliacaoJson())) { 0 }.avaliar(caso(), sessao()) } }
         Unit
