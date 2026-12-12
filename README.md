@@ -1,93 +1,156 @@
 # Contraprova
 
-Documentação de produto, decisões de arquitetura e protótipo visual do **Contraprova** (repositório privado `playertwo1/contraprova`).
+**Treine análise de crédito PJ e conversas com clientes usando casos empresariais fictícios gerados por IA.** O Contraprova é um aplicativo Android de prática individual; não é uma ferramenta para aprovar crédito real.
 
-Este repositório guarda a documentação, o protótipo e, a partir da fase C0, o código do aplicativo Android (decisão D14, que revisa a D4). O Negotiation Arena fica congelado como está; dele só se copiam peças já testadas.
+[![Baixar APK v0.2.0](https://img.shields.io/badge/⬇_Baixar_APK-v0.2.0-2563EB?style=for-the-badge)](https://github.com/playertwo1/contraprova/releases/latest)
 
-## O que é e para quem
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Versão 0.2.0](https://img.shields.io/badge/vers%C3%A3o-0.2.0-blue)](https://github.com/playertwo1/contraprova/releases/tag/v0.2.0)
 
-O Contraprova é uma academia pessoal planejada para treinar gerentes PJ a raciocinar fora da caixa em análise de crédito empresarial, combinada à simulação de conversas com clientes do Negotiation Arena. O objetivo é operar em um único aplicativo Android (sem depender de PC), em sessões de 10 a 20 minutos, para ampliar a percepção de riscos e evitar decisões no piloto automático.
+> A versão disponível é uma prévia de teste e ainda não foi validada em aparelho pelo autor. Para usar os recursos de IA, entre com sua conta do ChatGPT ou configure uma chave da API OpenAI.
 
-## Como funciona (planejado)
+## Sumário
 
-O aplicativo unificará dois modos sobre a mesma empresa fictícia gerada na sessão (70% de setores do dia a dia e 30% de setores incomuns):
+- [O que é](#o-que-é)
+- [O que você pode praticar](#o-que-você-pode-praticar)
+- [Fluxo de uso](#fluxo-de-uso)
+- [Referências visuais](#referências-visuais)
+- [Requisitos](#requisitos)
+- [Instalar e começar](#instalar-e-começar)
+- [Compilar do código-fonte](#compilar-do-código-fonte)
+- [Privacidade e uso responsável](#privacidade-e-uso-responsável)
+- [Estado do projeto](#estado-do-projeto)
+- [Contribuir](#contribuir)
+- [Licença e créditos](#licença-e-créditos)
+- [Perguntas frequentes](#perguntas-frequentes)
 
-- **Modo Conversa:** simulação de conversa com cliente virtual (baseado no Negotiation Arena), com persona e fatos ocultos revelados conforme a condução do diálogo.
-- **Modo Análise:** investigação de dossiê financeiro validado, tomada de decisão, contraprova gerada por IA, avaliação por rubrica e mapa de pontos cegos.
+## O que é
 
-Gerar casos, conversar e receber contraprova ou nota exigem conexão com a internet e login em provedor de IA no celular; casos e resultados já salvos ficam disponíveis offline.
+O Contraprova é uma academia pessoal para gerentes PJ e pessoas que querem exercitar o raciocínio na análise de crédito empresarial. Ele propõe casos fictícios com informações a investigar, pede que você justifique uma decisão e apresenta uma contraprova que desafia seu ponto de vista. Também permite praticar uma conversa simulada com a pessoa cliente daquele caso.
 
-### Ciclo do modo Análise
+A proposta é ajudar a perceber riscos, perguntas e interpretações que poderiam passar despercebidos no piloto automático. A avaliação considera a qualidade do raciocínio e as evidências apresentadas; não há uma única decisão correta predefinida. O app é para treino educacional e não substitui políticas de crédito, análise profissional ou aprovação institucional.
+
+## O que você pode praticar
+
+- **Análise:** examine o dossiê de uma empresa fictícia, investigue fatos, registre hipóteses e contradições e escolha uma decisão.
+- **Contraprova:** receba argumentos em favor da posição oposta, responda se mantém ou revisa sua decisão e veja uma avaliação em cinco critérios, totalizando 100 pontos, com evidências da sua resposta.
+- **Conversa:** escolha uma persona de cliente virtual, conduza uma conversa escrita e consulte a avaliação por seis critérios e o replay comentado.
+- **Pontos cegos e progresso:** acompanhe perguntas ou riscos esquecidos, revisões espaçadas, meta semanal, histórico e diário de aprendizados aplicados no trabalho.
+- **Casos fictícios variados:** os casos são gerados por IA, passam por validações do dossiê e combinam setores comuns e menos usuais.
+- **Dados locais:** casos e sessões salvos podem ser consultados offline. Gerar casos, conversar e obter avaliações exige internet e acesso ao provedor de IA.
+
+O app também oferece temas claro e escuro, configurações de modelos por papel e importação/exportação de backup. O backup inclui sessões e configurações, mas não inclui credenciais.
+
+## Fluxo de uso
+
+```mermaid
+flowchart TD
+    A[Entrar com ChatGPT ou chave de API] --> B[Gerar um caso fictício]
+    B --> C{Escolher uma prática}
+    C --> D[Análise do dossiê]
+    D --> E[Investigar e registrar hipóteses]
+    E --> F[Decidir e justificar]
+    F --> G[Contraprova e avaliação]
+    C --> H[Conversa com cliente virtual]
+    H --> I[Avaliação e replay]
+    G --> J[Progresso e pontos cegos]
+    I --> J
+```
+
+## Referências visuais
+
+As imagens abaixo são **telas de referência do Google Stitch**, não capturas do aplicativo em execução. Consulte também as [24 telas claras e escuras](design/stitch/README.md).
+
+<p align="center">
+  <img src="design/stitch/png/claro/03-inicio.png" alt="Referência clara da tela inicial do Contraprova" width="250">
+  <img src="design/stitch/png/claro/06-dossie.png" alt="Referência clara do dossiê de uma empresa fictícia" width="250">
+  <img src="design/stitch/png/claro/10-contraprova.png" alt="Referência clara da etapa de contraprova" width="250">
+</p>
+
+## Requisitos
+
+- Celular ou tablet Android **8.0 (API 26) ou posterior**.
+- Conexão à internet e uma **conta do ChatGPT** ou uma **chave da API OpenAI** para gerar casos, conversar e receber avaliações.
+- O APK é distribuído pela página de releases do GitHub.
+
+## Instalar e começar
+
+1. Abra a [página de releases](https://github.com/playertwo1/contraprova/releases/latest) e baixe `contraprova-v0.2.0.apk` (ou o APK da versão mais recente).
+2. No Android, permita a instalação de aplicativos para o navegador ou gerenciador de arquivos usado para abrir o APK, caso o sistema solicite.
+3. Instale e abra **Contraprova**.
+4. Na tela Conta, escolha **Entrar com ChatGPT** (o navegador abre o login da OpenAI e volta ao app) ou **Usar chave de API**. Credenciais e tokens ficam cifrados com o Android Keystore.
+5. Gere um caso fictício e escolha começar pela análise ou pela conversa.
+
+> Com chave de API, o uso pode gerar cobrança pela OpenAI conforme a conta e os modelos utilizados; confira as condições da sua conta antes de usar.
+
+## Compilar do código-fonte
+
+O projeto usa Kotlin, Jetpack Compose, AndroidX Room e Gradle Wrapper. Para compilar no Windows, com Android SDK instalado e configurado:
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+O APK de depuração é gerado em `app/build/outputs/apk/debug/app-debug.apk`. Para executar os testes unitários:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+```
+
+Para instalar no dispositivo conectado via Android Debug Bridge:
+
+```powershell
+.\gradlew.bat :app:installDebug
+```
+
+O workflow de release também compila um APK release assinado usando secrets de assinatura configurados no GitHub Actions. Builds locais release exigem a configuração dessas credenciais; não grave keystores nem senhas no repositório.
+
+## Privacidade e uso responsável
+
+- Use somente empresas e situações fictícias. **Não insira dados bancários, informações pessoais ou dados de clientes reais.**
+- A chave da API e os tokens do login ChatGPT são cifrados com uma chave mantida no Android Keystore e não entram nos backups do app.
+- O manifesto desativa o backup automático do Android. O backup exportado pelo app pode conter casos e sessões: armazene o arquivo com cuidado.
+- Recursos de IA enviam as solicitações necessárias ao provedor OpenAI pela internet. Consulte os termos e a política de privacidade do provedor para entender o tratamento dessas solicitações.
+- As notas e respostas de IA são material de treino, não recomendação ou decisão de crédito operacional.
+
+## Estado do projeto
+
+A versão publicada é **v0.2.0**, versão de teste. O código dos modos Análise e Conversa, progresso e persistência local está presente. Ainda estão pendentes a validação da versão no aparelho pelo autor e a calibração do conteúdo. Veja o [roadmap](docs/roadmap/APP.md), o [estado atual](STATE.md) e as [notas da versão 0.2.0](docs/releases/v0.2.0.md).
+
+### Componentes principais
 
 ```mermaid
 flowchart LR
-    A["Caso gerado e dossiê validado"] --> B["Investigação (perguntas e evidências)"]
-    B --> C["Decisão e justificativa"]
-    C --> D["Contraprova da IA (sustentar ou revisar)"]
-    D --> E["Nota na rubrica e pontos cegos"]
+    UI[Interface Android<br/>Kotlin e Jetpack Compose] --> DOM[Casos, análise,<br/>conversa e progresso]
+    DOM --> IA[Provedor OpenAI<br/>Responses API]
+    DOM --> DB[(Room<br/>dados locais)]
+    AUTH[Login ChatGPT ou chave de API<br/>cifrados no Android Keystore] --> IA
+    PREF[Configurações e backup] --> DB
 ```
 
-- **Investigação e decisão:** o dossiê apresenta dados iniciais e fatos ocultos liberados apenas quando o usuário faz a pergunta certa. Mais de uma decisão pode receber nota alta, pois a avaliação mede a qualidade do raciocínio.
-- **Contraprova:** após a decisão, a IA defende a posição oposta usando os mesmos dados e revela um fato ou desfecho não considerado. O usuário decide se sustenta ou revisa a posição com argumentos e pode marcar com um toque quando o ponto não havia sido pensado.
-- **Rubrica de 100 pontos:** avaliada por IA com citação de evidências da resposta do usuário (separando dado observado, inferência e desconhecido):
-  - Capacidade de pagamento: **30**
-  - Evidências e consistência: **25**
-  - Risco e mitigação: **20**
-  - Justificativa: **15**
-  - Incerteza e confiança: **10**
-- **Pontos cegos:** registra perguntas não feitas e riscos não citados, destacando como recorrentes os itens esquecidos em 3 ou mais dos últimos 10 casos novos.
+## Contribuir
 
-## Estado atual
+Relatos de problema e propostas são bem-vindos por issue ou pull request. Ao contribuir, mantenha casos e exemplos inteiramente fictícios e não inclua credenciais, keystores ou dados reais.
 
-- **Pronto:** proposta, questionário D1–D14, protótipo de 15 telas com UX e as 24 telas de referência do Stitch em claro e escuro.
-- **Próximo:** fase C0 (Fundação) do [roadmap do app](docs/roadmap/APP.md). Ainda não há código do app neste repositório.
+## Licença e créditos
 
-## Como abrir o protótipo
+Não foi encontrado um arquivo de licença no repositório. Até que uma licença seja definida, não presuma que o código possa ser reutilizado ou redistribuído. As telas da seção acima são referências visuais criadas no Google Stitch e mantidas em [`design/stitch/`](design/stitch/README.md).
 
-Abra o arquivo [design/index.html](design/index.html) com um duplo clique no navegador. Não requer servidor local nem instalação.
+## Perguntas frequentes
 
-## Estrutura de pastas
+### O APK está disponível para qualquer pessoa?
 
-- `docs/questionario/2026-12-08-contraprova.md` — fonte da verdade das decisões D1–D13 (prevalece sobre a proposta original).
-- `docs/proposta.md` — contexto histórico da proposta inicial.
-- `design/index.html` — vitrine e navegação principal do protótipo HTML.
-- `design/telas/` — 15 telas HTML de referência (fluxos de login, início, caso, dossiê, investigação, decisão, contraprova, resultado, pontos cegos, conversa, progresso, configurações, erros e temas claro/escuro).
-- `design/ux/` — fluxos ([fluxos.html](design/ux/fluxos.html)), jornada ([jornada.md](design/ux/jornada.md)), estados e interações ([estados-e-interacoes.md](design/ux/estados-e-interacoes.md)) e acessibilidade ([acessibilidade.md](design/ux/acessibilidade.md)).
-- `design/stitch/` — 24 telas de referência do app em claro e escuro, geradas no Google Stitch ([README.md](design/stitch/README.md)).
-- `design/assets/` — folhas de estilo e script compartilhados do protótipo.
-- `design/BRIEF-telas-ux.md` e `design/STITCH-PROMPTS.md` — especificações visuais e prompts de geração das telas.
+Sim. O repositório é público e o APK fica na [página de releases](https://github.com/playertwo1/contraprova/releases/latest).
 
-## Fases planejadas
+### Posso entrar com minha conta ChatGPT?
 
-| Fase | Entrega |
-|---|---|
-| C0 | Projeto Android novo, chave de API e uma chamada real à IA no celular |
-| C1 | Caso gerado com dossiê validado |
-| C2 | Investigação e decisão, com rascunho salvo |
-| C3 | Contraprova e nota de 100 pontos |
-| C4 | Modo Conversa sobre o mesmo caso |
-| C5 | Pontos cegos, progresso e diário |
-| C6 | Calibração com o autor |
-| C7 | Acabamento visual e release v1.0.0 |
-| C8 | 1 mês de uso real |
-| C9 | Gemini (condicional) |
+Sim. Em **Entrar com ChatGPT**, o app abre o login oficial da OpenAI no navegador e recebe o retorno localmente. Se preferir, use uma chave da API OpenAI.
 
-Detalhes e estado de cada fase: [docs/roadmap/APP.md](docs/roadmap/APP.md).
+### O app funciona sem internet?
 
-## Documentação de referência
+Você pode abrir casos e resultados que já foram salvos. Gerar casos, conduzir conversas e solicitar contraprovas ou avaliações requer internet e acesso à API.
 
-- Decisões e escopo vigente: [docs/questionario/2026-12-08-contraprova.md](docs/questionario/2026-12-08-contraprova.md)
-- Proposta original (histórico): [docs/proposta.md](docs/proposta.md)
-- Protótipo navegável: [design/index.html](design/index.html)
-- Briefing de telas e UX: [design/BRIEF-telas-ux.md](design/BRIEF-telas-ux.md)
-- Prompts de telas: [design/STITCH-PROMPTS.md](design/STITCH-PROMPTS.md)
-- Fluxos de UX: [design/ux/fluxos.html](design/ux/fluxos.html)
-- Jornada do usuário: [design/ux/jornada.md](design/ux/jornada.md)
-- Estados e interações: [design/ux/estados-e-interacoes.md](design/ux/estados-e-interacoes.md)
-- Acessibilidade: [design/ux/acessibilidade.md](design/ux/acessibilidade.md)
+### Posso usar casos reais do meu trabalho?
 
-## Avisos
-
-- Todos os casos e empresas utilizados são fictícios.
-- O aplicativo tem finalidade exclusivamente educacional e de treino pessoal; não substitui políticas de crédito, aprovação formal ou treinamento institucional.
-- Não devem ser inseridos dados bancários ou informações reais de clientes.
+Não. O app é destinado a conteúdo fictício. Não insira dados de clientes ou informações bancárias reais.
