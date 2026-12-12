@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,12 +41,17 @@ import java.util.UUID
 import contraprova.conversa.*
 import kotlinx.coroutines.launch
 import contraprova.progresso.*
+import contraprova.ui.ContraprovaTema
+import contraprova.dados.ConfigApp
+import contraprova.dados.ModoTema
 
 private enum class Rota { INICIO, CASOS, PROGRESSO, AJUSTES, REVISOES, DIARIO, HISTORICO, MAPA, CONTA, CONFIGURACOES, TESTE_IA, NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE, PERSONA, CONVERSA, RESULTADO_CONVERSA, REPLAY }
 
 @Composable
 fun App() {
-    MaterialTheme {
+    var configApp by remember { mutableStateOf(ConfigApp()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { configApp = Dependencias.repositorioConfig.carregar() }
+    ContraprovaTema(configApp.modoTema) {
         var conectada by remember { mutableStateOf(Dependencias.conta.estado() != EstadoConta.DESCONECTADA) }
         var rota by remember(conectada) { mutableStateOf(if (conectada) Rota.INICIO else Rota.CONTA) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
@@ -69,6 +77,8 @@ fun App() {
         }
         val voltarInicio: () -> Unit = { rota = Rota.INICIO }
 
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
         when (rota) {
             Rota.CONTA -> TelaConta(
                 conta = Dependencias.conta,
@@ -78,14 +88,14 @@ fun App() {
                 },
                 onVoltar = if (conectada) voltarInicio else null,
             )
-            Rota.CONFIGURACOES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio)
+            Rota.CONFIGURACOES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { rota = Rota.TESTE_IA })
             Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio)
             Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
             Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
             Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
             Rota.HISTORICO -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
-            Rota.AJUSTES -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Ajustes", style = MaterialTheme.typography.headlineMedium); Button(onClick={rota=Rota.CONTA}){Text("Conta")}; Button(onClick={rota=Rota.CONFIGURACOES}){Text("Configurações")}; Button(onClick={rota=Rota.TESTE_IA}){Text("Testar IA")}; TextButton(onClick=voltarInicio){Text("Início")} }
+            Rota.AJUSTES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { rota = Rota.TESTE_IA })
             Rota.NOVO_CASO -> TelaNovoCaso(
                 Dependencias.geradorCaso,
                 Dependencias.arquivoCasos,
@@ -146,9 +156,17 @@ fun App() {
                     }
                     Button(onClick = { rota = Rota.REVISOES }) { Text("Revisões pendentes") }
                     Button(onClick = { rota = Rota.HISTORICO }) { Text("Histórico de casos") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton(onClick={rota=Rota.INICIO}){Text("Início")}; TextButton(onClick={rota=Rota.CASOS}){Text("Casos")}; TextButton(onClick={rota=Rota.PROGRESSO}){Text("Progresso")}; TextButton(onClick={rota=Rota.AJUSTES}){Text("Ajustes")} }
                 }
             }
+        }
+        }
+        if (rota in setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)) {
+            NavigationBar {
+                listOf(Rota.INICIO to "Início", Rota.CASOS to "Casos", Rota.PROGRESSO to "Progresso", Rota.AJUSTES to "Ajustes").forEach { (destino, rotulo) ->
+                    NavigationBarItem(selected=rota==destino, onClick={rota=destino}, icon={}, label={Text(rotulo)})
+                }
+            }
+        }
         }
         if (mostrarAviso) androidx.compose.material3.AlertDialog(
             onDismissRequest = { mostrarAviso = false }, title = { Text("Aviso de cota") },

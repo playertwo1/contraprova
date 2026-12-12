@@ -21,7 +21,7 @@ fun decodificarConfig(texto: String?): ConfigApp {
     } catch (e: SerializationException) {
         return ConfigApp()
     }
-    return ConfigApp(modelos = MODELOS_PADRAO + lida.modelos)
+    return lida.copy(modelos = MODELOS_PADRAO + lida.modelos)
 }
 
 class RepositorioConfigRoom(private val dao: DocumentoDao) : RepositorioConfig {

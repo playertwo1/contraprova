@@ -65,6 +65,11 @@ interface ArquivoProgresso {
 
 /** Junta casos, sessões e progresso para Início, Progresso e Histórico. */
 interface ServicoProgresso {
+    suspend fun exportarMapas(): List<MapaPontosCegos> = emptyList()
+    suspend fun exportarRevisoes(): List<ItemRevisao> = emptyList()
+    suspend fun importarMapa(mapa: MapaPontosCegos) = Unit
+    suspend fun importarRevisoes(itens: List<ItemRevisao>) = Unit
+    suspend fun importarDiario(entradas: List<EntradaDiario>) = Unit
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
     suspend fun concluirRevisao(id: String, agora: Long = System.currentTimeMillis())

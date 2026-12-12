@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import contraprova.ui.numero
 
 private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
 
@@ -155,6 +156,6 @@ private fun Secao(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) 
 private fun Linha(rotulo: String, valor: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(rotulo, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valor, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(valor, modifier = Modifier.weight(1f), style = if (valor.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium)
     }
 }

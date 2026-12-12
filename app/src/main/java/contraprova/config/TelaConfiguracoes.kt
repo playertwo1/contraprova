@@ -1,6 +1,9 @@
 package contraprova.config
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import contraprova.dados.ConfigApp
 import contraprova.dados.RepositorioConfig
+import contraprova.dados.ModoTema
+import contraprova.dados.DadosBackup
+import contraprova.dados.montarBackup
+import contraprova.dados.lerBackup
+import contraprova.caso.ArquivoCasos
+import contraprova.analise.ArquivoSessoes
+import contraprova.conversa.ArquivoConversas
+import contraprova.progresso.ServicoProgresso
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import contraprova.ia.Papel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -47,11 +60,36 @@ private fun rotuloPapel(papel: Papel): String = when (papel) {
 }
 
 @Composable
-fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit) {
+fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual: ConfigApp = ConfigApp(), aoAlterarConfig: (ConfigApp) -> Unit = {}, abrirConta: () -> Unit = {}, casos: ArquivoCasos? = null, sessoes: ArquivoSessoes? = null, conversas: ArquivoConversas? = null, progresso: ServicoProgresso? = null, testarIa: () -> Unit = {}) {
     var config by remember { mutableStateOf<ConfigApp?>(null) }
     var papelEditando by remember { mutableStateOf<Papel?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var mensagemBackup by remember { mutableStateOf<String?>(null) }
+    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null && casos != null && sessoes != null && conversas != null && progresso != null) scope.launch {
+            try {
+                val texto = withContext(Dispatchers.IO) { montarBackup(DadosBackup(casos=casos.listar(), analises=sessoes.listar(), conversas=conversas.listar(), mapas=progresso.exportarMapas(), revisoes=progresso.exportarRevisoes(), diario=progresso.diario(), configuracao=repo.carregar())) }
+                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(texto) } ?: error("Não foi possível gravar o arquivo.") }
+                mensagemBackup = "Backup exportado."
+            } catch (e: Exception) { mensagemBackup = "Não foi possível exportar o backup: ${e.message ?: "erro de leitura/gravação"}" }
+        }
+    }
+    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && casos != null && sessoes != null && conversas != null && progresso != null) scope.launch {
+            try {
+                val texto = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Não foi possível ler o arquivo.") }
+                val b = withContext(Dispatchers.IO) { lerBackup(texto) }
+                withContext(Dispatchers.IO) {
+                    b.casos.forEach { casos.salvar(it) }; b.analises.forEach { sessoes.salvar(it) }; b.conversas.forEach { conversas.salvar(it) }
+                    b.mapas.forEach { progresso.importarMapa(it) }; progresso.importarRevisoes(b.revisoes); progresso.importarDiario(b.diario); repo.salvar(b.configuracao)
+                }
+                val nova = repo.carregar(); config = nova; aoAlterarConfig(nova)
+                mensagemBackup = "${b.casos.size} casos, ${b.analises.size + b.conversas.size} sessões importados."
+            } catch (e: Exception) { mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}" }
+        }
+    }
 
     BackHandler(onBack = onVoltar)
 
@@ -85,8 +123,16 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         TextButton(onClick = onVoltar) { Text("Voltar") }
         Text("Configurações", style = MaterialTheme.typography.headlineMedium)
+        TextButton(onClick=abrirConta) { Text("Conta") }
+        TextButton(onClick=testarIa) { Text("Testar IA") }
+        Text("Aparência", style=MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { ModoTema.entries.forEach { modo -> TextButton(onClick={ scope.launch { val nova=(config ?: configAtual).copy(modoTema=modo); repo.salvar(nova); config=nova; aoAlterarConfig(nova) } }) { Text(if((config ?: configAtual).modoTema==modo) "✓ ${modo.name.lowercase().replaceFirstChar { it.uppercase() }}" else modo.name.lowercase().replaceFirstChar { it.uppercase() }) } } }
+        Text("Backup", style=MaterialTheme.typography.titleMedium)
+        TextButton(onClick={exportar.launch("contraprova-backup.json")}) { Text("Exportar backup") }
+        TextButton(onClick={importar.launch(arrayOf("application/json"))}) { Text("Importar backup") }
+        mensagemBackup?.let { Text(it, color=MaterialTheme.colorScheme.onSurfaceVariant) }
         Spacer(Modifier.height(8.dp))
-        Text("Modelo de IA por papel", style = MaterialTheme.typography.titleMedium)
+        Text("Modelos por papel", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
 
         val c = config

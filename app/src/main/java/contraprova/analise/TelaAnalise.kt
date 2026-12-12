@@ -118,7 +118,7 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 OutlinedTextField(sessao.decisao.justificativa, { atualizar(sessao.copy(decisao = sessao.decisao.copy(justificativa = it)), true) }, label = { Text("Justificativa (mínimo 30 caracteres)") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                 Text("Confiança: ${sessao.decisao.confianca}%")
                 Slider(sessao.decisao.confianca.toFloat(), { atualizar(sessao.copy(decisao = sessao.decisao.copy(confianca = it.toInt())), true) }, valueRange = 0f..100f)
-                if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = MaterialTheme.colorScheme.error)
+                if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = contraprova.ui.LocalCoresContraprova.current.warning)
                 Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONTRAPROVA)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
             }
             Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit

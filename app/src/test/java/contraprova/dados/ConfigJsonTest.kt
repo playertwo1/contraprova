@@ -43,4 +43,8 @@ class ConfigJsonTest {
         val lida = decodificarConfig("""{"modelos":{"PERSONA":"x"},"futuro":1}""")
         assertEquals("x", lida.modelos[Papel.PERSONA])
     }
+
+    @Test fun configAntigaUsaTemaSistema() {
+        assertEquals(ModoTema.SISTEMA, decodificarConfig("""{"modelos":{"GERADOR":"x"}}""").modoTema)
+    }
 }

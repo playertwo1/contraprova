@@ -17,6 +17,17 @@ class ServicoProgressoPadrao(
     private val agora: () -> Long = System::currentTimeMillis,
     private val zona: ZoneId = ZoneId.systemDefault(),
 ) : ServicoProgresso {
+    override suspend fun exportarMapas() = arquivo.mapas()
+    override suspend fun exportarRevisoes() = arquivo.revisoes()
+    override suspend fun importarMapa(mapa: MapaPontosCegos) = arquivo.salvarMapa(mapa)
+    override suspend fun importarRevisoes(itens: List<ItemRevisao>) {
+        val atuais = arquivo.revisoes().associateBy { it.id }
+        arquivo.salvarRevisoes((atuais + itens.associateBy { it.id }).values.toList())
+    }
+    override suspend fun importarDiario(entradas: List<EntradaDiario>) {
+        val atuais = arquivo.diario().associateBy { it.id }
+        arquivo.salvarDiario((atuais + entradas.associateBy { it.id }).values.toList())
+    }
     override suspend fun metricas(agora: Long): MetricasD9 {
         val idsCasos = casos.listar().map { it.id }.toSet()
         return metricasD9(arquivo.mapas().filter { it.casoId in idsCasos }, sessoes.listar(), conversas.listar(), arquivo.diario(), agora, zona)

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
+import contraprova.ui.LocalCoresContraprova
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -91,7 +92,7 @@ fun TelaContraprova(
                     cp.argumentos.forEachIndexed { i, texto -> Text("${i + 1}. $texto") }
                 }
             }
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = LocalCoresContraprova.current.successContainer)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Fato novo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(cp.fatoNovo)
