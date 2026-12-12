@@ -23,7 +23,7 @@ import contraprova.ui.PainelErroIa
 
 @Composable fun TelaMapaPontosCegos(sessaoId:String, caso:contraprova.caso.Caso, sessao:contraprova.analise.SessaoAnalise, progresso:ServicoProgresso, voltar:()->Unit, textoDoPonto:(String)->String={it}, tipoDoPonto:(String)->TipoPonto?={null}, onSecundaria:(()->Unit)?=null) {
  val scope= rememberCoroutineScope(); var mapa by remember(sessaoId){ mutableStateOf<MapaPontosCegos?>(null) }; var erro by remember { mutableStateOf<ErroIa?>(null) }; var carregando by remember { mutableStateOf(true) }
- fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId) ?: progresso.aposAnalise(caso,sessao) } catch(e:ErroIa){ erro=e } catch(_:Exception){ erro=ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO) } finally { carregando=false } } }
+ fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId, sessao.atualizadaEm) ?: progresso.aposAnalise(caso,sessao) } catch(e:ErroIa){ erro=e } catch(_:Exception){ erro=ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO) } finally { carregando=false } } }
  LaunchedEffect(sessaoId){ carregar() }
  Pagina("Pontos cegos deste caso", voltar) {
  if(carregando) CircularProgressIndicator()

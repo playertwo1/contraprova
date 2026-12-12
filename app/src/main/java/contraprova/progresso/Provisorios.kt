@@ -14,5 +14,5 @@ object ServicoProgressoIndisponivel : ServicoProgresso {
     override suspend fun diario() = emptyList<EntradaDiario>()
     override suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos = throw ErroIa("Mapa de pontos cegos ainda não disponível")
     override suspend fun aposConversa(sessao: SessaoConversa) {}
-    override suspend fun mapaDaSessao(sessaoId: String): MapaPontosCegos? = null
+    override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? = null
 }

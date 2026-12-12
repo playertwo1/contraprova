@@ -29,20 +29,22 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Alta · 3–5 dias · v0.3.0 · D6–D8 e D12**
 
-- [ ] **M01 · Alta · 2–4 dias** Centralizar o estado por fluxo com ViewModel e StateFlow. Navegar por ID, controlar salvamento, erro e operação em andamento e recuperar o estado persistido após recriação. Origem em App.kt:50–78, analise/TelaAnalise.kt:30–60 e conversa/TelaConversa.kt:20–29.
-- [ ] **B01 · Alta · 4–8h** Passar a última sessão ao mapa e invalidar mapas de versões antigas. Conferir que a pergunta recém-feita chega ao mapeador sem reabrir o caso. App.kt:120–123 e progresso/TelasProgresso.kt:24–27.
-- [ ] **B02 · Alta · 2–4h** Separar voltar, abandonar e concluir. Só concluir com nota válida. Interromper a avaliação, sair, reabrir e tentar novamente. analise/TelaResultado.kt:55–73 e TelaAnalise.kt:80–98.
-- [ ] **B03 · Alta · 2–4h** Selecionar a empresa no atalho Conversar e conferir casoId antes de abrir a persona ou o chat. Cobrir primeiro acesso, lista vazia e troca entre empresas. App.kt:65–74, 124–126 e 148.
-- [ ] **B04 · Alta · 2–4h** Conservar a hipótese e suas referências enquanto houver edição. Substituir pelo ID apenas ao confirmar e oferecer cancelamento. analise/TelaAnalise.kt:127–128.
-- [ ] **B10 · Média · 2–4h** Guardar uma única ação pendente com modo e caso. Limpar em toda saída do aviso de cota. Testar cancelar conversa e confirmar análise. App.kt:69–72, 114 e 172–176.
-- [ ] **B11 · Média · 4–8h** Restaurar fala e campo de texto ao cancelar a resposta, sem depender de uma gravação em coroutine cancelada. conversa/TelaConversa.kt:23–29.
-- [ ] **F04 · Média · 2–4h** Distinguir falha temporária, saldo e cota. Limpar o aviso após sucesso. ia/RegistroCota.kt:15–23 e ia/ProvedorOpenAi.kt:35–39.
-- [ ] **F07 · Baixa · 1h** Unificar os dois atalhos de revisão e mostrar o contador de pendências. App.kt:149–159.
-- [ ] **F08 · Baixa · 1–2h** Consolidar rotas equivalentes de ajustes e histórico preservando retorno e seleção da barra inferior. App.kt:91–98.
-- [ ] **F09 · Baixa · 1–2h** Recalcular “Continuar análise” ao voltar ao dossiê do mesmo caso. App.kt:75–77.
+- [x] **M01 · Alta · 2–4 dias** `NavegacaoViewModel` (rota e IDs no SavedStateHandle, restauração só da rota ativa, consulta atrasada ignorada, caso e sessão conferidos), `AnaliseViewModel` e `ConversaViewModel` com StateFlow. Usuário desconectado sempre abre Conta. Testes em NavegacaoViewModelTest.kt e ConversaViewModelTest.kt. Falta conferir no aparelho a retomada após encerrar o processo.
+- [x] **B01 · Alta · 4–8h** O mapa recebe a sessão atualizada e guarda `sessaoAtualizadaEm`. Mapas de versão antiga ou legados são recalculados e saem das métricas. Teste instrumentado `sessaoConcluidaSemAvaliacaoSeRecuperaEAbreMapaComUltimaVersaoSalva`. progresso/Progresso.kt e ServicoProgressoPadrao.kt.
+- [x] **B02 · Alta · 2–4h** O retorno do resultado volta ao dossiê, e concluir só fica habilitado com avaliação presente e sem carregamento. Teste instrumentado `falhaDaAvaliacaoNaoHabilitaConcluirEReabrirTentaDeNovo`. analise/TelaResultado.kt e TelaAnalise.kt.
+- [x] **B03 · Alta · 2–4h** O atalho Conversar seleciona o caso, confere casoId ao abrir sessão e verifica o vínculo nas três rotas. Teste unitário de IDs iguais e diferentes em EstadoConversaTest.kt. B03 revisado no diff delegado e integrado ao checkout principal em 12/12/2026.
+- [x] **B04 · Alta · 2–4h** A anotação original permanece durante a edição; salvar substitui pelo ID e cancelar preserva a nota. analise/TelaAnalise.kt. Teste instrumentado `cancelarEdicaoPreservaNotaOriginalEEditarESalvarSubstituiMesmoId`.
+- [x] **B10 · Média · 2–4h** O aviso guarda uma ação tipada (modo e caso), consumida uma vez e limpa ao dispensar. Teste instrumentado `dispensarConversaEIniciarAnaliseUsaSomenteAcaoNova` em NavegacaoAvisoTest.kt.
+- [x] **B11 · Média · 4–8h** Cancelar ou falhar a resposta reverte só em memória, restaura o texto e não grava nada; envio duplicado é ignorado. ConversaViewModelTest.kt (8 testes) e TelaConversaTest.kt `cancelarDevolveOTextoEsemGravarNada`.
+- [x] **F04 · Média · 2–4h** `rate_limit_exceeded` e 429 sem código viram falha temporária, `insufficient_quota` vira saldo, e só `subscription_sharing_usage_limit_exceeded` aciona o aviso de cota. O aviso é limpo após sucesso. OpenAiResponsesTest.kt (15 testes).
+- [x] **F07 · Baixa · 1h** Um único atalho “Revisões pendentes (n)” com contador. App.kt.
+- [x] **F08 · Baixa · 1–2h** HISTORICO e CONFIGURACOES removidas; estados salvos antigos são convertidos para CASOS e AJUSTES. NavegacaoViewModel.kt.
+- [x] **F09 · Baixa · 1–2h** “Continuar análise” é recalculado a cada troca de rota ou caso. App.kt.
 - [ ] **M02 · Alta · 2–4 dias** Criar testes de interface com IA simulada e dados descartáveis para B01–B04, B10–B12 e backup inválido. Cobrir encerramento do processo, troca de tema e fonte a 200%. A cobertura instrumentada inicial está em [BancoContraprovaTest.kt](../../../app/src/androidTest/java/contraprova/dados/BancoContraprovaTest.kt).
 
 **Aceite:** retomar a investigação após encerrar o processo, sem trocar empresas nem perder registros confirmados. Comprovar recuperação após erro de avaliação e edição cancelada. Completar os cenários de M02 conforme as demais subfases forem entregues.
+
+**Progresso em 12/12/2026:** suíte com 113 testes unitários sem falhas, APKs debug e de testes compilados, e 13 testes instrumentados aprovados no emulador golfinho_api36 (API 36). Pendentes: retomada após encerrar o processo, tema e fonte a 200% no aparelho (M02). A C6A.1 e o CP6A continuam abertos.
 
 ### C6A.2 — Backup seguro e recuperação
 

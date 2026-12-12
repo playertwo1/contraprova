@@ -77,23 +77,53 @@ class OpenAiResponsesTest {
         val erro401 = erroHttpOpenAiResponses(401, corpoSensivel)
         val erro429 = erroHttpOpenAiResponses(429, corpoSensivel)
         assertTrue(erro401.message!!.contains("inválida ou expirada")); assertFalse(erro401.message!!.contains(corpoSensivel))
-        assertTrue(erro429.message!!.contains("limite de uso")); assertFalse(erro429.message!!.contains(corpoSensivel))
+        assertTrue(erro429.message!!.contains("por um instante")); assertFalse(erro429.message!!.contains(corpoSensivel))
         assertEquals(TipoErroIa.AUTENTICACAO, erro401.tipo)
-        assertEquals(TipoErroIa.COTA, erro429.tipo)
+        assertEquals(TipoErroIa.OUTRO, erro429.tipo)
         assertEquals(TipoErroIa.AUTENTICACAO, erroHttpOpenAiResponses(403, corpoSensivel).tipo)
     }
 
-    @Test fun falhaDeCotaNoStreamRegistraEEscondeMensagemDaResposta() {
+    @Test fun http429SeparaSaldoTemporarioECotaReal() {
+        val saldo = erroHttpOpenAiResponses(429, """{"error":{"code":"insufficient_quota","message":"não expor"}}""")
+        val temporario = erroHttpOpenAiResponses(429, """{"error":{"code":"rate_limit_exceeded"}}""")
+        val cota = erroHttpOpenAiResponses(429, """{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}""")
+        assertTrue(saldo.message!!.contains("Saldo insuficiente"))
+        assertEquals(TipoErroIa.OUTRO, saldo.tipo)
+        assertTrue(temporario.message!!.contains("por um instante"))
+        assertEquals(TipoErroIa.OUTRO, temporario.tipo)
+        assertEquals(TipoErroIa.COTA, cota.tipo)
+        assertEquals(TipoErroIa.OUTRO, erroHttpOpenAiResponses(503, "{}").tipo)
+    }
+
+    @Test fun saldoInsuficienteNoStreamNaoEhMarcadoComoLimiteTemporario() {
         val stream = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"detalhe interno sensível\"}}}\n\n"
         var registrou = false
         try {
             lerStreamOpenAiResponses(stream) { registrou = true }
             fail("esperava falha de cota")
         } catch (e: ErroIa) {
-            assertTrue(registrou)
-            assertTrue(e.message!!.contains("limite de uso"))
+            assertFalse(registrou)
+            assertTrue(e.message!!.contains("Saldo insuficiente"))
             assertFalse(e.message!!.contains("detalhe interno sensível"))
-            assertEquals(TipoErroIa.COTA, e.tipo)
+            assertEquals(TipoErroIa.OUTRO, e.tipo)
+        }
+    }
+
+    @Test fun cotaRealNoStreamRegistraAvisoDeCota() {
+        val stream = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}}\n\n"
+        var registrou = false
+        try { lerStreamOpenAiResponses(stream) { registrou = true }; fail("esperava falha de cota") }
+        catch (e: ErroIa) { assertTrue(registrou); assertEquals(TipoErroIa.COTA, e.tipo) }
+    }
+
+    @Test fun limiteTemporarioNoStreamNaoRegistraAvisoDeCota() {
+        val stream = "data: {\"type\":\"error\",\"error\":{\"code\":\"rate_limit_exceeded\"}}\n\n"
+        var registrou = false
+        try { lerStreamOpenAiResponses(stream) { registrou = true }; fail("esperava falha temporária") }
+        catch (e: ErroIa) {
+            assertFalse(registrou)
+            assertEquals(TipoErroIa.OUTRO, e.tipo)
+            assertTrue(e.message!!.contains("por um instante"))
         }
     }
 

@@ -88,7 +88,12 @@ object Dependencias {
         conta = contaUnificada
         repositorioConfig = repo
         val registroCota = RegistroCota(context.applicationContext)
-        provedorIa = ProvedorOpenAi(contaUnificada, registroCota::registrarFalhaCota) { papel -> repo.carregar().modelos.getValue(papel) }
+        provedorIa = ProvedorOpenAi(
+            contaUnificada,
+            registroCota::registrarFalhaCota,
+            { papel -> repo.carregar().modelos.getValue(papel) },
+            registroCota::limparFalhaCota,
+        )
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
         geradorCaso = GeradorCasoIa(provedorIa)
         investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })

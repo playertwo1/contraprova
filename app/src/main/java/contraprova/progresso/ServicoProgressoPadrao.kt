@@ -30,7 +30,12 @@ class ServicoProgressoPadrao(
     }
     override suspend fun metricas(agora: Long): MetricasD9 {
         val idsCasos = casos.listar().map { it.id }.toSet()
-        return metricasD9(arquivo.mapas().filter { it.casoId in idsCasos }, sessoes.listar(), conversas.listar(), arquivo.diario(), agora, zona)
+        val sessoesAtuais = sessoes.listar()
+        val sessoesPorId = sessoesAtuais.associateBy { it.id }
+        val mapasValidos = arquivo.mapas().filter { mapa ->
+            mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
+        }
+        return metricasD9(mapasValidos, sessoesAtuais, conversas.listar(), arquivo.diario(), agora, zona)
     }
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(arquivo.revisoes(), agora)
@@ -49,7 +54,7 @@ class ServicoProgressoPadrao(
     override suspend fun diario(): List<EntradaDiario> = arquivo.diario().sortedByDescending { it.criadaEm }
 
     override suspend fun aposAnalise(caso: contraprova.caso.Caso, sessao: SessaoAnalise): MapaPontosCegos {
-        val mapa = mapeador.mapear(caso, sessao)
+        val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
         arquivo.salvarMapa(mapa)
         var itens = arquivo.revisoes()
         mapa.esquecidos.forEach { id ->
@@ -70,5 +75,6 @@ class ServicoProgressoPadrao(
         arquivo.salvarRevisoes(itens)
     }
 
-    override suspend fun mapaDaSessao(sessaoId: String): MapaPontosCegos? = arquivo.mapas().firstOrNull { it.sessaoId == sessaoId }
+    override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? =
+        arquivo.mapas().firstOrNull { it.sessaoId == sessaoId && (sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm) }
 }

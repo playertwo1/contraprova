@@ -12,4 +12,9 @@ class EstadoConversaTest {
     @Test fun soAvaliaDepoisDeUmaFala() {
         assertFalse(podeAvaliar(sessao())); assertTrue(podeAvaliar(sessao(Autor.GERENTE)))
     }
+    @Test fun sessaoSoPertenceAoCasoComMesmoId() {
+        val atual = sessao()
+        assertTrue(contraprova.sessaoConversaPertenceAoCaso("c", atual))
+        assertFalse(contraprova.sessaoConversaPertenceAoCaso("outro-caso", atual))
+    }
 }

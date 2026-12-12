@@ -55,7 +55,7 @@ fun TelaResultado(
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) { if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onConcluir) { Text("← Voltar ao Início") }
+        TextButton(onClick = onDossie) { Text("← Voltar ao dossiê") }
         Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso da análise: 100 por cento" })
         Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
@@ -91,7 +91,7 @@ fun TelaResultado(
             BlocoResultado("Inferência", a.inferencia)
             BlocoResultado("Desconhecido", a.desconhecido)
             BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
-            if (!somenteLeitura) Button(onClick = onConcluir, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
+            if (!somenteLeitura) Button(enabled = avaliacao != null && !carregando, onClick = onConcluir, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
             OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) { Text("Ver dossiê") }
         }
     }

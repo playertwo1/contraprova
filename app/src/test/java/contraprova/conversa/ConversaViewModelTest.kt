@@ -1,0 +1,175 @@
+package contraprova.conversa
+
+import contraprova.caso.*
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversaViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    @Before fun configurarMain() { Dispatchers.setMain(dispatcher) }
+    @After fun restaurarMain() { Dispatchers.resetMain() }
+
+    @Test fun cancelarRestauraSessaoETextoOriginalSemNenhumaGravacao() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val arquivo = ArquivoFalso()
+        val inicial = sessao()
+        val modelo = ConversaViewModel(caso(), inicial, cliente, arquivo)
+        modelo.editar("  Preciso entender o fluxo de caixa  ")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertTrue(modelo.estado.value.carregando)
+        assertEquals(1, modelo.estado.value.sessao.mensagens.count { it.autor == Autor.GERENTE })
+
+        modelo.cancelar()
+        advanceUntilIdle()
+        assertEquals("  Preciso entender o fluxo de caixa  ", modelo.estado.value.texto)
+        assertEquals(inicial, modelo.estado.value.sessao)
+        assertNull(modelo.estado.value.erro)
+        assertTrue(arquivo.salvas.isEmpty())
+        assertFalse(modelo.estado.value.carregando)
+    }
+
+    @Test fun falhaDaIaRestauraEstadoAnteriorSemGravarNada() = runTest(dispatcher) {
+        val turno = CompletableDeferred<TurnoCliente>().apply { completeExceptionally(ErroIa("sem resposta", TipoErroIa.OUTRO)) }
+        val arquivo = ArquivoFalso()
+        val inicial = sessao()
+        val modelo = ConversaViewModel(caso(), inicial, ClienteFalso(turno), arquivo)
+        modelo.editar("Pergunta original")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertEquals(inicial, modelo.estado.value.sessao)
+        assertEquals("Pergunta original", modelo.estado.value.texto)
+        assertEquals("sem resposta", modelo.estado.value.erro?.message)
+        assertTrue(arquivo.salvas.isEmpty())
+        assertFalse(modelo.estado.value.carregando)
+    }
+
+    @Test fun falhaDeEscritaRestauraLocalmenteEnaoTentaRollbackNoArquivo() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+        val arquivo = ArquivoFalso(falharAoSalvar = true)
+        val inicial = sessao()
+        var avisou = false
+        val modelo = ConversaViewModel(caso(), inicial, cliente, arquivo)
+        modelo.definirAoSessao { avisou = true }
+        modelo.editar("Como está o caixa?")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertEquals(1, arquivo.tentativasDeSalvar)
+        assertTrue(arquivo.salvas.isEmpty())
+        assertEquals(inicial, modelo.estado.value.sessao)
+        assertEquals("Como está o caixa?", modelo.estado.value.texto)
+        assertNotNull(modelo.estado.value.erro)
+        assertFalse(avisou)
+        assertFalse(modelo.estado.value.carregando)
+    }
+
+    @Test fun cancelarDuranteAEscritaNaoInterrompeNemDesfazAConclusao() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+        val portao = CompletableDeferred<Unit>()
+        val arquivo = ArquivoFalso(portao = portao)
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+        modelo.editar("Como está o caixa?")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertEquals(1, arquivo.tentativasDeSalvar)
+
+        modelo.cancelar()
+        portao.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, arquivo.salvas.size)
+        assertEquals(arquivo.salvas.last(), modelo.estado.value.sessao)
+        assertEquals(listOf(Autor.GERENTE, Autor.CLIENTE), modelo.estado.value.sessao.mensagens.map { it.autor })
+        assertEquals("", modelo.estado.value.texto)
+        assertFalse(modelo.estado.value.carregando)
+    }
+
+    @Test fun sucessoPersisteTurnoEAtualizaStateFlow() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+        val arquivo = ArquivoFalso()
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+        modelo.editar("Como está o caixa?")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertEquals(listOf(Autor.GERENTE, Autor.CLIENTE), modelo.estado.value.sessao.mensagens.map { it.autor })
+        assertEquals(modelo.estado.value.sessao, arquivo.salvas.last())
+    }
+
+    @Test fun soOCallbackMaisRecenteRecebeAConclusao() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso())
+        val antigas = mutableListOf<SessaoConversa>()
+        val atuais = mutableListOf<SessaoConversa>()
+        modelo.definirAoSessao { antigas += it }
+        modelo.definirAoSessao { atuais += it } // tela recriada
+        modelo.editar("Como está o caixa?")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertTrue(antigas.isEmpty())
+        assertEquals(1, atuais.size)
+    }
+
+    @Test fun conclusaoSemTelaRegistradaGravaSemChamarCallback() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+        val arquivo = ArquivoFalso()
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+        var chamado = false
+        modelo.definirAoSessao { chamado = true }
+        modelo.definirAoSessao(null) // tela saiu da composição
+        modelo.editar("Como está o caixa?")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertFalse(chamado)
+        assertEquals(1, arquivo.salvas.size)
+    }
+
+    @Test fun segundoEnvioComRespostaPendenteEhIgnorado() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso())
+        modelo.editar("Primeira")
+        modelo.enviar()
+        modelo.editar("Segunda")
+        modelo.enviar()
+        advanceUntilIdle()
+        assertEquals(1, cliente.chamadas)
+        assertEquals(1, modelo.estado.value.sessao.mensagens.count { it.autor == Autor.GERENTE })
+    }
+
+    private class ClienteFalso(private val turno: CompletableDeferred<TurnoCliente>) : ClienteVirtual {
+        override val limiteFalas = 12
+        var chamadas = 0
+        override suspend fun responder(caso: Caso, sessao: SessaoConversa, texto: String): TurnoCliente { chamadas++; return turno.await() }
+    }
+    private class ArquivoFalso(
+        private val falharAoSalvar: Boolean = false,
+        private val portao: CompletableDeferred<Unit>? = null,
+    ) : ArquivoConversas {
+        val salvas = mutableListOf<SessaoConversa>()
+        var tentativasDeSalvar = 0
+        override suspend fun salvar(sessao: SessaoConversa) {
+            tentativasDeSalvar++
+            portao?.await()
+            if (falharAoSalvar) throw ErroIa("Falha ao gravar.", TipoErroIa.OUTRO)
+            salvas += sessao
+        }
+        override suspend fun buscar(id: String): SessaoConversa? = salvas.lastOrNull { it.id == id }
+        override suspend fun listar() = salvas.toList()
+        override suspend fun doCaso(casoId: String): SessaoConversa? = salvas.lastOrNull { it.casoId == casoId }
+    }
+    private fun sessao() = SessaoConversa("sessao", "caso", criadaEm = 1, atualizadaEm = 1)
+    private fun caso() = Caso("caso", Empresa("Fictícia", "Fictícia LTDA", "serviços", "Cidade/BR", 2000, 5, "Empresa fictícia"), Nivel.INICIANTE, false,
+        Pedido("capital", 1000, 12, "caixa", 0), Dre("2025", 10000, 0, 10000, 5000, 2000, 3000, 0, 0, 3000),
+        Balanco("2025", 1, 1, 2, 1, 0, 1, 2, 30, 20, 0), FluxoCaixa("2025", 3000, 0, 0), emptyList(), emptyList(), emptyList(), emptyList(), 1)
+}

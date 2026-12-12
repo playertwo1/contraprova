@@ -8,6 +8,7 @@ interface LeitorRegistroCota { fun ultimaFalhaCota(): Long? }
 class RegistroCota(context: Context) : LeitorRegistroCota {
     private val prefs = context.applicationContext.getSharedPreferences("contraprova_cota", Context.MODE_PRIVATE)
     fun registrarFalhaCota() { prefs.edit().putLong(CHAVE, System.currentTimeMillis()).apply() }
+    fun limparFalhaCota() { prefs.edit().remove(CHAVE).apply() }
     override fun ultimaFalhaCota(): Long? = prefs.getLong(CHAVE, 0L).takeIf { it > 0L }
     private companion object { const val CHAVE = "ultima_falha_cota" }
 }

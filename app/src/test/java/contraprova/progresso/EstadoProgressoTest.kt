@@ -20,4 +20,14 @@ class EstadoProgressoTest {
     }
 
     @Test fun `texto da meta semanal`() { assertEquals("2 de 3 sessões", textoMetaSemanal(2)); assertEquals("4 de 5 sessões", textoMetaSemanal(4, 5)) }
+
+    @Test fun `mapa de revisão antiga ou legado não corresponde à sessão`() {
+        val sessao = contraprova.analise.SessaoAnalise("s", "c", criadaEm = 1, atualizadaEm = 20)
+        val atual = MapaPontosCegos("c", "s", emptyList(), emptyList(), emptyList(), 30, sessaoAtualizadaEm = 20)
+        val antigo = atual.copy(sessaoAtualizadaEm = 19)
+        val legado = atual.copy(sessaoAtualizadaEm = 0)
+        assertTrue(mapaCorrespondeASessao(atual, sessao))
+        assertFalse(mapaCorrespondeASessao(antigo, sessao))
+        assertFalse(mapaCorrespondeASessao(legado, sessao))
+    }
 }

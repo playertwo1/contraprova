@@ -13,6 +13,7 @@ class ProvedorOpenAi(
     private val conta: Conta,
     private val aoFalharCota: () -> Unit = {},
     private val modeloDe: suspend (Papel) -> String,
+    private val aoConcluirComSucesso: () -> Unit = {},
 ) : ProvedorIa {
     private val client = HttpClient(CIO)
     override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
@@ -33,9 +34,12 @@ class ProvedorOpenAi(
         catch (cancelamento: CancellationException) { throw cancelamento }
         catch (_: Exception) { throw erroRedeIa("Falha de rede ao chamar OpenAI") }
         if (resposta.first !in 200..299) {
-            if (resposta.first == 429) aoFalharCota()
-            throw erroHttpOpenAiResponses(resposta.first, resposta.second)
+            val erro = erroHttpOpenAiResponses(resposta.first, resposta.second)
+            if (erro.tipo == TipoErroIa.COTA) aoFalharCota()
+            throw erro
         }
-        return lerStreamOpenAiResponses(resposta.second, aoFalharCota)
+        val saida = lerStreamOpenAiResponses(resposta.second, aoFalharCota)
+        aoConcluirComSucesso()
+        return saida
     }
 }

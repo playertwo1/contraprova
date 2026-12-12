@@ -18,6 +18,8 @@ import kotlinx.serialization.Serializable
     val cobertos: List<String>,
     val riscosDoCaso: List<String>,
     val geradoEm: Long,
+    /** Revisão da sessão usada no cálculo; zero identifica mapas legados que devem ser recalculados. */
+    val sessaoAtualizadaEm: Long = 0,
 )
 
 /** Item de revisão espaçada (C5.4): ponto cego do catálogo ou ponto fraco de uma conversa. */
@@ -79,5 +81,5 @@ interface ServicoProgresso {
     suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos
     /** Depois da avaliação da conversa: agenda revisões dos pontos fracos. */
     suspend fun aposConversa(sessao: SessaoConversa)
-    suspend fun mapaDaSessao(sessaoId: String): MapaPontosCegos?
+    suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long? = null): MapaPontosCegos?
 }
