@@ -120,6 +120,24 @@ class LoginContaViewModelTest {
         assertFalse(modelo.consumirConcluido())
     }
 
+    @Test fun cancelamentoPreservaEstadoENaoExpoeCredenciais() = runTest(dispatcher) {
+        val conta = ContaControlada(
+            erro = ErroIa("Login com ChatGPT cancelado ou recusado", TipoErroIa.AUTENTICACAO),
+        )
+        val modelo = LoginContaViewModel(conta)
+
+        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        advanceUntilIdle()
+
+        assertEquals(EstadoConta.DESCONECTADA, conta.estado())
+        assertFalse(modelo.estado.concluido)
+        assertFalse(modelo.estado.ocupado)
+        assertEquals("Login com ChatGPT cancelado ou recusado", modelo.estado.erro)
+        assertFalse(modelo.estado.erro.orEmpty().contains("token"))
+        assertFalse(modelo.estado.erro.orEmpty().contains("sk-"))
+        assertFalse(modelo.consumirConcluido())
+    }
+
     private class ContaControlada(private val erro: Exception? = null) : Conta {
         var chamadas = 0
         override fun estado(): EstadoConta = EstadoConta.DESCONECTADA
