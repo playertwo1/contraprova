@@ -87,11 +87,14 @@ fun App() {
     androidx.compose.runtime.LaunchedEffect(Unit) { configApp = Dependencias.repositorioConfig.carregar() }
     ContraprovaTema(configApp.modoTema) {
         var conectada by remember { mutableStateOf(Dependencias.conta.estado() != EstadoConta.DESCONECTADA) }
-        var rota by remember(conectada) { mutableStateOf(if (conectada) runCatching { Rota.valueOf(estadoNavegacao.rota) }.getOrDefault(Rota.INICIO) else Rota.CONTA) }
+        var rota by remember { mutableStateOf(if (conectada) runCatching { Rota.valueOf(estadoNavegacao.rota) }.getOrDefault(Rota.INICIO) else Rota.CONTA) }
+        var rotaAnteriorConta by remember { mutableStateOf(Rota.INICIO) }
+        var veioDeAjustesTeste by remember { mutableStateOf(false) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
         var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
         var avisoInicial by remember { mutableStateOf<String?>(null) }
+        var avisoRestauracao by remember { mutableStateOf<String?>(null) }
         var mostrarAviso by remember { mutableStateOf(false) }
         var acaoAvisoPendente by remember { mutableStateOf<AcaoAvisoPendente?>(null) }
         var temAnaliseDoCaso by remember { mutableStateOf(false) }
@@ -149,6 +152,9 @@ fun App() {
             }
         }
         val voltarInicio: () -> Unit = { rota = Rota.INICIO }
+        androidx.compose.runtime.LaunchedEffect(estadoNavegacao.erro) {
+            estadoNavegacao.erro?.let { avisoRestauracao = it; navegacao.limparErro() }
+        }
 
         Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -159,10 +165,10 @@ fun App() {
                     conectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA
                     rota = if (conectada) Rota.INICIO else Rota.CONTA
                 },
-                onVoltar = if (conectada) voltarInicio else null,
+                onVoltar = if (conectada) ({ rota = rotaAnteriorConta }) else null,
             )
-            Rota.AJUSTES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { rota = Rota.TESTE_IA })
-            Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, voltarInicio) { rota = Rota.AJUSTES }
+            Rota.AJUSTES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rotaAnteriorConta = Rota.AJUSTES; rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { veioDeAjustesTeste = true; rota = Rota.TESTE_IA })
+            Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, { rota = if (veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO }, onSecundaria = { rota = Rota.AJUSTES })
             Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
             Rota.CASOS_REFERENCIA -> TelaCasosReferencia(voltarInicio) { ref -> scope.launch { casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos); rota = Rota.DOSSIÊ } }
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
@@ -231,6 +237,7 @@ fun App() {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text("Início", style = MaterialTheme.typography.headlineMedium)
+                    avisoRestauracao?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Text("${textoMetaSemanal(metricas?.sessoesNaSemana ?: 0, metricas?.metaSemanal ?: 3)} nesta semana", style = MaterialTheme.typography.titleLarge)
                     CartaoTreinoDeHoje(recomendacao, onAbrir = { rota = Rota.TREINO }, onRapidos = { rota = Rota.EXERCICIOS_RAPIDOS })
                     Text("Caso do dia", style = MaterialTheme.typography.titleLarge)

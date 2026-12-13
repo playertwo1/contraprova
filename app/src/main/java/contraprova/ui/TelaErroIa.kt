@@ -21,7 +21,7 @@ data class TextoErro(val titulo: String, val acao: String)
 fun textoErro(tipo: TipoErroIa): TextoErro = when (tipo) {
     TipoErroIa.SEM_INTERNET -> TextoErro("Sem conexão", "Tentar de novo")
     TipoErroIa.COTA -> TextoErro("Sua cota de IA acabou por agora", "Tentar de novo")
-    TipoErroIa.AUTENTICACAO -> TextoErro("Entre de novo na sua conta", "Entrar na conta")
+    TipoErroIa.AUTENTICACAO -> TextoErro("Entre de novo na sua conta", "Tentar de novo")
     TipoErroIa.AVALIACAO_INVALIDA -> TextoErro("Nenhuma nota foi dada", "Avaliar de novo")
     TipoErroIa.CASO_INVALIDO -> TextoErro("O caso gerado não fechou as contas", "Gerar outro")
     TipoErroIa.OUTRO -> TextoErro("Não foi possível concluir", "Tentar de novo")
@@ -47,7 +47,7 @@ fun PainelErroIa(erro: ErroIa, onTentarDeNovo: () -> Unit, onSecundaria: (() -> 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onTentarDeNovo) { Text(texto.acao) }
                 if (onSecundaria != null) OutlinedButton(onClick = onSecundaria) {
-                    Text(if (erro.tipo == TipoErroIa.COTA) "Ajustes" else "Conta")
+                    Text(if (erro.tipo == TipoErroIa.COTA) "Ajustes" else "Entrar na conta")
                 }
             }
         }

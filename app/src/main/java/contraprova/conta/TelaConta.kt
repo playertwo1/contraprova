@@ -10,6 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -18,15 +22,42 @@ import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import kotlinx.coroutines.launch
 
+private data class EstadoLogin(val ocupado: Boolean = false, val erro: String? = null, val concluido: Boolean = false)
+
+private class LoginContaViewModel(private val conta: Conta) : ViewModel() {
+    var estado by mutableStateOf(EstadoLogin())
+        private set
+
+    fun entrar(aguardar: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
+        if (estado.ocupado) return
+        viewModelScope.launch {
+            estado = EstadoLogin(ocupado = true)
+            try {
+                conta.entrarComChatGpt(aguardarRetorno = aguardar, abrirNavegador = abrirNavegador)
+                estado = EstadoLogin(concluido = true)
+            } catch (e: ErroIa) {
+                estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { estado = EstadoLogin(erro = "Não foi possível concluir a operação.") }
+        }
+    }
+}
+
 @Composable
 fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val loginVm: LoginContaViewModel = viewModel(key = "login-conta", factory = remember(conta) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
+        }
+    })
+    val estadoLogin = loginVm.estado
     var chave by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
-    var detalheErro by remember { mutableStateOf<String?>(null) }
-    var ocupado by remember { mutableStateOf(false) }
+    var operacaoChave by remember { mutableStateOf(false) }
     var revisao by remember { mutableIntStateOf(0) }
     var mostrarChave by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
@@ -36,23 +67,14 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Conta", style = MaterialTheme.typography.headlineMedium)
         if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
-        else Button(enabled = !ocupado, onClick = {
-            scope.launch { ocupado = true; erro = false; detalheErro = null
-                try {
-                    conta.entrarComChatGpt(aguardarRetorno = { lifecycle.withResumed {} }) { uri ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    }
-                    revisao++
-                    onConcluido()
-                }
-                catch (e: ErroIa) { erro = true; detalheErro = e.message }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { erro = true }
-                finally { ocupado = false }
-            }
+        else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
+            loginVm.entrar({ lifecycle.withResumed {} }) { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
         }) { Text("Entrar com ChatGPT") }
-        if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (erro) Text(detalheErro ?: "Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
+        LaunchedEffect(estadoLogin.concluido) { if (estadoLogin.concluido) { revisao++; onConcluido() } }
+        val ocupado = estadoLogin.ocupado || operacaoChave
+        if (estadoLogin.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+        estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (erro) Text("Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
         aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!conectada) {
             TextButton(enabled = !ocupado, onClick = { mostrarChave = !mostrarChave }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
@@ -60,15 +82,16 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
                 OutlinedTextField(value = chave, onValueChange = { chave = it; erro = false }, label = { Text("Chave de API") },
                     visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
                 Button(enabled = !ocupado && chave.isNotBlank(), onClick = {
-                    scope.launch { ocupado = true; try { conta.definirChaveApi(chave); chave = ""; revisao++; onConcluido() } catch (_: Exception) { erro = true } finally { ocupado = false } }
+                    operacaoChave = true
+                    scope.launch { try { conta.definirChaveApi(chave); chave = ""; revisao++; onConcluido() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { erro = true } finally { operacaoChave = false } }
                 }) { Text("Salvar chave de API") }
             }
         }
         if (conectada) OutlinedButton(enabled = !ocupado, onClick = {
-            scope.launch { ocupado = true; try {
+            scope.launch { operacaoChave = true; try {
                 val revogada = conta.sair(); aviso = if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
                 revisao++; onConcluido()
-            } catch (_: Exception) { erro = true } finally { ocupado = false } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { erro = true } finally { operacaoChave = false } }
         }) { Text("Sair") }
         if (onVoltar != null) TextButton(onClick = onVoltar) { Text("Voltar") }
     }

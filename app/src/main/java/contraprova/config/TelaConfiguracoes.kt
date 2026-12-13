@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,7 +88,8 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
     val context = LocalContext.current
     var mensagemBackup by remember { mutableStateOf<String?>(null) }
     var dialogoExportar by remember { mutableStateOf(false) }
-    var senhaExportacao by remember { mutableStateOf<String?>(null) }
+    var senhaExportacao by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportacaoComSenha by rememberSaveable { mutableStateOf(false) }
     var textoCifrado by remember { mutableStateOf<String?>(null) }
     var erroSenhaImportacao by remember { mutableStateOf<String?>(null) }
     var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
@@ -112,6 +114,12 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val senha = senhaExportacao
         senhaExportacao = null
+        if (uri != null && exportacaoComSenha && senha.isNullOrEmpty()) {
+            exportacaoComSenha = false
+            mensagemBackup = "A senha foi perdida. O backup não foi gravado; exporte novamente."
+            return@rememberLauncherForActivityResult
+        }
+        exportacaoComSenha = false
         if (uri != null && backupDisponivel) scope.launch {
             try {
                 val texto = withContext(Dispatchers.IO) { exportarBackup(capturarDadosAtuais(), senha) }
@@ -219,6 +227,7 @@ fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual
             onConfirmar = { senha ->
                 dialogoExportar = false
                 senhaExportacao = senha
+                exportacaoComSenha = senha != null
                 exportar.launch(if (senha != null) "contraprova-backup-cifrado.json" else "contraprova-backup.json")
             },
             onCancelar = { dialogoExportar = false },
