@@ -22,9 +22,9 @@ import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import kotlinx.coroutines.launch
 
-private data class EstadoLogin(val ocupado: Boolean = false, val erro: String? = null, val concluido: Boolean = false)
+internal data class EstadoLogin(val ocupado: Boolean = false, val erro: String? = null, val concluido: Boolean = false)
 
-private class LoginContaViewModel(private val conta: Conta) : ViewModel() {
+internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
     var estado by mutableStateOf(EstadoLogin())
         private set
     /** Ciclo de vida da activity atual: após recriação, a espera pela volta do navegador usa a nova. */
@@ -32,8 +32,8 @@ private class LoginContaViewModel(private val conta: Conta) : ViewModel() {
 
     fun entrar(aguardar: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
         if (estado.ocupado) return
+        estado = EstadoLogin(ocupado = true)
         viewModelScope.launch {
-            estado = EstadoLogin(ocupado = true)
             try {
                 conta.entrarComChatGpt(aguardarRetorno = aguardar, abrirNavegador = abrirNavegador)
                 estado = EstadoLogin(concluido = true)
@@ -42,6 +42,13 @@ private class LoginContaViewModel(private val conta: Conta) : ViewModel() {
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { estado = EstadoLogin(erro = "Não foi possível concluir a operação.") }
         }
+    }
+
+    /** A tela consome a conclusão uma única vez, evitando redirecionar ao reabrir a Conta. */
+    fun consumirConcluido(): Boolean {
+        if (!estado.concluido) return false
+        estado = estado.copy(concluido = false)
+        return true
     }
 }
 
@@ -73,7 +80,12 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
         else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
             loginVm.entrar({ (loginVm.ciclo ?: lifecycle).withResumed {} }) { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
         }) { Text("Entrar com ChatGPT") }
-        LaunchedEffect(estadoLogin.concluido) { if (estadoLogin.concluido) { revisao++; onConcluido() } }
+        LaunchedEffect(estadoLogin.concluido) {
+            if (loginVm.consumirConcluido()) {
+                revisao++
+                onConcluido()
+            }
+        }
         val ocupado = estadoLogin.ocupado || operacaoChave
         if (estadoLogin.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
         estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
