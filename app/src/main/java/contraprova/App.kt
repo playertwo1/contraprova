@@ -158,6 +158,7 @@ fun App() {
 
         Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
+        androidx.compose.runtime.CompositionLocalProvider(contraprova.ui.LocalAbrirConta provides { rotaAnteriorConta = rota; rota = Rota.CONTA }) {
         if (estadoNavegacao.carregando && conectada) Text("Restaurando sessão…", Modifier.padding(24.dp)) else when (rota) {
             Rota.CONTA -> TelaConta(
                 conta = Dependencias.conta,
@@ -259,6 +260,7 @@ fun App() {
                     OutlinedButton(onClick = { rota = Rota.CASOS_REFERENCIA }) { Text("Casos de referência") }
                 }
             }
+        }
         }
         }
         if (rota in setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)) {

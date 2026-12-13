@@ -11,10 +11,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+
+/** Abre a tela de Conta; o App fornece. Usado pelo painel quando a sessão expira. */
+val LocalAbrirConta = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 data class TextoErro(val titulo: String, val acao: String)
 
@@ -46,8 +50,12 @@ fun PainelErroIa(erro: ErroIa, onTentarDeNovo: () -> Unit, onSecundaria: (() -> 
             Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onTentarDeNovo) { Text(texto.acao) }
-                if (onSecundaria != null) OutlinedButton(onClick = onSecundaria) {
-                    Text(if (erro.tipo == TipoErroIa.COTA) "Ajustes" else "Entrar na conta")
+                // Cota leva a Ajustes (trocar modelo); sessão expirada leva à Conta. Os outros erros só repetem.
+                val abrirConta = LocalAbrirConta.current
+                when (erro.tipo) {
+                    TipoErroIa.COTA -> if (onSecundaria != null) OutlinedButton(onClick = onSecundaria) { Text("Ajustes") }
+                    TipoErroIa.AUTENTICACAO -> (abrirConta ?: onSecundaria)?.let { OutlinedButton(onClick = it) { Text("Entrar na conta") } }
+                    else -> Unit
                 }
             }
         }

@@ -27,6 +27,8 @@ private data class EstadoLogin(val ocupado: Boolean = false, val erro: String? =
 private class LoginContaViewModel(private val conta: Conta) : ViewModel() {
     var estado by mutableStateOf(EstadoLogin())
         private set
+    /** Ciclo de vida da activity atual: após recriação, a espera pela volta do navegador usa a nova. */
+    @Volatile var ciclo: androidx.lifecycle.Lifecycle? = null
 
     fun entrar(aguardar: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
         if (estado.ocupado) return
@@ -54,6 +56,7 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
             override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
         }
     })
+    SideEffect { loginVm.ciclo = lifecycle }
     val estadoLogin = loginVm.estado
     var chave by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
@@ -68,7 +71,7 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
         Text("Conta", style = MaterialTheme.typography.headlineMedium)
         if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
         else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
-            loginVm.entrar({ lifecycle.withResumed {} }) { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            loginVm.entrar({ (loginVm.ciclo ?: lifecycle).withResumed {} }) { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
         }) { Text("Entrar com ChatGPT") }
         LaunchedEffect(estadoLogin.concluido) { if (estadoLogin.concluido) { revisao++; onConcluido() } }
         val ocupado = estadoLogin.ocupado || operacaoChave
