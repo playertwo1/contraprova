@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,10 +41,12 @@ private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fá
 fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, onComecarAnalise: (() -> Unit)? = null, textoAcaoAnalise: String = "Começar análise", onConversar: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var caso by remember(casoInicial.id) { mutableStateOf(casoInicial) }
-    var dialogo by remember { mutableStateOf(false) }
-    var motivoSelecionado by remember { mutableStateOf<String?>(null) }
-    var comentario by remember { mutableStateOf("") }
+    var dialogo by rememberSaveable { mutableStateOf(false) }
+    var motivoSelecionado by rememberSaveable { mutableStateOf<String?>(null) }
+    var comentario by rememberSaveable { mutableStateOf("") }
     var salvando by remember { mutableStateOf(false) }
+    var analiseTocada by rememberSaveable { mutableStateOf(false) }
+    var conversaTocada by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (dialogo) dialogo = false else onVoltar() }
 
     Column(
@@ -54,8 +57,30 @@ fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, o
         Text("Dossiê", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
         Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários")
-        onComecarAnalise?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(textoAcaoAnalise) } }
-        onConversar?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Conversar com o cliente") } }
+        onComecarAnalise?.let { acao ->
+            Button(
+                onClick = {
+                    if (!analiseTocada) {
+                        analiseTocada = true
+                        acao()
+                    }
+                },
+                enabled = !analiseTocada,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(textoAcaoAnalise) }
+        }
+        onConversar?.let { acao ->
+            OutlinedButton(
+                onClick = {
+                    if (!conversaTocada) {
+                        conversaTocada = true
+                        acao()
+                    }
+                },
+                enabled = !conversaTocada,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Conversar com o cliente") }
+        }
         if (caso.incomum) Text("Setor incomum", color = MaterialTheme.colorScheme.primary)
 
         Secao("Empresa") {

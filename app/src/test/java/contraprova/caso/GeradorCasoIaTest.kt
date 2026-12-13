@@ -84,9 +84,55 @@ class GeradorCasoIaTest {
         val falso = Falso(resposta(semente, base = fora), resposta(semente))
         val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
         assertEquals(2, falso.prompts.size)
+        val recebido = 100_000.0 / 96_000.0
         assertTrue(falso.prompts[0].contains("SAUDAVEL"))
-        assertTrue(falso.prompts[1].contains("fora da faixa 1.3–2.0"))
+        assertTrue(falso.prompts[0].contains(">= 1.3 e <= 2.0"))
+        assertTrue(falso.prompts[1].contains("recebido $recebido"))
+        assertTrue(falso.prompts[1].contains(">= 1.3 e <= 2.0"))
         assertEquals(1.875, coberturaDivida(caso), 0.001)
+    }
+
+    @Test fun coberturaNoTetoExclusivoRegeraEMostraOValorRecebido() = runBlocking {
+        val semente = sementeDe(SituacaoCredito.FRAGIL)
+        val noTeto = valido.replace("\"geracaoOperacional\":180000", "\"geracaoOperacional\":96000")
+        val dentro = valido.replace("\"geracaoOperacional\":180000", "\"geracaoOperacional\":72000")
+        val falso = Falso(resposta(semente, base = noTeto), resposta(semente, base = dentro))
+        val caso = GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        assertTrue(falso.prompts[0], falso.prompts[0].contains(">= 0.7 e < 1.0"))
+        assertTrue(falso.prompts[1], falso.prompts[1].contains("recebido 1.0"))
+        assertTrue(falso.prompts[1], falso.prompts[1].contains(">= 0.7 e < 1.0"))
+        assertEquals(0.75, coberturaDivida(caso), 0.001)
+    }
+
+    @Test fun promptDescreveAFaixaRealDeCadaSituacao() = runBlocking {
+        val esperado = mapOf(
+            SituacaoCredito.SAUDAVEL to ">= 1.3 e <= 2.0",
+            SituacaoCredito.LIMITROFE to ">= 1.0 e < 1.3",
+            SituacaoCredito.FRAGIL to ">= 0.7 e < 1.0",
+        )
+        for ((alvo, faixa) in esperado) {
+            val semente = sementeDe(alvo)
+            val falso = Falso(resposta(semente))
+            runCatching { GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE) }
+            assertTrue(falso.prompts.first(), falso.prompts.first().contains(faixa))
+        }
+    }
+
+    @Test fun promptEFeedbackIncluemMargemELimitesDePrazo() = runBlocking {
+        val semente = sementeSaudavel()
+        val margemRuim = valido
+            .replace("\"cmv\":400000", "\"cmv\":80000")
+            .replace("\"despesasOperacionais\":300000", "\"despesasOperacionais\":100000")
+            .replace("\"ebitda\":200000", "\"ebitda\":720000")
+            .replace("\"lucroLiquido\":150000", "\"lucroLiquido\":670000")
+        val falso = Falso(resposta(semente, base = margemRuim), resposta(semente))
+        GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
+        val primeiro = falso.prompts[0]
+        assertTrue(primeiro, primeiro.contains("entre -50% e +60%"))
+        assertTrue(primeiro, primeiro.contains("0 e 365"))
+        assertTrue(primeiro, primeiro.contains("1 e 120"))
+        assertTrue(falso.prompts[1], falso.prompts[1].contains("Margem EBITDA fora de -50% a +60%"))
+        assertTrue(falso.prompts[1], falso.prompts[1].contains("0 e 365") && falso.prompts[1].contains("1 e 120"))
     }
 
     /** Resposta válida da IA já alinhada ao setor sorteado pela semente e ao nível pedido. */
@@ -120,7 +166,13 @@ class GeradorCasoIaTest {
         assertEquals(3, falso.prompts.size)
     }
 
-    private fun sementeSaudavel() = (0..1000).first { seed -> val r = Random(seed); sortearPerfil(r); sortearSituacaoCredito(r) == SituacaoCredito.SAUDAVEL }
+    private fun sementeSaudavel() = sementeDe(SituacaoCredito.SAUDAVEL)
+
+    private fun sementeDe(alvo: SituacaoCredito) = (0..5_000).first { seed ->
+        val r = Random(seed)
+        sortearPerfil(r)
+        sortearSituacaoCredito(r) == alvo
+    }
 
     @Test fun schemaDoGeradorEValidoComoSchemaEstrito() {
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorCasoIa.SCHEMA))

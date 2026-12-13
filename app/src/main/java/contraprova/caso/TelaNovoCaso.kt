@@ -19,19 +19,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import contraprova.ia.ErroIa
-import contraprova.ia.TipoErroIa
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.ui.PainelErroIa
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @Composable
 fun TelaNovoCaso(
@@ -41,77 +36,51 @@ fun TelaNovoCaso(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
 ) {
-    val scope = rememberCoroutineScope()
-    var nivel by remember { mutableStateOf(Nivel.INICIANTE) }
-    var gerando by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<ErroIa?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    BackHandler(onBack = { if (gerando) job?.cancel() else onVoltar() })
+    val fabrica = remember(gerador, arquivo) { NovoCasoViewModel.Factory(gerador, arquivo) }
+    val modelo = viewModel<NovoCasoViewModel>(key = "novo-caso", factory = fabrica)
+    val estado by modelo.estado.collectAsState()
+    LaunchedEffect(estado.casoPronto) {
+        val pronto = modelo.consumirCasoPronto() ?: return@LaunchedEffect
+        onCasoGerado(pronto)
+    }
+    BackHandler(onBack = { if (estado.gerando) modelo.cancelar() else onVoltar() })
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = if (gerando) ({ job?.cancel(); Unit }) else onVoltar) { Text("←  Voltar") }
+        TextButton(onClick = if (estado.gerando) ({ modelo.cancelar() }) else onVoltar) { Text("←  Voltar") }
         Text("Novo caso", style = MaterialTheme.typography.headlineMedium)
         Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Nivel.entries.forEach { opcao ->
                 FilterChip(
-                    selected = nivel == opcao,
-                    onClick = { nivel = opcao },
+                    selected = estado.nivel == opcao,
+                    onClick = { modelo.escolherNivel(opcao) },
                     label = { Text(opcao.rotulo()) },
-                    enabled = !gerando,
+                    enabled = !estado.gerando,
                 )
             }
         }
         Button(
-            enabled = !gerando,
+            enabled = !estado.gerando,
             modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                erro = null
-                gerando = true
-                job = scope.launch {
-                    try {
-                        val caso = gerador.gerar(nivel)
-                        arquivo.salvar(caso)
-                        onCasoGerado(caso)
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (falha: ErroIa) {
-                        erro = falha
-                    } catch (falha: Exception) {
-                        erro = ErroIa("Não foi possível concluir a operação. Tente novamente.", TipoErroIa.OUTRO)
-                    } finally {
-                        gerando = false
-                        job = null
-                    }
-                }
-            },
+            onClick = { modelo.gerar() },
         ) { Text("Gerar caso") }
-        if (gerando) Card(Modifier.fillMaxWidth()) {
+        if (estado.gerando) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator()
                 Text("Gerando empresa…", style = MaterialTheme.typography.titleMedium)
                 Text("Criando empresa fictícia, demonstrativos e fatos ocultos… validando se os números fecham.")
-                OutlinedButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+                OutlinedButton(onClick = { modelo.cancelar() }) { Text("Cancelar") }
             }
         }
-        erro?.let { falha ->
-            PainelErroIa(falha, onTentarDeNovo = {
-                        erro = null
-                        gerando = true
-                        job = scope.launch {
-                            try {
-                                val caso = gerador.gerar(nivel)
-                                arquivo.salvar(caso)
-                                onCasoGerado(caso)
-                            } catch (cancelamento: CancellationException) { throw cancelamento }
-                            catch (falha: ErroIa) { erro = falha }
-                            catch (_: Exception) { erro = ErroIa("Não foi possível gerar o caso.", TipoErroIa.OUTRO) }
-                            finally { gerando = false; job = null }
-                        }
-                    }, onSecundaria = onSecundaria)
+        estado.erro?.let { falha ->
+            PainelErroIa(
+                falha,
+                onTentarDeNovo = { modelo.gerar("Não foi possível gerar o caso.") },
+                onSecundaria = onSecundaria,
+            )
         }
     }
 }

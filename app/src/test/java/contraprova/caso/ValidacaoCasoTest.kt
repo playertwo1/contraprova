@@ -35,7 +35,40 @@ class ValidacaoCasoTest {
 
     @Test fun periodoDeCoberturaDiferenteFalha() {
         val c = casoQueFecha().copy(fluxo = casoQueFecha().fluxo.copy(periodo = "6 meses"))
-        assertEquals(setOf("cobertura"), validarCaso(c).map { it.regra }.toSet())
+        val falha = validarCaso(c).single()
+        assertEquals("cobertura", falha.regra)
+        assertTrue(falha.detalhe.contains(casoQueFecha().dre.periodo))
+        assertTrue(falha.detalhe.contains("6 meses"))
+    }
+
+    @Test fun periodoComEspacoOuCaixaDiferentePassa() {
+        val c0 = casoQueFecha()
+        val c = c0.copy(fluxo = c0.fluxo.copy(periodo = "  12 meses até 30/09/2026  "))
+        assertTrue(validarCaso(c).toString(), validarCaso(c).isEmpty())
+    }
+
+    @Test fun margemEbitdaNosLimitesPassaEForaFalha() {
+        val c0 = casoQueFecha()
+        val noTeto = c0.copy(dre = c0.dre.copy(cmv = 60_000, despesasOperacionais = 60_000, ebitda = 180_000, lucroLiquido = 165_000))
+        val noPiso = c0.copy(dre = c0.dre.copy(cmv = 200_000, despesasOperacionais = 250_000, ebitda = -150_000, lucroLiquido = -165_000))
+        assertTrue(validarCaso(noTeto).toString(), validarCaso(noTeto).isEmpty())
+        assertTrue(validarCaso(noPiso).toString(), validarCaso(noPiso).isEmpty())
+        val acima = c0.copy(dre = c0.dre.copy(cmv = 60_000, despesasOperacionais = 59_999, ebitda = 180_001, lucroLiquido = 165_001))
+        val abaixo = c0.copy(dre = c0.dre.copy(cmv = 200_000, despesasOperacionais = 250_001, ebitda = -150_001, lucroLiquido = -165_001))
+        assertTrue(validarCaso(acima).any { it.detalhe.contains("-50%") && it.detalhe.contains("+60%") })
+        assertTrue(validarCaso(abaixo).any { it.detalhe.contains("-50%") && it.detalhe.contains("+60%") })
+    }
+
+    @Test fun pmrPmpPmeEPrazoRespeitamOsLimitesFechados() {
+        val c0 = casoQueFecha()
+        assertTrue(validarCaso(c0.copy(balanco = c0.balanco.copy(prazoMedioRecebimentoDias = 0, prazoMedioPagamentoDias = 365, prazoMedioEstoqueDias = 365))).isEmpty())
+        assertTrue(validarCaso(c0.copy(pedido = c0.pedido.copy(prazoMeses = 1, carenciaMeses = 0))).isEmpty())
+        assertTrue(validarCaso(c0.copy(pedido = c0.pedido.copy(prazoMeses = 120, carenciaMeses = 0))).isEmpty())
+        assertTrue(validarCaso(c0.copy(balanco = c0.balanco.copy(prazoMedioRecebimentoDias = 366))).any { it.detalhe.contains("0 e 365") })
+        assertTrue(validarCaso(c0.copy(balanco = c0.balanco.copy(prazoMedioPagamentoDias = -1))).any { it.detalhe.contains("0 e 365") })
+        assertTrue(validarCaso(c0.copy(balanco = c0.balanco.copy(prazoMedioEstoqueDias = 366))).any { it.detalhe.contains("0 e 365") })
+        assertTrue(validarCaso(c0.copy(pedido = c0.pedido.copy(prazoMeses = 121))).any { it.detalhe.contains("1 e 120") })
+        assertTrue(validarCaso(c0.copy(pedido = c0.pedido.copy(prazoMeses = 0, carenciaMeses = 0))).any { it.detalhe.contains("1 e 120") })
     }
 
     @Test fun coberturaComServicoMenorQueAtualFalha() {
