@@ -2,6 +2,7 @@ package contraprova.conversa
 
 import contraprova.caso.*
 import contraprova.ia.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -9,10 +10,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConversaIaTest {
-    private class Falso(var saida: String) : ProvedorIa {
+    private class Falso(var saida: String = "", var falha: Throwable? = null) : ProvedorIa {
         var schema = ""; var prompt = ""
         override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
-            this.schema = schema; this.prompt = prompt; return saida
+            this.schema = schema; this.prompt = prompt
+            falha?.let { throw it }
+            return saida
         }
     }
 
@@ -20,6 +23,21 @@ class ConversaIaTest {
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(GeradorPersonaIa.SCHEMA))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(ClienteVirtualIa.SCHEMA))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA))
+    }
+
+    @Test fun geradorDePersonaPreservaErroIaECancelamento() = runBlocking {
+        listOf(TipoErroIa.SEM_INTERNET, TipoErroIa.COTA, TipoErroIa.AUTENTICACAO).forEach { tipo ->
+            val original = ErroIa("falha $tipo", tipo)
+            val capturado = try { GeradorPersonaIa(Falso(falha = original)).gerar(caso()); null } catch (e: ErroIa) { e }
+            assertSame(original, capturado)
+            assertEquals(tipo, capturado!!.tipo)
+        }
+        try { GeradorPersonaIa(Falso(falha = CancellationException("cancelado"))).gerar(caso()); fail("cancelamento engolido") }
+        catch (_: CancellationException) { }
+        try { GeradorPersonaIa(Falso(falha = IllegalStateException("bug"))).gerar(caso()); fail("falha engolida") }
+        catch (e: IllegalStateException) { assertEquals("bug", e.message) }
+        try { GeradorPersonaIa(Falso("nao-json")).gerar(caso()); fail("esperava formato") }
+        catch (e: ErroIa) { assertEquals(TipoErroIa.OUTRO, e.tipo) }
     }
 
     @Test fun personaInvalidaViraErro() = runBlocking {
@@ -80,6 +98,32 @@ class ConversaIaTest {
         assertTrue(provedorSchema(avaliador).isNotBlank())
     }
 
+    @Test fun negacaoNaoDeclaraRespostaCertaMasAfirmacaoDeclara() {
+        val criterios = AvaliadorConversaIa(Falso("{}"), { 0 }).criterios
+        val mensagens = listOf(Mensagem("g", Autor.GERENTE, "pergunta", 1))
+        fun dados(resumo: String) = DadosAvaliacaoConversa(
+            criterios.map { NotaCriterioConversa(it.id, 1, "Justificativa neutra", listOf("g")) },
+            resumo, emptyList(),
+        )
+        listOf("Não há resposta certa neste caso.", "nao existe resposta correta", "Sem decisão correta.", "Nenhuma resposta certa.").forEach { resumo ->
+            assertTrue(resumo, problemasAvaliacaoConversa(dados(resumo), criterios, mensagens).isEmpty())
+        }
+        listOf("A resposta certa é aprovar o crédito.", "Não concordo. A decisão correta é recusar.").forEach { resumo ->
+            assertTrue(resumo, problemasAvaliacaoConversa(dados(resumo), criterios, mensagens).isNotEmpty())
+        }
+    }
+
+    @Test fun citacaoMistaMantemSoAFalaDoGerente() = runBlocking {
+        val criterios = AvaliadorConversaIa(Falso("{}"), { 0 }).criterios
+        val mensagens = listOf(Mensagem("g", Autor.GERENTE, "pergunta", 1), Mensagem("c", Autor.CLIENTE, "resposta", 2))
+        val notas = criterios.map { NotaCriterioConversa(it.id, 1, "Justificativa", listOf("g", "c", "x")) }
+        assertTrue(problemasAvaliacaoConversa(DadosAvaliacaoConversa(notas, "Resumo", emptyList()), criterios, mensagens).isEmpty())
+        val brutoNotas = criterios.joinToString(",") { """{"criterioId":"${it.id}","nota":1,"justificativa":"Justificativa","mensagens":["g","c","x"]}""" }
+        val resultado = AvaliadorConversaIa(Falso("""{"criterios":[$brutoNotas],"resumo":"Resumo","comentarios":[]}"""), { 1 })
+            .avaliar(caso(), sessao().copy(mensagens = mensagens))
+        assertTrue(resultado.criterios.all { it.mensagens == listOf("g") })
+    }
+
     @Test fun validacaoRecusaCitacaoInexistenteClienteCriterioAusenteENotaForaDaFaixa() {
         val criterios = AvaliadorConversaIa(Falso("{}"), { 0 }).criterios
         val baseline = criterios.map { NotaCriterioConversa(it.id, 1, "Justificativa", listOf("g")) }
@@ -97,6 +141,19 @@ class ConversaIaTest {
         val dados = """{"criterios":[$notas],"resumo":"ok","comentarios":[]}"""
         try { AvaliadorConversaIa(Falso(dados), { 1 }).avaliar(caso(), sessao().copy(mensagens = listOf(mensagem))); fail("esperava rejeição") }
         catch (e: ErroIa) { assertEquals(TipoErroIa.AVALIACAO_INVALIDA, e.tipo) }
+    }
+
+    @Test fun valoresQueNaoEncerramMantemAConversaAberta() = runBlocking {
+        listOf("false", "não", "Não", "null", "NULL", " false ").forEach { valor ->
+            val bruto = """{"resposta":"Entendi.","fatosRevelados":[],"humor":"neutro","encerrar":"$valor"}"""
+            val turno = ClienteVirtualIa(Falso(bruto)).responder(caso(), sessao(), "Como está o caixa?")
+            assertNull(valor, turno.encerrar)
+        }
+        val fecha = ClienteVirtualIa(Falso("""{"resposta":"Encerramos.","fatosRevelados":[],"humor":"neutro","encerrar":"acordo"}"""))
+            .responder(caso(), sessao(), "Como está o caixa?")
+        assertEquals("acordo", fecha.encerrar)
+        assertNull(motivoEncerramento(""))
+        assertEquals("Não aceito essa condição", motivoEncerramento(" Não aceito essa condição "))
     }
 
     @Test fun sessaoSerializaEDesserializa() {

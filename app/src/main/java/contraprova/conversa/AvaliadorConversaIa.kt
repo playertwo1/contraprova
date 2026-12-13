@@ -42,12 +42,14 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
         catch (_: IllegalArgumentException) { throw ErroIa("A avaliação da conversa veio em formato inválido.", TipoErroIa.AVALIACAO_INVALIDA) }
         if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty())
             throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
+        val idsGerente = gerente.map { it.id }.toSet()
+        val criteriosCitados = dados.criterios.map { it.copy(mensagens = it.mensagens.filter { id -> id in idsGerente }) }
         val totalFatos = caso.fatosOcultos.map { it.id }.toSet().size
         val reveladosValidos = sessao.fatosRevelados.toSet().intersect(caso.fatosOcultos.map { it.id }.toSet()).size
         val criteriosAjustados = if (caso.fatosOcultos.isNotEmpty()) {
             val teto = tetoDescoberta(reveladosValidos, totalFatos)
-            dados.criterios.map { if (it.criterioId == "descoberta" && it.nota > teto) reduzirDescoberta(it, teto, reveladosValidos, totalFatos) else it }
-        } else dados.criterios
+            criteriosCitados.map { if (it.criterioId == "descoberta" && it.nota > teto) reduzirDescoberta(it, teto, reveladosValidos, totalFatos) else it }
+        } else criteriosCitados
         return AvaliacaoConversa(criteriosAjustados, criteriosAjustados.sumOf { it.nota }, dados.resumo, dados.comentarios, agora())
     }
 
@@ -82,14 +84,37 @@ fun problemasAvaliacaoConversa(dados: DadosAvaliacaoConversa, criterios: List<Cr
         val criterio = criterios.find { it.id == nota.criterioId }
         if (criterio == null || nota.nota !in 0..criterio.maximo) problemas += "Nota fora da faixa em ${nota.criterioId}."
         if (nota.justificativa.isBlank()) problemas += "Justificativa vazia em ${nota.criterioId}."
-        if (nota.mensagens.isEmpty() || nota.mensagens.any { it !in ids }) problemas += "Citação inválida em ${nota.criterioId}."
+        if (nota.mensagens.none { it in ids }) problemas += "Citação inválida em ${nota.criterioId}."
     }
     val existentes = mensagens.map { it.id }.toSet()
     if (dados.comentarios.any { it.mensagemId !in existentes || it.texto.isBlank() }) problemas += "Comentário cita mensagem inexistente ou é vazio."
-    val proibidas = listOf("resposta certa", "decisao certa", "resposta correta", "decisao correta")
-    if ((listOf(dados.resumo) + dados.criterios.map { it.justificativa } + dados.comentarios.map { it.texto }).any { texto ->
-            val normalizado = Normalizer.normalize(texto, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
-            proibidas.any { it in normalizado }
-        }) problemas += "A avaliação não pode declarar resposta certa."
+    if ((listOf(dados.resumo) + dados.criterios.map { it.justificativa } + dados.comentarios.map { it.texto }).any(::declaraRespostaCerta))
+        problemas += "A avaliação não pode declarar resposta certa."
     return problemas
+}
+
+/** Recusa só a afirmação. "não/nao", "sem" ou "nenhuma" nas cinco palavras anteriores mantém a avaliação. */
+internal fun declaraRespostaCerta(texto: String): Boolean {
+    val normalizado = Normalizer.normalize(texto, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+    return FRASES_RESPOSTA_CERTA.any { ocorreSemNegacao(normalizado, it) }
+}
+
+private val FRASES_RESPOSTA_CERTA = listOf("resposta certa", "decisao certa", "resposta correta", "decisao correta")
+private val NEGACOES_RESPOSTA = setOf("nao", "sem", "nenhuma")
+
+private fun ocorreSemNegacao(texto: String, frase: String): Boolean {
+    var de = 0
+    while (true) {
+        val i = texto.indexOf(frase, de)
+        if (i < 0) return false
+        if (!negacaoImediata(texto.substring(0, i))) return true
+        de = i + frase.length
+    }
+}
+
+private fun negacaoImediata(antes: String): Boolean {
+    val corte = listOf('.', '!', '?', '\n', ';').maxOf { antes.lastIndexOf(it) }
+    val clausula = if (corte >= 0) antes.substring(corte + 1) else antes
+    val palavras = clausula.replace("[^a-z0-9]+".toRegex(), " ").trim().split(' ').filter { it.isNotEmpty() }
+    return palavras.takeLast(5).any { it in NEGACOES_RESPOSTA }
 }

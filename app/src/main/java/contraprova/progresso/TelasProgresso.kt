@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -25,7 +27,18 @@ import contraprova.ui.PainelErroIa
 
 @Composable fun TelaMapaPontosCegos(sessaoId:String, caso:contraprova.caso.Caso, sessao:contraprova.analise.SessaoAnalise, progresso:ServicoProgresso, voltar:()->Unit, textoDoPonto:(String)->String={it}, tipoDoPonto:(String)->TipoPonto?={null}, onSecundaria:(()->Unit)?=null) {
  val scope= rememberCoroutineScope(); var mapa by remember(sessaoId){ mutableStateOf<MapaPontosCegos?>(null) }; var erro by remember { mutableStateOf<ErroIa?>(null) }; var carregando by remember { mutableStateOf(true) }
- fun carregar(){ scope.launch { carregando=true; erro=null; try { mapa=progresso.mapaDaSessao(sessaoId, sessao.atualizadaEm) ?: progresso.aposAnalise(caso,sessao) } catch(e:ErroIa){ erro=e } catch(_:Exception){ erro=ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO) } finally { carregando=false } } }
+ var job by remember { mutableStateOf<Job?>(null) }; var carga by remember { mutableStateOf(0) }
+ fun carregar(){
+  val token=carga+1; carga=token; job?.cancel()
+  job=scope.launch {
+   carregando=true; erro=null
+   try {
+    val resultado=progresso.mapaDaSessao(sessaoId, sessao.atualizadaEm) ?: progresso.aposAnalise(caso,sessao)
+    if(carga==token) mapa=resultado
+   } catch(e:CancellationException){ throw e } catch(e:ErroIa){ if(carga==token) erro=e } catch(_:Exception){ if(carga==token) erro=ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO) }
+   finally { if(carga==token) carregando=false }
+  }
+ }
  LaunchedEffect(sessaoId){ carregar() }
  Pagina("Pontos cegos deste caso", voltar) {
  if(carregando) CircularProgressIndicator()
@@ -43,6 +56,7 @@ import contraprova.ui.PainelErroIa
  var itens by remember { mutableStateOf(emptyList<ItemRevisao>()) }
  var retencao by remember { mutableStateOf(RetencaoRevisao(0)) }
  var aberta by remember { mutableStateOf<Pair<ItemRevisao, RespostaRevisao>?>(null) }
+ var gravando by remember { mutableStateOf(setOf<String>()) }
  LaunchedEffect(Unit){ itens=progresso.revisoesPendentes(); retencao=progresso.retencaoRevisoes() }
  Pagina("Revisões pendentes",voltar){
   Text(textoRetencao(retencao), style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -60,12 +74,18 @@ import contraprova.ui.PainelErroIa
    Text(perguntaDaRevisao(item), style=MaterialTheme.typography.titleMedium)
    Text(if(item.origem==OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa", style=MaterialTheme.typography.labelMedium)
    RespostaRevisao.entries.forEach { resposta ->
-    OutlinedButton(onClick={ scope.launch {
-     progresso.responderRevisao(item.id, resposta)
-     aberta = item to resposta
-     itens = itens.filter { it.id != item.id }
-     retencao = progresso.retencaoRevisoes()
-    } }, modifier=Modifier.fillMaxWidth()){ Text(rotuloResposta(resposta)) }
+    OutlinedButton(enabled=item.id !in gravando, onClick={
+     if(item.id in gravando) return@OutlinedButton
+     gravando = gravando + item.id
+     scope.launch {
+      try {
+       progresso.responderRevisao(item.id, resposta)
+       aberta = item to resposta
+       itens = itens.filter { it.id != item.id }
+       retencao = progresso.retencaoRevisoes()
+      } finally { gravando = gravando - item.id }
+     }
+    }, modifier=Modifier.fillMaxWidth()){ Text(rotuloResposta(resposta)) }
    }
   } } }
  }

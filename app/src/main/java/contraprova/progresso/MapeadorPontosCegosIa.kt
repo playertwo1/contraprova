@@ -43,7 +43,8 @@ class MapeadorPontosCegosIa(
         } catch (_: IllegalArgumentException) {
             throw ErroIa("O mapa de pontos cegos veio em formato inválido", TipoErroIa.AVALIACAO_INVALIDA)
         }
-        if (dados.riscosDoCaso.size !in 1..3 || dados.riscosDoCaso.any { it.isBlank() })
+        val riscos = dados.riscosDoCaso.map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+        if (riscos.isEmpty())
             throw ErroIa("O mapa de pontos cegos veio inconsistente", TipoErroIa.AVALIACAO_INVALIDA)
         val textosNormalizados = textos.map { normalizar(it) }
         val daIa = dados.pontos.distinctBy { it.id }.associateBy { it.id }
@@ -53,7 +54,7 @@ class MapeadorPontosCegosIa(
             sessaoId = sessao.id,
             esquecidos = pontos.filter { it.situacao == SituacaoPonto.ESQUECIDO }.map { it.id },
             cobertos = pontos.filter { it.situacao == SituacaoPonto.INVESTIGADO }.map { it.id },
-            riscosDoCaso = dados.riscosDoCaso.map(String::trim),
+            riscosDoCaso = riscos,
             geradoEm = agora(),
             pontos = pontos,
         )
@@ -86,7 +87,7 @@ class MapeadorPontosCegosIa(
         private val ListSerializerPonto = kotlinx.serialization.builtins.ListSerializer(PontoChave.serializer())
         private val JSON_ESTRITO = Json { ignoreUnknownKeys = false }
         private fun normalizar(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
-            .replace("\\p{M}+".toRegex(), "").lowercase().replace("\\s+".toRegex(), " ").trim()
+            .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
     }
 }
 

@@ -145,6 +145,22 @@ class MapeadorPontosCegosIaTest {
         catch (e: IllegalStateException) { assertEquals("bug", e.message) }
     }
 
+    @Test fun evidenciaIgnoraPontuacaoDoTrechoDoGerente() = runBlocking {
+        val sessao = sessao("c", "s").copy(perguntas = listOf(Pergunta("p1", "Qual é o prazo médio de recebimento?", "ok", emptyList(), 1)))
+        val mapa = MapeadorPontosCegosIa(Falso(resposta(
+            "ciclo_caixa" to ponto("investigado", evidencia = "prazo médio."),
+        ))) { 5 }.mapear(caso("c", "serviços"), sessao)
+        assertEquals(listOf("ciclo_caixa"), mapa.cobertos)
+    }
+
+    @Test fun riscosVaziosSaoIgnoradosEListaMaiorQueTresECortada() = runBlocking {
+        val mapa = MapeadorPontosCegosIa(Falso("""{"pontos":[],"riscosDoCaso":[" ","Primeiro","Segundo","Terceiro","Quarto"]}""")) { 1 }
+            .mapear(caso("c", "serviços"), sessao("c", "s"))
+        assertEquals(listOf("Primeiro", "Segundo", "Terceiro"), mapa.riscosDoCaso)
+        try { MapeadorPontosCegosIa(Falso("""{"pontos":[],"riscosDoCaso":[" ","\t"]}""")).mapear(caso("c", "serviços"), sessao("c", "s")); fail("só vazios") }
+        catch (e: ErroIa) { assertEquals(TipoErroIa.AVALIACAO_INVALIDA, e.tipo) }
+    }
+
     @Test fun respostaInvalidaViraErroDeFormato() = runBlocking {
         listOf("nao é json", """{"pontos":[{"id":"ciclo_caixa","situacao":"talvez","observado":"","inferencia":"","evidenciaGerente":""}],"riscosDoCaso":["x"]}""", """{"pontos":[]}""").forEach { bruto ->
             try { MapeadorPontosCegosIa(Falso(bruto)).mapear(caso("c", "serviços"), sessao("c", "s")); fail("aceitou $bruto") }

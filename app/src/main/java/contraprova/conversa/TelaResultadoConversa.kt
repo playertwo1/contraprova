@@ -23,17 +23,36 @@ import kotlinx.coroutines.Job
 @Composable
 fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorConversa,arquivo:ArquivoConversas,onSessao:(SessaoConversa)->Unit,onReplay:(SessaoConversa)->Unit,onVoltar:()->Unit,aposAvaliar:suspend (SessaoConversa)->Unit={},onSecundaria:(()->Unit)?=null){
  val scope=rememberCoroutineScope();var s by remember(inicial.id){mutableStateOf(inicial)};var carregando by remember{mutableStateOf(false)};var erro by remember{mutableStateOf<ErroIa?>(null)};var job by remember{mutableStateOf<Job?>(null)}
+ var cancelada by remember(inicial.id){mutableStateOf(false)};var erroAgenda by remember(inicial.id){mutableStateOf<ErroIa?>(null)}
  var original by remember(inicial.id){mutableStateOf<SessaoConversa?>(null)}
  var foco by remember(inicial.id){mutableStateOf<String?>(null)}
  val ancoras = remember(inicial.id){mutableMapOf<String, BringIntoViewRequester>()}
- fun avaliar(){carregando=true;erro=null;job=scope.launch{try{val a=avaliador.avaliar(caso,s);val atualizado=s.copy(avaliacao=a,atualizadaEm=System.currentTimeMillis());arquivo.salvar(atualizado);s=atualizado;onSessao(atualizado)}catch(_:CancellationException){}catch(e:ErroIa){s=s.copy(avaliacao=null);erro=e}catch(_:Exception){s=s.copy(avaliacao=null);erro=ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)}finally{carregando=false;job=null}}}
+ fun avaliar(){
+  if(carregando||job?.isActive==true)return
+  carregando=true;erro=null;cancelada=false
+  job=scope.launch{
+   try{val a=avaliador.avaliar(caso,s);val atualizado=s.copy(avaliacao=a,atualizadaEm=System.currentTimeMillis());arquivo.salvar(atualizado);s=atualizado;onSessao(atualizado)}
+   catch(e:CancellationException){cancelada=true;throw e}
+   catch(e:ErroIa){erro=e}
+   catch(_:Exception){erro=ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)}
+   finally{carregando=false;job=null}
+  }
+ }
+ suspend fun agendar(){
+  try{aposAvaliar(s);erroAgenda=null}
+  catch(e:CancellationException){throw e}
+  catch(e:ErroIa){erroAgenda=e}
+  catch(_:Exception){erroAgenda=ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)}
+ }
  fun irPara(id:String){foco=id;ancoras[id]?.let{alvo->scope.launch{alvo.bringIntoView()}}}
- BackHandler{if(carregando)job?.cancel() else onVoltar()};LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao==null&&erro==null)avaliar()}; LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao!=null) runCatching { aposAvaliar(s) }}
+ BackHandler{if(carregando)job?.cancel() else onVoltar()};LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao==null&&erro==null)avaliar()}; LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao!=null)agendar()}
  LaunchedEffect(s.tentativaDe){original=s.tentativaDe?.let{arquivo.buscar(it)}}
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
  TextButton(onClick=onVoltar){Text("← Voltar")};Text("Resultado da conversa",style=MaterialTheme.typography.headlineMedium)
  if(carregando){CircularProgressIndicator();Text("Avaliando a conversa…");TextButton(onClick={job?.cancel()}){Text("Cancelar")}}
  erro?.let { PainelErroIa(it, onTentarDeNovo=::avaliar,onSecundaria=onSecundaria) }
+ erroAgenda?.let { PainelErroIa(it, onTentarDeNovo={scope.launch{agendar()}},onSecundaria=onSecundaria) }
+ if(cancelada&&!carregando&&s.avaliacao==null&&erro==null){Text("A avaliação foi cancelada.");Button(onClick={avaliar()},modifier=Modifier.fillMaxWidth()){Text("Avaliar de novo")}}
  s.avaliacao?.let{a->
   val vinculos=vinculosConversa(a)
   Text("${a.total}/100",style=MaterialTheme.typography.displaySmall,color=MaterialTheme.colorScheme.primary);Text(a.resumo)

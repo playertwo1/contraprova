@@ -87,6 +87,7 @@ fun TelaTreino(
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     fun gerar() {
+        if (gerando || job?.isActive == true) return
         erro = null
         gerando = true
         job = scope.launch {
