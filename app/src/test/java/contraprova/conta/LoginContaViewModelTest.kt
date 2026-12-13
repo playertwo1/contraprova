@@ -1,11 +1,13 @@
 package contraprova.conta
 
 import android.net.Uri
+import android.net.UriTeste
 import contraprova.ia.Conta
 import contraprova.ia.CredencialIa
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import contraprova.ia.TipoErroIa
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +34,7 @@ class LoginContaViewModelTest {
     @Test fun sucessoMarcaConcluidoEConsomeApenasUmaVez() = runTest(dispatcher) {
         val modelo = LoginContaViewModel(ContaControlada())
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
 
         assertTrue(modelo.estado.concluido)
@@ -59,7 +61,7 @@ class LoginContaViewModelTest {
             ContaControlada(erro = ErroIa("Sessão expirada.", TipoErroIa.AUTENTICACAO)),
         )
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
 
         assertFalse(modelo.estado.concluido)
@@ -71,7 +73,7 @@ class LoginContaViewModelTest {
     @Test fun excecaoGenericaNaoMarcaConcluido() = runTest(dispatcher) {
         val modelo = LoginContaViewModel(ContaControlada(erro = IllegalStateException("boom")))
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
 
         assertFalse(modelo.estado.concluido)
@@ -85,8 +87,8 @@ class LoginContaViewModelTest {
         val conta = ContaSuspensa(gate)
         val modelo = LoginContaViewModel(conta)
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
+        modelo.entrar()
         advanceUntilIdle()
 
         assertEquals(1, conta.chamadas)
@@ -107,12 +109,12 @@ class LoginContaViewModelTest {
         val conta = ContaControlada()
         val modelo = LoginContaViewModel(conta)
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
         assertTrue(modelo.consumirConcluido())
         assertFalse(modelo.estado.concluido)
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
         assertEquals(2, conta.chamadas)
         assertTrue(modelo.estado.concluido)
@@ -126,7 +128,7 @@ class LoginContaViewModelTest {
         )
         val modelo = LoginContaViewModel(conta)
 
-        modelo.entrar(aguardar = {}, abrirNavegador = {})
+        modelo.entrar()
         advanceUntilIdle()
 
         assertEquals(EstadoConta.DESCONECTADA, conta.estado())
@@ -136,6 +138,96 @@ class LoginContaViewModelTest {
         assertFalse(modelo.estado.erro.orEmpty().contains("token"))
         assertFalse(modelo.estado.erro.orEmpty().contains("sk-"))
         assertFalse(modelo.consumirConcluido())
+    }
+
+    @Test fun cancellationExceptionLimpaOcupadoEPermiteNovaTentativa() = runTest(dispatcher) {
+        val conta = ContaComSequencia(
+            { _, abrirNavegador ->
+                abrirNavegador(UriTeste("https://auth.openai.com/authorize"))
+                throw CancellationException("cancelado")
+            },
+            { _, _ -> },
+        )
+        val modelo = LoginContaViewModel(conta)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertEquals(1, conta.chamadas)
+        assertFalse(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+        assertNull(modelo.estado.uriNavegadorPendente)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertEquals(2, conta.chamadas)
+        assertFalse(modelo.estado.ocupado)
+        assertTrue(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+    }
+
+    @Test fun aguardarRetornoSuspendeForaDePrimeiroPlanoERetomaAposRecriacao() = runTest(dispatcher) {
+        val callbackRecebido = CompletableDeferred<Unit>()
+        var aguardandoRetorno = false
+        var retornoLiberado = false
+        val conta = ContaComSequencia({ aguardarRetorno, _ ->
+            callbackRecebido.await()
+            aguardandoRetorno = true
+            aguardarRetorno()
+            retornoLiberado = true
+        })
+        val modelo = LoginContaViewModel(conta)
+        modelo.atualizarPrimeiroPlano(true)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        // Simula troca para o navegador e destruição da Activity antiga.
+        modelo.atualizarPrimeiroPlano(false)
+        callbackRecebido.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(aguardandoRetorno)
+        assertFalse(retornoLiberado)
+        assertTrue(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+
+        // Simula a Activity recriada atingindo ON_RESUME.
+        modelo.atualizarPrimeiroPlano(true)
+        advanceUntilIdle()
+
+        assertTrue(retornoLiberado)
+        assertFalse(modelo.estado.ocupado)
+        assertTrue(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+    }
+
+    @Test fun uriNavegadorPendenteEConsumidaApenasUmaVez() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val uriEsperada = UriTeste("https://auth.openai.com/api/accounts/authorize?state=abc")
+        val conta = ContaComSequencia({ _, abrirNavegador ->
+            abrirNavegador(uriEsperada)
+            gate.await()
+        })
+        val modelo = LoginContaViewModel(conta)
+
+        assertNull(modelo.consumirUriNavegador())
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertEquals(uriEsperada, modelo.estado.uriNavegadorPendente)
+        assertEquals(uriEsperada, modelo.consumirUriNavegador())
+        assertNull(modelo.estado.uriNavegadorPendente)
+        assertNull(modelo.consumirUriNavegador())
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(modelo.estado.concluido)
+        assertNull(modelo.estado.uriNavegadorPendente)
     }
 
     private class ContaControlada(private val erro: Exception? = null) : Conta {
@@ -157,6 +249,21 @@ class LoginContaViewModelTest {
         override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
             chamadas += 1
             gate.await()
+        }
+        override suspend fun sair(): Boolean = true
+        override suspend fun credencialParaUso(): CredencialIa = CredencialIa("token", true)
+    }
+
+    private class ContaComSequencia(
+        private vararg val blocos: suspend (aguardarRetorno: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) -> Unit,
+    ) : Conta {
+        var chamadas = 0
+        override fun estado(): EstadoConta = EstadoConta.DESCONECTADA
+        override suspend fun definirChaveApi(chave: String) = Unit
+        override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
+            val indice = chamadas
+            chamadas += 1
+            blocos[indice](aguardarRetorno, abrirNavegador)
         }
         override suspend fun sair(): Boolean = true
         override suspend fun credencialParaUso(): CredencialIa = CredencialIa("token", true)

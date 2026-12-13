@@ -8,8 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.withResumed
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,28 +21,57 @@ import androidx.compose.ui.unit.dp
 import contraprova.ia.Conta
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-internal data class EstadoLogin(val ocupado: Boolean = false, val erro: String? = null, val concluido: Boolean = false)
+internal data class EstadoLogin(
+    val ocupado: Boolean = false,
+    val erro: String? = null,
+    val concluido: Boolean = false,
+    val uriNavegadorPendente: Uri? = null,
+)
 
 internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
     var estado by mutableStateOf(EstadoLogin())
         private set
-    /** Ciclo de vida da activity atual: após recriação, a espera pela volta do navegador usa a nova. */
-    @Volatile var ciclo: androidx.lifecycle.Lifecycle? = null
 
-    fun entrar(aguardar: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) {
+    private val emPrimeiroPlano = MutableStateFlow(false)
+
+    fun atualizarPrimeiroPlano(ativo: Boolean) {
+        emPrimeiroPlano.value = ativo
+    }
+
+    fun entrar() {
         if (estado.ocupado) return
         estado = EstadoLogin(ocupado = true)
         viewModelScope.launch {
             try {
-                conta.entrarComChatGpt(aguardarRetorno = aguardar, abrirNavegador = abrirNavegador)
+                conta.entrarComChatGpt(
+                    aguardarRetorno = { emPrimeiroPlano.first { it } },
+                    abrirNavegador = { uri -> estado = estado.copy(uriNavegadorPendente = uri) },
+                )
                 estado = EstadoLogin(concluido = true)
             } catch (e: ErroIa) {
                 estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { estado = EstadoLogin(erro = "Não foi possível concluir a operação.") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
+            } finally {
+                if (estado.ocupado) {
+                    estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
+                }
+            }
         }
+    }
+
+    /** A tela consome a URI pendente uma única vez e abre o navegador com o Context atual. */
+    fun consumirUriNavegador(): Uri? {
+        val uri = estado.uriNavegadorPendente ?: return null
+        estado = estado.copy(uriNavegadorPendente = null)
+        return uri
     }
 
     /** A tela consome a conclusão uma única vez, evitando redirecionar ao reabrir a Conta. */
@@ -56,15 +86,32 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
 fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleOwner = LocalLifecycleOwner.current
     val loginVm: LoginContaViewModel = viewModel(key = "login-conta", factory = remember(conta) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
         }
     })
-    SideEffect { loginVm.ciclo = lifecycle }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> loginVm.atualizarPrimeiroPlano(true)
+                Lifecycle.Event.ON_PAUSE -> loginVm.atualizarPrimeiroPlano(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            loginVm.atualizarPrimeiroPlano(false)
+        }
+    }
     val estadoLogin = loginVm.estado
+    LaunchedEffect(estadoLogin.uriNavegadorPendente) {
+        val uri = loginVm.consumirUriNavegador() ?: return@LaunchedEffect
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    }
     var chave by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
     var operacaoChave by remember { mutableStateOf(false) }
@@ -78,7 +125,7 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
         Text("Conta", style = MaterialTheme.typography.headlineMedium)
         if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
         else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
-            loginVm.entrar({ (loginVm.ciclo ?: lifecycle).withResumed {} }) { uri -> context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            loginVm.entrar()
         }) { Text("Entrar com ChatGPT") }
         LaunchedEffect(estadoLogin.concluido) {
             if (loginVm.consumirConcluido()) {
