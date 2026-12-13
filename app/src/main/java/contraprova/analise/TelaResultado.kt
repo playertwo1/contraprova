@@ -97,21 +97,27 @@ fun TelaResultado(
     var carregando by remember(sessao.id) { mutableStateOf(false) }
     var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
     var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
+    var geracao by remember(sessao.id) { mutableIntStateOf(0) }
     fun avaliar() {
+        val minha = ++geracao
         pedido?.cancel(); carregando = true; erro = null
         pedido = scope.launch {
             try {
                 val resultado = avaliador.avaliar(caso, sessao)
+                if (minha != geracao) return@launch
                 avaliacao = resultado
                 onSessao(sessao.copy(avaliacao = resultado, atualizadaEm = System.currentTimeMillis()))
-            } catch (_: CancellationException) {
+            } catch (e: CancellationException) {
+                if (minha == geracao && avaliacao == null) erro = ErroIa("A avaliação foi cancelada. Tente de novo.", TipoErroIa.OUTRO)
+                throw e
             } catch (e: ErroIa) {
-                erro = e
-                avaliacao = null
+                if (minha == geracao) { erro = e; avaliacao = null }
             } catch (_: Exception) {
-                erro = ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
-                avaliacao = null
-            } finally { carregando = false }
+                if (minha == geracao) {
+                    erro = ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
+                    avaliacao = null
+                }
+            } finally { if (minha == geracao) carregando = false }
         }
     }
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) { if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar() }
@@ -126,7 +132,7 @@ fun TelaResultado(
         if (carregando) {
             CircularProgressIndicator()
             Text("Avaliando sua análise…")
-            TextButton(onClick = { pedido?.cancel(); carregando = false }) { Text("Cancelar") }
+            TextButton(onClick = { pedido?.cancel() }) { Text("Cancelar") }
         }
         if (avaliacao == null && somenteLeitura) {
             Text("Não há uma avaliação salva para esta sessão.", color = MaterialTheme.colorScheme.onSurfaceVariant)

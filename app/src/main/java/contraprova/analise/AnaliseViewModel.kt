@@ -3,14 +3,17 @@ package contraprova.analise
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class EstadoAnalise(
     val sessao: SessaoAnalise,
@@ -21,10 +24,15 @@ data class EstadoAnalise(
     val erroRecuperacao: String? = null,
 )
 
+/** Fica com quem foi gravado por último. Empate mantém a memória para não perder edição ainda não persistida. */
+internal fun sessaoParaRestaurar(emMemoria: SessaoAnalise, disco: SessaoAnalise?): SessaoAnalise =
+    if (disco != null && disco.atualizadaEm > emMemoria.atualizadaEm) disco else emMemoria
+
 /** Dono da sessão de análise enquanto a tela existir; recarrega o registro persistido ao recriar a tela. */
 class AnaliseViewModel(
     private val arquivo: ArquivoSessoes,
     inicial: SessaoAnalise,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoAnalise(inicial))
     val estado: StateFlow<EstadoAnalise> = _estado.asStateFlow()
@@ -35,10 +43,20 @@ class AnaliseViewModel(
             val antesDaLeitura = _estado.value.sessao
             _estado.value = _estado.value.copy(restaurando = true, erroRecuperacao = null)
             try {
-                val salva = withContext(Dispatchers.IO) { arquivo.buscar(id) }
-                _estado.value = if (_estado.value.sessao == antesDaLeitura) EstadoAnalise(salva ?: fallback, restaurando = false) else _estado.value.copy(restaurando = false)
+                val salva = withContext(io) { arquivo.buscar(id) }
+                val emMemoria = sessaoParaRestaurar(_estado.value.sessao, fallback)
+                val escolhida = sessaoParaRestaurar(emMemoria, salva)
+                _estado.value = _estado.value.copy(sessao = escolhida, restaurando = false, erroRecuperacao = null)
+                if (salva != null && escolhida != salva) gravarSeAtual(escolhida)
+            } catch (e: CancellationException) {
+                _estado.value = _estado.value.copy(restaurando = false)
+                throw e
             } catch (e: Exception) {
-                _estado.value = if (_estado.value.sessao == antesDaLeitura) _estado.value.copy(restaurando = false, erroRecuperacao = e.message ?: "Não foi possível recuperar a análise.") else _estado.value.copy(restaurando = false)
+                val mudou = _estado.value.sessao != antesDaLeitura
+                _estado.value = _estado.value.copy(
+                    restaurando = false,
+                    erroRecuperacao = if (mudou) null else e.message ?: "Não foi possível recuperar a análise.",
+                )
             }
         }
     }
@@ -49,10 +67,20 @@ class AnaliseViewModel(
         viewModelScope.launch {
             try {
                 if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
-                travaSalvamento.withLock {
-                    if (_estado.value.sessao == atualizada) withContext(Dispatchers.IO) { arquivo.salvar(atualizada) }
-                }
+                gravarSeAtual(atualizada)
                 if (_estado.value.sessao == atualizada) _estado.value = _estado.value.copy(salvando = false)
+            } catch (e: CancellationException) {
+                if (_estado.value.sessao == atualizada) {
+                    withContext(NonCancellable) {
+                        try {
+                            gravarSeAtual(atualizada)
+                        } catch (falha: CancellationException) {
+                            throw falha
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                throw e
             } catch (e: Exception) {
                 if (_estado.value.sessao == atualizada) _estado.value = _estado.value.copy(salvando = false, erro = e.message ?: "Não foi possível salvar a análise.")
             }
@@ -62,12 +90,21 @@ class AnaliseViewModel(
     suspend fun salvarAntesDeSair(): SessaoAnalise? {
         val atual = _estado.value.sessao
         return try {
-            travaSalvamento.withLock { withContext(Dispatchers.IO) { arquivo.salvar(atual) } }
+            travaSalvamento.withLock { withContext(io) { arquivo.salvar(atual) } }
             _estado.value = _estado.value.copy(salvando = false, erro = null)
             atual
+        } catch (e: CancellationException) {
+            _estado.value = _estado.value.copy(salvando = false)
+            throw e
         } catch (e: Exception) {
             _estado.value = _estado.value.copy(salvando = false, erro = e.message ?: "Não foi possível salvar a análise.")
             null
+        }
+    }
+
+    private suspend fun gravarSeAtual(sessao: SessaoAnalise) {
+        travaSalvamento.withLock {
+            if (_estado.value.sessao == sessao) withContext(io) { arquivo.salvar(sessao) }
         }
     }
 

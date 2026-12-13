@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,16 +30,19 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
     val estado by modelo.estado.collectAsState()
     val sessao = estado.sessao
     val scope = rememberCoroutineScope()
-    var pergunta by remember { mutableStateOf("") }
+    var pergunta by rememberSaveable { mutableStateOf("") }
     val carregando = estado.carregando
     var investigacaoPendente by remember { mutableStateOf<Job?>(null) }
+    var rodadaInvestigacao by remember { mutableIntStateOf(0) }
     var erro by remember { mutableStateOf<ErroIa?>(null) }
-    var textoNota by remember { mutableStateOf("") }
-    var tipoNota by remember { mutableStateOf(TipoNota.HIPOTESE) }
-    var citadas by remember { mutableStateOf(setOf<String>()) }
-    var notaEmEdicaoId by remember { mutableStateOf<String?>(null) }
-    var condicao by remember { mutableStateOf("") }
+    var textoNota by rememberSaveable { mutableStateOf("") }
+    var tipoNotaNome by rememberSaveable { mutableStateOf(TipoNota.HIPOTESE.name) }
+    var citadas by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var notaEmEdicaoId by rememberSaveable { mutableStateOf("") }
+    var condicao by rememberSaveable { mutableStateOf("") }
     var folha by remember { mutableStateOf(false) }
+    val tipoNota = TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE
+    val editandoNota = notaEmEdicaoId.ifBlank { null }
     LaunchedEffect(inicial.id) { modelo.restaurar(inicial.id, inicial) }
     RegistrarTempoAtivo(inicial.id)
     fun atualizar(nova: SessaoAnalise, debounce: Boolean = false) = modelo.atualizar(nova, if (debounce) 500 else 0)
@@ -109,29 +113,55 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
                 Text("Investigar", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 OutlinedTextField(pergunta, { pergunta = it }, label = { Text("Faça uma pergunta sobre o caso") }, modifier = Modifier.fillMaxWidth())
                 investigador.sugestoes(caso, sessao).forEach { sugestao -> SuggestionChip(onClick = { pergunta = sugestao }, label = { Text(sugestao) }) }
-                Button(enabled = !carregando && pergunta.isNotBlank(), onClick = {
-                    val texto = pergunta.trim(); modelo.marcarOperacao(true); erro = null
-                    investigacaoPendente = scope.launch { try { val resposta = investigador.perguntar(caso, sessao, texto); atualizar(sessao.copy(perguntas = sessao.perguntas + resposta)); pergunta = "" } catch (_: CancellationException) { } catch (e: ErroIa) { erro = e } catch (_: Exception) { erro = ErroIa("Não foi possível responder. Tente novamente.", TipoErroIa.OUTRO) } finally { modelo.marcarOperacao(false); investigacaoPendente = null } }
-                }) { Text(if (carregando) "Investigando…" else "Perguntar") }
-                if (carregando) TextButton(onClick = { investigacaoPendente?.cancel(); modelo.marcarOperacao(false) }) { Text("Cancelar") }
-                erro?.let { PainelErroIa(it, onTentarDeNovo = { val texto = pergunta.trim(); modelo.marcarOperacao(true); investigacaoPendente = scope.launch { try { val resposta = investigador.perguntar(caso, sessao, texto); atualizar(sessao.copy(perguntas = sessao.perguntas + resposta)); pergunta = "" } catch (_: CancellationException) { } catch (e: ErroIa) { erro = e } catch (_: Exception) { erro = ErroIa("Não foi possível responder. Tente novamente.", TipoErroIa.OUTRO) } finally { modelo.marcarOperacao(false); investigacaoPendente = null } } }, onSecundaria = onSecundaria) }
+                fun investigar() {
+                    val texto = pergunta.trim()
+                    if (texto.isBlank() || investigacaoPendente?.isActive == true) return
+                    val minha = ++rodadaInvestigacao
+                    modelo.marcarOperacao(true)
+                    erro = null
+                    investigacaoPendente = scope.launch {
+                        try {
+                            val resposta = investigador.perguntar(caso, modelo.estado.value.sessao, texto)
+                            if (minha != rodadaInvestigacao) return@launch
+                            val atual = modelo.estado.value.sessao
+                            atualizar(atual.copy(perguntas = atual.perguntas + resposta))
+                            if (minha != rodadaInvestigacao) return@launch
+                            pergunta = ""
+                            erro = null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: ErroIa) {
+                            if (minha == rodadaInvestigacao) erro = e
+                        } catch (_: Exception) {
+                            if (minha == rodadaInvestigacao) erro = ErroIa("Não foi possível responder. Tente novamente.", TipoErroIa.OUTRO)
+                        } finally {
+                            if (minha == rodadaInvestigacao) {
+                                modelo.marcarOperacao(false)
+                                investigacaoPendente = null
+                            }
+                        }
+                    }
+                }
+                Button(enabled = !carregando && pergunta.isNotBlank(), onClick = ::investigar) { Text(if (carregando) "Investigando…" else "Perguntar") }
+                if (carregando) TextButton(onClick = { investigacaoPendente?.cancel() }) { Text("Cancelar") }
+                erro?.let { PainelErroIa(it, onTentarDeNovo = ::investigar, onSecundaria = onSecundaria) }
                 sessao.perguntas.forEach { p -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Você perguntou", style = MaterialTheme.typography.labelLarge); Text(p.texto); Text("Resposta", style = MaterialTheme.typography.labelLarge); Text(p.resposta); p.fatosLiberados.mapNotNull { id -> caso.fatosOcultos.find { it.id == id } }.forEach { Text("Fato novo · ${it.descricao}", color = MaterialTheme.colorScheme.primary) } } } }
                 OutlinedButton(onClick = { folha = true }, modifier = Modifier.fillMaxWidth()) { Text("Abrir dossiê") }
                 Button(onClick = { atualizar(sessao.copy(etapa = Etapa.HIPOTESES)) }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
             }
             Etapa.HIPOTESES -> {
                 Text("Hipóteses e contradições", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(tipoNota == TipoNota.HIPOTESE, { tipoNota = TipoNota.HIPOTESE }, { Text("Hipótese") }); FilterChip(tipoNota == TipoNota.CONTRADICAO, { tipoNota = TipoNota.CONTRADICAO }, { Text("Contradição") }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(tipoNota == TipoNota.HIPOTESE, { tipoNotaNome = TipoNota.HIPOTESE.name }, { Text("Hipótese") }); FilterChip(tipoNota == TipoNota.CONTRADICAO, { tipoNotaNome = TipoNota.CONTRADICAO.name }, { Text("Contradição") }) }
                 OutlinedTextField(textoNota, { textoNota = it }, label = { Text("Anotação") }, modifier = Modifier.fillMaxWidth())
                 Text("Perguntas relacionadas")
                 sessao.perguntas.forEach { p -> FilterChip(p.id in citadas, { citadas = if (p.id in citadas) citadas - p.id else citadas + p.id }, { Text(p.texto) }) }
                 Button(enabled = textoNota.isNotBlank(), onClick = {
-                    val nota = Nota(notaEmEdicaoId ?: UUID.randomUUID().toString(), tipoNota, textoNota.trim(), citadas.toList(), System.currentTimeMillis())
-                    val notas = if (notaEmEdicaoId == null) sessao.notas + nota else sessao.notas.map { if (it.id == notaEmEdicaoId) nota else it }
-                    atualizar(sessao.copy(notas = notas)); textoNota = ""; citadas = emptySet(); notaEmEdicaoId = null
-                }) { Text(if (notaEmEdicaoId == null) "Adicionar anotação" else "Salvar alteração") }
-                if (notaEmEdicaoId != null) TextButton(onClick = { notaEmEdicaoId = null; textoNota = ""; citadas = emptySet() }) { Text("Cancelar edição") }
-                sessao.notas.forEach { n -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text(if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição", style = MaterialTheme.typography.labelLarge); Text(n.texto); n.citaPerguntas.mapNotNull { id -> sessao.perguntas.find { it.id == id } }.forEach { Text("↳ ${it.texto}") }; Row { TextButton(onClick = { textoNota = n.texto; tipoNota = n.tipo; citadas = n.citaPerguntas.toSet(); notaEmEdicaoId = n.id }) { Text("Editar") }; TextButton(onClick = { atualizar(sessao.copy(notas = sessao.notas - n)); if (notaEmEdicaoId == n.id) { notaEmEdicaoId = null; textoNota = ""; citadas = emptySet() } }) { Text("Remover") } } } } }
+                    val nota = Nota(editandoNota ?: UUID.randomUUID().toString(), tipoNota, textoNota.trim(), citadas, System.currentTimeMillis())
+                    val notas = if (editandoNota == null) sessao.notas + nota else sessao.notas.map { if (it.id == editandoNota) nota else it }
+                    atualizar(sessao.copy(notas = notas)); textoNota = ""; citadas = emptyList(); notaEmEdicaoId = ""
+                }) { Text(if (editandoNota == null) "Adicionar anotação" else "Salvar alteração") }
+                if (editandoNota != null) TextButton(onClick = { notaEmEdicaoId = ""; textoNota = ""; citadas = emptyList() }) { Text("Cancelar edição") }
+                sessao.notas.forEach { n -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text(if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição", style = MaterialTheme.typography.labelLarge); Text(n.texto); n.citaPerguntas.mapNotNull { id -> sessao.perguntas.find { it.id == id } }.forEach { Text("↳ ${it.texto}") }; Row { TextButton(onClick = { textoNota = n.texto; tipoNotaNome = n.tipo.name; citadas = n.citaPerguntas; notaEmEdicaoId = n.id }) { Text("Editar") }; TextButton(onClick = { atualizar(sessao.copy(notas = sessao.notas - n)); if (editandoNota == n.id) { notaEmEdicaoId = ""; textoNota = ""; citadas = emptyList() } }) { Text("Remover") } } } } }
                 Button(onClick = { atualizar(sessao.copy(etapa = Etapa.DECISAO)) }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
             }
             Etapa.DECISAO -> {

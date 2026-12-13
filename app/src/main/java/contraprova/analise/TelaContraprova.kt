@@ -36,6 +36,7 @@ fun TelaContraprova(
     var carregando by remember(sessao.id) { mutableStateOf(false) }
     var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
     var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
+    var geracao by remember(sessao.id) { mutableIntStateOf(0) }
     var escolha by rememberSaveable(sessao.id) { mutableStateOf<Escolha?>(sessao.resposta?.escolha) }
     var argumento by rememberSaveable(sessao.id) { mutableStateOf(sessao.resposta?.argumento.orEmpty()) }
     var naoTinhaPensado by rememberSaveable(sessao.id) { mutableStateOf(sessao.resposta?.naoTinhaPensado == true) }
@@ -47,26 +48,30 @@ fun TelaContraprova(
     val decisao = Decisao(opcaoDecisaoNome.takeIf(String::isNotEmpty)?.let(OpcaoDecisao::valueOf), justificativaNova, condicoesNovas, confiancaNova)
 
     fun gerar() {
+        val minha = ++geracao
         pedido?.cancel()
         carregando = true
         erro = null
         pedido = scope.launch {
             try {
                 val gerada = contraditor.gerar(caso, sessao)
+                if (minha != geracao) return@launch
                 contraprova = gerada
                 val atualizada = sessao.copy(contraprova = gerada, atualizadaEm = System.currentTimeMillis())
                 onSessao(atualizada)
-            } catch (_: CancellationException) {
+            } catch (e: CancellationException) {
+                if (minha == geracao && contraprova == null) erro = ErroIa("A contraprova foi cancelada. Tente de novo.", TipoErroIa.OUTRO)
+                throw e
             } catch (e: ErroIa) {
-                erro = e
+                if (minha == geracao) erro = e
             } catch (_: Exception) {
-                erro = ErroIa("Não foi possível preparar a contraprova. Tente novamente.", TipoErroIa.OUTRO)
+                if (minha == geracao) erro = ErroIa("Não foi possível preparar a contraprova. Tente novamente.", TipoErroIa.OUTRO)
             } finally {
-                carregando = false
+                if (minha == geracao) carregando = false
             }
         }
     }
-    LaunchedEffect(sessao.id, contraprova) { if (contraprova == null && !carregando) gerar() }
+    LaunchedEffect(sessao.id, contraprova) { if (contraprova == null && erro == null && !carregando) gerar() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onInicio) { Text("← Voltar ao Início") }
@@ -81,7 +86,7 @@ fun TelaContraprova(
         if (carregando) {
             CircularProgressIndicator()
             Text("Preparando a contraprova…")
-            TextButton(onClick = { pedido?.cancel(); carregando = false }) { Text("Cancelar") }
+            TextButton(onClick = { pedido?.cancel() }) { Text("Cancelar") }
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
         contraprova?.let { cp ->
