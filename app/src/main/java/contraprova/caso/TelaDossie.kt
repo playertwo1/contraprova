@@ -38,15 +38,21 @@ import contraprova.ui.numero
 private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
 
 @Composable
-fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, onComecarAnalise: (() -> Unit)? = null, textoAcaoAnalise: String = "Começar análise", onConversar: (() -> Unit)? = null) {
+fun TelaDossie(
+    casoInicial: Caso,
+    arquivo: ArquivoCasos,
+    onVoltar: () -> Unit,
+    onComecarAnalise: (() -> Unit)? = null,
+    textoAcaoAnalise: String = "Começar análise",
+    onConversar: (() -> Unit)? = null,
+    acoesBloqueadas: Boolean = false,
+) {
     val scope = rememberCoroutineScope()
     var caso by remember(casoInicial.id) { mutableStateOf(casoInicial) }
     var dialogo by rememberSaveable { mutableStateOf(false) }
     var motivoSelecionado by rememberSaveable { mutableStateOf<String?>(null) }
     var comentario by rememberSaveable { mutableStateOf("") }
     var salvando by remember { mutableStateOf(false) }
-    var analiseTocada by rememberSaveable { mutableStateOf(false) }
-    var conversaTocada by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (dialogo) dialogo = false else onVoltar() }
 
     Column(
@@ -59,25 +65,15 @@ fun TelaDossie(casoInicial: Caso, arquivo: ArquivoCasos, onVoltar: () -> Unit, o
         Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários")
         onComecarAnalise?.let { acao ->
             Button(
-                onClick = {
-                    if (!analiseTocada) {
-                        analiseTocada = true
-                        acao()
-                    }
-                },
-                enabled = !analiseTocada,
+                onClick = { if (!acoesBloqueadas) acao() },
+                enabled = !acoesBloqueadas,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(textoAcaoAnalise) }
         }
         onConversar?.let { acao ->
             OutlinedButton(
-                onClick = {
-                    if (!conversaTocada) {
-                        conversaTocada = true
-                        acao()
-                    }
-                },
-                enabled = !conversaTocada,
+                onClick = { if (!acoesBloqueadas) acao() },
+                enabled = !acoesBloqueadas,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Conversar com o cliente") }
         }

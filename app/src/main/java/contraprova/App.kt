@@ -97,6 +97,7 @@ fun App() {
         var avisoRestauracao by remember { mutableStateOf<String?>(null) }
         var mostrarAviso by remember { mutableStateOf(false) }
         var acaoAvisoPendente by remember { mutableStateOf<AcaoAvisoPendente?>(null) }
+        var iniciandoAcaoDossie by remember { mutableStateOf(false) }
         var temAnaliseDoCaso by remember { mutableStateOf(false) }
         var revisoesPendentes by remember { mutableStateOf(0) }
         var recomendacao by remember { mutableStateOf<RecomendacaoDia?>(null) }
@@ -117,16 +118,25 @@ fun App() {
             }
         }
         val abrirConversa: (Caso) -> Unit = { caso ->
-            casoSelecionado = caso
-            scope.launch {
-            val existente = Dependencias.arquivoConversas.doCaso(caso.id)
-            if (casoSelecionado?.id != caso.id) return@launch
-            if (existente != null && sessaoConversaPertenceAoCaso(caso.id, existente)) { conversaSelecionada = existente; rota = if (existente.persona == null) Rota.PERSONA else if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA }
-            else {
-                avisoInicial = Dependencias.avisoCota.aviso(); mostrarAviso = avisoInicial != null
-                acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.CONVERSA, caso.id).takeIf { avisoInicial != null }
-                if (avisoInicial == null) scope.launch { iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA } }
-            }
+            if (!iniciandoAcaoDossie) {
+                iniciandoAcaoDossie = true
+                casoSelecionado = caso
+                scope.launch {
+                    try {
+                        val existente = Dependencias.arquivoConversas.doCaso(caso.id)
+                        if (casoSelecionado?.id != caso.id) return@launch
+                        if (existente != null && sessaoConversaPertenceAoCaso(caso.id, existente)) {
+                            conversaSelecionada = existente
+                            rota = if (existente.persona == null) Rota.PERSONA else if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA
+                        } else {
+                            avisoInicial = Dependencias.avisoCota.aviso(); mostrarAviso = avisoInicial != null
+                            acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.CONVERSA, caso.id).takeIf { avisoInicial != null }
+                            if (avisoInicial == null) iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA }
+                        }
+                    } finally {
+                        iniciandoAcaoDossie = false
+                    }
+                }
             }
         }
         androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id, rota) {
@@ -198,20 +208,35 @@ fun App() {
                 TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
             } ?: run { rota = Rota.INICIO }
             Rota.DOSSIÊ -> casoSelecionado?.let { caso ->
-                TelaDossie(caso, Dependencias.arquivoCasos, voltarInicio, onComecarAnalise = {
-                    scope.launch {
-                        val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
-                        if (existente != null) { sessaoSelecionada = existente; rota = Rota.ANALISE }
-                        else {
-                            avisoInicial = Dependencias.avisoCota.aviso()
-                            mostrarAviso = avisoInicial != null
-                            acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.ANALISE, caso.id).takeIf { avisoInicial != null }
-                            if (avisoInicial == null) iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
+                TelaDossie(
+                    caso,
+                    Dependencias.arquivoCasos,
+                    voltarInicio,
+                    onComecarAnalise = {
+                        if (!iniciandoAcaoDossie) {
+                            iniciandoAcaoDossie = true
+                            scope.launch {
+                                try {
+                                    val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
+                                    if (existente != null) { sessaoSelecionada = existente; rota = Rota.ANALISE }
+                                    else {
+                                        avisoInicial = Dependencias.avisoCota.aviso()
+                                        mostrarAviso = avisoInicial != null
+                                        acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.ANALISE, caso.id).takeIf { avisoInicial != null }
+                                        if (avisoInicial == null) iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
+                                    }
+                                } finally {
+                                    iniciandoAcaoDossie = false
+                                }
+                            }
                         }
-                    }
-                }, textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise", onConversar = {
-                    abrirConversa(caso)
-                })
+                    },
+                    textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise",
+                    onConversar = {
+                        abrirConversa(caso)
+                    },
+                    acoesBloqueadas = iniciandoAcaoDossie || mostrarAviso,
+                )
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
                 if (caso != null && sessao != null && sessao.casoId == caso.id) TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, { rota = Rota.DOSSIÊ }, voltarInicio, { atual -> sessaoSelecionada = atual; rota = Rota.MAPA }, { rota = Rota.AJUSTES }) else rota = Rota.INICIO
@@ -276,14 +301,21 @@ fun App() {
             acao = acaoAvisoPendente,
             aoDispensar = { mostrarAviso = false; acaoAvisoPendente = null },
             aoConfirmar = { pendente ->
-                // O estado é limpo antes de iniciar trabalho assíncrono: um segundo toque não repete a ação.
-                acaoAvisoPendente = null
-                mostrarAviso = false
-                scope.launch {
-                    val caso = Dependencias.arquivoCasos.buscar(pendente.casoId) ?: return@launch
-                    when (pendente.modo) {
-                        ModoInicioAviso.ANALISE -> iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
-                        ModoInicioAviso.CONVERSA -> iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA }
+                if (!iniciandoAcaoDossie) {
+                    // O estado é limpo antes de iniciar trabalho assíncrono: um segundo toque não repete a ação.
+                    acaoAvisoPendente = null
+                    mostrarAviso = false
+                    iniciandoAcaoDossie = true
+                    scope.launch {
+                        try {
+                            val caso = Dependencias.arquivoCasos.buscar(pendente.casoId) ?: return@launch
+                            when (pendente.modo) {
+                                ModoInicioAviso.ANALISE -> iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
+                                ModoInicioAviso.CONVERSA -> iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA }
+                            }
+                        } finally {
+                            iniciandoAcaoDossie = false
+                        }
                     }
                 }
             },
