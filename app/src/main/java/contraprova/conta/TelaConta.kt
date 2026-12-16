@@ -1,5 +1,6 @@
 package contraprova.conta
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -22,6 +23,7 @@ import contraprova.ia.Conta
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -38,6 +40,8 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
         private set
 
     private val emPrimeiroPlano = MutableStateFlow(false)
+    private var trabalhoLogin: Job? = null
+    private var tentativaAtual = 0
 
     fun atualizarPrimeiroPlano(ativo: Boolean) {
         emPrimeiroPlano.value = ativo
@@ -45,26 +49,48 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
 
     fun entrar() {
         if (estado.ocupado) return
+        val tentativa = ++tentativaAtual
         estado = EstadoLogin(ocupado = true)
-        viewModelScope.launch {
+        trabalhoLogin = viewModelScope.launch {
             try {
                 conta.entrarComChatGpt(
                     aguardarRetorno = { emPrimeiroPlano.first { it } },
-                    abrirNavegador = { uri -> estado = estado.copy(uriNavegadorPendente = uri) },
+                    abrirNavegador = { uri ->
+                        if (tentativa == tentativaAtual) {
+                            estado = estado.copy(uriNavegadorPendente = uri)
+                        }
+                    },
                 )
-                estado = EstadoLogin(concluido = true)
+                if (tentativa == tentativaAtual) {
+                    estado = EstadoLogin(concluido = true)
+                }
             } catch (e: ErroIa) {
-                estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
+                if (tentativa == tentativaAtual) {
+                    estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
+                if (tentativa == tentativaAtual) {
+                    estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
+                }
             } finally {
-                if (estado.ocupado) {
-                    estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
+                if (tentativa == tentativaAtual) {
+                    trabalhoLogin = null
+                    if (estado.ocupado) {
+                        estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
+                    }
                 }
             }
         }
+    }
+
+    fun registrarFalhaAoAbrirNavegador() {
+        tentativaAtual++
+        val job = trabalhoLogin
+        trabalhoLogin = null
+        estado = EstadoLogin(erro = "Nenhum navegador disponível para concluir o login.")
+        job?.cancel()
     }
 
     /** A tela consome a URI pendente uma única vez e abre o navegador com o Context atual. */
@@ -110,7 +136,11 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
     val estadoLogin = loginVm.estado
     LaunchedEffect(estadoLogin.uriNavegadorPendente) {
         val uri = loginVm.consumirUriNavegador() ?: return@LaunchedEffect
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            loginVm.registrarFalhaAoAbrirNavegador()
+        }
     }
     var chave by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
