@@ -16,3 +16,15 @@
 ## Aceite (CP2)
 - Matar o app no meio da investigação e reabrir: estado igual.
 - Um caso analisado pelo autor do dossiê à decisão em até 15 min.
+
+## Experiência e validação · Investigar sem perder o raciocínio
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Dossiê → Investigar → Hipóteses → Decidir. Alternar pergunta e fonte mantendo rascunho, posição e seleção. Separar fato, inferência e pendência em texto.
+
+**Estados e recuperação** — Salvar a resposta antes de mudar de tela. Ao falhar, manter a pergunta editável e indicar a última gravação confirmada. Solicitar confirmação antes de fixar a decisão.
+
+**Roteiro de revalidação** — Interromper com teclado aberto e hipótese parcial. Restaurar por ID e conferir que uma resposta tardia não migra para outro caso. Revisitar a fonte sem perder a justificativa.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

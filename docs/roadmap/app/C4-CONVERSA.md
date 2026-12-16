@@ -15,3 +15,15 @@
 ## Aceite (CP4)
 - Uma conversa completa no celular, avaliada com citações válidas.
 - Teste: avaliação que cita mensagem inexistente vira erro, sem nota.
+
+## Experiência e validação · Conversar com uma persona
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Dossiê → Persona → Conversa → Resultado → Replay. Mostrar a fala atual e o limite de 12, deixar o campo acima do teclado e identificar interlocutor sem depender do avatar.
+
+**Estados e recuperação** — Em envio incerto, reter a mensagem e impedir duplicação. Preservar personalidade e concessões na retomada. Na última fala, indicar que a próxima etapa é a avaliação.
+
+**Roteiro de revalidação** — Usar duas personas com limite igual e estilos distintos. Verificar seis critérios, link para fala, objeção e reescrita. Reabrir o replay sem reagendar uma revisão concluída.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

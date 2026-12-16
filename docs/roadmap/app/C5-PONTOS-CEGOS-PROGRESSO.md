@@ -16,3 +16,15 @@
 ## Aceite (CP5)
 - Teste de unidade da regra de recorrência (3 em 10, caso repetido ignorado).
 - Tela de progresso mostra as 4 métricas da D9 com dados reais do aparelho.
+
+## Experiência e validação · Transformar feedback em prática
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Resultado → Mapa → Revisão → Diário. Destacar um ponto aplicável e sua evidência. Distinguir ausência de mapa de ausência de erros. No diário, orientar a registrar apenas a pergunta aprendida, sem dados reais.
+
+**Estados e recuperação** — Durante a gravação, proteger contra repetição de toque. Se a operação falhar, reter o texto. Ao concluir uma revisão, informar a próxima data e oferecer a seguinte.
+
+**Roteiro de revalidação** — Testar 2 e 3 esquecimentos em dez casos novos, repetição e item não aplicável. Verificar datas 1/3/7, histórico após backup e vínculo com o caso original.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

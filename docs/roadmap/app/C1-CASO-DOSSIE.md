@@ -20,3 +20,15 @@
 Implementação C1.1/C1.3: 365a71fe051124e419293a4d1592c33d2ae111c5.
 Implementação C1.2: 81e1007.
 
+
+## Experiência e validação · Escolher e entender o caso
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Início → Novo caso → Dossiê. Mostrar pedido, setor, período e origem dos números. Separar material disponível, documento pendente e informação ainda não investigada.
+
+**Estados e recuperação** — Durante a geração, explicar a etapa e permitir voltar. Após três tentativas inválidas, oferecer nova geração ou um caso de referência explicitamente identificado. Evitar expor fatos ocultos.
+
+**Roteiro de revalidação** — Gerar exemplos dos dois grupos da distribuição 70/30. Conferir unidades, datas, indicação de ficção, marcação de caso fraco e bloqueio de ações repetidas no dossiê.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

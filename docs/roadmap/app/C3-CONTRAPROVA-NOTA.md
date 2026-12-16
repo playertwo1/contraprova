@@ -15,3 +15,15 @@
 ## Aceite (CP3)
 - Teste: avaliação sem evidência ou com critério fora da faixa vira erro, sem nota.
 - 5 casos jogados pelo autor; registro em `docs/reviews/C3.md` com quantos tiveram "não tinha pensado nisso".
+
+## Experiência e validação · Testar a decisão
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Decisão → Argumento contrário → Fato novo → Sustentar ou revisar. Dar o mesmo peso visual às duas alternativas. A marcação de surpresa é opcional e separada da escolha.
+
+**Estados e recuperação** — Se a avaliação falhar, manter a resposta final e repetir só a nota. Exibir nota em 100, critérios e ação Ver evidência que retorna à pergunta ou hipótese exata.
+
+**Roteiro de revalidação** — Comparar duas justificativas defensáveis para o mesmo cenário. Conferir a soma, a referência de cada desconto e uma única marcação de surpresa por caso. Recusar citação inexistente.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

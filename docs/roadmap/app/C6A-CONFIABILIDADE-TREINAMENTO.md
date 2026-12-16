@@ -138,3 +138,15 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 - Usar somente conteúdo fictício e chaves protegidas pelo Android Keystore. Preservar dados existentes nas migrações. As referências externas orientam o comportamento, sem incorporação automática de código ou dependências.
 - Deixar Gemini e o ciclo completo Conversa → Análise para a triagem após CP8. Voz, servidor próprio e gamificação extensa ficam fora da C6A. Manter fora do produto ranking público, integrações bancárias, dados reais de clientes e decisão operacional de crédito.
 - A disponibilidade do modelo padrão depende da prova real de C0.7. A licença do repositório permanece uma decisão do autor.
+
+## Experiência e validação · Confiabilidade transversal
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Início → Retomar deve identificar empresa e etapa. Treino rápido explica o motivo da escolha sem antecipar a solução. No resultado, disponibilizar a fonte de cada crítica.
+
+**Estados e recuperação** — Testar restauração de sessões, importação com prévia, rollback de falha e retomada com modelo indisponível. Preservar os casos de referência e o laboratório como dados de teste separados da medição real.
+
+**Roteiro de revalidação** — Reexecutar os cenários de C6B antes de fechar CP6A. Conferir morte do processo, rotação, fonte a 200%, histórico após logout e backup anterior em instalação de teste.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

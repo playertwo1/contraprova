@@ -20,3 +20,15 @@
 - `assembleDebug` e testes de unidade PASS.
 - Login com ChatGPT abre no navegador; chamada real à IA no celular do autor registrada em `docs/reviews/C0.md` (data, modelo, tempo).
 - Nenhuma chave em log, backup, captura ou repositório.
+
+## Experiência e validação · Conta e recuperação
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Ajustes → Conta. Explicar a diferença entre conta ChatGPT e chave de API antes da escolha. Mostrar conexão, modelo e ação de teste sem exibir segredos.
+
+**Estados e recuperação** — Cancelar a autorização externa e retornar ao mesmo ponto. Ao concluir, consumir o retorno uma vez mesmo após rotação. Se a cota acabar, manter o rascunho e indicar como trocar de opção.
+
+**Roteiro de revalidação** — Concluir C0.7 no aparelho com chamada real fictícia. Verificar logout, backup sem credenciais e retorno do navegador em segundo plano. Registrar a decisão de acesso ao histórico após sair.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

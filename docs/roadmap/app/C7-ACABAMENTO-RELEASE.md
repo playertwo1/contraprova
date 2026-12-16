@@ -6,7 +6,7 @@
 
 **Pré-requisito:** CP6 aprovado.
 
-A [v0.2.0](../../releases/v0.2.0.md) foi publicada para testes. As versões v0.3.0 a v0.5.0 estão planejadas na [C6A](C6A-CONFIABILIDADE-TREINAMENTO.md). A publicação dessas versões não fecha o CP7.
+A [v0.3.5](../../releases/v0.3.5.md) é uma prévia. Conferir a guarda do dossiê de 5311d22 na próxima candidata. A publicação de prévias mantém CP7 aberto.
 
 ## Subfases
 - [x] **C7.1** Tema Compose com os tokens de `design/stitch/DESIGN-SYSTEM.md` (claro e escuro) e barra inferior Início, Casos, Progresso, Ajustes. (D11) — commit `8e97637`.
@@ -18,3 +18,15 @@ A [v0.2.0](../../releases/v0.2.0.md) foi publicada para testes. As versões v0.3
 ## Aceite (CP7)
 - Capturas das telas principais nos dois temas comparadas com `design/stitch/` e aprovadas pelo autor.
 - Release instalada no celular do autor.
+
+## Experiência e validação · Candidata à versão estável
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Percorrer instalação, conta, retomada, saída e retorno em ambos os temas. Conferir hierarquia dos títulos, foco após voltar, teclado, barras do sistema e navegação por gesto.
+
+**Estados e recuperação** — Simular cota, desconexão, IA inválida e backup incompatível. Cada erro precisa explicar o que foi salvo e oferecer uma saída segura. Verificar a guarda de ações do dossiê na candidata.
+
+**Roteiro de revalidação** — Registrar capturas dos fluxos críticos em tela compacta e fonte ampliada. Conferir atualização sobre a prévia com dados fictícios. Publicação depende de aprovação explícita.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.

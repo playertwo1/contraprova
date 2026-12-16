@@ -1,8 +1,16 @@
-# STATE
+# Estado em 16/12/2026
 
-- **12/12/2026** · [v0.2.0](docs/releases/v0.2.0.md) publicada para testes. C0–C5 implementadas com pendências da auditoria. C7.1–C7.4 em código, com validação visual e de acessibilidade pendente. [Índice do roadmap](docs/roadmap/APP.md).
+[Roadmap](docs/roadmap/APP.md) · [Auditoria e fase C6B](docs/roadmap/app/C6B-PROGRESSO.md)
+
+- **Base conferida** — prévia [v0.3.5](docs/releases/v0.3.5.md) e main em 5311d22 com guarda adicional no dossiê.
+- **Verificação local** — 316 testes unitários passaram com compilação incremental Kotlin desativada. Houve falha de snapshots do KSP em outras execuções. Dois testes temporários adicionais reproduziram B1 e B2 com dados fictícios e foram removidos. Nenhum aceite físico foi realizado nesta auditoria.
+- **Em aberto** — C0.7 com login e chamada real, CP1–CP5, CP6A e decisão sobre acesso ao histórico após logout. Corrigir B1–B5 e repetir fluxos afetados antes da calibração humana. C7.1–C7.4 em código, validação visual e acessibilidade pendentes.
+- **Depois** — C6 com o autor, CP7 e aprovação para v1.0.0, quatro semanas de C8 e expansão C10–C16. Gemini segue condicional.
+
+## Planejamento de 16/12/2026
+
+As sete expansões estão no [índice](docs/roadmap/APP.md). As [12 telas conceituais](design/jornada/README.md) aguardam avaliação visual. Nenhuma nova fase foi implementada nesta revisão.
+
+## Histórico de implementação em 12/12/2026
 - **Implementado** · Login ChatGPT (D15), chave de API alternativa, Responses por papel, aviso de cota, Room e backup. Casos 70/30 com validação e até três tentativas, dossiê e marcação de caso fraco. Análise com contraprova e nota de 100. Conversa com persona, 12 falas, seis critérios e replay. Mapa com catálogo fixo, recorrência em 3 de 10 casos novos, revisões 1/3/7 dias, diário, histórico e navegação inferior. O painel usa períodos diferentes e ainda não comprova o CP8.
-- **Pendente no aparelho:** C0.7 (login e chamada real) e aceites CP1–CP5.
 - **C6A em código (12/12/2026)** · As oito subfases da [C6A](docs/roadmap/app/C6A-CONFIABILIDADE-TREINAMENTO.md) estão implementadas na `main`: sessões restauradas por ID, backup v3 validado e transacional (Room v3), avaliação por riscos pertinentes, 12 casos de referência, laboratório de IA com 16 cenários, ciclo D9 persistido, treino adaptativo, exercícios rápidos, feedback navegável e revisão ativa. 273 testes unitários e 21 instrumentados (emulador API 36) passam; CI roda a cada push.
-- **Próxima ação** · Aceite CP6A com o autor no aparelho: retomada após encerrar o processo, tema e fonte a 200% (M02), telas novas abertas com login real, e decisão sobre abrir o histórico após logout. Depois, publicar a v0.3.0 se o autor aprovar.
-- **Depois** · CP6A → calibração humana C6 → v1.0.0 com aprovação e aceite CP7 → quatro semanas de uso C8 → decisão sobre Gemini e ciclo Conversa → Análise. As simulações de [Análise](docs/reviews/C6-simulacao.md) e [Conversa](docs/reviews/C6-simulacao-conversa.md) antecedem a calibração humana.

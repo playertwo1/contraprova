@@ -31,3 +31,15 @@ Limite de 3 rodadas de ajuste por papel. Depois disso, a decisão sobre modelo o
 - Dentro da tolerância, na média dos casos, em 4 de 5 critérios da Análise e 5 de 6 da Conversa, ou ajuste registrado com nova medição.
 - Nenhum critério com erro sempre no mesmo sentido em todos os 5 casos do modo.
 - No máximo 2 dos últimos 10 casos marcados "caso fraco".
+
+## Experiência e validação · Calibração sem induzir a nota
+
+[Índice](../APP.md) · [Guia de interface e pranchas](../../../design/jornada/README.md)
+
+**Fluxo** — Avaliar primeiro em ficha cega por critério. Revelar a nota do modelo só depois do registro humano. Na comparação, abrir a evidência que explica cada divergência.
+
+**Estados e recuperação** — Congelar a versão de caso, prompt e modelo. Se faltar avaliação humana, manter o item pendente. Usar pares que diferem em uma evidência e testar se o critério certo responde à mudança.
+
+**Roteiro de revalidação** — Aplicar as tolerâncias existentes sobre cinco análises e cinco conversas em ao menos três dias. Separar instabilidade entre repetições de divergência com o autor. Guardar a melhor versão e motivos de rejeição.
+
+Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.
