@@ -230,6 +230,48 @@ class LoginContaViewModelTest {
         assertNull(modelo.estado.uriNavegadorPendente)
     }
 
+    @Test fun falhaAoAbrirNavegadorCancelaLoginLimpaOcupadoEExpoeErro() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var loginCancelado = false
+        val uriEsperada = UriTeste("https://auth.openai.com/api/accounts/authorize?state=sem-navegador")
+        val conta = ContaComSequencia(
+            { _, abrirNavegador ->
+                abrirNavegador(uriEsperada)
+                try {
+                    gate.await()
+                } catch (e: CancellationException) {
+                    loginCancelado = true
+                    throw e
+                }
+            },
+            { _, _ -> },
+        )
+        val modelo = LoginContaViewModel(conta)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertTrue(modelo.estado.ocupado)
+        assertEquals(uriEsperada, modelo.consumirUriNavegador())
+
+        modelo.registrarFalhaAoAbrirNavegador()
+        advanceUntilIdle()
+
+        assertTrue(loginCancelado)
+        assertFalse(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+        assertNull(modelo.estado.uriNavegadorPendente)
+        assertEquals("Nenhum navegador disponível para concluir o login.", modelo.estado.erro)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertEquals(2, conta.chamadas)
+        assertFalse(modelo.estado.ocupado)
+        assertTrue(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+    }
+
     private class ContaControlada(private val erro: Exception? = null) : Conta {
         var chamadas = 0
         override fun estado(): EstadoConta = EstadoConta.DESCONECTADA

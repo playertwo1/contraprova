@@ -6,11 +6,14 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -63,6 +66,64 @@ internal fun parseCallbackChatGpt(target: String, expectedState: String): Callba
     return CallbackOAuth(code, expectedState, params["client_id"]?.takeIf(String::isNotBlank))
 }
 
+/** Espera o callback OAuth no loopback. Cancelar fecha o socket e libera a porta imediatamente. */
+internal suspend fun lerCallbackLoopback(
+    server: ServerSocket,
+    redirect: String,
+    state: String,
+    esperaMs: Long = 5 * 60 * 1000L,
+): CallbackOAuth = suspendCancellableCoroutine { espera ->
+    espera.invokeOnCancellation { runCatching { server.close() } }
+    Dispatchers.IO.asExecutor().execute {
+        val resultado = runCatching { aceitarCallbackLoopback(server, redirect, state, esperaMs) }
+        if (espera.isActive) {
+            espera.resumeWith(resultado)
+        }
+    }
+}
+
+private fun aceitarCallbackLoopback(
+    server: ServerSocket,
+    redirect: String,
+    state: String,
+    esperaMs: Long,
+): CallbackOAuth {
+    // O navegador pode abrir conexões vazias (pré-conexão) ou pedir /favicon.ico: ignore até chegar o callback.
+    val limite = System.nanoTime() + esperaMs * 1_000_000L
+    while (true) {
+        val restanteMs = (limite - System.nanoTime()) / 1_000_000L
+        if (restanteMs <= 0L) throw SocketTimeoutException()
+        server.soTimeout = restanteMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val socket = server.accept()
+        socket.soTimeout = restanteMs.coerceAtMost(10_000L).toInt()
+        socket.use { s ->
+            val reader = s.getInputStream().bufferedReader(Charsets.US_ASCII)
+            val request = runCatching { reader.readLine() }.getOrNull().orEmpty().split(' ')
+            if (request.size < 2 || request[0] != "GET") return@use
+            while (runCatching { reader.readLine() }.getOrNull()?.isNotEmpty() == true) { }
+            val requestUri = runCatching { URI(request[1]) }.getOrNull()
+            if (requestUri?.rawPath != "/auth/callback") {
+                runCatching { responder(s, "404 Not Found", "") }
+                return@use
+            }
+            val target = URI(redirect).resolve(requestUri).toString()
+            val result = try {
+                parseCallbackChatGpt(target, state)
+            } catch (e: ErroIa) {
+                runCatching { responder(s, "400 Bad Request", "Login inválido. Volte ao Contraprova.") }
+                throw e
+            }
+            runCatching { responder(s, "200 OK", "Volte agora ao Contraprova para concluir o login.") }
+            return result
+        }
+    }
+}
+
+private fun responder(socket: java.net.Socket, status: String, text: String) {
+    val html = "<!doctype html><meta charset=utf-8><title>Contraprova</title><p>$text</p>".toByteArray(Charsets.UTF_8)
+    socket.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: ${html.size}\r\n\r\n".toByteArray()); write(html); flush() }
+}
+
 // Só repetimos a conexão antes de enviar qualquer código ou token.
 private suspend fun conectarComDns(criar: () -> HttpsURLConnection): HttpsURLConnection {
     for (espera in listOf(0L, 1_000L, 3_000L, 7_000L)) {
@@ -95,7 +156,6 @@ class ContaChatGpt(context: Context) {
             val loopback = java.net.InetAddress.getByName("127.0.0.1")
             // Porta do exemplo oficial (1455); se ocupada, outra porta (a doc só permite variar a porta).
             val server = runCatching { ServerSocket(1455, 5, loopback) }.getOrElse { ServerSocket(0, 5, loopback) }
-            server.soTimeout = 5 * 60 * 1000
             val callbackUri = "http://127.0.0.1:${server.localPort}/auth/callback"
             try {
                 withContext(Dispatchers.Main) {
@@ -170,31 +230,6 @@ class ContaChatGpt(context: Context) {
     }
     fun conectado() = prefs.contains("access") && prefs.contains("client_id")
 
-    private fun lerCallbackLoopback(server: ServerSocket, redirect: String, state: String): CallbackOAuth {
-        // O navegador pode abrir conexões vazias (pré-conexão) ou pedir /favicon.ico: ignore até chegar o callback.
-        while (true) {
-        val socket = server.accept()
-        socket.soTimeout = 10_000
-        socket.use { s ->
-            val reader = s.getInputStream().bufferedReader(Charsets.US_ASCII)
-            val request = runCatching { reader.readLine() }.getOrNull().orEmpty().split(' ')
-            if (request.size < 2 || request[0] != "GET") return@use
-            while (reader.readLine()?.isNotEmpty() == true) { }
-            val requestUri = Uri.parse(request[1])
-            if (requestUri.encodedPath != "/auth/callback") { responder(s, "404 Not Found", ""); return@use }
-            val target = Uri.parse(redirect).buildUpon().encodedPath(requestUri.encodedPath).encodedQuery(requestUri.encodedQuery).build().toString()
-            val result = try { parseCallbackChatGpt(target, state) } catch (e: ErroIa) {
-                responder(s, "400 Bad Request", "Login inválido. Volte ao Contraprova."); throw e
-            }
-            responder(s, "200 OK", "Volte agora ao Contraprova para concluir o login.")
-            return result
-        }
-        }
-    }
-    private fun responder(socket: java.net.Socket, status: String, text: String) {
-        val html = "<!doctype html><meta charset=utf-8><title>Contraprova</title><p>$text</p>".toByteArray(Charsets.UTF_8)
-        socket.getOutputStream().apply { write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: ${html.size}\r\n\r\n".toByteArray()); write(html); flush() }
-    }
     private suspend fun postForm(url: String, fields: Map<String, String>): JsonObject {
         val c = conectarComDns {
             (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
