@@ -1,6 +1,6 @@
 # Contraprova · Roadmap Android
 
-[Índice detalhado das 19 fases](docs/roadmap/APP.md) · [Estado verificado](STATE.md) · [Guia de UX com 12 telas](design/jornada/README.md)
+[Índice detalhado das 24 fases](docs/roadmap/APP.md) · [Estado verificado](STATE.md) · [Guia de UX com 12 telas](design/jornada/README.md)
 
 Treinamento individual de atendimento PJ com empresas fictícias. A jornada começa na investigação, passa pela defesa de uma decisão e termina com prática orientada pelas dificuldades observadas.
 
@@ -33,6 +33,16 @@ Treinamento individual de atendimento PJ com empresas fictícias. A jornada come
 - [C14 · Evolução temporal das empresas](docs/roadmap/app/C14-EVOLUCAO.md) — CP10. Reutiliza a origem de evidências e o histórico de decisões.
 - [C15 · Plano individual de desenvolvimento](docs/roadmap/app/C15-PLANO.md) — CP13 e recomendações de C6A. Usar C11 ou C14 somente quando disponíveis.
 - [C16 · Revisão adaptativa avançada](docs/roadmap/app/C16-RETENCAO.md) — CP13, CP15 e histórico de respostas suficiente para comparar agendas.
+
+## 4 · Capacidades do Negotiation Arena
+
+[Auditoria comparativa de 28 capacidades](docs/reviews/AUDITORIA-NEGOTIATION-ARENA.md). C10 agora inclui a devolutiva ao cliente após a contraprova. C6B também cobre o histórico de exercícios rápidos. As novas fases podem ser executadas conforme suas dependências, sem migrar a infraestrutura desktop.
+
+- [C17 · Atendimento por voz](docs/roadmap/app/C17-VOZ.md)
+- [C18 · Autoavaliação e duas avaliações independentes](docs/roadmap/app/C18-AVALIADORES.md)
+- [C19 · Biblioteca de cenários e modo treinador](docs/roadmap/app/C19-CENARIOS.md)
+- [C20 · Relatórios individuais em PDF](docs/roadmap/app/C20-RELATORIOS.md)
+- [C21 · Laboratório de estratégias e regressões de IA](docs/roadmap/app/C21-LABORATORIO.md)
 
 ## Jornada visual
 

@@ -4,12 +4,12 @@
 
 - **Base conferida** — prévia [v0.3.5](docs/releases/v0.3.5.md) e main em 5311d22 com guarda adicional no dossiê.
 - **Verificação local** — 316 testes unitários passaram com compilação incremental Kotlin desativada. Houve falha de snapshots do KSP em outras execuções. Dois testes temporários adicionais reproduziram B1 e B2 com dados fictícios e foram removidos. Nenhum aceite físico foi realizado nesta auditoria.
-- **Em aberto** — C0.7 com login e chamada real, CP1–CP5, CP6A e decisão sobre acesso ao histórico após logout. Corrigir B1–B5 e repetir fluxos afetados antes da calibração humana. C7.1–C7.4 em código, validação visual e acessibilidade pendentes.
-- **Depois** — C6 com o autor, CP7 e aprovação para v1.0.0, quatro semanas de C8 e expansão C10–C16. Gemini segue condicional.
+- **Em aberto** — C0.7 com login e chamada real, CP1–CP5, CP6A e decisão sobre acesso ao histórico após logout. Corrigir B1–B6 e repetir fluxos afetados antes da calibração humana. C7.1–C7.4 em código, validação visual e acessibilidade pendentes.
+- **Depois** — C6 com o autor, CP7 e aprovação para v1.0.0, quatro semanas de C8 e expansão C10–C21. Gemini segue condicional.
 
 ## Planejamento de 16/12/2026
 
-As sete expansões estão no [índice](docs/roadmap/APP.md). As [12 telas conceituais](design/jornada/README.md) aguardam avaliação visual. Nenhuma nova fase foi implementada nesta revisão.
+A [auditoria do Negotiation Arena](docs/reviews/AUDITORIA-NEGOTIATION-ARENA.md) mapeou 28 capacidades por inspeção. B6, devolutiva em C10 e C17–C21 entraram no planejamento. As doze expansões estão no [índice](docs/roadmap/APP.md). As [12 telas conceituais](design/jornada/README.md) aguardam avaliação visual. Nenhuma nova fase foi implementada nesta revisão.
 
 ## Histórico de implementação em 12/12/2026
 - **Implementado** · Login ChatGPT (D15), chave de API alternativa, Responses por papel, aviso de cota, Room e backup. Casos 70/30 com validação e até três tentativas, dossiê e marcação de caso fraco. Análise com contraprova e nota de 100. Conversa com persona, 12 falas, seis critérios e replay. Mapa com catálogo fixo, recorrência em 3 de 10 casos novos, revisões 1/3/7 dias, diário, histórico e navegação inferior. O painel usa períodos diferentes e ainda não comprova o CP8.

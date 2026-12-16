@@ -27,3 +27,9 @@
 **Roteiro de revalidação** — Usar duas personas com limite igual e estilos distintos. Verificar seis critérios, link para fala, objeção e reescrita. Reabrir o replay sem reagendar uma revisão concluída.
 
 Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.
+
+## Paridade com o Arena · feedback
+
+- [ ] Separar desfecho, resumo com fonte, ponto forte comprovado e oportunidade de melhoria. Não inventar elogio quando não houver evidência. Para cada crítica indicar fala do gerente, motivo e reescrita. Reservar falas do cliente para contexto.
+- [ ] Testar uma fala válida, lista mista filtrada, só cliente, ID ausente e comentário sem fonte. Manter as seis dimensões e o teto de descoberta. Distinguir recusa do cliente de mau desempenho.
+- [ ] Reproduzir em Android o percurso de preparação, pergunta, objeção, fechamento e replay do Maestro do Arena com dados fictícios e provedor simulado. Registrar separadamente o CP4 real.

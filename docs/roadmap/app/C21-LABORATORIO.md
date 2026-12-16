@@ -1,0 +1,26 @@
+# C21 — Laboratório de estratégias e regressões de IA
+
+[Índice](../APP.md) · [Auditoria do Arena](../../reviews/AUDITORIA-NEGOTIATION-ARENA.md) · [Guia visual](../../../design/jornada/README.md)
+
+**Planejada · CP21 aberto** — Ampliar o laboratório de C6A. Aplicar a base de regressões já em C6. Comparações avançadas usam C12, C18 e C19 quando disponíveis.
+
+Detectar pioras na negociação e na explicação das notas antes de alterar modelos ou prompts.
+
+**Referência** — RedeDeSegurancaTest, CalibracaoE2eTest, content/conversas_modelo e laboratório Kotlin existente.
+
+## Percurso e entregas
+
+- [ ] **C21.1 · Entrada** — Área de diagnóstico separada do treino → escolher conjunto, versão de referência e candidata → revisar custo → executar → abrir divergências. Primeira entrega pode ser executada nos testes locais.
+- [ ] **C21.2 · Primeira entrega** — Adicionar pares fictícios bom/fraco do mesmo cenário, variando só uma fala. Cobrir pergunta genérica e específica, objeção, promessa indevida, encerramento, devolutiva e concessão sem contrapartida.
+- [ ] **C21.3 · Ampliação** — Validar deterministicamente estrutura, IDs, autoria, origem, revelações e limites antes de julgar qualidade. Comparar por critério com observações humanas cegas. Exibir esperado, obtido e turno que explica a diferença.
+
+## Estado local e recuperação
+
+- [ ] **C21.4** — Fixar cenário, versão, modelo, rubrica e parâmetros disponíveis. Separar execução simulada de chamada real autorizada. Não misturar experimentos com treino, agenda, histórico oficial ou D9. Manter amostra reservada fora do ajuste.
+- [ ] **C21.5** — Se um provedor falhar, marcar execução incompleta. Permitir repetir o caso sem apagar a execução original. Não promover candidato com vazamento, evidência inventada exibida ou violação de contrato, mesmo se a média subir.
+
+## Aceite CP21
+
+- [ ] Rodar o par com provedor falso em CI, injetar regressão e verificar falha. Medir dispersão em chamadas reais separadas quando autorizadas. Registrar custo, tempo, diferenças e decisão humana de manter ou reverter.
+- [ ] Aplicar as cinco rodadas do guia visual em cada tela. Testar tema claro e OLED, TalkBack, fonte 200%, interrupção e retorno. Documentar o que exige aparelho ou provedor real.
+- [ ] Registrar em docs/reviews/C21.md versão, dados fictícios, esperado, observado, evidências e decisão do autor. Aceite humano pendente.

@@ -30,3 +30,8 @@ Comparar dois itens com a mesma idade e respostas distintas. Mostrar o motivo do
 - [ ] Testar atraso, toque duplo, virada de dia, troca e reversão de agenda e importação. Em piloto prospectivo usar perguntas inéditas equivalentes, mesma janela e orçamento de minutos.
 - [ ] Retenção em perguntas inéditas por minuto e carga semanal. Definir mínimo de observações e tolerância de carga antes do piloto. Sem ganho confiável, manter o método vigente.
 - [ ] Aplicar a [revisão de interface](../../../design/jornada/README.md#revisão-de-interface) em ambos os temas. Registrar versão, evidência, falhas e decisão do autor em docs/reviews/C16.md.
+
+## Objeções reais da conversa fictícia
+
+- [ ] Guardar mensagem, tipo de objeção, critério associado e tentativa do gerente. Usar o vínculo explícito antes de recorrer à classificação textual. Não agendar toda objeção possível da persona.
+- [ ] Na revisão mostrar o contexto, pedir nova fala e só depois revelar a reescrita. Testar duas objeções parecidas em mensagens distintas e reabertura da mesma mensagem sem duplicação.

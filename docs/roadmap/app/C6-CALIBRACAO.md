@@ -43,3 +43,7 @@ Limite de 3 rodadas de ajuste por papel. Depois disso, a decisão sobre modelo o
 **Roteiro de revalidação** — Aplicar as tolerâncias existentes sobre cinco análises e cinco conversas em ao menos três dias. Separar instabilidade entre repetições de divergência com o autor. Guardar a melhor versão e motivos de rejeição.
 
 Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.
+
+## Controle de regressão de negociação
+
+Usar a primeira entrega de [C21](C21-LABORATORIO.md) na preparação de CP6. Não esperar a interface avançada. Separar exemplo bom e fraco com uma única intervenção diferente. A nota humana fica oculta ao avaliador. Comparar o sentido do erro por critério antes de rever o prompt. Não transportar o limite de um ponto da escala 1–5 para a rubrica Android.

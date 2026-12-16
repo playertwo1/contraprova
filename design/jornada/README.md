@@ -63,3 +63,16 @@ Aplicar em cada fase e anexar evidências ao respectivo checkpoint. Usar só emp
 ## Evidência mínima por fluxo
 
 Registrar fase, versão, aparelho, largura, tema, fonte, cenário fictício, ação, resultado esperado e observado, captura e decisão do autor. Marcar PASS, FAIL ou NOT_RUN. Separar teste automatizado, teste com serviço real e avaliação humana.
+
+## Negociação · complementos da auditoria
+
+[Auditoria e matriz de migração](../../docs/reviews/AUDITORIA-NEGOTIATION-ARENA.md). Especificações de interação adicionais às quatro pranchas. As telas abaixo ainda aguardam protótipo e validação.
+
+| Fase | Entrada e interação | Estado crítico |
+|---|---|---|
+| C10 | Após decidir, oferecer “Voltar ao cliente”. Recapitular apenas condições já comunicadas. Retornar ao parecer por ação separada. | Em desacordo, oferecer registrar pendência ou rever a proposta. Exibir avaliação só ao concluir ou encerrar parcialmente. |
+| C17 | Microfone junto ao campo de texto, estado de gravação anunciado, cronômetro, Parar e Cancelar. Mostrar texto editável antes de Enviar. | Recusar permissão mantém o teclado e o rascunho. A síntese para antes de capturar uma fala. |
+| C18 | Minha nota opcional antes de revelar a avaliação. Mostrar os dois pareceres agrupados pelo critério e evidência. | Uma avaliação incompleta mantém a outra legível. Identificar qual custa nova chamada. |
+| C19 | Biblioteca em Casos, filtros de objetivo e dificuldade. Alternar treino livre e assistido antes de começar. Identificar os dois clientes pelo nome em cada turno. | Dica recolhível conserva o campo de resposta. Avisar que houve assistência sem revelar fatos ocultos. |
+| C20 | Prévia em Progresso ou Resultado com período, seções e quantidade de páginas. Ação principal Salvar PDF. | Compartilhar só após ação explícita. Permitir voltar da prévia sem iniciar nova exportação. |
+| C21 | Diagnóstico em Ajustes, separado das metas. Mostrar referência, candidata, conjunto e custo previsto. | Filtro por divergência abre o turno correspondente. Execuções parciais têm estado próprio e não entram como sucesso. |

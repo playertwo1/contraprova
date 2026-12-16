@@ -30,3 +30,9 @@ Trocar “Qual é o prazo?” por “Posso conferir as notas?”. Mostrar quais 
 - [ ] Ramificar antes de uma revelação. Garantir que o novo cliente não conhece os turnos posteriores. Restaurar backup e comparar o conteúdo original antes e depois.
 - [ ] Comparações concluídas e evidências novas por tentativa. Bloquear qualquer modificação no original ou promoção de repetição a caso novo.
 - [ ] Aplicar a [revisão de interface](../../../design/jornada/README.md#revisão-de-interface) em ambos os temas. Registrar versão, evidência, falhas e decisão do autor em docs/reviews/C12.md.
+
+## Evoluir a repetição já disponível
+
+- [ ] Preservar “Continuar depois desta fala” com o prefixo inclusivo de Feedback.kt. Acrescentar “Trocar minha pergunta” só em fala do gerente, cortando antes dela. Mostrar o último contexto do cliente e o texto original separado do editor.
+- [ ] Registrar eventos de revelação, humor e concessões por turno para novas sessões. Restaurar apenas eventos anteriores ao corte. Não copiar fatos futuros. Sessões antigas sem eventos oferecem repetição simples com aviso ou reinício integral.
+- [ ] Provar em teste que o caminho A conserva fatos conhecidos e o B não herda a resposta substituída. Comparar pela mesma versão de rubrica e marcar diferenças de modelo. Preservar a semântica dos testes de repetição existentes.

@@ -30,3 +30,9 @@ Mover a conversa de quarta para quinta e manter o treino de segunda. Uma revisã
 - [ ] Cobrir semana vazia, mudança de fuso, treino iniciado e interrompido, edição simultânea à conclusão e restauração. Conferir que uma sessão não conclui duas tarefas por engano.
 - [ ] Minutos planejados e realizados, adesão e recorrência futura por competência. Evitar premiar quantidade de toques.
 - [ ] Aplicar a [revisão de interface](../../../design/jornada/README.md#revisão-de-interface) em ambos os temas. Registrar versão, evidência, falhas e decisão do autor em docs/reviews/C15.md.
+
+## Desafio semanal e recomendações
+
+- [ ] Propor uma meta observável por semana, por exemplo confirmar a origem de um prazo em dois casos inéditos. Explicar o motivo e indicar quais sessões contam.
+- [ ] Marcar recomendado, em prática e conquistado por cenário e competência com evidência consultável. Nunca bloquear outro cenário. Uma assistência ou repetição não comprova domínio autônomo.
+- [ ] Conferir troca de semana, reabertura e backup. Não gerar segunda conquista para a mesma sessão nem alterar contagem de D9.

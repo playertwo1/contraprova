@@ -30,3 +30,9 @@ Prazo sem comprovação aparece em três dos últimos dez casos novos. Abrir os 
 - [ ] Simular 2/10, 3/10 e a saída do caso mais antigo da janela. Repetir o mesmo caso cinco vezes e conferir que frequência e nota anteriores permanecem estáveis.
 - [ ] Recorrência em casos inéditos, cobertura de evidência e retorno ao treino. Mostrar denominadores e período em toda comparação.
 - [ ] Aplicar a [revisão de interface](../../../design/jornada/README.md#revisão-de-interface) em ambos os temas. Registrar versão, evidência, falhas e decisão do autor em docs/reviews/C13.md.
+
+## Equivalência de histórico e exercício
+
+- [ ] Adicionar filtros por persona, cenário, dificuldade e rubrica. Comparar com média anterior do mesmo par sem incluir a tentativa atual. Mostrar tendência por critério com datas, denominadores, tabela acessível e estado sem amostra.
+- [ ] Iniciar pelo critério mais fraco em proporção ao máximo, com desempate explícito. Vincular a intervenção original ao exercício, à resposta e à explicação. Evitar reapresentar o gabarito antes da tentativa.
+- [ ] Testar pares diferentes com mesma persona e rubricas incompatíveis. Distinguir prática assistida, repetição e caso novo.

@@ -46,3 +46,12 @@ Registrar versão e resultado por item. Rodar suíte unitária, testes Room de c
 **Roteiro de revalidação** — Promover B1 e B2 a regressões permanentes. Reproduzir B4 e B5 com Room. Documentar o resultado de B3 no dia 29. Anexar comparações de custo antes de adotar otimizações.
 
 Aplicar a revisão de interface do guia. Registrar versão, evidências e pendências do autor no checkpoint correspondente.
+
+## B6 · Histórico dos exercícios rápidos
+
+[Achado da auditoria](../../reviews/AUDITORIA-NEGOTIATION-ARENA.md). O arquivo treino-rapido.json não integra o backup v3. Escopo adicional de preservação de dados. Executar separadamente de B1–B5.
+
+- [ ] Criar exercício fictício, exportar e importar em instalação de teste vazia. Mostrar que o registro não volta na versão atual. Conferir também a rotação das próximas perguntas.
+- [ ] Definir seção versionada, validar IDs, tipos, datas e referências antes de importar. Apresentar contagens e conflitos na prévia. Backups v1–v3 sem a seção não apagam exercícios locais.
+- [ ] Preferir uma única transação Room para importação e histórico. Se migrar o arquivo, copiar de forma idempotente, verificar integridade e preservar o original. Tratar registro inválido sem apagar os válidos. Não incluir credenciais.
+- [ ] Interromper a migração, importar duas vezes, simular falha no meio e comparar histórico, agenda e D9. Exercício curto continua fora das métricas oficiais. Cobrir leitura do formato antigo e reversão sem perda.
