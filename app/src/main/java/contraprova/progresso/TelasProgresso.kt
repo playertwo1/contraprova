@@ -17,7 +17,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
+import contraprova.ui.EstadoVazio
 import contraprova.ui.PainelErroIa
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.executarEstadoTela
+
+private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: RetencaoRevisao)
 
 @Composable private fun Pagina(titulo: String, voltar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -52,56 +59,148 @@ import contraprova.ui.PainelErroIa
 }
 
 @Composable fun TelaRevisoes(progresso:ServicoProgresso, voltar:()->Unit) {
- val scope= rememberCoroutineScope()
- var itens by remember { mutableStateOf(emptyList<ItemRevisao>()) }
- var retencao by remember { mutableStateOf(RetencaoRevisao(0)) }
+ val scope = rememberCoroutineScope()
+ var estadoTela by remember { mutableStateOf<EstadoTela<DadosRevisoes>>(EstadoTela.Carregando) }
+ var tentativa by remember { mutableStateOf(0) }
  var aberta by remember { mutableStateOf<Pair<ItemRevisao, RespostaRevisao>?>(null) }
  var gravando by remember { mutableStateOf(setOf<String>()) }
- LaunchedEffect(Unit){ itens=progresso.revisoesPendentes(); retencao=progresso.retencaoRevisoes() }
- Pagina("Revisões pendentes",voltar){
-  Text(textoRetencao(retencao), style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
-  aberta?.let { (item, resposta) ->
-   Card(Modifier.fillMaxWidth()){ Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)){
-    Text(perguntaDaRevisao(item), style=MaterialTheme.typography.titleMedium)
-    Text(rotuloResposta(resposta), style=MaterialTheme.typography.labelLarge, color=MaterialTheme.colorScheme.primary)
-    Text("Explicação", style=MaterialTheme.typography.labelLarge)
-    Text(explicacaoDaRevisao(item))
-    Button(onClick={ aberta=null; scope.launch { itens=progresso.revisoesPendentes(); retencao=progresso.retencaoRevisoes() } }, modifier=Modifier.fillMaxWidth()){ Text("Continuar") }
-   } }
+ var erroAcao by remember { mutableStateOf<String?>(null) }
+
+ LaunchedEffect(tentativa) {
+  estadoTela = EstadoTela.Carregando
+  estadoTela = executarEstadoTela("Não foi possível carregar as revisões pendentes.") {
+   DadosRevisoes(progresso.revisoesPendentes(), progresso.retencaoRevisoes())
   }
-  if(itens.isEmpty() && aberta==null) Text("Você não tem revisões pendentes.")
-  itens.forEach { item -> Card(Modifier.fillMaxWidth()){ Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)){
-   Text(perguntaDaRevisao(item), style=MaterialTheme.typography.titleMedium)
-   Text(if(item.origem==OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa", style=MaterialTheme.typography.labelMedium)
-   RespostaRevisao.entries.forEach { resposta ->
-    OutlinedButton(enabled=item.id !in gravando, onClick={
-     if(item.id in gravando) return@OutlinedButton
-     gravando = gravando + item.id
-     scope.launch {
-      try {
-       progresso.responderRevisao(item.id, resposta)
-       aberta = item to resposta
-       itens = itens.filter { it.id != item.id }
-       retencao = progresso.retencaoRevisoes()
-      } finally { gravando = gravando - item.id }
-     }
-    }, modifier=Modifier.fillMaxWidth()){ Text(rotuloResposta(resposta)) }
+ }
+
+ Pagina("Revisões pendentes", voltar) {
+  when (val atual = estadoTela) {
+   is EstadoTela.Carregando -> {
+    EstadoCarregamento("Carregando revisões…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
    }
-  } } }
+   is EstadoTela.Erro -> {
+    PainelErroLocal(
+     titulo = atual.titulo,
+     mensagem = atual.mensagem,
+     onTentarDeNovo = { tentativa++ },
+    )
+   }
+   is EstadoTela.Sucesso -> {
+    val dados = atual.dados
+    erroAcao?.let { mensagem ->
+     PainelErroLocal(
+      titulo = "Não foi possível atualizar a revisão",
+      mensagem = mensagem,
+      onDispensar = { erroAcao = null },
+     )
+    }
+    Text(textoRetencao(dados.retencao), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    aberta?.let { (item, resposta) ->
+     Card(Modifier.fillMaxWidth()) {
+      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+       Text(perguntaDaRevisao(item), style = MaterialTheme.typography.titleMedium)
+       Text(rotuloResposta(resposta), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+       Text("Explicação", style = MaterialTheme.typography.labelLarge)
+       Text(explicacaoDaRevisao(item))
+       Button(
+        onClick = {
+         aberta = null
+         erroAcao = null
+         scope.launch {
+          try {
+           estadoTela = EstadoTela.Sucesso(DadosRevisoes(progresso.revisoesPendentes(), progresso.retencaoRevisoes()))
+          } catch (cancelamento: CancellationException) {
+           throw cancelamento
+          } catch (erro: Exception) {
+           erroAcao = erro.message?.takeIf(String::isNotBlank) ?: "Não foi possível atualizar as revisões pendentes."
+          }
+         }
+        },
+        modifier = Modifier.fillMaxWidth(),
+       ) { Text("Continuar") }
+      }
+     }
+    }
+    if (dados.itens.isEmpty() && aberta == null) {
+     EstadoVazio(
+      titulo = "Você não tem revisões pendentes.",
+      descricao = "Novas revisões aparecem automaticamente após concluir análises e conversas.",
+     )
+    }
+    dados.itens.forEach { item ->
+     Card(Modifier.fillMaxWidth()) {
+      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+       Text(perguntaDaRevisao(item), style = MaterialTheme.typography.titleMedium)
+       Text(if (item.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa", style = MaterialTheme.typography.labelMedium)
+       RespostaRevisao.entries.forEach { resposta ->
+        OutlinedButton(
+         enabled = item.id !in gravando,
+         onClick = {
+          if (item.id in gravando) return@OutlinedButton
+          gravando = gravando + item.id
+          erroAcao = null
+          scope.launch {
+           try {
+            progresso.responderRevisao(item.id, resposta)
+            val novaRetencao = progresso.retencaoRevisoes()
+            aberta = item to resposta
+            val restantes = (estadoTela as? EstadoTela.Sucesso)?.dados?.itens?.filter { it.id != item.id } ?: emptyList()
+            estadoTela = EstadoTela.Sucesso(DadosRevisoes(restantes, novaRetencao))
+           } catch (cancelamento: CancellationException) {
+            throw cancelamento
+           } catch (erro: Exception) {
+            erroAcao = erro.message?.takeIf(String::isNotBlank)
+             ?: "Não foi possível salvar sua resposta. Tente novamente."
+           } finally {
+            gravando = gravando - item.id
+           }
+          }
+         },
+         modifier = Modifier.fillMaxWidth(),
+        ) { Text(rotuloResposta(resposta)) }
+       }
+      }
+     }
+    }
+   }
+  }
  }
 }
 
 @Composable fun TelaProgresso(progresso:ServicoProgresso, voltar:()->Unit, abrirDiario:()->Unit) {
- var m by remember { mutableStateOf<MetricasD9?>(null) }; val zona = remember { ZoneId.systemDefault() }; LaunchedEffect(Unit){m=progresso.metricas()}
- Pagina("Progresso",voltar){
-  m?.let { d9 ->
-   Text("Hábito · ${textoMetaSemanal(d9.sessoesNaSemana,d9.metaSemanal)} nesta semana",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() })
-   val fracao=(d9.sessoesNaSemana.toFloat()/d9.metaSemanal.coerceAtLeast(1)).coerceIn(0f,1f)
-   LinearProgressIndicator(progress={ fracao }, modifier=Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões" })
-   Text("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   d9.ciclo?.let { PainelCiclo(it, zona) } ?: Text("Nenhum ciclo de 4 semanas começou. Ele começa na primeira análise concluída.")
+ var estadoTela by remember { mutableStateOf<EstadoTela<MetricasD9>>(EstadoTela.Carregando) }
+ var tentativa by remember { mutableStateOf(0) }
+ val zona = remember { ZoneId.systemDefault() }
+
+ LaunchedEffect(tentativa) {
+  estadoTela = EstadoTela.Carregando
+  estadoTela = executarEstadoTela("Não foi possível carregar seu progresso.") {
+   progresso.metricas()
   }
-  Button(onClick=abrirDiario){Text("Registrar no diário")}
+ }
+
+ Pagina("Progresso", voltar) {
+  when (val atual = estadoTela) {
+   is EstadoTela.Carregando -> {
+    EstadoCarregamento("Carregando progresso…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
+   }
+   is EstadoTela.Erro -> {
+    PainelErroLocal(
+     titulo = atual.titulo,
+     mensagem = atual.mensagem,
+     onTentarDeNovo = { tentativa++ },
+    )
+   }
+   is EstadoTela.Sucesso -> {
+    val d9 = atual.dados
+    Text("Hábito · ${textoMetaSemanal(d9.sessoesNaSemana, d9.metaSemanal)} nesta semana", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    val fracao = (d9.sessoesNaSemana.toFloat() / d9.metaSemanal.coerceAtLeast(1)).coerceIn(0f, 1f)
+    LinearProgressIndicator(progress = { fracao }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões" })
+    Text("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    d9.ciclo?.let { PainelCiclo(it, zona) } ?: Text("Nenhum ciclo de 4 semanas começou. Ele começa na primeira análise concluída.")
+    Button(onClick = abrirDiario) { Text("Registrar no diário") }
+   }
+  }
  }
 }
 
@@ -126,6 +225,79 @@ import contraprova.ui.PainelErroIa
 }
 
 @Composable fun TelaDiario(progresso:ServicoProgresso, voltar:()->Unit) {
- val scope= rememberCoroutineScope(); var lista by remember { mutableStateOf(emptyList<EntradaDiario>()) }; var texto by remember { mutableStateOf("") }; LaunchedEffect(Unit){lista=progresso.diario()}
- Pagina("Diário",voltar){ OutlinedTextField(texto,{texto=it},label={Text("Levei para o trabalho")},modifier=Modifier.fillMaxWidth()); Button(enabled=texto.isNotBlank(),onClick={scope.launch{progresso.registrarDiario(texto.trim());texto="";lista=progresso.diario()}}){Text("Registrar")}; lista.forEach{Text(it.texto)} }
+ val scope = rememberCoroutineScope()
+ var estadoTela by remember { mutableStateOf<EstadoTela<List<EntradaDiario>>>(EstadoTela.Carregando) }
+ var tentativa by remember { mutableStateOf(0) }
+ var texto by remember { mutableStateOf("") }
+ var registrando by remember { mutableStateOf(false) }
+ var erroAcao by remember { mutableStateOf<String?>(null) }
+
+ LaunchedEffect(tentativa) {
+  estadoTela = EstadoTela.Carregando
+  estadoTela = executarEstadoTela("Não foi possível carregar o diário.") {
+   progresso.diario()
+  }
+ }
+
+ Pagina("Diário", voltar) {
+  when (val atual = estadoTela) {
+   is EstadoTela.Carregando -> {
+    EstadoCarregamento("Carregando diário…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
+   }
+   is EstadoTela.Erro -> {
+    PainelErroLocal(
+     titulo = atual.titulo,
+     mensagem = atual.mensagem,
+     onTentarDeNovo = { tentativa++ },
+    )
+   }
+   is EstadoTela.Sucesso -> {
+    erroAcao?.let { mensagem ->
+     PainelErroLocal(
+      titulo = "Não foi possível registrar no diário",
+      mensagem = mensagem,
+      onDispensar = { erroAcao = null },
+     )
+    }
+    OutlinedTextField(
+     value = texto,
+     onValueChange = { texto = it },
+     label = { Text("Levei para o trabalho") },
+     modifier = Modifier.fillMaxWidth(),
+    )
+    Button(
+     enabled = texto.isNotBlank() && !registrando,
+     onClick = {
+      val entrada = texto.trim()
+      if (entrada.isBlank() || registrando) return@Button
+      registrando = true
+      erroAcao = null
+      scope.launch {
+       try {
+        progresso.registrarDiario(entrada)
+        val atualizada = progresso.diario()
+        texto = ""
+        estadoTela = EstadoTela.Sucesso(atualizada)
+       } catch (cancelamento: CancellationException) {
+        throw cancelamento
+       } catch (erro: Exception) {
+        erroAcao = erro.message?.takeIf(String::isNotBlank)
+         ?: "Não foi possível salvar o registro no diário. Tente novamente."
+       } finally {
+        registrando = false
+       }
+      }
+     },
+    ) { Text("Registrar") }
+    if (atual.dados.isEmpty()) {
+     EstadoVazio(
+      titulo = "Nenhum registro no diário ainda",
+      descricao = "Anote acima um aprendizado ou pergunta que você levou para o trabalho.",
+     )
+    } else {
+     atual.dados.forEach { Text(it.texto) }
+    }
+   }
+  }
+ }
 }

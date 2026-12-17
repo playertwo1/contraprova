@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
@@ -57,6 +60,11 @@ import contraprova.conversa.*
 import kotlinx.coroutines.launch
 import contraprova.progresso.*
 import contraprova.ui.ContraprovaTema
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
+import contraprova.ui.IconesContraprova
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.executarEstadoTela
 import contraprova.dados.ConfigApp
 import contraprova.dados.ModoTema
 
@@ -95,6 +103,7 @@ fun App() {
         var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
         var avisoInicial by remember { mutableStateOf<String?>(null) }
         var avisoRestauracao by remember { mutableStateOf<String?>(null) }
+        var erroAcaoCaso by remember { mutableStateOf<String?>(null) }
         var mostrarAviso by remember { mutableStateOf(false) }
         var acaoAvisoPendente by remember { mutableStateOf<AcaoAvisoPendente?>(null) }
         var iniciandoAcaoDossie by remember { mutableStateOf(false) }
@@ -120,6 +129,7 @@ fun App() {
         val abrirConversa: (Caso) -> Unit = { caso ->
             if (!iniciandoAcaoDossie) {
                 iniciandoAcaoDossie = true
+                erroAcaoCaso = null
                 casoSelecionado = caso
                 scope.launch {
                     try {
@@ -133,11 +143,19 @@ fun App() {
                             acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.CONVERSA, caso.id).takeIf { avisoInicial != null }
                             if (avisoInicial == null) iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA }
                         }
+                    } catch (cancelamento: CancellationException) {
+                        throw cancelamento
+                    } catch (erro: Exception) {
+                        erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
+                            ?: "Não foi possível abrir a conversa. Tente novamente."
                     } finally {
                         iniciandoAcaoDossie = false
                     }
                 }
             }
+        }
+        androidx.compose.runtime.LaunchedEffect(rota) {
+            erroAcaoCaso = null
         }
         androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id, rota) {
             temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
@@ -168,7 +186,9 @@ fun App() {
         Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
         androidx.compose.runtime.CompositionLocalProvider(contraprova.ui.LocalAbrirConta provides { rotaAnteriorConta = rota; rota = Rota.CONTA }) {
-        if (estadoNavegacao.carregando && conectada) Text("Restaurando sessão…", Modifier.padding(24.dp)) else when (rota) {
+        if (estadoNavegacao.carregando && conectada) {
+            EstadoCarregamento("Restaurando sessão…", Modifier.fillMaxSize().safeDrawingPadding())
+        } else when (rota) {
             Rota.CONTA -> TelaConta(
                 conta = Dependencias.conta,
                 onConcluido = {
@@ -179,7 +199,13 @@ fun App() {
             )
             Rota.AJUSTES -> TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo -> configApp = novo }, { rotaAnteriorConta = Rota.AJUSTES; rota = Rota.CONTA }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, { veioDeAjustesTeste = true; rota = Rota.TESTE_IA })
             Rota.TESTE_IA -> TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, { rota = if (veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO }, onSecundaria = { rota = Rota.AJUSTES })
-            Rota.CASOS -> TelaHistorico(Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, voltarInicio) { casoSelecionado = it; rota = Rota.DOSSIÊ }
+            Rota.CASOS -> TelaHistorico(
+                Dependencias.arquivoCasos,
+                Dependencias.arquivoSessoes,
+                Dependencias.arquivoConversas,
+                voltar = voltarInicio,
+                novoCaso = { rota = Rota.NOVO_CASO },
+            ) { casoSelecionado = it; rota = Rota.DOSSIÊ }
             Rota.CASOS_REFERENCIA -> TelaCasosReferencia(voltarInicio) { ref -> scope.launch { casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos); rota = Rota.DOSSIÊ } }
             Rota.PROGRESSO -> TelaProgresso(Dependencias.progresso, voltarInicio) { rota = Rota.DIARIO }
             Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
@@ -194,7 +220,7 @@ fun App() {
                     onExercicios = { rota = Rota.EXERCICIOS_RAPIDOS },
                     onVoltar = voltarInicio,
                 )
-            } ?: Text("Calculando o treino…", Modifier.padding(24.dp))
+            } ?: EstadoCarregamento("Calculando o treino…", Modifier.fillMaxSize().safeDrawingPadding())
             Rota.EXERCICIOS_RAPIDOS -> TelaExerciciosRapidos(registroTreino, voltarInicio)
             Rota.NOVO_CASO -> TelaNovoCaso(
                 Dependencias.geradorCaso,
@@ -204,7 +230,19 @@ fun App() {
                 onSecundaria = { rota = Rota.AJUSTES },
             )
             Rota.CASO_GERADO -> casoSelecionado?.let { caso ->
-                TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
+                Column(Modifier.fillMaxSize()) {
+                    erroAcaoCaso?.let { mensagem ->
+                        PainelErroLocal(
+                            titulo = "Não foi possível abrir a conversa",
+                            mensagem = mensagem,
+                            modifier = Modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                            onDispensar = { erroAcaoCaso = null },
+                        )
+                    }
+                    Box(Modifier.weight(1f)) {
+                        TelaCasoGerado(caso, onAnalisar = { rota = Rota.DOSSIÊ }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
+                    }
+                }
             } ?: run { rota = Rota.INICIO }
             Rota.DOSSIÊ -> casoSelecionado?.let { caso ->
                 TelaDossie(
@@ -214,6 +252,7 @@ fun App() {
                     onComecarAnalise = {
                         if (!iniciandoAcaoDossie) {
                             iniciandoAcaoDossie = true
+                            erroAcaoCaso = null
                             scope.launch {
                                 try {
                                     val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
@@ -224,6 +263,11 @@ fun App() {
                                         acaoAvisoPendente = AcaoAvisoPendente(ModoInicioAviso.ANALISE, caso.id).takeIf { avisoInicial != null }
                                         if (avisoInicial == null) iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
                                     }
+                                } catch (cancelamento: CancellationException) {
+                                    throw cancelamento
+                                } catch (erro: Exception) {
+                                    erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
+                                        ?: "Não foi possível iniciar a análise. Tente novamente."
                                 } finally {
                                     iniciandoAcaoDossie = false
                                 }
@@ -235,6 +279,8 @@ fun App() {
                         abrirConversa(caso)
                     },
                     acoesBloqueadas = iniciandoAcaoDossie || mostrarAviso,
+                    erroAcao = erroAcaoCaso,
+                    onDispensarErroAcao = { erroAcaoCaso = null },
                 )
             } ?: run { rota = Rota.INICIO }
             Rota.ANALISE -> { val caso = casoSelecionado; val sessao = sessaoSelecionada
@@ -247,66 +293,31 @@ fun App() {
             Rota.REPLAY -> conversaSelecionada?.let { atual -> TelaReplay(atual, onRepetir={ nova -> scope.launch { Dependencias.arquivoConversas.salvar(nova); conversaSelecionada=nova; rota=if(nova.persona==null) Rota.PERSONA else Rota.CONVERSA } }) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
                 BackHandler(enabled = true) { }
-                var recentes by remember { mutableStateOf<List<Caso>>(emptyList()) }
-                var metricas by remember { mutableStateOf<MetricasD9?>(null) }
-                var casoDoDia by remember { mutableStateOf<Caso?>(null) }
-                androidx.compose.runtime.LaunchedEffect(Unit) {
-                    val resumo = Dependencias.progresso.resumoInicio()
-                    recentes = resumo.casos
-                    metricas = resumo.metricas
-                    casoDoDia = resumo.casoDoDia
-                    revisoesPendentes = resumo.revisoesPendentes
-                    recomendacao = try {
-                        recomendarTreino(
-                            calcularPerfil(
-                                resumo.sessoes,
-                                resumo.conversas,
-                                resumo.mapas,
-                                resumo.revisoes,
-                            ),
-                        )
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (_: Exception) {
-                        recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
-                    }
-                }
-                Column(
-                    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text("Início", style = MaterialTheme.typography.headlineMedium)
-                    avisoRestauracao?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    Text("${textoMetaSemanal(metricas?.sessoesNaSemana ?: 0, metricas?.metaSemanal ?: 3)} nesta semana", style = MaterialTheme.typography.titleLarge)
-                    CartaoTreinoDeHoje(recomendacao, onAbrir = { rota = Rota.TREINO }, onRapidos = { rota = Rota.EXERCICIOS_RAPIDOS })
-                    Text("Caso do dia", style = MaterialTheme.typography.titleLarge)
-                    casoDoDia?.let { Button(onClick={casoSelecionado=it;rota=Rota.DOSSIÊ}) { Text("${it.empresa.nomeFantasia} · abrir caso") } } ?: Text("Você está em dia com seus casos.")
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick={rota=Rota.CASOS}) { Text("Analisar") }
-                        OutlinedButton(onClick={ recentes.firstOrNull()?.let { abrirConversa(it) } ?: run { rota = Rota.NOVO_CASO } }) { Text("Conversar") }
-                    }
-                    TextButton(onClick={rota=Rota.REVISOES}) { Text("Revisões pendentes ($revisoesPendentes)") }
-                    Button(onClick = { rota = Rota.NOVO_CASO }, modifier = Modifier.fillMaxWidth()) { Text("Novo caso") }
-                    Text("Casos recentes", style = MaterialTheme.typography.titleLarge)
-                    if (recentes.isEmpty()) Text("Seus casos gerados aparecerão aqui.")
-                    recentes.forEach { caso ->
-                        TextButton(onClick = { casoSelecionado = caso; rota = Rota.DOSSIÊ }) {
-                            Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
-                        }
-                    }
-                    Button(onClick = { rota = Rota.CASOS }) { Text("Histórico de casos") }
-                    OutlinedButton(onClick = { rota = Rota.CASOS_REFERENCIA }) { Text("Casos de referência") }
-                }
+                TelaInicio(
+                    progresso = Dependencias.progresso,
+                    avisoRestauracao = avisoRestauracao,
+                    onDispensarAvisoRestauracao = { avisoRestauracao = null },
+                    erroAcao = erroAcaoCaso,
+                    onDispensarErroAcao = { erroAcaoCaso = null },
+                    onResumoCarregado = { resumo, rec ->
+                        revisoesPendentes = resumo.revisoesPendentes
+                        recomendacao = rec
+                    },
+                    onAbrirTreino = { rota = Rota.TREINO },
+                    onAbrirExerciciosRapidos = { rota = Rota.EXERCICIOS_RAPIDOS },
+                    onAbrirCaso = { casoSelecionado = it; rota = Rota.DOSSIÊ },
+                    onAbrirHistorico = { rota = Rota.CASOS },
+                    onConversar = { abrirConversa(it) },
+                    onNovoCaso = { rota = Rota.NOVO_CASO },
+                    onAbrirRevisoes = { rota = Rota.REVISOES },
+                    onAbrirCasosReferencia = { rota = Rota.CASOS_REFERENCIA },
+                )
             }
         }
         }
         }
         if (rota in setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)) {
-            NavigationBar {
-                listOf(Rota.INICIO to "Início", Rota.CASOS to "Casos", Rota.PROGRESSO to "Progresso", Rota.AJUSTES to "Ajustes").forEach { (destino, rotulo) ->
-                    NavigationBarItem(selected=rota==destino, onClick={rota=destino}, icon={}, label={Text(rotulo)})
-                }
-            }
+            BarraNavegacaoPrincipal(rotaAtual = rota, aoSelecionar = { rota = it })
         }
         }
         if (mostrarAviso && acaoAvisoPendente != null) DialogoAvisoCota(
@@ -319,6 +330,7 @@ fun App() {
                     acaoAvisoPendente = null
                     mostrarAviso = false
                     iniciandoAcaoDossie = true
+                    erroAcaoCaso = null
                     scope.launch {
                         try {
                             val caso = Dependencias.arquivoCasos.buscar(pendente.casoId) ?: return@launch
@@ -326,6 +338,11 @@ fun App() {
                                 ModoInicioAviso.ANALISE -> iniciarAnalise(caso, { sessaoSelecionada = it; rota = Rota.ANALISE }, Dependencias.arquivoSessoes)
                                 ModoInicioAviso.CONVERSA -> iniciarConversa(caso, Dependencias.arquivoConversas) { conversaSelecionada = it; rota = Rota.PERSONA }
                             }
+                        } catch (cancelamento: CancellationException) {
+                            throw cancelamento
+                        } catch (erro: Exception) {
+                            erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
+                                ?: "Não foi possível iniciar a sessão. Tente novamente."
                         } finally {
                             iniciandoAcaoDossie = false
                         }
@@ -333,6 +350,137 @@ fun App() {
                 }
             },
         )
+    }
+}
+
+@Composable
+internal fun TelaInicio(
+    progresso: ServicoProgresso,
+    avisoRestauracao: String? = null,
+    onDispensarAvisoRestauracao: () -> Unit = {},
+    erroAcao: String? = null,
+    onDispensarErroAcao: () -> Unit = {},
+    onResumoCarregado: (ResumoInicio, RecomendacaoDia) -> Unit = { _, _ -> },
+    onAbrirTreino: () -> Unit = {},
+    onAbrirExerciciosRapidos: () -> Unit = {},
+    onAbrirCaso: (Caso) -> Unit = {},
+    onAbrirHistorico: () -> Unit = {},
+    onConversar: (Caso) -> Unit = {},
+    onNovoCaso: () -> Unit = {},
+    onAbrirRevisoes: () -> Unit = {},
+    onAbrirCasosReferencia: () -> Unit = {},
+) {
+    var estadoTela by remember { mutableStateOf<EstadoTela<Pair<ResumoInicio, RecomendacaoDia>>>(EstadoTela.Carregando) }
+    var tentativa by remember { mutableStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(tentativa) {
+        estadoTela = EstadoTela.Carregando
+        estadoTela = executarEstadoTela("Não foi possível carregar o resumo inicial.") {
+            val resumo = progresso.resumoInicio()
+            val recomendacaoCalculada = try {
+                recomendarTreino(
+                    calcularPerfil(
+                        resumo.sessoes,
+                        resumo.conversas,
+                        resumo.mapas,
+                        resumo.revisoes,
+                    ),
+                )
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (_: Exception) {
+                recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
+            }
+            onResumoCarregado(resumo, recomendacaoCalculada)
+            resumo to recomendacaoCalculada
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Início", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        avisoRestauracao?.let { aviso ->
+            PainelErroLocal(
+                titulo = "Não foi possível restaurar a sessão",
+                mensagem = aviso,
+                onDispensar = onDispensarAvisoRestauracao,
+            )
+        }
+        erroAcao?.let { mensagem ->
+            PainelErroLocal(
+                titulo = "Não foi possível abrir a sessão",
+                mensagem = mensagem,
+                onDispensar = onDispensarErroAcao,
+            )
+        }
+        when (val atual = estadoTela) {
+            is EstadoTela.Carregando -> {
+                EstadoCarregamento("Carregando seu resumo…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
+            }
+            is EstadoTela.Erro -> {
+                PainelErroLocal(
+                    titulo = atual.titulo,
+                    mensagem = atual.mensagem,
+                    onTentarDeNovo = { tentativa++ },
+                )
+            }
+            is EstadoTela.Sucesso -> {
+                val (resumo, recomendacao) = atual.dados
+                val metricas = resumo.metricas
+                val recentes = resumo.casos
+                val casoDoDia = resumo.casoDoDia
+                Text("${textoMetaSemanal(metricas.sessoesNaSemana, metricas.metaSemanal)} nesta semana", style = MaterialTheme.typography.titleLarge)
+                CartaoTreinoDeHoje(recomendacao, onAbrir = onAbrirTreino, onRapidos = onAbrirExerciciosRapidos)
+                Text("Caso do dia", style = MaterialTheme.typography.titleLarge)
+                casoDoDia?.let {
+                    Button(onClick = { onAbrirCaso(it) }) { Text("${it.empresa.nomeFantasia} · abrir caso") }
+                } ?: Text("Você está em dia com seus casos.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onAbrirHistorico) { Text("Analisar") }
+                    OutlinedButton(onClick = { recentes.firstOrNull()?.let(onConversar) ?: onNovoCaso() }) { Text("Conversar") }
+                }
+                TextButton(onClick = onAbrirRevisoes) { Text("Revisões pendentes (${resumo.revisoesPendentes})") }
+                Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) { Text("Novo caso") }
+                Text("Casos recentes", style = MaterialTheme.typography.titleLarge)
+                if (recentes.isEmpty()) Text("Seus casos gerados aparecerão aqui.")
+                recentes.forEach { caso ->
+                    TextButton(onClick = { onAbrirCaso(caso) }) {
+                        Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
+                    }
+                }
+                Button(onClick = onAbrirHistorico) { Text("Histórico de casos") }
+                OutlinedButton(onClick = onAbrirCasosReferencia) { Text("Casos de referência") }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BarraNavegacaoPrincipal(
+    rotaAtual: Rota,
+    aoSelecionar: (Rota) -> Unit,
+) {
+    val abas = listOf(
+        Triple(Rota.INICIO, "Início", IconesContraprova.Inicio),
+        Triple(Rota.CASOS, "Casos", IconesContraprova.Casos),
+        Triple(Rota.PROGRESSO, "Progresso", IconesContraprova.Progresso),
+        Triple(Rota.AJUSTES, "Ajustes", IconesContraprova.Ajustes),
+    )
+    NavigationBar {
+        abas.forEach { (destino, rotulo, icone) ->
+            NavigationBarItem(
+                selected = rotaAtual == destino,
+                onClick = { aoSelecionar(destino) },
+                icon = { Icon(imageVector = icone, contentDescription = null) },
+                label = { Text(rotulo) },
+            )
+        }
     }
 }
 
