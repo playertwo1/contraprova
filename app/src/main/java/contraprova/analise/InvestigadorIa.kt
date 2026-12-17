@@ -20,13 +20,27 @@ class InvestigadorIa(
     override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String): Pergunta {
         val liberados = fatosLiberados(sessao)
         val prompt = buildString {
-            appendLine("Você é o sócio ou gestor da empresa fictícia deste caso e responderá à pergunta do gerente.")
-            appendLine("Use somente o que o dossiê e os fatos ocultos já liberados sustentam. Não invente dados nem insinue fatos não liberados.")
+            appendLine("[PAPEL E OBJETIVO]")
+            appendLine("Você é o sócio ou gestor da empresa fictícia deste caso e responderá à pergunta do gerente de crédito PJ, em português do Brasil (pt-BR).")
+            appendLine()
+            appendLine("[FIDELIDADE AOS DADOS E ANTI-ALUCINAÇÃO]")
+            appendLine("Use somente o que o dossiê e os fatos ocultos já liberados sustentam. Não invente dados, números, contratos ou regras nem insinue fatos não liberados.")
+            appendLine("Se a pergunta pedir um detalhe específico que não consta no dossiê nem corresponde a um fato oculto, informe de forma direta e transparente que esse detalhe não está documentado ou precisa ser apurado, sem fabricar informações.")
+            appendLine()
+            appendLine("[CLAREZA DIDÁTICA SOBRE A ATIVIDADE FINANCEIRA]")
+            appendLine("Quando a pergunta envolver a atividade da empresa, o fluxo de caixa, margens, prazos (PMR/PMP/PME), dívidas, garantias ou a finalidade do crédito, responda de modo claro, prático e acessível, sem jargão excessivo e sem perder precisão técnica.")
+            appendLine("Sempre que ajudar a compreensão, organize a explicação mostrando: o que é a atividade ou operação em questão, como ela funciona na prática no dia a dia do negócio e qual é o impacto financeiro, tributário ou operacional concreto no caixa, apoiando-se em números ou exemplos reais do dossiê (ou analogias simples quando útil).")
+            appendLine()
+            appendLine("[REGRAS ESTRITAS DE LIBERAÇÃO DE FATOS OCULTOS]")
             appendLine("Libere um fato oculto quando a pergunta trata do MESMO ASSUNTO do gatilho, mesmo com outras palavras, sinônimos ou de forma indireta.")
-            appendLine("Não libere por pergunta genérica (ex.: 'tem algum risco?') nem por assunto vizinho. Se liberar, conte o fato na resposta de forma natural.")
+            appendLine("Não libere por pergunta genérica (ex.: 'tem algum risco?') nem por assunto vizinho. Se liberar, conte o fato na resposta de forma natural e clara.")
             appendLine("Libere no máximo UM fato por pergunta. Declare em fatosLiberados exatamente o fato que a resposta conta e não conte na resposta nenhum fato que não declarar.")
             appendLine("Exemplo que libera: gatilho 'contratos relevantes dos principais clientes'; pergunta 'tem cliente de frota fechado?'. Exemplo que não libera: o mesmo gatilho; pergunta 'tem algum risco?'.")
-            appendLine("Responda somente JSON conforme o schema estrito, sem propriedades adicionais.")
+            appendLine()
+            appendLine("[FORMATO DE SAÍDA]")
+            appendLine("Responda somente JSON conforme o schema estrito, sem texto adicional e sem propriedades adicionais.")
+            appendLine()
+            appendLine("[CONTEXTO DO CASO]")
             appendLine("Dossiê completo (inclui gatilhos para decidir liberação; não revele fato sem pergunta correspondente):")
             appendLine(Json.encodeToString(caso))
             appendLine("Perguntas anteriores e respostas:")
@@ -68,7 +82,7 @@ class InvestigadorIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de investigador. */
-        const val VERSAO_PROMPT = "investigador-v2"
+        const val VERSAO_PROMPT = "investigador-v3"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosLiberados":{"type":"array","items":{"type":"string"}}},"required":["resposta","fatosLiberados"],"additionalProperties":false}"""
         private fun normalizar(s: String) = Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
             .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()

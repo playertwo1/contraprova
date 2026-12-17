@@ -115,6 +115,7 @@ class MapeadorPontosCegosIaTest {
         assertTrue(falso.prompt.contains("SOMENTE dos textos do gerente"))
         assertTrue(falso.prompt.contains("observado"))
         assertTrue(falso.prompt.contains("inferencia"))
+        assertTrue(falso.prompt.contains("atividade financeira"))
     }
 
     @Test fun mapaAntigoSemClassificacaoContinuaLegivelERecorrente() {

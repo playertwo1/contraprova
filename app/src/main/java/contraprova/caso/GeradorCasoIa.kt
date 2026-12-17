@@ -96,33 +96,66 @@ class GeradorCasoIa(
         throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.", TipoErroIa.CASO_INVALIDO)
     }
 
-    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String, focoCompetencia: String? = null): String = """
-        Gere um dossiê de análise de crédito empresarial em português do Brasil. Todo conteúdo deve ser
-        100% fictício, incluindo empresa, pessoas, credores e documentos; situe a empresa em uma cidade
-        brasileira do interior. Nível: $nivel. Setor sugerido pelo app: ${perfil.setor}. Trate o setor
-        sugerido como o setor da empresa. Não determine se o caso é incomum: isso é definido pelo app.
-        Situação de crédito sorteada pelo app: $situacao. A cobertura (fluxo.geracaoOperacional /
-        fluxo.servicoDividaComPedido) deve satisfazer ${textoFaixa(situacao)}.
-        Margem EBITDA (ebitda / receitaLiquida) deve ficar entre -50% e +60%, inclusive.
-        PMR, PMP e PME devem estar entre 0 e 365 dias, inclusive. pedido.prazoMeses deve estar entre 1 e 120 meses, inclusive.
-        Faça a dificuldade vir dos fatos ocultos e de pontos a investigar, não de números obviamente ruins.
-        Todos os valores monetários são números inteiros em reais, sem centavos. Responda somente o JSON
-        correspondente ao schema, sem propriedades extras.
-
-        Coerência obrigatória: receitaLiquida = receitaBruta - deducoes;
-        ebitda = receitaLiquida - cmv - despesasOperacionais;
-        lucroLiquido = ebitda - depreciacao + resultadoFinanceiro;
-        ativoTotal = ativoCirculante + ativoNaoCirculante;
-        passivoTotalMaisPl = passivoCirculante + passivoNaoCirculante + patrimonioLiquido;
-        ativoTotal = passivoTotalMaisPl. Use exatamente a mesma string em dre.periodo e fluxo.periodo.
-        fluxo.servicoDividaAtual deve ser exatamente a soma de dividas.parcelaMensal multiplicada por 12.
-        fluxo.servicoDividaComPedido deve ser igual ou maior que o serviço atual. Garanta prazos plausíveis
-        para a atividade e datas coerentes. Inclua de 2 a 4 fatos ocultos; cada fato precisa ter um gatilho
-        concreto, isto é, a pergunta certa do gerente que faria a informação ser revelada. Informe documentos
-        faltantes plausíveis para uma análise de crédito.
-        ${if (focoCompetencia.isNullOrBlank()) "" else "Foco de competência definido pelo app: $focoCompetencia O setor continua sendo o sorteado acima; não troque o setor por causa do foco e não escreva a conclusão desse foco no dossiê visível."}
-        $feedback
-    """.trimIndent()
+    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String, focoCompetencia: String? = null): String {
+        val orientacaoNivel = when (nivel) {
+            Nivel.INICIANTE -> "INICIANTE: operação direta, histórico limpo, 2 fatos ocultos com gatilhos claros e tensão principal fácil de identificar ao cruzar DRE, fluxo e pedido."
+            Nivel.INTERMEDIARIO -> "INTERMEDIARIO: operação com sazonalidade, prazo ou concentração relevantes, 3 fatos ocultos de nuance comercial/operacional e necessidade de cruzar balanço, dívidas e garantias."
+            Nivel.AVANCADO -> "AVANCADO: números visíveis aparentemente plausíveis com tensões sutis (ex.: descasamento de prazos, dependência operacional, passivo contingente ou garantia de liquidez difícil), 3 a 4 fatos ocultos interdependentes e documentos faltantes críticos."
+        }
+        val blocoFoco = if (focoCompetencia.isNullOrBlank()) "" else """
+            |
+            |[FOCO DO TREINO]
+            |Foco de competência definido pelo app: $focoCompetencia
+            |O setor continua sendo exatamente '${perfil.setor}'; não troque o setor por causa do foco e não anuncie a conclusão desse foco no dossiê visível.
+        """.trimMargin()
+        val blocoFeedback = if (feedback.isBlank()) "" else """
+            |
+            |[CORREÇÃO OBRIGATÓRIA DA TENTATIVA ANTERIOR]
+            |$feedback
+        """.trimMargin()
+        return """
+            |[PAPEL E OBJETIVO]
+            |Você é um especialista em crédito empresarial PJ no Brasil criando um dossiê fictício para treino de análise de crédito e atendimento a clientes, em português do Brasil (pt-BR).
+            |Todo o conteúdo deve ser 100% fictício (empresa, sócios, clientes, fornecedores, credores, garantias e documentos). Situe a empresa em uma cidade brasileira do interior coerente com o setor.
+            |
+            |[PARÂMETROS FIXOS DEFINIDOS PELO APP]
+            |- Nível: $nivel
+            |- Setor sugerido pelo app: ${perfil.setor} (use exatamente esse texto em empresa.setor; não altere nem generalize o setor).
+            |- Não determine nem mencione se o caso é incomum: isso é controlado pelo app.
+            |- Situação de crédito sorteada pelo app: $situacao.
+            |- Cobertura da dívida com o pedido (fluxo.geracaoOperacional / fluxo.servicoDividaComPedido) deve satisfazer ${textoFaixa(situacao)}.
+            |
+            |[CALIBRAÇÃO DE DIFICULDADE E REALISMO]
+            |- $orientacaoNivel
+            |- Faça a dificuldade vir dos fatos ocultos, das nuances operacionais e dos pontos a investigar, nunca de números obviamente absurdos ou erros aritméticos.
+            |- Em empresa.historia, explique de forma clara, concreta e sem jargão excessivo o que a empresa faz, como gera receita na prática, qual é seu perfil de clientes/fornecedores e como o ciclo financeiro/operacional impacta o caixa.
+            |- Garanta coerência entre porte (funcionarios, receitaBruta, ativoTotal), finalidade do pedido, garantias e prazos típicos do setor (ex.: serviços tendem a ter PME baixo ou zero; indústria/comércio têm estoque e prazos compatíveis com a operação).
+            |
+            |[REGRAS FINANCEIRAS E CONSISTÊNCIA DETERMINÍSTICA]
+            |- Todos os valores monetários devem ser números inteiros em reais, sem centavos.
+            |- receitaLiquida = receitaBruta - deducoes (com receitaLiquida > 0).
+            |- ebitda = receitaLiquida - cmv - despesasOperacionais.
+            |- lucroLiquido = ebitda - depreciacao + resultadoFinanceiro (resultadoFinanceiro já com sinal, normalmente negativo se há despesa financeira líquida).
+            |- Margem EBITDA (ebitda / receitaLiquida) deve ficar entre -50% e +60%, inclusive.
+            |- ativoTotal = ativoCirculante + ativoNaoCirculante.
+            |- passivoTotalMaisPl = passivoCirculante + passivoNaoCirculante + patrimonioLiquido.
+            |- ativoTotal = passivoTotalMaisPl.
+            |- Use exatamente a mesma string em dre.periodo e fluxo.periodo, e dataBase coerente com esse período.
+            |- fluxo.geracaoOperacional > 0, fluxo.servicoDividaAtual > 0 e fluxo.servicoDividaComPedido >= fluxo.servicoDividaAtual.
+            |- fluxo.servicoDividaAtual deve ser exatamente a soma de dividas.parcelaMensal multiplicada por 12 (mantenha ao menos uma dívida ativa coerente com o saldo e o vencimentoFinal).
+            |- PMR, PMP e PME devem estar entre 0 e 365 dias, inclusive.
+            |- pedido.valor > 0; pedido.prazoMeses deve estar entre 1 e 120 meses, inclusive; pedido.carenciaMeses deve ser >= 0 e estritamente menor que pedido.prazoMeses.
+            |- empresa.fundadaEm deve ser um ano plausível e nunca posterior ao ano atual.
+            |
+            |[FATOS OCULTOS E DOCUMENTOS FALTANTES]
+            |- Inclua de 2 a 4 fatos ocultos com ids únicos (ex.: "f1", "f2", "f3").
+            |- Cada fato oculto deve ter: descricao objetiva e não mencionada no dossiê visível; gatilho concreto (a pergunta ou linha de investigação específica do gerente que revela o fato); impacto claro sobre capacidade de pagamento, risco ou estrutura da operação.
+            |- Liste documentosFaltantes plausíveis e relevantes para validar premissas críticas do dossiê (ex.: relação de clientes/faturamento, extratos, contratos, certidões, avaliação de garantia).$blocoFoco$blocoFeedback
+            |
+            |[FORMATO DE SAÍDA]
+            |Responda somente o JSON correspondente ao schema estrito, sem texto adicional e sem propriedades extras.
+        """.trimMargin()
+    }
 
     companion object {
         /** Schema estrito do payload; id, criadoEm, incomum e fraco são controlados pelo aplicativo. */

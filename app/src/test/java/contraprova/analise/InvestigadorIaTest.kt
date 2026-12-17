@@ -31,6 +31,9 @@ class InvestigadorIaTest {
         assertTrue(provedor.prompt.contains("sinônimos"))
         assertTrue(provedor.prompt.contains("tem cliente de frota fechado?"))
         assertTrue(provedor.prompt.contains("tem algum risco?"))
+        assertTrue(provedor.prompt.contains("CLAREZA DIDÁTICA SOBRE A ATIVIDADE FINANCEIRA"))
+        assertTrue(provedor.prompt.contains("impacto financeiro, tributário ou operacional"))
+        assertTrue(provedor.prompt.contains("sem fabricar informações"))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(provedor.schema))
     }
 

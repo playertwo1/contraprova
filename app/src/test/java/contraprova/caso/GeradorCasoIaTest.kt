@@ -197,4 +197,16 @@ class GeradorCasoIaTest {
         GeradorCasoIa(falso, Random(semente)).gerar(Nivel.INICIANTE)
         assertFalse(falso.prompts.single().contains("Foco de competência"))
     }
+
+    @Test fun promptCalibraNivelExplicaAtividadeECobreLimitesDeterministicos() = runBlocking {
+        val semente = sementeSaudavel()
+        val falso = Falso(resposta(semente, "AVANCADO"))
+        GeradorCasoIa(falso, Random(semente)).gerar(Nivel.AVANCADO)
+        val prompt = falso.prompts.single()
+        assertTrue(prompt.contains("AVANCADO:"))
+        assertTrue(prompt.contains("empresa.historia"))
+        assertTrue(prompt.contains("carenciaMeses"))
+        assertTrue(prompt.contains("fundadaEm"))
+        assertTrue(prompt.contains("ids únicos"))
+    }
 }

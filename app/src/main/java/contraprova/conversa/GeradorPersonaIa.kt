@@ -12,11 +12,23 @@ import kotlinx.serialization.json.Json
 
 class GeradorPersonaIa(private val provedor: ProvedorIa) : GeradorPersona {
     override suspend fun gerar(caso: Caso): PersonaCliente {
-        val prompt = """Crie uma persona de sócio ou gestor para conversar com um gerente de crédito PJ.
-            |Use somente o caso fictício abaixo. Faça temperamento, prioridades e objeções plausíveis diante do pedido
-            |e da situação da empresa. Os fatos ocultos precisam permanecer coerentes com o dossiê.
-            |Responda somente JSON estrito, sem propriedades adicionais.
-            |Caso: ${Json.encodeToString(Caso.serializer(), caso)}""".trimMargin()
+        val prompt = """
+            |[PAPEL E OBJETIVO]
+            |Crie uma persona fictícia e realista de sócio(a) ou gestor(a) financeiro(a) desta empresa para uma conversa de crédito PJ com um gerente de relacionamento, em português do Brasil (pt-BR).
+            |
+            |[REGRAS DE FIDELIDADE E REALISMO]
+            |- Baseie-se exclusivamente no caso fictício abaixo; não invente fatos empresariais ou números incompatíveis com o dossiê.
+            |- Defina idade plausível (entre 18 e 90 anos) e cargo coerente com o porte e o tempo de fundação da empresa.
+            |- Construa temperamento e estiloFala naturais de um empreendedor ou gestor brasileiro do interior, evitando caricaturas ou linguagem robótica.
+            |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
+            |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona.
+            |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.
+            |
+            |[FORMATO DE SAÍDA]
+            |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
+            |
+            |Caso: ${Json.encodeToString(Caso.serializer(), caso)}
+        """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
         val bruto = provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)
         val dados = try {

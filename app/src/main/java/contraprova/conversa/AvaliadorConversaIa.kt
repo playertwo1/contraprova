@@ -24,18 +24,44 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
     override suspend fun avaliar(caso: Caso, sessao: SessaoConversa): AvaliacaoConversa {
         val gerente = sessao.mensagens.filter { it.autor == Autor.GERENTE }
         if (gerente.isEmpty()) throw ErroIa("A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.", TipoErroIa.AVALIACAO_INVALIDA)
-        val prompt = """Avalie a qualidade da conversa com cliente de crédito PJ. Avalie exclusivamente a atuação do gerente,
-            |com proporcionalidade e sem presumir resposta certa. Não penalize decisões diferentes que tenham justificativa
-            |razoável. Use os seis critérios e respectivos máximos abaixo. Toda nota deve citar ao menos um id de fala do
-            |gerente; comentários do replay devem se referir a mensagens existentes. Não invente citações.
-            |Fatos ocultos do caso: ${caso.fatosOcultos.size}; fatos revelados na sessão: ${sessao.fatosRevelados.distinct().intersect(caso.fatosOcultos.map { it.id }.toSet()).size} de ${caso.fatosOcultos.size}. IDs ocultos: ${Json.encodeToString(caso.fatosOcultos.map { it.id })}; IDs revelados válidos: ${Json.encodeToString(sessao.fatosRevelados.distinct().intersect(caso.fatosOcultos.map { it.id }.toSet()))}.
-            |"Descoberta" mede sobretudo se o gerente fez as perguntas que trazem à tona esses fatos; considere a proporção descoberta na nota.
+        val reveladosValidosIds = sessao.fatosRevelados.distinct().intersect(caso.fatosOcultos.map { it.id }.toSet())
+        val prompt = """
+            |[PAPEL E IMPARCIALIDADE]
+            |Avalie a qualidade do atendimento do gerente em uma conversa fictícia de crédito PJ, em português do Brasil (pt-BR).
+            |Avalie exclusivamente a atuação do gerente, com proporcionalidade, empatia construtiva e sem presumir uma única resposta certa.
+            |Não penalize caminhos ou decisões diferentes que estejam bem fundamentados no dossiê. Nunca afirme que existe "resposta certa", "resposta correta", "decisão certa" ou "decisão correta".
+            |
+            |[CRITÉRIOS E O QUE OBSERVAR]
+            |Use exatamente os seis critérios e seus máximos definidos abaixo:
+            |- descoberta: mede sobretudo se o gerente fez perguntas pertinentes e bem conduzidas que trouxeram à tona os fatos ocultos e o contexto operacional/financeiro do pedido; considere a proporção de fatos revelados na nota.
+            |- escuta: acolheu com empatia o que o cliente trouxe, demonstrou compreensão real e adaptou as perguntas seguintes ao histórico sem ignorar sinais do cliente.
+            |- clareza: explicou condições, prazos, garantias e conceitos financeiros em linguagem simples, direta e transparente, traduzindo jargão técnico para o dia a dia do cliente sem perder precisão.
+            |- objecoes: compreendeu e respondeu às preocupações do cliente com serenidade e transparência, sem pressionar nem minimizar riscos.
+            |- etica_compliance: manteve postura ética, sem prometer aprovação garantida, sem venda casada e sem inventar números, taxas ou regras não sustentados pelo contexto.
+            |- proximo_passo: combinou encaminhamento concreto, prático e consentido (documentos, validações e prazo/etapa seguinte claros).
+            |
+            |[DESCOBERTA NESTA SESSÃO]
+            |Fatos ocultos do caso: ${caso.fatosOcultos.size}; fatos revelados na sessão: ${reveladosValidosIds.size} de ${caso.fatosOcultos.size}.
+            |IDs ocultos: ${Json.encodeToString(caso.fatosOcultos.map { it.id })}; IDs revelados válidos: ${Json.encodeToString(reveladosValidosIds)}.
+            |
+            |[ESCALA DE PONTUAÇÃO]
             |Referências para a nota total: 90+ excepcional e raro; 75–89 bom com lacunas; 60–74 regular; abaixo de 60 fraco. Use a escala inteira, distribuindo notas conforme a qualidade observada.
+            |
+            |[REGRAS DE CITAÇÃO, RESUMO E REPLAY]
+            |- Toda nota de critério deve citar ao menos um id de fala existente do gerente em mensagens. Não invente ids nem citações.
+            |- Comentários do replay devem referenciar apenas mensagemId existentes na sessão.
+            |- Quando o comentário for PONTO_FRACO em fala do gerente, preencha reescrita com uma alternativa concreta, mais clara, empática e objetiva (sem jargão desnecessário e sem prometer aprovação); quando não houver reescrita útil, use reescrita="".
+            |- Escreva justificativas e resumo concisos, claros e acionáveis, baseados apenas no que ocorreu na conversa e no dossiê.
+            |
+            |[CONTEXTO]
             |Critérios: ${Json.encodeToString(criterios)}
             |Caso: ${Json.encodeToString(caso)}
             |Sessão: ${Json.encodeToString(sessao)}
-            |Fal as do gerente elegíveis: ${Json.encodeToString(gerente)}
-            |Retorne resumo conciso e comentários úteis por mensagem quando aplicável. JSON estrito.""".trimMargin().replace("Fal as", "Falas")
+            |Falas do gerente elegíveis: ${Json.encodeToString(gerente)}
+            |
+            |[FORMATO DE SAÍDA]
+            |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
+        """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só a decodificação vira erro de formato.
         val bruto = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
         val dados = try { Json.decodeFromString<DadosAvaliacaoConversa>(bruto) }
@@ -55,7 +81,7 @@ class AvaliadorConversaIa(private val provedor: ProvedorIa, private val agora: (
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v2"
+        const val VERSAO_PROMPT = "avaliador-conversa-v3"
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","comentarios"],"additionalProperties":false}"""
     }
 }
