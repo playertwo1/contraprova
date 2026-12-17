@@ -161,6 +161,27 @@ class ConversaIaTest {
         assertEquals(original, Json.decodeFromString<SessaoConversa>(Json.encodeToString(original)))
     }
 
+    @Test fun promptsDeConversaIncluemGuardrailsDeFidelidadeClarezaEProximoPasso() = runBlocking {
+        val personaFalso = Falso("""{"nome":"Ana","idade":42,"cargo":"Sócia","temperamento":"prudente","estiloFala":"direta","prioridades":["caixa"],"irritaCom":["pressa"],"objecoes":["garantia","prazo"],"naoAceita":"promessa vaga"}""")
+        GeradorPersonaIa(personaFalso).gerar(caso())
+        assertTrue(personaFalso.prompt.contains("NUNCA revele nem antecipe o conteúdo dos fatos ocultos"))
+
+        val clienteFalso = Falso("""{"resposta":"Entendi, pode detalhar a parcela?","fatosRevelados":[],"humor":"neutro","encerrar":""}""")
+        ClienteVirtualIa(clienteFalso).responder(caso(), sessao(), "Podemos estruturar com carência?")
+        assertTrue(clienteFalso.prompt.contains("NUNCA invente números"))
+        assertTrue(clienteFalso.prompt.contains("pergunta curta de esclarecimento"))
+        assertTrue(clienteFalso.prompt.contains("próximo passo prático"))
+
+        val notas = AvaliadorConversaIa(Falso("{}"), { 8 }).criterios.joinToString(",") {
+            """{"criterioId":"${it.id}","nota":${it.maximo},"justificativa":"Boa condução","mensagens":["g1"]}"""
+        }
+        val avalFalso = Falso("""{"criterios":[$notas],"resumo":"Conversa clara","comentarios":[]}""")
+        AvaliadorConversaIa(avalFalso, { 8 }).avaliar(caso(), sessao().copy(mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Como posso ajudar?", 1))))
+        assertTrue(avalFalso.prompt.contains("traduzindo jargão técnico"))
+        assertTrue(avalFalso.prompt.contains("Falas do gerente elegíveis:"))
+        assertTrue(avalFalso.prompt.contains("PONTO_FRACO"))
+    }
+
     private fun provedorSchema(a: AvaliadorConversaIa) = Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA).toString()
     private fun sessao() = SessaoConversa("s", "c", persona = PersonaCliente("Ana", 40, "Sócia", "prudente", "direta", listOf("caixa"), emptyList(), listOf("garantias"), "promessa"), criadaEm = 1, atualizadaEm = 1)
     private fun caso() = Caso("c", Empresa("Fictícia", "Fictícia LTDA", "serviços", "Cidade/BR", 2000, 5, "Negócio fictício"), Nivel.INICIANTE, false,

@@ -31,6 +31,7 @@ class ContraprovaAvaliacaoIaTest {
         assertEquals(99L, got.geradaEm); assertEquals(Papel.CONTRAPROVA, p.papel)
         assertTrue(p.prompt.contains("APROVAR_COM_CONDICOES")); assertTrue(p.prompt.contains("reinvestimento de dividendos"))
         assertTrue(p.prompt.contains("Fatos ocultos ainda não liberados"))
+        assertTrue(p.prompt.contains("impacto prático na atividade da empresa"))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(p.schema))
     }
 

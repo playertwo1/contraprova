@@ -16,11 +16,24 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
         val resposta = sessao.resposta ?: throw ErroIa("Responda à contraprova antes de receber a avaliação.")
         val textos = textosDoAutor(sessao)
         val prompt = buildString {
-            appendLine("Avalie a qualidade do raciocínio, não uma resposta esperada: decisões diferentes podem receber nota alta.")
+            appendLine("[PAPEL E IMPARCIALIDADE]")
+            appendLine("Avalie a qualidade do raciocínio de análise de crédito PJ em português do Brasil (pt-BR), não uma resposta esperada: decisões diferentes podem receber nota alta quando bem fundamentadas.")
+            appendLine("Nunca fale em decisão certa ou resposta correta.")
+            appendLine()
+            appendLine("[RUBRICA D8 E ESCALA]")
             appendLine("Rubrica D8: Capacidade de pagamento (0–30), Evidências e consistência (0–25), Risco e mitigação (0–20), Justificativa (0–15), Incerteza e confiança (0–10).")
             appendLine("Faixas de referência por critério, proporcionais ao máximo: excelente ≥ 85% do máximo, bom 65–84%, regular 40–64%, fraco < 40%. Use a escala inteira, incluindo notas baixas quando os critérios não forem atendidos.")
-            appendLine("A resposta à contraprova (sustento/reviso e argumento) é evidência para Justificativa e Incerteza. Cada critério deve citar LITERALMENTE um trecho escrito pelo autor.")
-            appendLine("Separe observado, inferência e desconhecido; proponha ao menos um desfecho alternativo. Nunca fale em decisão certa ou resposta correta. Responda somente o JSON do schema estrito.")
+            appendLine("A resposta à contraprova (sustento/reviso e argumento) é evidência relevante para Justificativa e Incerteza.")
+            appendLine()
+            appendLine("[RIGOR, EVIDÊNCIAS E CLAREZA DIDÁTICA]")
+            appendLine("Cada critério deve citar LITERALMENTE um trecho de pelo menos 8 caracteres extraído dos textos elegíveis do autor abaixo. Não invente citações nem atribua ao autor falas da IA.")
+            appendLine("Nos comentários e nas listas (observado, inferencia, desconhecido, desfechosAlternativos), traduza termos financeiros e indicadores do dossiê para linguagem clara e prática — explicando o impacto real na atividade da empresa e no pagamento do crédito sem perder rigor técnico.")
+            appendLine("Separe estritamente observado (fatos do dossiê/sessão), inferencia (interpretação analítica) e desconhecido (lacunas e documentos faltantes); proponha ao menos um desfecho alternativo plausível baseado no dossiê.")
+            appendLine()
+            appendLine("[FORMATO DE SAÍDA]")
+            appendLine("Responda somente o JSON do schema estrito, sem texto adicional e sem propriedades extras.")
+            appendLine()
+            appendLine("[CONTEXTO]")
             appendLine("Dossiê: ${Json.encodeToString(caso)}")
             appendLine("Sessão: ${Json.encodeToString(sessao)}")
             appendLine("Textos elegíveis do autor para evidência literal: ${Json.encodeToString(textos)}")
@@ -36,7 +49,7 @@ class AvaliadorIa(private val provedor: ProvedorIa, private val agora: () -> Lon
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador. */
-        const val VERSAO_PROMPT = "avaliador-v2"
+        const val VERSAO_PROMPT = "avaliador-v3"
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterio":{"type":"string","enum":["CAPACIDADE_PAGAMENTO","EVIDENCIAS","RISCO","JUSTIFICATIVA","INCERTEZA"]},"pontos":{"type":"integer"},"evidencia":{"type":"string"},"comentario":{"type":"string"}},"required":["criterio","pontos","evidencia","comentario"],"additionalProperties":false}},"observado":{"type":"array","items":{"type":"string"}},"inferencia":{"type":"array","items":{"type":"string"}},"desconhecido":{"type":"array","items":{"type":"string"}},"desfechosAlternativos":{"type":"array","items":{"type":"string"}}},"required":["criterios","observado","inferencia","desconhecido","desfechosAlternativos"],"additionalProperties":false}"""
     }
 }
