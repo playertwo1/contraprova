@@ -213,6 +213,18 @@ interface ArquivoProgresso {
     suspend fun salvarTrecho(sessaoId: String, trecho: TrechoAtivo)
 }
 
+/** Retrato em lote da tela Início: carrega cada fonte uma vez, sem consultas por caso (M05). */
+data class ResumoInicio(
+    val casos: List<Caso> = emptyList(),
+    val sessoes: List<SessaoAnalise> = emptyList(),
+    val conversas: List<SessaoConversa> = emptyList(),
+    val mapas: List<MapaPontosCegos> = emptyList(),
+    val revisoes: List<ItemRevisao> = emptyList(),
+    val metricas: MetricasD9 = MetricasD9(0, 3),
+    val revisoesPendentes: Int = 0,
+    val casoDoDia: Caso? = null,
+)
+
 /** Junta casos, sessões e progresso para Início, Progresso e Histórico. */
 interface ServicoProgresso {
     suspend fun exportarMapas(): List<MapaPontosCegos> = emptyList()
@@ -221,6 +233,12 @@ interface ServicoProgresso {
     suspend fun importarRevisoes(itens: List<ItemRevisao>) = Unit
     suspend fun importarDiario(entradas: List<EntradaDiario>) = Unit
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
+    suspend fun resumoInicio(agora: Long = System.currentTimeMillis()): ResumoInicio = ResumoInicio(
+        mapas = exportarMapas(),
+        revisoes = exportarRevisoes(),
+        metricas = metricas(agora),
+        revisoesPendentes = revisoesPendentes(agora).size,
+    )
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
     suspend fun concluirRevisao(id: String, agora: Long = System.currentTimeMillis())
     /** Registra a resposta da revisão ativa e reagenda pelo intervalo da dificuldade (M15). */

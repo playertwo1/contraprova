@@ -12,12 +12,10 @@ class ArquivoSessoesRoom(private val repo: RepositorioSessoes) : ArquivoSessoes 
     }
 
     override suspend fun buscar(id: String): SessaoAnalise? = repo.buscar(id)?.let(::decodificar)
-    override suspend fun listar(): List<SessaoAnalise> = repo.listar().filter { it.modo == MODO_ANALISE }.mapNotNull(::decodificar)
+    override suspend fun listar(): List<SessaoAnalise> = repo.listarPorModo(MODO_ANALISE).mapNotNull(::decodificar)
 
     override suspend fun doCaso(casoId: String): SessaoAnalise? =
-        repo.doCaso(casoId, MODO_ANALISE).maxByOrNull { entidade ->
-            runCatching { Json.decodeFromString<SessaoAnalise>(entidade.dados).atualizadaEm }.getOrDefault(Long.MIN_VALUE)
-        }?.let(::decodificar)
+        repo.doCaso(casoId, MODO_ANALISE).mapNotNull(::decodificar).maxByOrNull { it.atualizadaEm }
 
     private fun decodificar(entidade: SessaoEntidade): SessaoAnalise? =
         runCatching { Json.decodeFromString<SessaoAnalise>(entidade.dados) }.getOrNull()

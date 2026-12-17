@@ -1,6 +1,9 @@
 package contraprova.progresso
 
+import contraprova.analise.SessaoAnalise
 import contraprova.caso.*
+import contraprova.conversa.AvaliacaoConversa
+import contraprova.conversa.SessaoConversa
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -29,5 +32,24 @@ class EstadoProgressoTest {
         assertTrue(mapaCorrespondeASessao(atual, sessao))
         assertFalse(mapaCorrespondeASessao(antigo, sessao))
         assertFalse(mapaCorrespondeASessao(legado, sessao))
+    }
+
+    @Test fun `replay mais recente sem avaliacao mantem caso elegivel para caso do dia`() {
+        val avaliacao = AvaliacaoConversa(emptyList(), 70, "", emptyList(), 15)
+        val sessoes = listOf(SessaoAnalise("s3", "c3", criadaEm = 1, atualizadaEm = 10))
+        val conversas = listOf(
+            // c1: conversa antiga avaliada e replay mais recente sem avaliação -> continua elegível
+            SessaoConversa("v1_antiga", "c1", avaliacao = avaliacao, criadaEm = 1, atualizadaEm = 10),
+            SessaoConversa("v1_replay", "c1", avaliacao = null, criadaEm = 2, atualizadaEm = 20),
+            // c2: conversa antiga sem avaliação e mais recente avaliada -> concluída
+            SessaoConversa("v2_antiga", "c2", avaliacao = null, criadaEm = 1, atualizadaEm = 10),
+            SessaoConversa("v2_nova", "c2", avaliacao = avaliacao, criadaEm = 2, atualizadaEm = 20),
+        )
+
+        val estado = estadoParaCasoDoDia(sessoes, conversas)
+
+        assertEquals(setOf("c3"), estado.comAnalise)
+        assertEquals(setOf("c2"), estado.comConversa)
+        assertEquals("c1", escolherCasoDoDia(listOf(caso("c3"), caso("c2"), caso("c1")), estado.comAnalise, estado.comConversa)?.id)
     }
 }
