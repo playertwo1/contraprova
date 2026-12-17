@@ -18,11 +18,6 @@ interface ArquivoCasos {
     suspend fun marcarFraco(id: String, motivo: String, agora: Long = System.currentTimeMillis())
 }
 
-/** Substituído pelo gerador por IA (C1.2). */
-object GeradorCasoIndisponivel : GeradorCaso {
-    override suspend fun gerar(nivel: Nivel): Caso = throw ErroIa("Gerador de casos ainda não disponível")
-}
-
 class ArquivoCasosRoom(private val repo: RepositorioCasos) : ArquivoCasos {
     private val json = Json { ignoreUnknownKeys = true }
     override suspend fun salvar(caso: Caso) =

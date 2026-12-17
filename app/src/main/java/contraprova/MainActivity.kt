@@ -18,15 +18,11 @@ import contraprova.progresso.ArquivoProgressoRoom
 import contraprova.progresso.MapeadorPontosCegosIa
 import contraprova.progresso.ServicoProgressoPadrao
 import contraprova.conversa.ArquivoConversas
-import contraprova.conversa.ArquivoConversasMemoria
 import contraprova.conversa.AvaliadorConversa
-import contraprova.conversa.AvaliadorConversaIndisponivel
 import contraprova.conversa.AvaliadorConversaIa
 import contraprova.conversa.ClienteVirtual
-import contraprova.conversa.ClienteVirtualIndisponivel
 import contraprova.conversa.ClienteVirtualIa
 import contraprova.conversa.GeradorPersona
-import contraprova.conversa.GeradorPersonaIndisponivel
 import contraprova.conversa.GeradorPersonaIa
 import contraprova.conversa.ArquivoConversasRoom
 import contraprova.caso.ArquivoCasosRoom
