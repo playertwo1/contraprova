@@ -85,6 +85,51 @@ class ConsultasEmLoteTest {
         assertEquals(7, c.chamadas.values.sum()) // total de consultas independente do número de casos
     }
 
+    @Test fun resumoInicioCom100CasosFazOitoConsultasEmLoteSemConsultaPorCaso() = runBlocking {
+        val c = Contador()
+        val casos = (1..100).map { caso("c$it") }
+        val sessoes = (1..98).map { sessaoAvaliada(it) }
+        val avaliacaoConversa = AvaliacaoConversa(emptyList(), 70, "", emptyList(), agora - 1_000)
+        val conversas = listOf(
+            SessaoConversa("v99", "c99", avaliacao = avaliacaoConversa, criadaEm = 1, atualizadaEm = 10),
+            SessaoConversa("v100", "c100", avaliacao = null, criadaEm = 1, atualizadaEm = 10),
+        )
+        val mapas = (1..98).map { MapaPontosCegos("c$it", "s$it", listOf("ciclo_caixa"), emptyList(), emptyList(), agora - 1_000, sessaoAtualizadaEm = 5) }
+        val progresso = ProgressoFalso(c, mapas).apply {
+            revisoesSalvas = listOf(
+                ItemRevisao("r1", OrigemRevisao.PONTO_CEGO, "s1:ciclo_caixa", "Ciclo", proximaEm = agora - 1_000, concluido = false),
+                ItemRevisao("r2", OrigemRevisao.PONTO_CEGO, "s2:ciclo_caixa", "Ciclo", proximaEm = agora + 86_400_000, concluido = false),
+                ItemRevisao("r3", OrigemRevisao.PONTO_CEGO, "s3:ciclo_caixa", "Ciclo", proximaEm = agora - 1_000, concluido = true),
+            )
+        }
+        val servico = ServicoProgressoPadrao(progresso, CasosFalso(casos, c), SessoesFalso(sessoes, c), ConversasFalso(conversas, c), MapeadorNaoUsado, { agora }, zona)
+        servico.registrarTrecho("s1", TrechoAtivo(agora - 700_000, agora - 100_000)) // 10:00 ativos: cria o ciclo
+        c.chamadas.clear()
+
+        val resumo = servico.resumoInicio(agora)
+
+        assertEquals(100, resumo.casos.size)
+        assertEquals(98, resumo.sessoes.size)
+        assertEquals(2, resumo.conversas.size)
+        assertEquals(98, resumo.mapas.size)
+        assertEquals(3, resumo.revisoes.size)
+        assertEquals(1, resumo.revisoesPendentes)
+        assertEquals("c100", resumo.casoDoDia?.id)
+        assertEquals(1, resumo.metricas.sessoesNaSemana)
+        listOf(
+            "casos.listar",
+            "sessoes.listar",
+            "conversas.listar",
+            "progresso.mapas",
+            "progresso.revisoes",
+            "progresso.diario",
+            "progresso.ciclos",
+            "progresso.trechos",
+        ).forEach { assertEquals(it, 1, c[it]) }
+        assertEquals(0, c["sessoes.doCaso"] + c["conversas.doCaso"] + c["sessoes.buscar"] + c["conversas.buscar"] + c["casos.buscar"])
+        assertEquals(8, c.chamadas.values.sum())
+    }
+
     @Test fun historicoCom100CasosCarregaOEstadoEmDuasConsultas() = runBlocking {
         val c = Contador()
         val sessoes = (1..100).filter { it % 2 == 0 }.map { sessaoAvaliada(it) }

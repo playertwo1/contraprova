@@ -143,8 +143,7 @@ fun App() {
             temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
         }
         androidx.compose.runtime.LaunchedEffect(rota) {
-            if (rota == Rota.INICIO) revisoesPendentes = Dependencias.progresso.revisoesPendentes().size
-            if (rota == Rota.INICIO || rota == Rota.TREINO) {
+            if (rota == Rota.TREINO) {
                 recomendacao = try {
                     recomendarTreino(
                         calcularPerfil(
@@ -252,11 +251,25 @@ fun App() {
                 var metricas by remember { mutableStateOf<MetricasD9?>(null) }
                 var casoDoDia by remember { mutableStateOf<Caso?>(null) }
                 androidx.compose.runtime.LaunchedEffect(Unit) {
-                    recentes = Dependencias.arquivoCasos.listar()
-                    metricas = Dependencias.progresso.metricas()
-                    val idsAnalise = recentes.filter { Dependencias.arquivoSessoes.doCaso(it.id) != null }.map { it.id }.toSet()
-                    val idsConversa = recentes.filter { Dependencias.arquivoConversas.doCaso(it.id)?.avaliacao != null }.map { it.id }.toSet()
-                    casoDoDia = escolherCasoDoDia(recentes, idsAnalise, idsConversa)
+                    val resumo = Dependencias.progresso.resumoInicio()
+                    recentes = resumo.casos
+                    metricas = resumo.metricas
+                    casoDoDia = resumo.casoDoDia
+                    revisoesPendentes = resumo.revisoesPendentes
+                    recomendacao = try {
+                        recomendarTreino(
+                            calcularPerfil(
+                                resumo.sessoes,
+                                resumo.conversas,
+                                resumo.mapas,
+                                resumo.revisoes,
+                            ),
+                        )
+                    } catch (cancelamento: CancellationException) {
+                        throw cancelamento
+                    } catch (_: Exception) {
+                        recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
+                    }
                 }
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),

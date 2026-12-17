@@ -1,11 +1,13 @@
 package contraprova.progresso
 
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.SessaoConversa
 
 enum class FiltroModo { TODOS, ANALISE, CONVERSA }
-fun mapaCorrespondeASessao(mapa: MapaPontosCegos, sessao: contraprova.analise.SessaoAnalise): Boolean =
+fun mapaCorrespondeASessao(mapa: MapaPontosCegos, sessao: SessaoAnalise): Boolean =
     mapa.sessaoId == sessao.id && mapa.sessaoAtualizadaEm != 0L && mapa.sessaoAtualizadaEm == sessao.atualizadaEm
 
 fun escolherCasoDoDia(casos: List<Caso>, casosComAnalise: Set<String>, casosComConversaConcluida: Set<String>): Caso? =
@@ -17,6 +19,21 @@ fun textoMetaSemanal(sessoes: Int, meta: Int = 3) = "$sessoes de $meta sessões"
 /** Casos que já têm análise e casos que já têm conversa, para o histórico e o caso do dia. */
 data class EstadoDosCasos(val comAnalise: Set<String>, val comConversa: Set<String>) {
     companion object { val VAZIO = EstadoDosCasos(emptySet(), emptySet()) }
+}
+
+/**
+ * Calcula em lote os conjuntos usados para escolher o caso do dia: qualquer análise marca o caso,
+ * e na conversa conta apenas quando a sessão mais recente do caso já tem avaliação.
+ */
+fun estadoParaCasoDoDia(sessoes: List<SessaoAnalise>, conversas: List<SessaoConversa>): EstadoDosCasos {
+    val idsAnalise = sessoes.map { it.casoId }.toSet()
+    val idsConversa = conversas
+        .groupBy { it.casoId }
+        .mapNotNull { (casoId, lista) ->
+            casoId.takeIf { lista.maxByOrNull { s -> s.atualizadaEm }?.avaliacao != null }
+        }
+        .toSet()
+    return EstadoDosCasos(idsAnalise, idsConversa)
 }
 
 /** Duas consultas no total, uma por modo, em vez de uma consulta por caso (M05). */

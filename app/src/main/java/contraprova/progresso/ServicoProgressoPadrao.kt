@@ -36,15 +36,71 @@ class ServicoProgressoPadrao(
      * Lê casos, sessões, conversas, mapas, diário, ciclos e trechos em uma consulta cada, sem consulta por caso (M05),
      * e calcula a D9. O ciclo mostrado é o mais recente que já começou, inclusive um ciclo encerrado.
      */
-    override suspend fun metricas(agora: Long): MetricasD9 {
-        val idsCasos = casos.listar().map { it.id }.toSet()
+    override suspend fun metricas(agora: Long): MetricasD9 = calcularMetricas(
+        casosAtuais = casos.listar(),
+        sessoesAtuais = sessoes.listar(),
+        conversasAtuais = conversas.listar(),
+        mapasAtuais = arquivo.mapas(),
+        diarioAtual = arquivo.diario(),
+        ciclosAtuais = arquivo.ciclos(),
+        trechosAtuais = arquivo.trechos(),
+        agora = agora,
+    )
+
+    /**
+     * Carrega em lote todos os dados da tela Início em 8 consultas fixas (casos, sessões, conversas, mapas,
+     * revisões, diário, ciclos e trechos), sem consultas por caso nem leituras duplicadas (M05).
+     */
+    override suspend fun resumoInicio(agora: Long): ResumoInicio {
+        val casosAtuais = casos.listar()
         val sessoesAtuais = sessoes.listar()
+        val conversasAtuais = conversas.listar()
+        val mapasAtuais = arquivo.mapas()
+        val revisoesAtuais = arquivo.revisoes()
+        val diarioAtual = arquivo.diario()
+        val ciclosAtuais = arquivo.ciclos()
+        val trechosAtuais = arquivo.trechos()
+
+        val metricas = calcularMetricas(
+            casosAtuais = casosAtuais,
+            sessoesAtuais = sessoesAtuais,
+            conversasAtuais = conversasAtuais,
+            mapasAtuais = mapasAtuais,
+            diarioAtual = diarioAtual,
+            ciclosAtuais = ciclosAtuais,
+            trechosAtuais = trechosAtuais,
+            agora = agora,
+        )
+        val estado = estadoParaCasoDoDia(sessoesAtuais, conversasAtuais)
+        return ResumoInicio(
+            casos = casosAtuais,
+            sessoes = sessoesAtuais,
+            conversas = conversasAtuais,
+            mapas = mapasAtuais,
+            revisoes = revisoesAtuais,
+            metricas = metricas,
+            revisoesPendentes = pendentes(revisoesAtuais, agora).size,
+            casoDoDia = escolherCasoDoDia(casosAtuais, estado.comAnalise, estado.comConversa),
+        )
+    }
+
+    private fun calcularMetricas(
+        casosAtuais: List<contraprova.caso.Caso>,
+        sessoesAtuais: List<SessaoAnalise>,
+        conversasAtuais: List<SessaoConversa>,
+        mapasAtuais: List<MapaPontosCegos>,
+        diarioAtual: List<EntradaDiario>,
+        ciclosAtuais: List<CicloProgresso>,
+        trechosAtuais: Map<String, List<TrechoAtivo>>,
+        agora: Long,
+    ): MetricasD9 {
+        val idsCasos = casosAtuais.map { it.id }.toSet()
         val sessoesPorId = sessoesAtuais.associateBy { it.id }
-        val mapasValidos = arquivo.mapas().filter { mapa ->
+        val mapasValidos = mapasAtuais.filter { mapa ->
             mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
         }
-        val ciclo = arquivo.ciclos().filter { it.inicioMs <= agora }.maxByOrNull { it.inicioMs }
-        return metricasD9(mapasValidos, sessoesAtuais, conversas.listar(), arquivo.diario(), agora, zona, arquivo.trechos(), ciclo)
+        val ciclo = ciclosAtuais.filter { it.inicioMs <= agora }.maxByOrNull { it.inicioMs }
+        return metricasD9(mapasValidos, sessoesAtuais, conversasAtuais, diarioAtual, agora, zona, trechosAtuais, ciclo)
     }
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(arquivo.revisoes(), agora)
