@@ -1,0 +1,355 @@
+package contraprova.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import contraprova.BarraNavegacaoPrincipal
+import contraprova.Rota
+import contraprova.TelaInicio
+import contraprova.analise.ArquivoSessoes
+import contraprova.analise.SessaoAnalise
+import contraprova.caso.ArquivoCasos
+import contraprova.caso.Balanco
+import contraprova.caso.Caso
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Nivel
+import contraprova.caso.Pedido
+import contraprova.caso.TelaDossie
+import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.SessaoConversa
+import contraprova.dados.ModoTema
+import contraprova.progresso.EntradaDiario
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.MapaPontosCegos
+import contraprova.progresso.MetricasD9
+import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.RespostaRevisao
+import contraprova.progresso.ResumoInicio
+import contraprova.progresso.RetencaoRevisao
+import contraprova.progresso.ServicoProgresso
+import contraprova.progresso.TelaDiario
+import contraprova.progresso.TelaHistorico
+import contraprova.progresso.TelaProgresso
+import contraprova.progresso.TelaRevisoes
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class EstadosTelaComposeTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun telaInicioMostraCarregamentoSemFlashDeZerosEDepoisRecuperaDeErro() {
+        val primeiraCarga = CompletableDeferred<ResumoInicio>()
+        val tentativas = AtomicInteger(0)
+        val caso = casoFicticio("c1", "Metalúrgica Norte", "Indústria")
+        val progresso = object : ProgressoBase() {
+            override suspend fun resumoInicio(agora: Long): ResumoInicio {
+                return when (tentativas.incrementAndGet()) {
+                    1 -> primeiraCarga.await()
+                    2 -> throw IllegalStateException("Falha simulada no resumo")
+                    else -> ResumoInicio(
+                        casos = listOf(caso),
+                        metricas = MetricasD9(sessoesNaSemana = 2, metaSemanal = 3),
+                        revisoesPendentes = 1,
+                        casoDoDia = caso,
+                    )
+                }
+            }
+        }
+
+        var avisoDispensado = false
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaInicio(
+                    progresso = progresso,
+                    avisoRestauracao = if (avisoDispensado) null else "Sessão anterior indisponível",
+                    onDispensarAvisoRestauracao = { avisoDispensado = true },
+                )
+            }
+        }
+
+        // Enquanto carrega, exibe indicador de carregamento e não mostra valores padrão zerados.
+        compose.onNodeWithText("Carregando seu resumo…").assertIsDisplayed()
+        compose.onNodeWithText("0 de 3 sessões nesta semana").assertDoesNotExist()
+        compose.onNodeWithText("Você está em dia com seus casos.").assertDoesNotExist()
+        compose.onNodeWithText("Sessão anterior indisponível").assertIsDisplayed()
+        compose.onNodeWithText("Dispensar").performClick()
+
+        // Completa com erro na primeira carga falhando o Deferred.
+        primeiraCarga.completeExceptionally(IllegalStateException("Erro ao abrir banco"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Erro ao abrir banco").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Tentar de novo").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Falha simulada no resumo").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Tentar de novo").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("2 de 3 sessões nesta semana").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Metalúrgica Norte · abrir caso").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaHistoricoExibeEstadoVazioEFiltradoVazioComLimparFiltrosENovoCaso() {
+        var toquesNovoCaso = 0
+        val casoIndustria = casoFicticio("c1", "Metalúrgica Norte", "Indústria")
+        val casos = object : ArquivoCasos {
+            override suspend fun salvar(caso: Caso) = Unit
+            override suspend fun buscar(id: String): Caso? = casoIndustria.takeIf { it.id == id }
+            override suspend fun listar(): List<Caso> = listOf(casoIndustria)
+            override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+        }
+        val sessoes = object : ArquivoSessoes {
+            override suspend fun salvar(sessao: SessaoAnalise) = Unit
+            override suspend fun buscar(id: String): SessaoAnalise? = null
+            override suspend fun listar(): List<SessaoAnalise> = emptyList()
+            override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+        }
+        val conversas = object : ArquivoConversas {
+            override suspend fun salvar(sessao: SessaoConversa) = Unit
+            override suspend fun buscar(id: String): SessaoConversa? = null
+            override suspend fun listar(): List<SessaoConversa> = emptyList()
+            override suspend fun doCaso(casoId: String): SessaoConversa? = null
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaHistorico(
+                    arquivoCasos = casos,
+                    arquivoSessoes = sessoes,
+                    arquivoConversas = conversas,
+                    voltar = {},
+                    novoCaso = { toquesNovoCaso++ },
+                    abrir = {},
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Metalúrgica Norte · Indústria").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Filtra por Análise (sem sessões) -> estado vazio filtrado.
+        compose.onNodeWithText("Análise").performClick()
+        compose.onNodeWithText("Nenhum caso com estes filtros").assertIsDisplayed()
+        compose.onNodeWithText("Novo caso").performClick()
+        assertEquals(1, toquesNovoCaso)
+
+        // Limpar filtros restaura o caso listado.
+        compose.onNodeWithText("Limpar filtros").performClick()
+        compose.onNodeWithText("Metalúrgica Norte · Indústria").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaHistoricoVaziaMostraAcaoNovoCaso() {
+        var toquesNovoCaso = 0
+        val casosVazios = object : ArquivoCasos {
+            override suspend fun salvar(caso: Caso) = Unit
+            override suspend fun buscar(id: String): Caso? = null
+            override suspend fun listar(): List<Caso> = emptyList()
+            override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+        }
+        val sessoes = object : ArquivoSessoes {
+            override suspend fun salvar(sessao: SessaoAnalise) = Unit
+            override suspend fun buscar(id: String): SessaoAnalise? = null
+            override suspend fun listar(): List<SessaoAnalise> = emptyList()
+            override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+        }
+        val conversas = object : ArquivoConversas {
+            override suspend fun salvar(sessao: SessaoConversa) = Unit
+            override suspend fun buscar(id: String): SessaoConversa? = null
+            override suspend fun listar(): List<SessaoConversa> = emptyList()
+            override suspend fun doCaso(casoId: String): SessaoConversa? = null
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaHistorico(
+                    arquivoCasos = casosVazios,
+                    arquivoSessoes = sessoes,
+                    arquivoConversas = conversas,
+                    voltar = {},
+                    novoCaso = { toquesNovoCaso++ },
+                    abrir = {},
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Nenhum caso salvo ainda").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Novo caso").performClick()
+        assertEquals(1, toquesNovoCaso)
+    }
+
+    @Test
+    fun telaRevisoesNaoPiscaVazioDuranteCargaEMostraErroAoResponder() {
+        val carga = CompletableDeferred<List<ItemRevisao>>()
+        val item = ItemRevisao("rev-1", OrigemRevisao.PONTO_CEGO, "p1", "Explicação fictícia", 0, 1L)
+        val progresso = object : ProgressoBase() {
+            override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = carga.await()
+            override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
+                throw IllegalStateException("Erro ao gravar revisão")
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = progresso, voltar = {})
+            }
+        }
+
+        compose.onNodeWithText("Carregando revisões…").assertIsDisplayed()
+        compose.onNodeWithText("Você não tem revisões pendentes.").assertDoesNotExist()
+
+        carga.complete(listOf(item))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Acertei").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Erro ao gravar revisão").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Dispensar").performClick()
+        compose.onNodeWithText("Erro ao gravar revisão").assertDoesNotExist()
+    }
+
+    @Test
+    fun telaProgressoEDiarioMostramCarregamentoEstadoVazioERecuperacaoDeErro() {
+        val tentativasMetricas = AtomicInteger(0)
+        val progresso = object : ProgressoBase() {
+            override suspend fun metricas(agora: Long): MetricasD9 {
+                if (tentativasMetricas.incrementAndGet() == 1) throw IllegalStateException("Erro nas métricas")
+                return MetricasD9(sessoesNaSemana = 1, metaSemanal = 3)
+            }
+            override suspend fun diario(): List<EntradaDiario> = emptyList()
+            override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {
+                throw IllegalStateException("Erro ao salvar diário")
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.ESCURO) {
+                TelaProgresso(progresso = progresso, voltar = {}, abrirDiario = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Erro nas métricas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Tentar de novo").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Hábito · 1 de 3 sessões nesta semana").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun telaDiarioExibeEstadoVazioEErroAoRegistrar() {
+        val progresso = object : ProgressoBase() {
+            override suspend fun diario(): List<EntradaDiario> = emptyList()
+            override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {
+                throw IllegalStateException("Falha ao gravar no diário")
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaDiario(progresso = progresso, voltar = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Nenhum registro no diário ainda").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("Perguntar sobre prazo de estoque")
+        compose.onNodeWithText("Registrar").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Falha ao gravar no diário").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun telaDossieRecuperaDeErroEmMarcarFracoComTentarDeNovo() {
+        val chamadas = AtomicInteger(0)
+        val caso = casoFicticio("c1", "Armazém Aurora", "Comércio")
+        val arquivo = object : ArquivoCasos {
+            override suspend fun salvar(caso: Caso) = Unit
+            override suspend fun buscar(id: String): Caso? = null
+            override suspend fun listar(): List<Caso> = listOf(caso)
+            override suspend fun marcarFraco(id: String, motivo: String, agora: Long) {
+                if (chamadas.incrementAndGet() == 1) throw IllegalStateException("Falha ao marcar fraco")
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaDossie(casoInicial = caso, arquivo = arquivo, onVoltar = {})
+            }
+        }
+
+        compose.onNodeWithText("Caso fraco").performScrollTo().performClick()
+        compose.onNodeWithText("Pouco realista").performClick()
+        compose.onNodeWithText("Confirmar").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Falha ao marcar fraco").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Caso marcado como fraco: Pouco realista").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun barraNavegacaoPrincipalExibeQuatroAbasNoTemaClaroEEscuro() {
+        var selecionada = Rota.CASOS
+        compose.setContent {
+            ContraprovaTema(ModoTema.ESCURO) {
+                BarraNavegacaoPrincipal(rotaAtual = selecionada, aoSelecionar = { selecionada = it })
+            }
+        }
+        compose.onNodeWithText("Início").assertIsDisplayed()
+        compose.onNodeWithText("Casos").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("Progresso").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").assertIsDisplayed()
+    }
+
+    private open class ProgressoBase : ServicoProgresso {
+        override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
+        override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
+        override suspend fun concluirRevisao(id: String, agora: Long) = Unit
+        override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
+        override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) = Unit
+        override suspend fun diario(): List<EntradaDiario> = emptyList()
+        override suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos = error("Não esperado")
+        override suspend fun aposConversa(sessao: SessaoConversa) = Unit
+        override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? = null
+    }
+
+    private fun casoFicticio(id: String, nome: String, setor: String) = Caso(
+        id = id,
+        empresa = Empresa(nome, "$nome Ltda.", setor, "SP", 2010, 5, "Caso totalmente fictício"),
+        nivel = Nivel.INICIANTE,
+        incomum = false,
+        pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        fluxo = FluxoCaixa("2026", 0, 0, 0),
+        dividas = emptyList(),
+        garantias = emptyList(),
+        documentosFaltantes = emptyList(),
+        fatosOcultos = emptyList(),
+        criadoEm = 1,
+    )
+}

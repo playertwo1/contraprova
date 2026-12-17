@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import contraprova.ui.PainelErroLocal
 import contraprova.ui.numero
 
 private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
@@ -46,6 +48,8 @@ fun TelaDossie(
     textoAcaoAnalise: String = "Começar análise",
     onConversar: (() -> Unit)? = null,
     acoesBloqueadas: Boolean = false,
+    erroAcao: String? = null,
+    onDispensarErroAcao: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var caso by remember(casoInicial.id) { mutableStateOf(casoInicial) }
@@ -53,7 +57,31 @@ fun TelaDossie(
     var motivoSelecionado by rememberSaveable { mutableStateOf<String?>(null) }
     var comentario by rememberSaveable { mutableStateOf("") }
     var salvando by remember { mutableStateOf(false) }
+    var erroMarcarFraco by remember { mutableStateOf<String?>(null) }
+    var ultimoMotivoFraco by remember { mutableStateOf<String?>(null) }
     BackHandler { if (dialogo) dialogo = false else onVoltar() }
+
+    fun enviarMarcacaoFraco(motivo: String) {
+        if (salvando) return
+        ultimoMotivoFraco = motivo
+        erroMarcarFraco = null
+        scope.launch {
+            salvando = true
+            try {
+                arquivo.marcarFraco(caso.id, motivo)
+                caso = arquivo.buscar(caso.id) ?: caso.copy(fraco = MotivoFraco(motivo, System.currentTimeMillis()))
+                dialogo = false
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (erro: Exception) {
+                erroMarcarFraco = erro.message?.takeIf(String::isNotBlank)
+                    ?: "Não foi possível marcar o caso como fraco. Tente novamente."
+                dialogo = false
+            } finally {
+                salvando = false
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -63,6 +91,13 @@ fun TelaDossie(
         Text("Dossiê", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
         Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários")
+        erroAcao?.let { mensagem ->
+            PainelErroLocal(
+                titulo = "Não foi possível abrir a sessão",
+                mensagem = mensagem,
+                onDispensar = onDispensarErroAcao,
+            )
+        }
         onComecarAnalise?.let { acao ->
             Button(
                 onClick = { if (!acoesBloqueadas) acao() },
@@ -136,6 +171,14 @@ fun TelaDossie(
             if (caso.documentosFaltantes.isEmpty()) Text("Nenhum documento pendente")
             caso.documentosFaltantes.forEach { Text("• $it") }
         }
+        erroMarcarFraco?.let { mensagem ->
+            PainelErroLocal(
+                titulo = "Não foi possível marcar o caso",
+                mensagem = mensagem,
+                onTentarDeNovo = ultimoMotivoFraco?.let { motivo -> { enviarMarcacaoFraco(motivo) } },
+                onDispensar = { erroMarcarFraco = null },
+            )
+        }
         caso.fraco?.let {
             Card(Modifier.fillMaxWidth()) { Text("Caso marcado como fraco: ${it.motivo}", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
         } ?: OutlinedButton(onClick = { dialogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Caso fraco") }
@@ -155,11 +198,7 @@ fun TelaDossie(
         confirmButton = {
             TextButton(enabled = !salvando && (motivoSelecionado != null || comentario.isNotBlank()), onClick = {
                 val motivo = listOfNotNull(motivoSelecionado, comentario.trim().takeIf(String::isNotBlank)).joinToString(" — ")
-                scope.launch {
-                    salvando = true
-                    try { arquivo.marcarFraco(caso.id, motivo); caso = arquivo.buscar(caso.id) ?: caso.copy(fraco = MotivoFraco(motivo, System.currentTimeMillis())); dialogo = false }
-                    finally { salvando = false }
-                }
+                enviarMarcacaoFraco(motivo)
             }) { Text("Confirmar") }
         },
         dismissButton = { TextButton(onClick = { dialogo = false }, enabled = !salvando) { Text("Cancelar") } },
