@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RepositorioConfig
 import contraprova.ia.ErroIa
@@ -60,7 +62,7 @@ fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, on
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         TextButton(onClick = onVoltar) { Text("Voltar") }
-        Text("Teste de IA", style = MaterialTheme.typography.headlineMedium)
+        Text("Teste de IA", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Button(enabled = !ocupado, onClick = ::testar) { Text(if (ocupado) "Consultando…" else "Testar IA") }
 
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::testar, onSecundaria = onSecundaria) }
