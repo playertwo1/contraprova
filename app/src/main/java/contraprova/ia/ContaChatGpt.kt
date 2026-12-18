@@ -2,8 +2,6 @@ package contraprova.ia
 
 import android.content.Context
 import android.net.Uri
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -18,15 +16,10 @@ import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.KeyFactory
-import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.RSAPublicKeySpec
 import java.util.UUID
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
 internal data class CallbackOAuth(val code: String, val state: String, val clientId: String?)
@@ -142,6 +135,7 @@ private suspend fun conectarComDns(criar: () -> HttpsURLConnection): HttpsURLCon
 /** Cliente público OSS: tokens, client_id e ID token cifrados em AES-GCM/AndroidKeyStore. */
 class ContaChatGpt(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("contraprova_siwc", Context.MODE_PRIVATE)
+    private val cofre = CofreKeystore(prefs, ALIAS)
     private val json = Json { ignoreUnknownKeys = true }
     private val refreshMutex = Mutex()
 
@@ -151,7 +145,7 @@ class ContaChatGpt(context: Context) {
             val hostId = prefs.getString("host_id", null) ?: "urn:uuid:${UUID.randomUUID()}".also {
                 if (!prefs.edit().putString("host_id", it).commit()) throw ErroIa("Não foi possível preparar o login")
             }
-            val oldClient = ler("client_id")
+            val oldClient = cofre.ler("client_id", ERRO_SESSAO)
             val state = aleatorio(); val nonce = aleatorio(); val verifier = aleatorio(48)
             val loopback = java.net.InetAddress.getByName("127.0.0.1")
             // Porta do exemplo oficial (1455); se ocupada, outra porta (a doc só permite variar a porta).
@@ -184,10 +178,13 @@ class ContaChatGpt(context: Context) {
                 etapa = "validar a identidade"
                 val claims = validarIdToken(idToken, issued, nonce)
                 etapa = "guardar a sessão"
-                val subAntigo = ler("subject")
+                val subAntigo = cofre.ler("subject", ERRO_SESSAO)
                 if (subAntigo != null && oldClient == issued && claims["sub"]?.jsonPrimitive?.content != subAntigo) throw ErroIa("A conta ChatGPT mudou durante o login")
-                gravar(mapOf("client_id" to issued, "access" to access, "refresh" to refresh, "id" to idToken,
-                    "subject" to claims["sub"]!!.jsonPrimitive.content, "expires" to (System.currentTimeMillis() / 1000 + (tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)).toString()))
+                cofre.gravar(
+                    mapOf("client_id" to issued, "access" to access, "refresh" to refresh, "id" to idToken,
+                        "subject" to claims["sub"]!!.jsonPrimitive.content, "expires" to (System.currentTimeMillis() / 1000 + (tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)).toString()),
+                    ERRO_GRAVAR,
+                )
             } finally { runCatching { server.close() } }
         } catch (e: ErroIa) { throw e } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) { throw ErroIa("Não foi possível $etapa (${e.javaClass.simpleName})") }
@@ -195,16 +192,16 @@ class ContaChatGpt(context: Context) {
 
     suspend fun token(): String = refreshMutex.withLock { withContext(Dispatchers.IO) {
         try {
-            val access = ler("access") ?: throw ErroIa("Entre com ChatGPT para continuar", TipoErroIa.AUTENTICACAO)
-            val exp = ler("expires")?.toLongOrNull() ?: 0L
+            val access = cofre.ler("access", ERRO_SESSAO) ?: throw ErroIa("Entre com ChatGPT para continuar", TipoErroIa.AUTENTICACAO)
+            val exp = cofre.ler("expires", ERRO_SESSAO)?.toLongOrNull() ?: 0L
             if (exp > System.currentTimeMillis() / 1000 + 60) return@withContext access
-            val clientId = ler("client_id") ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
-            val refresh = ler("refresh") ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
+            val clientId = cofre.ler("client_id", ERRO_SESSAO) ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
+            val refresh = cofre.ler("refresh", ERRO_SESSAO) ?: throw ErroIa("Entre com ChatGPT novamente", TipoErroIa.AUTENTICACAO)
             val body = postForm("https://auth.openai.com/api/accounts/oauth/token", mapOf("grant_type" to "refresh_token", "client_id" to clientId, "refresh_token" to refresh, "resource" to "https://api.openai.com/v1"))
             val novo = body["access_token"]!!.jsonPrimitive.content
             val renovacao = body["refresh_token"]!!.jsonPrimitive.content
             val expira = System.currentTimeMillis() / 1000 + (body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)
-            gravar(mapOf("access" to novo, "refresh" to renovacao, "expires" to expira.toString()))
+            cofre.gravar(mapOf("access" to novo, "refresh" to renovacao, "expires" to expira.toString()), ERRO_GRAVAR)
             novo
         } catch (e: ErroIa) { throw e } catch (_: Exception) { throw ErroIa("Sessão ChatGPT inválida; entre novamente", TipoErroIa.AUTENTICACAO) }
     } }
@@ -215,8 +212,8 @@ class ContaChatGpt(context: Context) {
                 .apply { connectTimeout = 10_000; readTimeout = 15_000 }
             val revocationEndpoint = json.parseToJsonElement(discovery.inputStream.bufferedReader().use { it.readText() }).jsonObject["revocation_endpoint"]?.jsonPrimitive?.content
                 ?: throw IllegalStateException()
-            val clientId = ler("client_id") ?: throw IllegalStateException()
-            val refresh = ler("refresh") ?: throw IllegalStateException()
+            val clientId = cofre.ler("client_id", ERRO_SESSAO) ?: throw IllegalStateException()
+            val refresh = cofre.ler("refresh", ERRO_SESSAO) ?: throw IllegalStateException()
             val c = (java.net.URL(revocationEndpoint).openConnection() as HttpsURLConnection).apply {
                 requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 15_000; doOutput = true
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
@@ -224,11 +221,10 @@ class ContaChatGpt(context: Context) {
             c.outputStream.use { it.write(query(mapOf("token" to refresh, "token_type_hint" to "refresh_token", "client_id" to clientId)).toByteArray(Charsets.UTF_8)) }
             c.responseCode == 200
         } catch (_: Exception) { false }
-        prefs.edit().remove("client_id").remove("access").remove("refresh").remove("id").remove("subject").remove("expires").commit()
-        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(ALIAS) } }
+        cofre.limpar(CHAVES_SESSAO)
         remote
     }
-    fun conectado() = prefs.contains("access") && prefs.contains("client_id")
+    fun conectado() = cofre.contem("access", "client_id")
 
     private suspend fun postForm(url: String, fields: Map<String, String>): JsonObject {
         val c = conectarComDns {
@@ -266,24 +262,12 @@ class ContaChatGpt(context: Context) {
             (claims["exp"]?.jsonPrimitive?.longOrNull ?: 0) <= System.currentTimeMillis() / 1000 || claims["nonce"]?.jsonPrimitive?.content != nonce || claims["sub"]?.jsonPrimitive?.content.isNullOrBlank()) throw ErroIa("Identidade ChatGPT não pôde ser validada")
         return claims
     }
-    private fun gravar(values: Map<String, String>) {
-        val edit = prefs.edit()
-        values.forEach { (k, v) ->
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, aes()) }
-            edit.putString(k, Base64.encodeToString(cipher.iv + cipher.doFinal(v.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
-        }
-        if (!edit.commit()) throw ErroIa("Não foi possível guardar a sessão com segurança")
+    private companion object {
+        const val ALIAS = "contraprova_chatgpt_aes_gcm"
+        const val ERRO_SESSAO = "Sessão ChatGPT inválida"
+        const val ERRO_GRAVAR = "Não foi possível guardar a sessão com segurança"
+        val CHAVES_SESSAO = listOf("client_id", "access", "refresh", "id", "subject", "expires")
     }
-    private fun ler(key: String): String? = prefs.getString(key, null)?.let { encoded ->
-        val raw = Base64.decode(encoded, Base64.NO_WRAP); if (raw.size <= 12) throw ErroIa("Sessão ChatGPT inválida")
-        Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.DECRYPT_MODE, aes(), GCMParameterSpec(128, raw.copyOfRange(0, 12))); String(doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8) }
-    }
-    private fun aes(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()) }.generateKey()
-    }
-    private companion object { const val ALIAS = "contraprova_chatgpt_aes_gcm" }
 }
 
 class ContaUnificada(private val api: ContaKeystore, private val chatGpt: ContaChatGpt) : Conta {
