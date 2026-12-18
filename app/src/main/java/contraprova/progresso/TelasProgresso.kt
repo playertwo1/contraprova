@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -108,7 +109,8 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
          erroAcao = null
          scope.launch {
           try {
-           estadoTela = EstadoTela.Sucesso(DadosRevisoes(progresso.revisoesPendentes(), progresso.retencaoRevisoes()))
+           val retencaoAtual = (estadoTela as? EstadoTela.Sucesso)?.dados?.retencao ?: dados.retencao
+           estadoTela = EstadoTela.Sucesso(DadosRevisoes(progresso.revisoesPendentes(), retencaoAtual))
           } catch (cancelamento: CancellationException) {
            throw cancelamento
           } catch (erro: Exception) {
@@ -274,10 +276,17 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
       erroAcao = null
       scope.launch {
        try {
-        progresso.registrarDiario(entrada)
-        val atualizada = progresso.diario()
+        val agora = System.currentTimeMillis()
+        progresso.registrarDiario(entrada, agora = agora)
+        val existentes = (estadoTela as? EstadoTela.Sucesso)?.dados.orEmpty()
+        val novaEntrada = EntradaDiario(
+         id = UUID.randomUUID().toString(),
+         texto = entrada,
+         pontoId = null,
+         criadaEm = agora,
+        )
         texto = ""
-        estadoTela = EstadoTela.Sucesso(atualizada)
+        estadoTela = EstadoTela.Sucesso(listOf(novaEntrada) + existentes)
        } catch (cancelamento: CancellationException) {
         throw cancelamento
        } catch (erro: Exception) {

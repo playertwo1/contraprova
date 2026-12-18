@@ -103,21 +103,19 @@ class ServicoProgressoPadrao(
         return metricasD9(mapasValidos, sessoesAtuais, conversasAtuais, diarioAtual, agora, zona, trechosAtuais, ciclo)
     }
 
-    override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(arquivo.revisoes(), agora)
+    override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = arquivo.revisoesPendentes(agora)
 
     override suspend fun concluirRevisao(id: String, agora: Long) {
-        val itens = arquivo.revisoes()
-        if (itens.none { it.id == id && !it.concluido }) return
-        arquivo.salvarRevisoes(itens.map { if (it.id == id) concluir(it, agora) else it })
+        val alvo = arquivo.revisaoPorId(id)?.takeIf { !it.concluido } ?: return
+        arquivo.salvarRevisao(concluir(alvo, agora))
     }
 
     override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
         val entrou = travaRevisao.withLock { if (id in revisoesEmCurso) false else { revisoesEmCurso += id; true } }
         if (!entrou) return
         try {
-            val itens = arquivo.revisoes()
-            val alvo = itens.find { it.id == id && !it.concluido } ?: return
-            arquivo.salvarRevisoes(itens.map { if (it.id == id) responder(alvo, resposta, agora) else it })
+            val alvo = arquivo.revisaoPorId(id)?.takeIf { !it.concluido } ?: return
+            arquivo.salvarRevisao(responder(alvo, resposta, agora))
         } finally {
             travaRevisao.withLock { revisoesEmCurso -= id }
         }
@@ -127,10 +125,10 @@ class ServicoProgressoPadrao(
 
     override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {
         if (texto.isBlank()) return
-        arquivo.salvarDiario(arquivo.diario() + EntradaDiario(UUID.randomUUID().toString(), texto.trim(), pontoId, agora))
+        arquivo.salvarEntradaDiario(EntradaDiario(UUID.randomUUID().toString(), texto.trim(), pontoId, agora))
     }
 
-    override suspend fun diario(): List<EntradaDiario> = arquivo.diario().sortedByDescending { it.criadaEm }
+    override suspend fun diario(): List<EntradaDiario> = arquivo.diarioOrdenado()
 
     /**
      * Salva o mapa e agenda uma sequência de revisão por ponto esquecido desta avaliação. A referência inclui a sessão
@@ -140,12 +138,17 @@ class ServicoProgressoPadrao(
         val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
         arquivo.salvarMapa(mapa)
         garantirCiclo(agora())
-        var itens = arquivo.revisoes()
-        mapa.esquecidos.forEach { id ->
-            val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
-            itens = agendar(itens, OrigemRevisao.PONTO_CEGO, "${sessao.id}:$id", texto, agora()) { UUID.randomUUID().toString() }
+        if (mapa.esquecidos.isNotEmpty()) {
+            var itens = arquivo.revisoes()
+            val novas = mutableListOf<ItemRevisao>()
+            mapa.esquecidos.forEach { id ->
+                val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
+                val antes = itens.size
+                itens = agendar(itens, OrigemRevisao.PONTO_CEGO, "${sessao.id}:$id", texto, agora()) { UUID.randomUUID().toString() }
+                if (itens.size > antes) novas += itens.last()
+            }
+            if (novas.isNotEmpty()) arquivo.salvarRevisoes(novas)
         }
-        arquivo.salvarRevisoes(itens)
         return mapa
     }
 
@@ -153,16 +156,20 @@ class ServicoProgressoPadrao(
     override suspend fun aposConversa(sessao: SessaoConversa) {
         val comentarios = sessao.avaliacao?.comentarios.orEmpty().filter { it.tipo == contraprova.conversa.TipoComentario.PONTO_FRACO }
         garantirCiclo(agora())
+        if (comentarios.isEmpty()) return
         var itens = arquivo.revisoes()
+        val novas = mutableListOf<ItemRevisao>()
         comentarios.forEach { comentario ->
             val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
+            val antes = itens.size
             itens = agendar(itens, OrigemRevisao.CONVERSA, comentario.mensagemId, texto, agora()) { UUID.randomUUID().toString() }
+            if (itens.size > antes) novas += itens.last()
         }
-        arquivo.salvarRevisoes(itens)
+        if (novas.isNotEmpty()) arquivo.salvarRevisoes(novas)
     }
 
     override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? =
-        arquivo.mapas().firstOrNull { it.sessaoId == sessaoId && (sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm) }
+        arquivo.mapaPorSessao(sessaoId)?.takeIf { sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm }
 
     override suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) {
         if (trecho.fimMs <= trecho.inicioMs) return

@@ -62,17 +62,35 @@ interface ProgressoDao {
     @Query("SELECT * FROM progresso_mapa")
     suspend fun mapas(): List<MapaEntidade>
 
+    @Query("SELECT * FROM progresso_mapa WHERE sessaoId = :sessaoId LIMIT 1")
+    suspend fun mapaPorSessao(sessaoId: String): MapaEntidade?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvarRevisao(item: RevisaoEntidade)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarRevisoes(itens: List<RevisaoEntidade>)
 
     @Query("SELECT * FROM progresso_revisao")
     suspend fun revisoes(): List<RevisaoEntidade>
 
+    @Query("SELECT * FROM progresso_revisao WHERE id = :id LIMIT 1")
+    suspend fun revisaoPorId(id: String): RevisaoEntidade?
+
+    @Query("SELECT * FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC")
+    suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvarEntradaDiario(item: DiarioEntidade)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarDiario(itens: List<DiarioEntidade>)
 
     @Query("SELECT * FROM progresso_diario")
     suspend fun diario(): List<DiarioEntidade>
+
+    @Query("SELECT * FROM progresso_diario ORDER BY criadaEm DESC")
+    suspend fun diarioOrdenado(): List<DiarioEntidade>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarCiclos(itens: List<CicloEntidade>)

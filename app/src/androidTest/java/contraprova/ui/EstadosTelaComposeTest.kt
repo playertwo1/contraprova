@@ -227,6 +227,54 @@ class EstadosTelaComposeTest {
     }
 
     @Test
+    fun telaRevisoesNaoRecarregaRetencaoDuasVezesAoContinuar() {
+        val chamadasRetencao = AtomicInteger(0)
+        val chamadasPendentes = AtomicInteger(0)
+        val item1 = ItemRevisao("rev-1", OrigemRevisao.PONTO_CEGO, "s1:ciclo_caixa", "Explicação 1", 0, 1L)
+        val item2 = ItemRevisao("rev-2", OrigemRevisao.PONTO_CEGO, "s2:sazonalidade", "Explicação 2", 0, 2L)
+        val pendentes = mutableListOf(item1, item2)
+        val progresso = object : ProgressoBase() {
+            override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> {
+                chamadasPendentes.incrementAndGet()
+                return pendentes.toList()
+            }
+            override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
+                pendentes.removeAll { it.id == id }
+            }
+            override suspend fun retencaoRevisoes(): RetencaoRevisao {
+                val n = chamadasRetencao.incrementAndGet()
+                return if (n == 1) RetencaoRevisao(0) else RetencaoRevisao(total = 1, acertei = 1)
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = progresso, voltar = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size == 2
+        }
+        assertEquals(1, chamadasRetencao.get())
+        assertEquals(1, chamadasPendentes.get())
+
+        compose.onAllNodesWithText("Acertei")[0].performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Continuar").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(2, chamadasRetencao.get())
+
+        compose.onNodeWithText("Continuar").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Continuar").fetchSemanticsNodes().isEmpty()
+        }
+        // Continuar recarrega pendentes mas reutiliza a retenção já atualizada.
+        assertEquals(2, chamadasRetencao.get())
+        assertEquals(2, chamadasPendentes.get())
+    }
+
+    @Test
     fun telaProgressoEDiarioMostramCarregamentoEstadoVazioERecuperacaoDeErro() {
         val tentativasMetricas = AtomicInteger(0)
         val progresso = object : ProgressoBase() {
@@ -278,6 +326,43 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Falha ao gravar no diário").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun telaDiarioInsereNovaEntradaNoTopoSemRecarregarTodoODiario() {
+        val chamadasDiario = AtomicInteger(0)
+        val chamadasRegistrar = AtomicInteger(0)
+        val progresso = object : ProgressoBase() {
+            override suspend fun diario(): List<EntradaDiario> {
+                chamadasDiario.incrementAndGet()
+                return listOf(EntradaDiario("d-antiga", "Registro anterior", null, 100L))
+            }
+            override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) {
+                chamadasRegistrar.incrementAndGet()
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaDiario(progresso = progresso, voltar = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Registro anterior").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, chamadasDiario.get())
+
+        compose.onNode(hasSetTextAction()).performTextInput("Nova anotação do comitê")
+        compose.onNodeWithText("Registrar").performClick()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Nova anotação do comitê").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Registro anterior").assertIsDisplayed()
+        assertEquals(1, chamadasRegistrar.get())
+        // Não deve chamar diario() de novo após registrar.
+        assertEquals(1, chamadasDiario.get())
     }
 
     @Test
