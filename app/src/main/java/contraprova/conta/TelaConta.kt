@@ -4,24 +4,27 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import contraprova.ia.Conta
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
+import contraprova.ui.Espacamento
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +96,14 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
         job?.cancel()
     }
 
+    fun cancelarLogin() {
+        tentativaAtual++
+        val job = trabalhoLogin
+        trabalhoLogin = null
+        estado = EstadoLogin()
+        job?.cancel()
+    }
+
     /** A tela consome a URI pendente uma única vez e abre o navegador com o Context atual. */
     fun consumirUriNavegador(): Uri? {
         val uri = estado.uriNavegadorPendente ?: return null
@@ -150,9 +161,20 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
     var aviso by remember { mutableStateOf<String?>(null) }
     val estado = remember(revisao) { conta.estado() }
     val conectada = estado != EstadoConta.DESCONECTADA
-    if (onVoltar != null) BackHandler { onVoltar() }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Conta", style = MaterialTheme.typography.headlineMedium)
+    BackHandler(enabled = estadoLogin.ocupado || onVoltar != null) {
+        loginVm.cancelarLogin()
+        onVoltar?.invoke()
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(Espacamento.xxl),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+    ) {
+        Text("Conta", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
         else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
             loginVm.entrar()
@@ -164,7 +186,22 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
             }
         }
         val ocupado = estadoLogin.ocupado || operacaoChave
-        if (estadoLogin.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (estadoLogin.ocupado) Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(Espacamento.xl),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+            ) {
+                CircularProgressIndicator()
+                Text("Aguardando login com ChatGPT…", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Conclua a autorização no navegador ou cancele para voltar.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = { loginVm.cancelarLogin() }) {
+                    Text("Cancelar login")
+                }
+            }
+        }
         estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (erro) Text("Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
         aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -185,6 +222,9 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
                 revisao++; onConcluido()
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { erro = true } finally { operacaoChave = false } }
         }) { Text("Sair") }
-        if (onVoltar != null) TextButton(onClick = onVoltar) { Text("Voltar") }
+        if (onVoltar != null) TextButton(onClick = {
+            loginVm.cancelarLogin()
+            onVoltar()
+        }) { Text("Voltar") }
     }
 }
