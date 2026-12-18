@@ -7,6 +7,9 @@ import contraprova.dados.ProgressoDao
 import contraprova.dados.RegistroFalhas
 import contraprova.dados.RevisaoEntidade
 import contraprova.dados.TrechoEntidade
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
@@ -15,23 +18,97 @@ import kotlinx.serialization.json.Json
  * Salvar só insere ou substitui por identificador e nunca apaga: um registro ilegível é ignorado na leitura,
  * mas continua no banco para recuperação, em vez de ser sobrescrito por uma lista parcial.
  */
-class ArquivoProgressoRoom(private val dao: ProgressoDao) : ArquivoProgresso {
+class ArquivoProgressoRoom(
+    private val dao: ProgressoDao,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ArquivoProgresso {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun salvarMapa(mapa: MapaPontosCegos) =
-        dao.salvarMapas(listOf(MapaEntidade(mapa.sessaoId, mapa.casoId, mapa.geradoEm, json.encodeToString(MapaPontosCegos.serializer(), mapa))))
+    override suspend fun salvarMapa(mapa: MapaPontosCegos) {
+        val entidade = withContext(dispatcher) {
+            MapaEntidade(mapa.sessaoId, mapa.casoId, mapa.geradoEm, json.encodeToString(MapaPontosCegos.serializer(), mapa))
+        }
+        dao.salvarMapas(listOf(entidade))
+    }
 
-    override suspend fun mapas(): List<MapaPontosCegos> = dao.mapas().mapNotNull { decodificar("mapa", MapaPontosCegos.serializer(), it.dados) }
+    override suspend fun mapas(): List<MapaPontosCegos> {
+        val entidades = dao.mapas()
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("mapa", MapaPontosCegos.serializer(), it.dados) }
+        }
+    }
 
-    override suspend fun salvarRevisoes(itens: List<ItemRevisao>) =
-        dao.salvarRevisoes(itens.map { RevisaoEntidade(it.id, it.proximaEm, it.concluido, json.encodeToString(ItemRevisao.serializer(), it)) })
+    override suspend fun mapaPorSessao(sessaoId: String): MapaPontosCegos? {
+        val entidade = dao.mapaPorSessao(sessaoId) ?: return null
+        return withContext(dispatcher) {
+            decodificar("mapa", MapaPontosCegos.serializer(), entidade.dados)
+        }
+    }
 
-    override suspend fun revisoes(): List<ItemRevisao> = dao.revisoes().mapNotNull { decodificar("revisão", ItemRevisao.serializer(), it.dados) }
+    override suspend fun salvarRevisao(item: ItemRevisao) {
+        val entidade = withContext(dispatcher) {
+            RevisaoEntidade(item.id, item.proximaEm, item.concluido, json.encodeToString(ItemRevisao.serializer(), item))
+        }
+        dao.salvarRevisao(entidade)
+    }
 
-    override suspend fun salvarDiario(entradas: List<EntradaDiario>) =
-        dao.salvarDiario(entradas.map { DiarioEntidade(it.id, it.criadaEm, json.encodeToString(EntradaDiario.serializer(), it)) })
+    override suspend fun salvarRevisoes(itens: List<ItemRevisao>) {
+        if (itens.isEmpty()) return
+        val entidades = withContext(dispatcher) {
+            itens.map { RevisaoEntidade(it.id, it.proximaEm, it.concluido, json.encodeToString(ItemRevisao.serializer(), it)) }
+        }
+        dao.salvarRevisoes(entidades)
+    }
 
-    override suspend fun diario(): List<EntradaDiario> = dao.diario().mapNotNull { decodificar("diário", EntradaDiario.serializer(), it.dados) }
+    override suspend fun revisoes(): List<ItemRevisao> {
+        val entidades = dao.revisoes()
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("revisão", ItemRevisao.serializer(), it.dados) }
+        }
+    }
+
+    override suspend fun revisaoPorId(id: String): ItemRevisao? {
+        val entidade = dao.revisaoPorId(id) ?: return null
+        return withContext(dispatcher) {
+            decodificar("revisão", ItemRevisao.serializer(), entidade.dados)
+        }
+    }
+
+    override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> {
+        val entidades = dao.revisoesPendentes(agora)
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("revisão", ItemRevisao.serializer(), it.dados) }
+        }
+    }
+
+    override suspend fun salvarEntradaDiario(entrada: EntradaDiario) {
+        val entidade = withContext(dispatcher) {
+            DiarioEntidade(entrada.id, entrada.criadaEm, json.encodeToString(EntradaDiario.serializer(), entrada))
+        }
+        dao.salvarEntradaDiario(entidade)
+    }
+
+    override suspend fun salvarDiario(entradas: List<EntradaDiario>) {
+        if (entradas.isEmpty()) return
+        val entidades = withContext(dispatcher) {
+            entradas.map { DiarioEntidade(it.id, it.criadaEm, json.encodeToString(EntradaDiario.serializer(), it)) }
+        }
+        dao.salvarDiario(entidades)
+    }
+
+    override suspend fun diario(): List<EntradaDiario> {
+        val entidades = dao.diario()
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("diário", EntradaDiario.serializer(), it.dados) }
+        }
+    }
+
+    override suspend fun diarioOrdenado(): List<EntradaDiario> {
+        val entidades = dao.diarioOrdenado()
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("diário", EntradaDiario.serializer(), it.dados) }
+        }
+    }
 
     override suspend fun ciclos(): List<CicloProgresso> = dao.ciclos().map { CicloProgresso(it.inicioMs, it.fimMs) }
 

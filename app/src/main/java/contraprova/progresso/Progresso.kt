@@ -202,9 +202,15 @@ interface MapeadorPontosCegos {
 interface ArquivoProgresso {
     suspend fun salvarMapa(mapa: MapaPontosCegos)
     suspend fun mapas(): List<MapaPontosCegos>
+    suspend fun mapaPorSessao(sessaoId: String): MapaPontosCegos? = mapas().firstOrNull { it.sessaoId == sessaoId }
     suspend fun revisoes(): List<ItemRevisao>
+    suspend fun revisaoPorId(id: String): ItemRevisao? = revisoes().firstOrNull { it.id == id }
+    suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
+    suspend fun salvarRevisao(item: ItemRevisao) = salvarRevisoes(revisoes().filterNot { it.id == item.id } + item)
     suspend fun salvarRevisoes(itens: List<ItemRevisao>)
     suspend fun diario(): List<EntradaDiario>
+    suspend fun diarioOrdenado(): List<EntradaDiario> = diario().sortedByDescending { it.criadaEm }
+    suspend fun salvarEntradaDiario(entrada: EntradaDiario) = salvarDiario(diario().filterNot { it.id == entrada.id } + entrada)
     suspend fun salvarDiario(entradas: List<EntradaDiario>)
     suspend fun ciclos(): List<CicloProgresso>
     suspend fun salvarCiclos(itens: List<CicloProgresso>)

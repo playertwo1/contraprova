@@ -143,10 +143,17 @@ class RegrasProgressoTest {
         val diario = linkedMapOf<String, DiarioEntidade>()
         override suspend fun salvarMapas(itens: List<MapaEntidade>) { itens.forEach { mapas[it.sessaoId] = it } }
         override suspend fun mapas() = mapas.values.toList()
+        override suspend fun mapaPorSessao(sessaoId: String) = mapas[sessaoId]
+        override suspend fun salvarRevisao(item: RevisaoEntidade) { revisoes[item.id] = item }
         override suspend fun salvarRevisoes(itens: List<RevisaoEntidade>) { itens.forEach { revisoes[it.id] = it } }
         override suspend fun revisoes() = revisoes.values.toList()
+        override suspend fun revisaoPorId(id: String) = revisoes[id]
+        override suspend fun revisoesPendentes(agora: Long) =
+            revisoes.values.filter { !it.concluido && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+        override suspend fun salvarEntradaDiario(item: DiarioEntidade) { diario[item.id] = item }
         override suspend fun salvarDiario(itens: List<DiarioEntidade>) { itens.forEach { diario[it.id] = it } }
         override suspend fun diario() = diario.values.toList()
+        override suspend fun diarioOrdenado() = diario.values.sortedByDescending { it.criadaEm }
         val ciclos = linkedMapOf<String, CicloEntidade>()
         val trechos = linkedMapOf<String, TrechoEntidade>()
         override suspend fun salvarCiclos(itens: List<CicloEntidade>) { itens.forEach { ciclos[it.id] = it } }
