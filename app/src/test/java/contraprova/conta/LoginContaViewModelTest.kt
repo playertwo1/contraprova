@@ -272,6 +272,94 @@ class LoginContaViewModelTest {
         assertNull(modelo.estado.erro)
     }
 
+    @Test fun cancelarLoginCancelaTrabalhoAtivoLimpaEstadoEPermiteNovaTentativa() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var loginCancelado = false
+        val uriEsperada = UriTeste("https://auth.openai.com/api/accounts/authorize?state=cancelavel")
+        val conta = ContaComSequencia(
+            { _, abrirNavegador ->
+                abrirNavegador(uriEsperada)
+                try {
+                    gate.await()
+                } catch (e: CancellationException) {
+                    loginCancelado = true
+                    throw e
+                }
+            },
+            { _, _ -> },
+        )
+        val modelo = LoginContaViewModel(conta)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertTrue(modelo.estado.ocupado)
+        assertEquals(uriEsperada, modelo.estado.uriNavegadorPendente)
+
+        modelo.cancelarLogin()
+        advanceUntilIdle()
+
+        assertTrue(loginCancelado)
+        assertFalse(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+        assertNull(modelo.estado.uriNavegadorPendente)
+
+        modelo.entrar()
+        advanceUntilIdle()
+
+        assertEquals(2, conta.chamadas)
+        assertFalse(modelo.estado.ocupado)
+        assertTrue(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+    }
+
+    @Test fun cancelarLoginLimpaErroAnteriorEEhSeguroQuandoOcioso() = runTest(dispatcher) {
+        val modelo = LoginContaViewModel(
+            ContaControlada(erro = ErroIa("Falha temporária.", TipoErroIa.AUTENTICACAO)),
+        )
+
+        modelo.entrar()
+        advanceUntilIdle()
+        assertEquals("Falha temporária.", modelo.estado.erro)
+
+        modelo.cancelarLogin()
+        assertFalse(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+        assertNull(modelo.estado.uriNavegadorPendente)
+
+        // Segunda chamada já ocioso mantém estado limpo sem erro.
+        modelo.cancelarLogin()
+        assertFalse(modelo.estado.ocupado)
+        assertNull(modelo.estado.erro)
+    }
+
+    @Test fun cancelarLoginIgnoraCallbacksAtrasadosDaTentativaCancelada() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val uriAtrasada = UriTeste("https://auth.openai.com/api/accounts/authorize?state=atrasada")
+        val conta = ContaComSequencia({ _, abrirNavegador ->
+            try {
+                gate.await()
+            } finally {
+                abrirNavegador(uriAtrasada)
+            }
+        })
+        val modelo = LoginContaViewModel(conta)
+
+        modelo.entrar()
+        advanceUntilIdle()
+        assertTrue(modelo.estado.ocupado)
+
+        modelo.cancelarLogin()
+        advanceUntilIdle()
+
+        assertFalse(modelo.estado.ocupado)
+        assertFalse(modelo.estado.concluido)
+        assertNull(modelo.estado.erro)
+        assertNull(modelo.estado.uriNavegadorPendente)
+    }
+
     private class ContaControlada(private val erro: Exception? = null) : Conta {
         var chamadas = 0
         override fun estado(): EstadoConta = EstadoConta.DESCONECTADA
