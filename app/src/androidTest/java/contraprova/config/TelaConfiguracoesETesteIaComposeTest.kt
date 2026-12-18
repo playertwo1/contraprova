@@ -1,0 +1,243 @@
+package contraprova.config
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import contraprova.ConteinerPrincipalApp
+import contraprova.Rota
+import contraprova.dados.ConfigApp
+import contraprova.dados.DadosBackup
+import contraprova.dados.ModoTema
+import contraprova.dados.PlanoImportacao
+import contraprova.dados.RepositorioConfig
+import contraprova.diagnostico.TelaTesteIa
+import contraprova.ia.Papel
+import contraprova.ia.ProvedorIa
+import contraprova.ui.ContraprovaTema
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TelaConfiguracoesETesteIaComposeTest {
+    @get:Rule val compose = createComposeRule()
+
+    private class RepoConfigFalso(inicial: ConfigApp = ConfigApp()) : RepositorioConfig {
+        private var atual = inicial
+        override suspend fun carregar(): ConfigApp = atual
+        override suspend fun salvar(c: ConfigApp) { atual = c }
+    }
+
+    private class ProvedorIaFalso : ProvedorIa {
+        override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String =
+            """{"empresa":"Aurora","setor":"Comércio"}"""
+    }
+
+    @Test
+    fun telaTesteIaExpoeTituloComoCabecalhoSemantica() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                ConteinerPrincipalApp(rotaAtual = Rota.TESTE_IA, aoSelecionarRota = {}) {
+                    TelaTesteIa(
+                        provedorIa = ProvedorIaFalso(),
+                        repositorioConfig = RepoConfigFalso(),
+                        onVoltar = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Voltar").assertIsDisplayed()
+        compose.onNode(isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Teste de IA").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").assertDoesNotExist()
+    }
+
+    @Test
+    fun conteinerPrincipalExibeBarraInferiorEmAjustes() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                ConteinerPrincipalApp(rotaAtual = Rota.AJUSTES, aoSelecionarRota = {}) {
+                    TelaConfiguracoesInterna(
+                        repo = RepoConfigFalso(),
+                        onVoltar = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Configurações").assertIsDisplayed()
+        compose.onNodeWithText("Início").assertIsDisplayed()
+        compose.onNodeWithText("Casos").assertIsDisplayed()
+        compose.onNodeWithText("Progresso").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaConfiguracoesQuebraOpcoesDeTemaEmMultiplasLinhasComFonte200Porcento() {
+        compose.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2f),
+            ) {
+                ContraprovaTema(ModoTema.CLARO) {
+                    Box(Modifier.width(240.dp)) {
+                        TelaConfiguracoesInterna(
+                            repo = RepoConfigFalso(),
+                            onVoltar = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        val sistema = compose.onNodeWithText("✓ Sistema").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val claro = compose.onNodeWithText("Claro").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val escuro = compose.onNodeWithText("Escuro").assertIsDisplayed().getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "Com fonte 200% e largura estreita, as opções de tema devem quebrar de linha no FlowRow",
+            escuro.top > sistema.top || claro.top > sistema.top,
+        )
+    }
+
+    @Test
+    fun telaConfiguracoesDesabilitaAcoesDeBackupEMostraProgressoEnquantoOcupado() {
+        val controle = ControleBackupEmAndamento()
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    controleBackup = controle,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Exportar backup").assertIsEnabled()
+        compose.onNodeWithText("Importar backup").assertIsEnabled()
+
+        compose.runOnIdle { controle.iniciar("Exportando backup…") }
+
+        compose.onNodeWithText("Exportar backup").assertIsNotEnabled()
+        compose.onNodeWithText("Importar backup").assertIsNotEnabled()
+        compose.onNodeWithText("Exportando backup…").assertIsDisplayed()
+
+        compose.runOnIdle { controle.finalizar() }
+
+        compose.onNodeWithText("Exportar backup").assertIsEnabled()
+        compose.onNodeWithText("Importar backup").assertIsEnabled()
+        compose.onNodeWithText("Exportando backup…").assertDoesNotExist()
+    }
+
+    @Test
+    fun dialogosDeBackupDesabilitamConfirmacaoEnquantoOcupado() {
+        var confirmacoesSenha = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoSenhaImportacao(
+                    erro = null,
+                    ocupado = true,
+                    statusOcupado = "Abrindo backup…",
+                    onConfirmar = { confirmacoesSenha++ },
+                    onCancelar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Abrindo backup…").assertIsDisplayed()
+        compose.onNodeWithText("Abrir").assertIsNotEnabled()
+        compose.onNodeWithText("Cancelar").assertIsNotEnabled()
+        compose.onNodeWithText("Abrir").performClick()
+        assertEquals(0, confirmacoesSenha)
+    }
+
+    @Test
+    fun dialogoPreviaDesabilitaImportarEnquantoOcupado() {
+        var confirmacoesPrevia = 0
+        val planoVazio = PlanoImportacao(
+            pacote = DadosBackup(
+                casos = emptyList(),
+                analises = emptyList(),
+                conversas = emptyList(),
+                mapas = emptyList(),
+                revisoes = emptyList(),
+                diario = emptyList(),
+                ciclos = emptyList(),
+                trechos = emptyList(),
+                configuracao = ConfigApp(),
+            ),
+            resumos = emptyList(),
+            conflitos = emptyList(),
+        )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoPrevia(
+                    plano = planoVazio,
+                    ocupado = true,
+                    onConfirmar = { confirmacoesPrevia++ },
+                    onCancelar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Importar").assertIsNotEnabled()
+        compose.onNodeWithText("Cancelar").assertIsNotEnabled()
+        compose.onNodeWithText("Importar").performClick()
+        assertEquals(0, confirmacoesPrevia)
+    }
+
+    @Test
+    fun dialogoSenhaHabilitaAbrirQuandoLivreESenhaPreenchida() {
+        var senhaRecebida: String? = null
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoSenhaImportacao(
+                    erro = null,
+                    ocupado = false,
+                    onConfirmar = { senhaRecebida = it },
+                    onCancelar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Abrir").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("segredo123")
+        compose.onNodeWithText("Abrir").assertIsEnabled().performClick()
+        assertEquals("segredo123", senhaRecebida)
+    }
+
+    @Test
+    fun dialogoExportarDesabilitaConfirmacaoEnquantoOcupado() {
+        var confirmacoes = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoExportar(
+                    ocupado = true,
+                    onConfirmar = { confirmacoes++ },
+                    onCancelar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Exportar").assertIsNotEnabled()
+        compose.onNodeWithText("Cancelar").assertIsNotEnabled()
+        compose.onNodeWithText("Exportar").performClick()
+        assertEquals(0, confirmacoes)
+    }
+}

@@ -2,23 +2,29 @@ package contraprova
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -183,8 +189,10 @@ fun App() {
             estadoNavegacao.erro?.let { avisoRestauracao = it; navegacao.limparErro() }
         }
 
-        Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
+        ConteinerPrincipalApp(
+            rotaAtual = rota,
+            aoSelecionarRota = { rota = it },
+        ) {
         androidx.compose.runtime.CompositionLocalProvider(contraprova.ui.LocalAbrirConta provides { rotaAnteriorConta = rota; rota = Rota.CONTA }) {
         if (estadoNavegacao.carregando && conectada) {
             EstadoCarregamento("Restaurando sessão…", Modifier.fillMaxSize().safeDrawingPadding())
@@ -314,10 +322,6 @@ fun App() {
                 )
             }
         }
-        }
-        }
-        if (rota in setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)) {
-            BarraNavegacaoPrincipal(rotaAtual = rota, aoSelecionar = { rota = it })
         }
         }
         if (mostrarAviso && acaoAvisoPendente != null) DialogoAvisoCota(
@@ -457,6 +461,34 @@ internal fun TelaInicio(
                 Button(onClick = onAbrirHistorico) { Text("Histórico de casos") }
                 OutlinedButton(onClick = onAbrirCasosReferencia) { Text("Casos de referência") }
             }
+        }
+    }
+}
+
+private val ROTAS_COM_BARRA_INFERIOR = setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)
+
+@Composable
+internal fun ConteinerPrincipalApp(
+    rotaAtual: Rota,
+    aoSelecionarRota: (Rota) -> Unit,
+    conteudo: @Composable () -> Unit,
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = {
+            if (rotaAtual in ROTAS_COM_BARRA_INFERIOR) {
+                BarraNavegacaoPrincipal(rotaAtual = rotaAtual, aoSelecionar = aoSelecionarRota)
+            }
+        },
+        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            conteudo()
         }
     }
 }
