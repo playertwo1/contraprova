@@ -1,0 +1,234 @@
+package contraprova.conversa
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import contraprova.caso.Balanco
+import contraprova.caso.Caso
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Nivel
+import contraprova.caso.Pedido
+import contraprova.dados.ModoTema
+import contraprova.ui.ContraprovaTema
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class TelaPersonaEReplayComposeTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun cancelarCriacaoDaPersonaMostraAvisoEBotaoParaTentarDeNovo() {
+        val primeiraTentativa = CompletableDeferred<PersonaCliente>()
+        val tentativas = AtomicInteger(0)
+        var canceladaNaPrimeira = false
+        val personaPronta = personaFicticia()
+        val arquivo = ArquivoConversasEmMemoria()
+        val gerador = object : GeradorPersona {
+            override suspend fun gerar(caso: Caso): PersonaCliente {
+                return if (tentativas.incrementAndGet() == 1) {
+                    try {
+                        primeiraTentativa.await()
+                    } catch (e: CancellationException) {
+                        canceladaNaPrimeira = true
+                        throw e
+                    }
+                } else {
+                    personaPronta
+                }
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = sessaoSemPersona(),
+                    gerador = gerador,
+                    arquivo = arquivo,
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNode(hasText("Conheça o cliente") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Criando uma persona para este caso…").assertIsDisplayed()
+
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("A criação da persona foi cancelada.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertTrue(canceladaNaPrimeira)
+        assertNull(arquivo.salva)
+        compose.onNodeWithText("Tentar de novo").assertIsDisplayed().performClick()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Ana Fictícia").assertIsDisplayed()
+        assertEquals(2, tentativas.get())
+        assertEquals(personaPronta, arquivo.salva?.persona)
+    }
+
+    @Test
+    fun voltarDoSistemaNaTelaPersonaCancelaNaPrimeiraEVaiParaVoltarNaSegunda() {
+        val gate = CompletableDeferred<PersonaCliente>()
+        var cancelada = false
+        var voltas = 0
+        val gerador = object : GeradorPersona {
+            override suspend fun gerar(caso: Caso): PersonaCliente {
+                try {
+                    return gate.await()
+                } catch (e: CancellationException) {
+                    cancelada = true
+                    throw e
+                }
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = sessaoSemPersona(),
+                    gerador = gerador,
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = { voltas++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Criando uma persona para este caso…").assertIsDisplayed()
+
+        compose.runOnUiThread {
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("A criação da persona foi cancelada.").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(cancelada)
+        assertEquals(0, voltas)
+        compose.onNodeWithText("Tentar de novo").assertIsDisplayed()
+
+        compose.runOnUiThread {
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitForIdle()
+        assertEquals(1, voltas)
+    }
+
+    @Test
+    fun botaoVoltarDuranteCargaCancelaJobAntesDeNavegar() {
+        val gate = CompletableDeferred<PersonaCliente>()
+        var cancelada = false
+        var voltas = 0
+        val arquivo = ArquivoConversasEmMemoria()
+        val gerador = object : GeradorPersona {
+            override suspend fun gerar(caso: Caso): PersonaCliente {
+                try {
+                    return gate.await()
+                } catch (e: CancellationException) {
+                    cancelada = true
+                    throw e
+                }
+            }
+        }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = sessaoSemPersona(),
+                    gerador = gerador,
+                    arquivo = arquivo,
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = { voltas++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Criando uma persona para este caso…").assertIsDisplayed()
+        compose.onNodeWithText("← Voltar").performClick()
+        compose.waitForIdle()
+
+        assertTrue(cancelada)
+        assertEquals(1, voltas)
+        assertNull(arquivo.salva)
+    }
+
+    @Test
+    fun telaReplayExpoeTituloComoCabecalhoSemantica() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaReplay(
+                    sessao = sessaoSemPersona(),
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNode(hasText("Replay comentado") and isHeading()).assertIsDisplayed()
+    }
+
+    private class ArquivoConversasEmMemoria : ArquivoConversas {
+        var salva: SessaoConversa? = null
+        override suspend fun salvar(sessao: SessaoConversa) { salva = sessao }
+        override suspend fun buscar(id: String): SessaoConversa? = salva?.takeIf { it.id == id }
+        override suspend fun listar(): List<SessaoConversa> = listOfNotNull(salva)
+        override suspend fun doCaso(casoId: String): SessaoConversa? = salva?.takeIf { it.casoId == casoId }
+    }
+
+    private fun sessaoSemPersona() = SessaoConversa(
+        id = "sessao-persona",
+        casoId = "caso-persona",
+        persona = null,
+        criadaEm = 1L,
+        atualizadaEm = 1L,
+    )
+
+    private fun personaFicticia() = PersonaCliente(
+        nome = "Ana Fictícia",
+        idade = 42,
+        cargo = "Sócia-diretora",
+        temperamento = "prudente",
+        estiloFala = "direta",
+        prioridades = listOf("capital de giro"),
+        irritaCom = listOf("respostas vagas"),
+        objecoes = listOf("taxa de juros"),
+        naoAceita = "garantia real",
+    )
+
+    private fun casoFicticio() = Caso(
+        id = "caso-persona",
+        empresa = Empresa("Aurora Fictícia", "Aurora Fictícia Ltda.", "Comércio", "SP", 2010, 5, "Caso fictício"),
+        nivel = Nivel.INICIANTE,
+        incomum = false,
+        pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        fluxo = FluxoCaixa("2026", 0, 0, 0),
+        dividas = emptyList(),
+        garantias = emptyList(),
+        documentosFaltantes = emptyList(),
+        fatosOcultos = emptyList(),
+        criadoEm = 1L,
+    )
+}
