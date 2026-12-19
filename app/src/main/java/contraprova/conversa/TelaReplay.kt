@@ -7,13 +7,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.util.UUID
 
 @Composable fun TelaReplay(sessao:SessaoConversa, onRepetir:(SessaoConversa)->Unit = {}, onVoltar:()->Unit){
  BackHandler(onBack=onVoltar)
  Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
- TextButton(onClick=onVoltar){Text("← Resultado")};Text("Replay comentado",style=MaterialTheme.typography.headlineMedium)
+ TextButton(onClick=onVoltar){Text("← Resultado")};Text("Replay comentado",style=MaterialTheme.typography.headlineMedium,modifier=Modifier.semantics { heading() })
  sessao.mensagens.forEach{m->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(if(m.autor==Autor.GERENTE)"Gerente" else "Cliente",style=MaterialTheme.typography.labelLarge);Text(m.texto)
  TextButton(onClick={
   val agora=System.currentTimeMillis()

@@ -1,5 +1,6 @@
 package contraprova.progresso
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,6 +43,8 @@ fun TelaHistorico(
     var tentativa by remember { mutableStateOf(0) }
     var modo by remember { mutableStateOf(FiltroModo.TODOS) }
     var setor by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(onBack = voltar)
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
