@@ -39,7 +39,6 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
     var tipoNotaNome by rememberSaveable { mutableStateOf(TipoNota.HIPOTESE.name) }
     var citadas by rememberSaveable { mutableStateOf(listOf<String>()) }
     var notaEmEdicaoId by rememberSaveable { mutableStateOf("") }
-    var condicao by rememberSaveable { mutableStateOf("") }
     var folha by remember { mutableStateOf(false) }
     val tipoNota = TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE
     val editandoNota = notaEmEdicaoId.ifBlank { null }
@@ -70,31 +69,50 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
         TelaContraprova(caso, sessao, contraditor, { atualizar(it) }, { atualizar(it) }, onInicio, onSecundaria)
         return
     }
+    val mensagemErro = estado.erroRecuperacao ?: estado.erro
+    val textoAcaoErro = if (estado.erroRecuperacao != null) "Tentar recuperar" else "Tentar salvar"
+    val aoTentarErro = {
+        if (estado.erroRecuperacao != null) modelo.tentarRecuperar(inicial.id, inicial)
+        else modelo.tentarSalvar()
+    }
     if (sessao.etapa == Etapa.RESULTADO || sessao.etapa == Etapa.CONCLUIDA) {
-        (estado.erroRecuperacao ?: estado.erro)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        TelaResultado(
-            caso = caso,
-            sessao = sessao,
-            avaliador = avaliador,
-            onSessao = ::atualizar,
-            onConcluir = {
-                if (sessao.etapa == Etapa.CONCLUIDA) onInicio()
-                else scope.launch {
-                    val concluida = sessao.copy(etapa = Etapa.CONCLUIDA, atualizadaEm = System.currentTimeMillis())
-                    modelo.atualizar(concluida)
-                    if (modelo.salvarAntesDeSair() != null) onInicio()
-                }
-            },
-            onDossie = onDossie,
-            somenteLeitura = sessao.etapa == Etapa.CONCLUIDA && sessao.avaliacao != null,
-            onMapaPontosCegos = {
-                scope.launch {
-                    val salva = modelo.salvarAntesDeSair() ?: return@launch
-                    onMapaPontosCegos(salva)
-                }
-            },
-            onSecundaria = onSecundaria,
-        )
+        Column(Modifier.fillMaxSize()) {
+            mensagemErro?.let { mensagem ->
+                BannerErroAnalise(
+                    mensagem = mensagem,
+                    textoAcao = textoAcaoErro,
+                    onAcao = aoTentarErro,
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                TelaResultado(
+                    caso = caso,
+                    sessao = sessao,
+                    avaliador = avaliador,
+                    onSessao = ::atualizar,
+                    onConcluir = {
+                        if (sessao.etapa == Etapa.CONCLUIDA) onInicio()
+                        else scope.launch {
+                            val concluida = sessao.copy(etapa = Etapa.CONCLUIDA, atualizadaEm = System.currentTimeMillis())
+                            modelo.atualizar(concluida)
+                            if (modelo.salvarAntesDeSair() != null) onInicio()
+                        }
+                    },
+                    onDossie = onDossie,
+                    somenteLeitura = sessao.etapa == Etapa.CONCLUIDA && sessao.avaliacao != null,
+                    onMapaPontosCegos = {
+                        scope.launch {
+                            val salva = modelo.salvarAntesDeSair() ?: return@launch
+                            onMapaPontosCegos(salva)
+                        }
+                    },
+                    onSecundaria = onSecundaria,
+                )
+            }
+        }
         return
     }
     val passos = when (sessao.etapa) { Etapa.INVESTIGACAO -> "1/3 Investigar"; Etapa.HIPOTESES -> "2/3 Hipóteses"; else -> "3/3 Decidir" }
@@ -104,10 +122,13 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
             Text(passos, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(when { estado.salvando -> "Salvando…"; estado.erroRecuperacao != null -> "Falha ao recuperar"; estado.erro != null -> "Falha ao salvar"; else -> "Salvo" }, color = if (estado.erro == null && estado.erroRecuperacao == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
-        (estado.erroRecuperacao ?: estado.erro)?.let { mensagem -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(mensagem, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { if (estado.erroRecuperacao != null) modelo.tentarRecuperar(inicial.id, inicial) else modelo.tentarSalvar() }) { Text(if (estado.erroRecuperacao != null) "Tentar recuperar" else "Tentar salvar") }
-        } }
+        mensagemErro?.let { mensagem ->
+            BannerErroAnalise(
+                mensagem = mensagem,
+                textoAcao = textoAcaoErro,
+                onAcao = aoTentarErro,
+            )
+        }
         when (sessao.etapa) {
             Etapa.INVESTIGACAO -> {
                 Text("Investigar", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
@@ -167,17 +188,14 @@ fun TelaAnalise(caso: Caso, inicial: SessaoAnalise, investigador: Investigador, 
             Etapa.DECISAO -> {
                 Text("Decisão", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text("Recusar-se a decidir sem dados essenciais é válido", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val opcoes = listOf(OpcaoDecisao.APROVAR to "Aprovar", OpcaoDecisao.APROVAR_COM_CONDICOES to "Aprovar com condições", OpcaoDecisao.NEGAR to "Negar", OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações")
-                opcoes.forEach { (op, rotulo) -> Row { RadioButton(sessao.decisao.opcao == op, { atualizar(sessao.copy(decisao = sessao.decisao.copy(opcao = op)), true) }); Text(rotulo, Modifier.padding(top = 12.dp)) } }
-                if (sessao.decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES) {
-                    OutlinedTextField(condicao, { condicao = it }, label = { Text("Condição") }, modifier = Modifier.fillMaxWidth())
-                    TextButton(enabled = condicao.isNotBlank(), onClick = { atualizar(sessao.copy(decisao = sessao.decisao.copy(condicoes = sessao.decisao.condicoes + condicao.trim())), true); condicao = "" }) { Text("Adicionar condição") }
-                    sessao.decisao.condicoes.forEach { c -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("• $c"); TextButton(onClick = { atualizar(sessao.copy(decisao = sessao.decisao.copy(condicoes = sessao.decisao.condicoes - c)), true) }) { Text("Remover") } } }
-                }
-                OutlinedTextField(sessao.decisao.justificativa, { atualizar(sessao.copy(decisao = sessao.decisao.copy(justificativa = it)), true) }, label = { Text("Justificativa (mínimo 30 caracteres)") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                Text("Confiança antes da contraprova: ${sessao.decisao.confianca}%")
-                Slider(sessao.decisao.confianca.toFloat(), { atualizar(sessao.copy(decisao = sessao.decisao.copy(confianca = it.toInt())), true) }, valueRange = 0f..100f)
-                if (sessao.decisao.confianca >= 70 && caso.documentosFaltantes.isNotEmpty()) Text("Confiança alta com ${caso.documentosFaltantes.size} documentos faltando?", color = contraprova.ui.LocalCoresContraprova.current.warning)
+                FormularioDecisao(
+                    decisao = sessao.decisao,
+                    onDecisao = { atualizar(sessao.copy(decisao = it), true) },
+                    chaveRascunho = sessao.id,
+                    rotuloConfianca = { "Confiança antes da contraprova: $it%" },
+                    descricaoConfianca = { "Confiança antes da contraprova: $it por cento" },
+                    avisoConfianca = alertaConfianca(caso, sessao),
+                )
                 Button(enabled = podeConcluir(sessao.decisao), onClick = { atualizar(sessao.copy(etapa = Etapa.CONTRAPROVA, confiancaAntes = sessao.decisao.confianca)) }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
             }
             Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit

@@ -9,8 +9,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ui.LocalCoresContraprova
@@ -76,8 +78,11 @@ fun TelaContraprova(
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onInicio) { Text("← Voltar ao Início") }
         Text("4/5 · Contraprova", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LinearProgressIndicator(progress = { 0.8f }, modifier = Modifier.fillMaxWidth())
-        Text("Contraprova", style = MaterialTheme.typography.headlineMedium)
+        LinearProgressIndicator(
+            progress = { 0.8f },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso da análise: 80 por cento" },
+        )
+        Text("Contraprova", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text("${caso.empresa.nomeFantasia} · caso fictício", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Sua posição · ${sessao.decisao.confianca}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -106,30 +111,27 @@ fun TelaContraprova(
             OutlinedButton(onClick = { naoTinhaPensado = !naoTinhaPensado }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(containerColor = if (naoTinhaPensado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
                 Text(if (naoTinhaPensado) "✓ Não tinha pensado nisso" else "Não tinha pensado nisso")
             }
-            Text("Como você responde?", style = MaterialTheme.typography.titleLarge)
+            Text("Como você responde?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = escolha == Escolha.SUSTENTO, onClick = { escolha = Escolha.SUSTENTO }, label = { Text("Sustento") })
                 FilterChip(selected = escolha == Escolha.REVISO, onClick = { escolha = Escolha.REVISO }, label = { Text("Reviso") })
             }
             OutlinedTextField(argumento, { argumento = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Seu argumento (mínimo 30 caracteres)") })
             if (escolha == Escolha.REVISO) {
-                Text("Nova decisão", style = MaterialTheme.typography.titleMedium)
-                listOf(OpcaoDecisao.APROVAR to "Aprovar", OpcaoDecisao.APROVAR_COM_CONDICOES to "Aprovar com condições", OpcaoDecisao.NEGAR to "Negar", OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações").forEach { (op, rotulo) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(decisao.opcao == op, { opcaoDecisaoNome = op.name })
-                        Text(rotulo)
-                    }
-                }
-                if (decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES) {
-                    var condicao by rememberSaveable(sessao.id) { mutableStateOf("") }
-                    OutlinedTextField(condicao, { condicao = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nova condição") })
-                    TextButton(enabled = condicao.isNotBlank(), onClick = { condicoesNovas = condicoesNovas + condicao.trim(); condicao = "" }) { Text("Adicionar condição") }
-                    decisao.condicoes.forEach { c -> Text("• $c") }
-                }
-                OutlinedTextField(decisao.justificativa, { justificativaNova = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Justificativa (mínimo 30 caracteres)") })
-                Text("Confiança: ${decisao.confianca}%")
-                Slider(decisao.confianca.toFloat(), { confiancaNova = it.toInt() }, valueRange = 0f..100f)
-                problemasDecisao(decisao).forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Text("Nova decisão", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                FormularioDecisao(
+                    decisao = decisao,
+                    onDecisao = { nova ->
+                        opcaoDecisaoNome = nova.opcao?.name.orEmpty()
+                        justificativaNova = nova.justificativa
+                        condicoesNovas = nova.condicoes
+                        confiancaNova = nova.confianca
+                    },
+                    chaveRascunho = sessao.id,
+                    rotuloCondicao = "Nova condição",
+                    rotuloConfianca = { "Confiança: $it%" },
+                    descricaoConfianca = { "Confiança: $it por cento" },
+                )
             }
             Button(
                 enabled = podeEnviarResposta(escolha, argumento, decisao),
