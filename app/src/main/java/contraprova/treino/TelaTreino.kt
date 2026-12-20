@@ -80,19 +80,23 @@ fun TelaTreino(
     onLivre: () -> Unit,
     onExercicios: () -> Unit,
     onVoltar: () -> Unit,
+    onAntesDeGerar: (Nivel) -> Boolean = { true },
+    nivelGeracaoAutomatica: Nivel? = null,
+    onGeracaoAutomaticaIniciada: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var nivel by remember { mutableStateOf(Nivel.INICIANTE) }
+    var nivel by remember { mutableStateOf(nivelGeracaoAutomatica ?: Nivel.INICIANTE) }
     var gerando by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    fun gerar() {
+    fun gerar(nivelEscolhido: Nivel = nivel) {
         if (gerando || job?.isActive == true) return
+        if (!onAntesDeGerar(nivelEscolhido)) return
         erro = null
         gerando = true
         job = scope.launch {
             try {
-                val caso = gerador.gerarParaTreino(nivel, recomendacao.focoGeracao)
+                val caso = gerador.gerarParaTreino(nivelEscolhido, recomendacao.focoGeracao)
                 arquivo.salvar(caso)
                 onCasoGerado(caso)
             } catch (cancelamento: CancellationException) {
@@ -106,6 +110,12 @@ fun TelaTreino(
                 job = null
             }
         }
+    }
+    LaunchedEffect(nivelGeracaoAutomatica) {
+        val pendente = nivelGeracaoAutomatica ?: return@LaunchedEffect
+        nivel = pendente
+        onGeracaoAutomaticaIniciada()
+        gerar(pendente)
     }
     BackHandler(onBack = { if (gerando) job?.cancel() else onVoltar() })
     Column(
