@@ -30,7 +30,7 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
 
 @Composable private fun Pagina(titulo: String, voltar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
  BackHandler(onBack = voltar)
- Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
+ Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
  TextButton(onClick=voltar) { Text("← Voltar") }; Text(titulo, style=MaterialTheme.typography.headlineMedium, modifier=Modifier.semantics { heading() }); conteudo()
  }
 }

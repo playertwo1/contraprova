@@ -75,7 +75,7 @@ class FormularioDecisaoComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/3 Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Validação inline visível enquanto o botão de concluir está desabilitado.
@@ -290,7 +290,7 @@ class FormularioDecisaoComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/3 Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNode(ehRadioButton() and hasText("Aprovar")).performClick()

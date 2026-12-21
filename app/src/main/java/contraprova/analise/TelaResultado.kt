@@ -1,5 +1,6 @@
 package contraprova.analise
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -117,16 +118,32 @@ fun TelaResultado(
                     erro = ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
                     avaliacao = null
                 }
-            } finally { if (minha == geracao) carregando = false }
+            } finally {
+                if (minha == geracao) {
+                    carregando = false
+                    pedido = null
+                }
+            }
         }
     }
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) { if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar() }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onDossie) { Text("← Voltar ao dossiê") }
-        Text("5/5 · Resultado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso da análise: 100 por cento" })
-        Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+    fun voltarOuCancelar() {
+        when (resolverVoltarAnalise(sessao.etapa, folhaAberta = false, iaAtiva = pedido?.isActive == true)) {
+            AcaoVoltarAnalise.CANCELAR_IA -> pedido?.cancel()
+            else -> onDossie()
+        }
+    }
+    BackHandler { voltarOuCancelar() }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        CabecalhoEtapaAnalise(
+            etapa = Etapa.RESULTADO,
+            onVoltar = ::voltarOuCancelar,
+            rotuloVoltar = "← Voltar ao dossiê",
+        )
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Resultado da análise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         BlocoConfianca(sessao, editavel = !somenteLeitura && !carregando, onSessao = onSessao)
         if (avaliacao != null) OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) { Text("Ver pontos cegos") }
         if (carregando) {
@@ -209,6 +226,7 @@ fun TelaResultado(
             BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
             if (!somenteLeitura) Button(enabled = avaliacao != null && !carregando, onClick = onConcluir, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
             OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) { Text("Ver dossiê") }
+        }
         }
     }
 }
