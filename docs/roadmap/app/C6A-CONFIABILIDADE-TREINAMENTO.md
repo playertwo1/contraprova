@@ -46,6 +46,8 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 **Progresso em 12/12/2026:** suíte com 113 testes unitários sem falhas, APKs debug e de testes compilados, e 13 testes instrumentados aprovados no emulador golfinho_api36 (API 36). Pendentes: retomada após encerrar o processo, tema e fonte a 200% no aparelho (M02). A C6A.1 e o CP6A continuam abertos.
 
+**Progresso em 22/12/2026 (emulador, API 36):** retomada após encerrar o processo na Análise (Investigar e Hipóteses), troca de tema dentro da tela e fonte a 200% nas telas principais: PASS. Recriar a Activity (tema do sistema, fonte ou rotação) com um caso aberto voltava ao Início; correção feita, com regressão em `RecriacaoActivityTest` ainda NOT_RUN. M02 continua aberto; aparelho físico e TalkBack: NOT_RUN.
+
 ### C6A.2 — Backup seguro e recuperação
 
 **Alta · 2–4 dias · v0.3.0 · D12 e C7.3**

@@ -255,6 +255,8 @@ fun App() {
         val contexto = LocalContext.current
         val registroTreino = remember { abrirRegistroTreino(contexto) }
         val scope = rememberCoroutineScope()
+        // A seleção abaixo nasce vazia quando a Activity é recriada; nada é gravado nem desenhado antes de restaurá-la.
+        var restaurado by remember { mutableStateOf(false) }
         androidx.compose.runtime.LaunchedEffect(Unit) {
             navegacao.restaurar(
                 scope,
@@ -278,6 +280,7 @@ fun App() {
                     sessaoSelecionada = null
                     conversaSelecionada = null
                 }
+                restaurado = true
             }
         }
         androidx.compose.runtime.LaunchedEffect(
@@ -286,8 +289,9 @@ fun App() {
             sessaoSelecionada?.id,
             conversaSelecionada?.id,
             estadoNavegacao.carregando,
+            restaurado,
         ) {
-            if (!estadoNavegacao.carregando) {
+            if (restaurado && !estadoNavegacao.carregando) {
                 navegacao.atualizarContexto(
                     rota.name,
                     casoSelecionado?.id,
@@ -481,7 +485,7 @@ fun App() {
             androidx.compose.runtime.CompositionLocalProvider(
                 contraprova.ui.LocalAbrirConta provides { abrirContaManual(rota) },
             ) {
-                if (estadoNavegacao.carregando) {
+                if (estadoNavegacao.carregando || !restaurado) {
                     EstadoCarregamento(
                         "Restaurando sessão…",
                         Modifier.fillMaxSize().safeDrawingPadding(),
