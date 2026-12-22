@@ -1,5 +1,8 @@
 package contraprova.analise
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,14 +155,17 @@ class FormularioDecisaoComposeTest {
         val respostaRecebida = AtomicReference<SessaoAnalise?>()
 
         compose.setContent {
-            TelaContraprova(
-                caso = casoFicticio(),
-                sessao = sessao,
-                contraditor = contraditorNaoEsperado(),
-                onSessao = {},
-                onResposta = { respostaRecebida.set(it) },
-                onInicio = {},
-            )
+            // Sem o recuo do teclado: a animação dele move os botões entre o toque e a soltura.
+            Box(Modifier.consumeWindowInsets(WindowInsets.ime)) {
+                TelaContraprova(
+                    caso = casoFicticio(),
+                    sessao = sessao,
+                    contraditor = contraditorNaoEsperado(),
+                    onSessao = {},
+                    onResposta = { respostaRecebida.set(it) },
+                    onInicio = {},
+                )
+            }
         }
 
         // Semântica de cabeçalhos e barra de progresso para TalkBack.
@@ -183,6 +189,7 @@ class FormularioDecisaoComposeTest {
             .performScrollTo()
             .performTextInput("Limitar prazo para 6 meses")
         compose.onNodeWithText("Adicionar condição").performScrollTo().performClick()
+        compose.onNodeWithText("• Limitar prazo para 6 meses").assertExists("condição não foi adicionada")
         compose.onNodeWithText("• Limitar prazo para 6 meses").performScrollTo().assertIsDisplayed()
 
         // Também permite trocar opção tocando no rótulo do radio.

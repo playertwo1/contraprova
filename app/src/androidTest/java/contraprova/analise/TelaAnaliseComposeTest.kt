@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import contraprova.caso.*
@@ -164,7 +165,7 @@ class TelaAnaliseComposeTest {
         compose.onNodeWithText("Dossiê").performClick()
 
         compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
-        compose.onNodeWithText("Abrir dossiê completo").assertIsDisplayed()
+        compose.onNodeWithText("Abrir dossiê completo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Rascunho preservado").assertExists()
     }
 

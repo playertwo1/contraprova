@@ -11,7 +11,7 @@ Detectar pioras na negociação e na explicação das notas antes de alterar mod
 ## Percurso e entregas
 
 - [ ] **C21.1 · Entrada** — Área de diagnóstico separada do treino → escolher conjunto, versão de referência e candidata → revisar custo → executar → abrir divergências. Primeira entrega pode ser executada nos testes locais.
-- [ ] **C21.2 · Primeira entrega** — Adicionar pares fictícios bom/fraco do mesmo cenário, variando só uma fala. Cobrir pergunta genérica e específica, objeção, promessa indevida, encerramento, devolutiva e concessão sem contrapartida.
+- [x] **C21.2 · Primeira entrega** — Adicionar pares fictícios bom/fraco do mesmo cenário, variando só uma fala. Cobrir pergunta genérica e específica, objeção, promessa indevida, encerramento, devolutiva e concessão sem contrapartida.
 - [ ] **C21.3 · Ampliação** — Validar deterministicamente estrutura, IDs, autoria, origem, revelações e limites antes de julgar qualidade. Comparar por critério com observações humanas cegas. Exibir esperado, obtido e turno que explica a diferença.
 
 ## Estado local e recuperação

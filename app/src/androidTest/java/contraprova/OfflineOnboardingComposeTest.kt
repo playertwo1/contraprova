@@ -249,7 +249,8 @@ class OfflineOnboardingComposeTest {
         var voltouParaSistema = false
         val dispatcher = OnBackPressedDispatcher { voltouParaSistema = true }
         val owner = object : OnBackPressedDispatcherOwner, LifecycleOwner {
-            private val registry = LifecycleRegistry(this).apply {
+            // createUnsafe: o owner é montado na thread de teste, fora da main thread.
+            private val registry = LifecycleRegistry.createUnsafe(this).apply {
                 currentState = Lifecycle.State.RESUMED
             }
             override val lifecycle: Lifecycle get() = registry

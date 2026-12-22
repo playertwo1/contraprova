@@ -3,6 +3,9 @@ package contraprova.conta
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -222,7 +225,8 @@ class TelaContaComposeTest {
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
-                Box(Modifier.size(width = 320.dp, height = 240.dp)) {
+                // Os insets (barras e teclado) são os da janela real, não desta caixa compacta simulada.
+                Box(Modifier.size(width = 320.dp, height = 240.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
                     TelaConta(conta = conta, onConcluido = {}, onVoltar = {})
                 }
             }
