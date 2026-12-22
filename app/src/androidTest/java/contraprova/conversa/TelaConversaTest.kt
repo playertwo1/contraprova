@@ -1,17 +1,26 @@
 package contraprova.conversa
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import contraprova.caso.*
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -146,6 +155,69 @@ class TelaConversaTest {
         compose.onNodeWithText("Sugestões rápidas (offline)").assertIsDisplayed()
         compose.onNodeWithText("Sugestão da IA").assertIsDisplayed()
         compose.onNodeWithText("Segredo trabalhista oculto").assertDoesNotExist()
+    }
+
+    @Test fun cabecalhoEmTelaEstreitaPreservaIdentidadeEBotoesDe48dp() {
+        val casoBase = caso()
+        val casoEstreito = casoBase.copy(
+            empresa = casoBase.empresa.copy(
+                nomeFantasia = "Caixa Certa Embalagens",
+                razaoSocial = "Caixa Certa Embalagens LTDA",
+            ),
+        )
+        val sessaoBase = sessao()
+        val sessaoEstreita = sessaoBase.copy(
+            persona = sessaoBase.persona!!.copy(
+                nome = "Marcos Silveira",
+                temperamento = "cauteloso",
+            ),
+            humor = "cauteloso",
+        )
+        val primeiraSugestao = TreinadorConversaLocal().gerar(casoEstreito, sessaoEstreita).sugestoes.first()
+        compose.setContent {
+            Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+                TelaConversa(casoEstreito, sessaoEstreita, ClienteSimulado(), ArquivoEmMemoria(), {}, {}, {})
+            }
+        }
+
+        val nomeBounds = compose.onNodeWithText("Marcos Silveira").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val subtituloBounds = compose.onNodeWithText("Caixa Certa Embalagens · Cauteloso")
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val dicaBounds = compose.onNodeWithText("Dica").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val contextoBounds = compose.onNodeWithText("Contexto").assertIsDisplayed().getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "Nome da persona precisa de largura legível em 360dp (atual: ${nomeBounds.width})",
+            nomeBounds.width >= 100.dp,
+        )
+        assertTrue(
+            "Subtítulo empresa e humor precisa de largura legível em 360dp (atual: ${subtituloBounds.width})",
+            subtituloBounds.width >= 120.dp,
+        )
+        assertTrue(
+            "Botão Dica deve ter altura mínima de 48dp (atual: ${dicaBounds.height})",
+            dicaBounds.height >= 48.dp,
+        )
+        assertTrue(
+            "Botão Contexto deve ter altura mínima de 48dp (atual: ${contextoBounds.height})",
+            contextoBounds.height >= 48.dp,
+        )
+        assertTrue(
+            "Botões de ação devem ficar na segunda linha abaixo da identidade",
+            dicaBounds.top >= subtituloBounds.bottom && contextoBounds.top >= subtituloBounds.bottom,
+        )
+
+        compose.onNodeWithText("Dica").performClick()
+        compose.onNodeWithText("Dica do treinador").assertIsDisplayed()
+        compose.onNodeWithText(primeiraSugestao).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Dica do treinador").fetchSemanticsNodes().isEmpty()
+        }
+
+        compose.onNodeWithText("Contexto").performClick()
+        compose.onNodeWithText("Dossiê").assertIsDisplayed()
+        compose.onNodeWithText("Persona").assertIsDisplayed()
     }
 
     private class ClienteSimulado : ClienteVirtual {
