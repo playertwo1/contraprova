@@ -109,10 +109,11 @@ data class RetencaoRevisao(
 data class TrechoAtivo(val inicioMs: Long, val fimMs: Long)
 
 /**
- * Ciclo de quatro semanas da D9. [inicioMs] é o início do dia local da primeira atividade e [fimMs] o início
+ * Ciclo de quatro semanas da D9. [inicioMs] é o início do dia local em que começou e [fimMs] o início
  * do dia 29 (exclusivo). As semanas são derivadas: semana n vai de inicio + 7·(n−1) dias até inicio + 7·n dias.
+ * Só o ciclo [iniciadoPeloUsuario] é o ciclo real; os demais foram criados sozinhos por versões antigas.
  */
-data class CicloProgresso(val inicioMs: Long, val fimMs: Long)
+data class CicloProgresso(val inicioMs: Long, val fimMs: Long, val iniciadoPeloUsuario: Boolean = false)
 
 /** Resultado de uma semana do ciclo. Denominadores explícitos: sessões avaliadas e análises com mapa. */
 data class SemanaCiclo(
@@ -188,7 +189,7 @@ data class MetricasCiclo(
 data class MetricasD9(
     val sessoesNaSemana: Int,
     val metaSemanal: Int = 3,
-    /** Nulo enquanto nenhum ciclo começou. */
+    /** Último ciclo iniciado pelo usuário, em andamento ou encerrado; nulo se não houver. */
     val ciclo: MetricasCiclo? = null,
 )
 
@@ -208,6 +209,23 @@ interface ArquivoProgresso {
     suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
     suspend fun salvarRevisao(item: ItemRevisao) = salvarRevisoes(revisoes().filterNot { it.id == item.id } + item)
     suspend fun salvarRevisoes(itens: List<ItemRevisao>)
+    suspend fun temRevisao(referencia: String): Boolean = revisoes().any { it.referencia == referencia }
+    /**
+     * Lê, transforma e grava um item; [transformar] devolve nulo para não gravar. O banco faz isso numa transação;
+     * esta implementação padrão serve só a arquivos em memória.
+     */
+    suspend fun atualizarRevisao(id: String, transformar: (ItemRevisao) -> ItemRevisao?) {
+        revisaoPorId(id)?.let(transformar)?.let { salvarRevisao(it) }
+    }
+    /**
+     * Grava [mapa], se houver, e as revisões que [novas] calcula a partir das existentes. O banco faz tudo numa única
+     * transação; esta implementação padrão serve só a arquivos em memória.
+     */
+    suspend fun salvarMapaERevisoes(mapa: MapaPontosCegos?, novas: (List<ItemRevisao>) -> List<ItemRevisao>) {
+        mapa?.let { salvarMapa(it) }
+        val itens = novas(revisoes())
+        if (itens.isNotEmpty()) salvarRevisoes(itens)
+    }
     suspend fun diario(): List<EntradaDiario>
     suspend fun diarioOrdenado(): List<EntradaDiario> = diario().sortedByDescending { it.criadaEm }
     suspend fun salvarEntradaDiario(entrada: EntradaDiario) = salvarDiario(diario().filterNot { it.id == entrada.id } + entrada)
@@ -239,6 +257,11 @@ interface ServicoProgresso {
     suspend fun importarRevisoes(itens: List<ItemRevisao>) = Unit
     suspend fun importarDiario(entradas: List<EntradaDiario>) = Unit
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
+    /** Começa o ciclo de quatro semanas por ação explícita; devolve o que já estiver em andamento. */
+    suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso =
+        throw UnsupportedOperationException("Este serviço não inicia ciclos.")
+    /** Ciclos guardados que não são o de [metricas], do mais recente ao mais antigo. */
+    suspend fun ciclosAnteriores(agora: Long = System.currentTimeMillis()): List<MetricasCiclo> = emptyList()
     suspend fun resumoInicio(agora: Long = System.currentTimeMillis()): ResumoInicio = ResumoInicio(
         mapas = exportarMapas(),
         revisoes = exportarRevisoes(),
@@ -258,6 +281,6 @@ interface ServicoProgresso {
     /** Depois da avaliação da conversa: agenda revisões dos pontos fracos. */
     suspend fun aposConversa(sessao: SessaoConversa)
     suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long? = null): MapaPontosCegos?
-    /** Guarda um trecho de tempo ativo de uma sessão (B07); começa o ciclo se ainda não houver um para o momento. */
+    /** Guarda um trecho de tempo ativo de uma sessão (B07). Não começa ciclo. */
     suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) = Unit
 }

@@ -54,12 +54,11 @@ import contraprova.caso.TelaCasoGerado
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.TelaAnalise
 import java.util.UUID
-import java.io.File
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.RecomendacaoDia
-import contraprova.treino.RegistroTreinoArquivo
+import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.TelaExerciciosRapidos
 import contraprova.treino.TelaTreino
 import contraprova.treino.calcularPerfil
@@ -206,7 +205,7 @@ fun App() {
         var revisoesPendentes by remember { mutableStateOf(0) }
         var recomendacao by remember { mutableStateOf<RecomendacaoDia?>(null) }
         val contexto = LocalContext.current
-        val registroTreino = remember { RegistroTreinoArquivo(File(contexto.applicationContext.filesDir, "treino-rapido.json")) }
+        val registroTreino = remember { abrirRegistroTreino(contexto) }
         val scope = rememberCoroutineScope()
         androidx.compose.runtime.LaunchedEffect(Unit) {
             navegacao.restaurar(scope, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas) { rotaRestaurada, caso, analise, conversa ->

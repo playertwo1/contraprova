@@ -85,6 +85,39 @@ class BackupTest {
         assertTrue(json.contains("\"versao\": $VERSAO_BACKUP") && json.contains("\"ciclos\"") && json.contains("\"trechos\""))
         assertEquals(dados, lerBackup(json))
     }
+    @Test fun exportacaoLevaOsExerciciosRapidos() {
+        val json = montarBackup(DadosBackup())
+        assertTrue("o backup não tem a seção de exercícios rápidos", json.contains("\"exerciciosRapidos\""))
+    }
+    private fun semSecao(json: String, chave: String): String {
+        val raiz = Json.parseToJsonElement(json).jsonObject
+        return Json.encodeToString(JsonObject.serializer(), JsonObject(raiz.filterKeys { it != chave }))
+    }
+    @Test fun aceitaVersaoTresSemExerciciosECicloSemMarcaEhAutomatico() {
+        val v3 = semSecao(montarBackup(DadosBackup(ciclos = listOf(cicloFicticio("1", 1, 2)))), "exerciciosRapidos")
+            .replace("\"versao\":$VERSAO_BACKUP", "\"versao\":3")
+            .replace(",\"iniciadoPeloUsuario\":false", "")
+        val lido = lerBackup(v3)
+        assertEquals(3, lido.versao)
+        assertTrue(lido.exerciciosRapidos.isEmpty())
+        assertFalse(lido.ciclos.single().iniciadoPeloUsuario)
+    }
+    @Test fun versaoQuatroExigeASecaoDeExerciciosRapidos() {
+        assertEquals(4, VERSAO_BACKUP)
+        assertTrue(recusa(semSecao(montarBackup(DadosBackup()), "exerciciosRapidos")).contains("não é um backup"))
+    }
+    @Test fun exerciciosEMarcaDoCicloVaoEVoltam() {
+        val dados = DadosBackup(
+            exerciciosRapidos = listOf(exercicioFicticio("e1", 7)),
+            ciclos = listOf(cicloFicticio("1", 1, 2).copy(iniciadoPeloUsuario = true)),
+        )
+        assertEquals(dados, lerBackup(montarBackup(dados)))
+    }
+    @Test fun tipoDeExercicioDesconhecidoEhRecusadoNaLeitura() {
+        val json = montarBackup(DadosBackup(exerciciosRapidos = listOf(exercicioFicticio("e1")))).replace("REESCRITA", "TIPO_INVENTADO")
+        assertTrue(recusa(json).contains("não é um backup"))
+    }
+
     @Test fun leituraLimitadaAceitaDentroDoLimiteERecusaAcima() {
         assertEquals("abc", lerTextoLimitado(ByteArrayInputStream("abc".toByteArray()), limite = 3))
         try { lerTextoLimitado(ByteArrayInputStream("abcd".toByteArray()), limite = 3); fail("deveria recusar") } catch (e: IllegalArgumentException) {

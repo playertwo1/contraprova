@@ -65,6 +65,8 @@ import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
 import contraprova.dados.planejarImportacao
 import contraprova.caso.ArquivoCasos
+import contraprova.caso.carregarCasosReferencia
+import contraprova.treino.abrirRegistroTreino
 import contraprova.analise.ArquivoSessoes
 import contraprova.conversa.ArquivoConversas
 import contraprova.progresso.ServicoProgresso
@@ -76,7 +78,7 @@ import kotlinx.coroutines.launch
 
 private val MODELOS_SUGERIDOS = listOf("gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna")
 private const val OUTRO = "__outro__"
-private const val AVISO_BACKUP = "O backup leva casos, sessões, anotações e o diário \"levei para o trabalho\". Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
+private const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
 
 private fun rotuloPapel(papel: Papel): String = when (papel) {
     Papel.GERADOR -> "Gerador de casos"
@@ -163,14 +165,19 @@ internal fun TelaConfiguracoesInterna(
         return DadosBackup(
             casos = casos!!.listar(), analises = sessoes!!.listar(), conversas = conversas!!.listar(),
             mapas = progresso!!.exportarMapas(), revisoes = progresso.exportarRevisoes(), diario = progresso.diario(),
-            ciclos = progressoDao.ciclos().map { CicloBackup(it.id, it.inicioMs, it.fimMs) },
+            ciclos = progressoDao.ciclos().map { CicloBackup(it.id, it.inicioMs, it.fimMs, it.iniciadoPeloUsuario) },
             trechos = progressoDao.trechos().map { TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
+            // Copia o arquivo antigo antes de ler: quem nunca abriu os exercícios não perde o histórico.
+            exerciciosRapidos = abrirRegistroTreino(context).listar(),
             configuracao = repo.carregar(),
         )
     }
 
     suspend fun prepararPrevia(texto: String) {
-        val plano = withContext(Dispatchers.IO) { planejarImportacao(lerBackup(texto), capturarDadosAtuais()) }
+        val plano = withContext(Dispatchers.IO) {
+            val referencias = carregarCasosReferencia { caminho -> context.assets.open(caminho).bufferedReader().use { it.readText() } }
+            planejarImportacao(lerBackup(texto), capturarDadosAtuais(), referencias.mapTo(HashSet()) { it.caso.id })
+        }
         previa = plano
     }
 

@@ -41,6 +41,69 @@ class CicloD9Test {
     private fun mapa(sessao: String, caso: String, esquecidos: List<String>, em: Long) =
         MapaPontosCegos(caso, sessao, esquecidos, emptyList(), emptyList(), em, sessaoAtualizadaEm = 1)
 
+    /** Ciclo de 23/11 a 20/12/2026, consultado em 22/12. */
+    private fun cicloConsultado(analises: List<SessaoAnalise>, mapas: List<MapaPontosCegos>) =
+        metricasD9(mapas, analises, emptyList(), emptyList(), em("2026-12-22"), zona, emptyMap(), novoCiclo(em("2026-11-23"), zona)).ciclo!!
+
+    private fun analisadas(prefixo: String, qtd: Int, dia: String, comPonto: Int = 0) = (1..qtd).map { i ->
+        val quando = em(dia, "%02d:00".format(i))
+        analise("$prefixo$i", "$prefixo-c$i", quando) to mapa("$prefixo$i", "$prefixo-c$i", if (i <= comPonto) listOf("sazonalidade") else emptyList(), quando)
+    }
+
+    @Test fun calibracaoAnteriorAoCicloNaoEntraNaRecorrenciaB1() {
+        val calibracao = analisadas("cal", 10, "2026-11-01")
+        val soCalibracao = cicloConsultado(calibracao.map { it.first }, calibracao.map { it.second })
+        assertEquals(0, soCalibracao.recorrencia.casosNovosAteSemana1)
+        assertEquals(0, soCalibracao.recorrencia.casosNovosAteSemana4)
+        assertEquals(SituacaoRecorrencia.AMOSTRA_INSUFICIENTE, soCalibracao.recorrencia.situacao)
+
+        // Refazer no ciclo um caso da calibração é repetição, não caso novo.
+        val quando = em("2026-11-24")
+        val refeito = analise("refeito", "cal-c1", quando)
+        val m = cicloConsultado(calibracao.map { it.first } + refeito, calibracao.map { it.second } + mapa("refeito", "cal-c1", emptyList(), quando))
+        assertEquals(0, m.recorrencia.casosNovosAteSemana4)
+    }
+
+    @Test fun amostraDoCicloExigeDezCasosEAplicaARegraDeTresEmDez() {
+        val calibracao = analisadas("cal", 1, "2026-11-01")
+        fun metricas(pares: List<Pair<SessaoAnalise, MapaPontosCegos>>) = (calibracao + pares).let { todos -> cicloConsultado(todos.map { it.first }, todos.map { it.second }) }
+
+        val nove = metricas(analisadas("s", 9, "2026-11-24", comPonto = 3))
+        assertEquals(9, nove.recorrencia.casosNovosAteSemana4)
+        assertEquals(SituacaoRecorrencia.AMOSTRA_INSUFICIENTE, nove.recorrencia.situacao)
+
+        val tresEmDez = metricas(analisadas("s", 10, "2026-11-24", comPonto = 3))
+        assertEquals(10, tresEmDez.recorrencia.casosNovosAteSemana4)
+        assertEquals(listOf("sazonalidade"), tresEmDez.recorrencia.recorrentesSemana4.map { it.id })
+        assertEquals(SituacaoRecorrencia.ESTAVEL, tresEmDez.recorrencia.situacao)
+
+        val doisEmDez = metricas(analisadas("s", 10, "2026-11-24", comPonto = 2))
+        assertEquals(SituacaoRecorrencia.SEM_RECORRENCIA, doisEmDez.recorrencia.situacao)
+    }
+
+    @Test fun repeticaoComMapaNaoSubstituiAPrimeiraAnaliseSemMapaB2() {
+        val primeiraEm = em("2026-11-24")
+        val primeira = analise("p", "c1", primeiraEm)
+        val segunda = analise("q", "c1", primeiraEm + 100)
+        fun elegiveis(vararg mapas: MapaPontosCegos) = cicloConsultado(listOf(primeira, segunda), mapas.toList()).recorrencia.casosNovosAteSemana4
+        assertEquals(0, elegiveis(mapa("q", "c1", emptyList(), primeiraEm + 100)))
+        assertEquals(1, elegiveis(mapa("p", "c1", emptyList(), primeiraEm)))
+        assertEquals(0, elegiveis())
+    }
+
+    @Test fun mapaTardioNaoMudaSemanaJaFechada() {
+        val sessao = analise("t", "c1", em("2026-11-24"))
+        val naSemana2 = cicloConsultado(listOf(sessao), listOf(mapa("t", "c1", emptyList(), em("2026-12-01"))))
+        assertEquals(0, naSemana2.recorrencia.casosNovosAteSemana1)
+        assertEquals(1, naSemana2.recorrencia.casosNovosAteSemana4)
+        assertEquals(listOf(0, 0, 0, 0), naSemana2.semanas.map { it.mapasDisponiveis })
+        assertEquals(0, naSemana2.casosSemMapa)
+
+        val depoisDoCiclo = cicloConsultado(listOf(sessao), listOf(mapa("t", "c1", emptyList(), em("2026-12-21", "00:00"))))
+        assertEquals(0, depoisDoCiclo.recorrencia.casosNovosAteSemana4)
+        assertEquals(1, depoisDoCiclo.casosSemMapa)
+    }
+
     @Test fun cicloCriadoNoDiaLocalDuraVinteEOitoDiasEAtravessaMeses() {
         val ciclo = novoCiclo(em("2026-11-23", "18:45"), zona)
         assertEquals(em("2026-11-23", "00:00"), ciclo.inicioMs)
@@ -140,7 +203,7 @@ class CicloD9Test {
         // Meta 4, diário: d2, d3 e d4 estão no ciclo; d1 é anterior e d5 começa no instante final exclusivo.
         assertEquals(3, m.entradasDiario)
 
-        val metas = resultadoDasMetas(m).associate { it.nome to it.status }
+        val metas = resultadoDasMetas(m, m.ciclo.fimMs).associate { it.nome to it.status }
         assertEquals(StatusMeta.NAO_ATINGIDA, metas["Hábito"])        // 3 de 4 semanas
         assertEquals(StatusMeta.ATINGIDA, metas["Pontos cegos"])      // recorrentes caíram de 2 para 1
         assertEquals(StatusMeta.NAO_ATINGIDA, metas["Contraprova"])   // 2 de 12 casos, abaixo de 1 em 4
@@ -179,15 +242,15 @@ class CicloD9Test {
         val poucos = analisesECasos(3)
         val insuficiente = metricasD9(poucos.map { it.second }, poucos.map { it.first }, emptyList(), emptyList(), em("2026-12-01"), zona, emptyMap(), ciclo).ciclo!!
         assertEquals(SituacaoRecorrencia.AMOSTRA_INSUFICIENTE, insuficiente.recorrencia.situacao)
-        assertEquals(StatusMeta.AMOSTRA_INSUFICIENTE, resultadoDasMetas(insuficiente).first { it.nome == "Pontos cegos" }.status)
+        assertEquals(StatusMeta.AMOSTRA_INSUFICIENTE, resultadoDasMetas(insuficiente, insuficiente.ciclo.fimMs).first { it.nome == "Pontos cegos" }.status)
 
         val dez = analisesECasos(10)
         val zero = metricasD9(dez.map { it.second }, dez.map { it.first }, emptyList(), emptyList(), em("2026-12-01"), zona, emptyMap(), ciclo).ciclo!!
         assertEquals(SituacaoRecorrencia.SEM_RECORRENCIA, zero.recorrencia.situacao)
-        val metaZero = resultadoDasMetas(zero).first { it.nome == "Pontos cegos" }
+        val metaZero = resultadoDasMetas(zero, zero.ciclo.fimMs).first { it.nome == "Pontos cegos" }
         assertEquals(StatusMeta.ATINGIDA, metaZero.status)
         assertTrue(metaZero.detalhe.contains("zero esquecimentos"))
-        assertFalse(resultadoDasMetas(insuficiente).first { it.nome == "Pontos cegos" }.detalhe.contains("zero esquecimentos"))
+        assertFalse(resultadoDasMetas(insuficiente, insuficiente.ciclo.fimMs).first { it.nome == "Pontos cegos" }.detalhe.contains("zero esquecimentos"))
     }
 
     @Test fun recorrenciaQueNaoCaiEhEstavel() {
@@ -198,7 +261,7 @@ class CicloD9Test {
         }
         val m = metricasD9(pares.map { it.second }, pares.map { it.first }, emptyList(), emptyList(), em("2026-12-01"), zona, emptyMap(), ciclo).ciclo!!
         assertEquals(SituacaoRecorrencia.ESTAVEL, m.recorrencia.situacao)
-        assertEquals(StatusMeta.NAO_ATINGIDA, resultadoDasMetas(m).first { it.nome == "Pontos cegos" }.status)
+        assertEquals(StatusMeta.NAO_ATINGIDA, resultadoDasMetas(m, m.ciclo.fimMs).first { it.nome == "Pontos cegos" }.status)
     }
 
     @Test fun contraprovaContaUmaVezPorCasoEExigeAmostraMinima() {
@@ -211,13 +274,13 @@ class CicloD9Test {
         assertEquals(5, m4.contraprova.contraprovasRespondidas)
         assertEquals(4, m4.contraprova.casosComContraprova)
         assertEquals(1, m4.contraprova.casosComNaoTinhaPensado)
-        assertEquals(StatusMeta.ATINGIDA, resultadoDasMetas(m4).first { it.nome == "Contraprova" }.status)
+        assertEquals(StatusMeta.ATINGIDA, resultadoDasMetas(m4, m4.ciclo.fimMs).first { it.nome == "Contraprova" }.status)
         // Com um quinto caso sem marca são 1 de 5 casos (20%); contar por sessão daria 2 de 6 (33%) e erraria.
         val m5 = metricas(quatro + analise("6", "e", dia, false))
-        assertEquals(StatusMeta.NAO_ATINGIDA, resultadoDasMetas(m5).first { it.nome == "Contraprova" }.status)
+        assertEquals(StatusMeta.NAO_ATINGIDA, resultadoDasMetas(m5, m5.ciclo.fimMs).first { it.nome == "Contraprova" }.status)
         // Abaixo de 4 casos a amostra é insuficiente, mesmo com marca.
         val m3 = metricas(quatro.take(3))
-        assertEquals(StatusMeta.AMOSTRA_INSUFICIENTE, resultadoDasMetas(m3).first { it.nome == "Contraprova" }.status)
+        assertEquals(StatusMeta.AMOSTRA_INSUFICIENTE, resultadoDasMetas(m3, m3.ciclo.fimMs).first { it.nome == "Contraprova" }.status)
     }
 
     @Test fun semanasUsamMeiaNoiteLocalMesmoComMudancaDeHorario() {

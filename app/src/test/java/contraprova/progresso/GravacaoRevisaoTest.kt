@@ -10,6 +10,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,14 +26,36 @@ class GravacaoRevisaoTest {
         coroutineScope {
             launch { servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10) }
             while (arquivo.entrou.get() == 0) yield()
-            servico.responderRevisao("r", RespostaRevisao.FACIL, 11)
+            launch { servico.responderRevisao("r", RespostaRevisao.FACIL, 11) }
+            yield()
             arquivo.seguir.complete(Unit)
         }
         assertEquals(1, arquivo.escritas)
         assertEquals(1, arquivo.salvas.single().respostas.size)
-        servico.responderRevisao("r", RespostaRevisao.PARCIAL, 30)
+        // Um toque depois só vale quando o item vence de novo.
+        servico.responderRevisao("r", RespostaRevisao.PARCIAL, 30L * 24 * 60 * 60 * 1000)
         assertEquals(2, arquivo.escritas)
         assertEquals(2, arquivo.salvas.single().respostas.size)
+    }
+
+    @Test fun segundoToqueDepoisDeGravadaARespostaNaoAvancaDeNovo() = runBlocking {
+        val arquivo = ArquivoRevisao(ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0))
+        arquivo.seguir.complete(Unit)
+        val servico = ServicoProgressoPadrao(arquivo, CasosVazio, SessoesVazias, ConversasVazias, MapeadorParado)
+        servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10)
+        servico.responderRevisao("r", RespostaRevisao.ACERTEI, 11)
+        assertEquals(1, arquivo.salvas.single().etapa)
+        assertEquals(1, arquivo.escritas)
+    }
+
+    @Test fun concluirDuasVezesAvancaUmaVez() = runBlocking {
+        val arquivo = ArquivoRevisao(ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0))
+        arquivo.seguir.complete(Unit)
+        val servico = ServicoProgressoPadrao(arquivo, CasosVazio, SessoesVazias, ConversasVazias, MapeadorParado)
+        servico.concluirRevisao("r", 10)
+        servico.concluirRevisao("r", 11)
+        assertEquals(1, arquivo.salvas.single().etapa)
+        assertEquals(1, arquivo.escritas)
     }
 
     private class ArquivoRevisao(inicial: ItemRevisao) : ArquivoProgresso {
@@ -39,6 +63,10 @@ class GravacaoRevisaoTest {
         var escritas = 0
         val entrou = AtomicInteger(0)
         val seguir = CompletableDeferred<Unit>()
+        private val transacao = Mutex()
+        // Imita a transação do banco: um item é lido e gravado por uma chamada de cada vez.
+        override suspend fun atualizarRevisao(id: String, transformar: (ItemRevisao) -> ItemRevisao?) =
+            transacao.withLock { super.atualizarRevisao(id, transformar) }
         override suspend fun revisoes(): List<ItemRevisao> {
             if (entrou.incrementAndGet() == 1) seguir.await()
             return salvas

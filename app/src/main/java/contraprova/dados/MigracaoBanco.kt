@@ -76,3 +76,14 @@ val MIGRACAO_2_3: Migration = object : Migration(2, 3) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)")
     }
 }
+
+/**
+ * Versão 3 → 4 (C6B): marca o ciclo iniciado pelo usuário e cria a tabela dos exercícios rápidos.
+ * Ciclos já gravados ficam como automáticos (0). Não altera nem apaga nenhuma linha existente.
+ */
+val MIGRACAO_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `progresso_ciclo` ADD COLUMN `iniciadoPeloUsuario` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `exercicio_rapido` (`id` TEXT NOT NULL, `tipo` TEXT NOT NULL, `casoReferenciaId` TEXT NOT NULL, `respondidoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}

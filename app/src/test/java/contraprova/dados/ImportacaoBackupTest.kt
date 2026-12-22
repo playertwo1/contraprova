@@ -121,6 +121,53 @@ class ImportacaoBackupTest {
         assertEquals(listOf(trecho), plano.pacote.trechos)
         assertEquals(0, resumo(plano, "Ciclo").novos + resumo(plano, "Trecho").novos)
     }
+    private val referencias = setOf("ref-01", "ref-02")
+
+    @Test fun backupDaVersaoTresSemExerciciosPreservaOsLocais() {
+        val atual = DadosBackup(exerciciosRapidos = listOf(exercicioFicticio("e1", 7)))
+        val v3 = """{"formato":"contraprova-backup","versao":3,"casos":[],"analises":[],"conversas":[],"mapas":[],"revisoes":[],"diario":[],"ciclos":[],"trechos":[],"configuracao":{}}"""
+        val plano = planejarImportacao(lerBackup(v3), atual, referencias)
+        assertEquals(atual.exerciciosRapidos, plano.pacote.exerciciosRapidos)
+        assertEquals(ResumoImportacao("Exercício rápido", 0, 0, 0, 0), resumo(plano, "Exercício rápido"))
+    }
+    @Test fun exercicioMaisRecenteVenceEImportarDuasVezesNaoMudaNada() {
+        val atual = DadosBackup(exerciciosRapidos = listOf(exercicioFicticio("e1", 10), exercicioFicticio("e2", 50)))
+        val recebido = DadosBackup(exerciciosRapidos = listOf(exercicioFicticio("e1", 20), exercicioFicticio("e2", 40), exercicioFicticio("e3", 1)))
+        val plano = planejarImportacao(recebido, atual, referencias)
+        assertEquals(ResumoImportacao("Exercício rápido", novos = 1, substituidos = 1, mantidos = 1, iguais = 0), resumo(plano, "Exercício rápido"))
+        assertEquals(listOf(20L, 50L, 1L), plano.pacote.exerciciosRapidos.map { it.respondidoEm })
+        assertEquals(listOf("Exercício rápido", "Exercício rápido"), plano.conflitos.map { it.tipo })
+        val segunda = planejarImportacao(plano.pacote, plano.pacote, referencias)
+        assertFalse(segunda.temMudancas)
+        assertEquals(plano.pacote.exerciciosRapidos, segunda.pacote.exerciciosRapidos)
+        // A rotação das próximas perguntas conta registros por tipo: a contagem volta igual.
+        assertEquals(3, lerBackup(montarBackup(plano.pacote)).exerciciosRapidos.count { it.tipo == contraprova.treino.TipoExercicioRapido.REESCRITA })
+    }
+    @Test fun exercicioInvalidoRecusaOBackupInteiroSemRepetirConteudo() {
+        listOf(
+            exercicioFicticio(" ", 1),
+            exercicioFicticio("segredo", 0),
+            exercicioFicticio("segredo", 1, casoReferenciaId = "caso-segredo"),
+        ).forEach { invalido ->
+            try {
+                planejarImportacao(DadosBackup(casos = listOf(casoFicticio("c1")), exerciciosRapidos = listOf(invalido)), DadosBackup(), referencias)
+                fail("deveria recusar $invalido")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message!!, e.message!!.contains("exercício") && e.message!!.contains("Nada foi importado"))
+                assertFalse(e.message!!.contains("segredo"))
+            }
+        }
+    }
+    @Test fun comOMesmoFimOCicloIniciadoPeloUsuarioVenceOAutomatico() {
+        val automatico = cicloFicticio("1", inicioMs = 10, fimMs = 40)
+        val doUsuario = automatico.copy(iniciadoPeloUsuario = true)
+        val promove = planejarImportacao(DadosBackup(ciclos = listOf(doUsuario)), DadosBackup(ciclos = listOf(automatico)))
+        assertTrue(promove.pacote.ciclos.single().iniciadoPeloUsuario)
+        assertEquals(1, resumo(promove, "Ciclo").substituidos)
+        val mantem = planejarImportacao(DadosBackup(ciclos = listOf(automatico)), DadosBackup(ciclos = listOf(doUsuario)))
+        assertTrue(mantem.pacote.ciclos.single().iniciadoPeloUsuario)
+        assertEquals(1, resumo(mantem, "Ciclo").mantidos)
+    }
     @Test fun trechoOrfaoRecusaOBackupSemRepetirConteudo() {
         val msg = recusa(DadosBackup(casos = listOf(casoFicticio("c1")), analises = listOf(analiseFicticia("a1", "c1")), trechos = listOf(trechoFicticio("sessao-segredo", 1, 2, id = "segredo-id"))))
         assertTrue(msg, msg.contains("trecho") && msg.contains("Nada foi importado"))

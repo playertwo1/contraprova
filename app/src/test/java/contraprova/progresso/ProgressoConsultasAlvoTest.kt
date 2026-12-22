@@ -104,6 +104,8 @@ class ProgressoConsultasAlvoTest {
             return revisoes.values.toList()
         }
 
+        override suspend fun contarReferencia(referencia: String) = revisoes.values.count { "\"referencia\":\"$referencia\"" in it.dados }
+
         override suspend fun revisaoPorId(id: String): RevisaoEntidade? {
             contar("revisaoPorId")
             val encontrado = revisoes[id]
@@ -294,7 +296,10 @@ class ProgressoConsultasAlvoTest {
         assertNull(servico.mapaDaSessao("s250", 999L))
         assertEquals(2, dao["mapaPorSessao"])
         assertEquals(0, dao["mapas"])
-        assertEquals(2, dao.linhasLidas)
+        // Só o mapa válido reconcilia a agenda: lê as revisões uma vez e grava apenas o ponto que faltava.
+        assertEquals(1, dao["revisoes"])
+        assertEquals(502, dao.linhasLidas)
+        assertEquals(1, dao.linhasGravadas)
 
         dao.zerarContadores()
         val entradas = servico.diario()
@@ -320,8 +325,8 @@ class ProgressoConsultasAlvoTest {
         servico.aposAnalise(caso, sessao)
         assertEquals(1, dao["salvarRevisoes"])
         assertEquals(2, dao.revisoes.size - 500)
-        // Somente 1 mapa + 1 ciclo + 2 novas revisões (não regravou as 500 revisões existentes).
-        assertEquals(4, dao.linhasGravadas)
+        // Somente 1 mapa + 2 novas revisões (não regravou as 500 revisões existentes); analisar não começa ciclo (B3).
+        assertEquals(3, dao.linhasGravadas)
 
         // Reabrir a mesma análise (B12) não grava nenhuma revisão.
         dao.zerarContadores()
@@ -427,7 +432,7 @@ class ProgressoConsultasAlvoTest {
 
         dao.zerarContadores()
         val tResponder = measureNanoTime {
-            repeat(iteracoes) { idx -> servico.responderRevisao("r${10 + idx}", RespostaRevisao.PARCIAL, agora) }
+            repeat(iteracoes) { idx -> servico.responderRevisao("r${10 + idx}", RespostaRevisao.PARCIAL, agora + 600 * 86_400_000L) }
         }
         val responderLidas = dao.linhasLidas / iteracoes
         val responderGravadas = dao.linhasGravadas / iteracoes
@@ -450,6 +455,7 @@ class ProgressoConsultasAlvoTest {
             repeat(iteracoes) { servico.mapaDaSessao("s250", 100L) }
         }
         val mapaLidas = dao.linhasLidas / iteracoes
+        val mapaGravadas = dao.linhasGravadas
 
         println("BENCHMARK_AFTER responderRevisao: read=$responderLidas write=$responderGravadas avgMs=${"%.3f".format(tResponder / 1e6 / iteracoes)}")
         println("BENCHMARK_AFTER registrarDiario:  read=$diarioLidas write=$diarioGravadas avgMs=${"%.3f".format(tDiario / 1e6 / iteracoes)}")
@@ -461,6 +467,8 @@ class ProgressoConsultasAlvoTest {
         assertEquals(0, diarioLidas)
         assertEquals(1, diarioGravadas)
         assertEquals(5, pendentesLidas)
+        // Com a agenda completa, abrir o mapa volta a ler só o mapa e não grava nada.
         assertEquals(1, mapaLidas)
+        assertEquals(0, mapaGravadas)
     }
 }

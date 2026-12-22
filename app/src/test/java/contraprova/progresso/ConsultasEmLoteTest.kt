@@ -69,7 +69,8 @@ class ConsultasEmLoteTest {
         val sessoes = (1..100).map { sessaoAvaliada(it) }
         val mapas = (1..100).map { MapaPontosCegos("c$it", "s$it", listOf("ciclo_caixa"), emptyList(), emptyList(), agora - 1_000, sessaoAtualizadaEm = 5) }
         val servico = ServicoProgressoPadrao(ProgressoFalso(c, mapas), CasosFalso(casos, c), SessoesFalso(sessoes, c), ConversasFalso(emptyList(), c), MapeadorNaoUsado, { agora }, zona)
-        servico.registrarTrecho("s1", TrechoAtivo(agora - 700_000, agora - 100_000)) // 10:00 ativos: cria o ciclo
+        servico.iniciarCiclo(agora)
+        servico.registrarTrecho("s1", TrechoAtivo(agora - 700_000, agora - 100_000)) // 10:00 ativos
         c.chamadas.clear()
 
         val d9 = servico.metricas(agora)
@@ -103,7 +104,8 @@ class ConsultasEmLoteTest {
             )
         }
         val servico = ServicoProgressoPadrao(progresso, CasosFalso(casos, c), SessoesFalso(sessoes, c), ConversasFalso(conversas, c), MapeadorNaoUsado, { agora }, zona)
-        servico.registrarTrecho("s1", TrechoAtivo(agora - 700_000, agora - 100_000)) // 10:00 ativos: cria o ciclo
+        servico.iniciarCiclo(agora)
+        servico.registrarTrecho("s1", TrechoAtivo(agora - 700_000, agora - 100_000)) // 10:00 ativos
         c.chamadas.clear()
 
         val resumo = servico.resumoInicio(agora)
@@ -163,15 +165,14 @@ class ConsultasEmLoteTest {
         assertEquals(listOf(item), progresso.revisoesSalvas)
     }
 
-    @Test fun trechoComecaOCicloUmaVezEPersisteNoDiaLocal() = runBlocking {
+    @Test fun trechoEhGuardadoSemComecarCiclo() = runBlocking {
         val c = Contador()
         val progresso = ProgressoFalso(c)
         val servico = ServicoProgressoPadrao(progresso, CasosFalso(emptyList(), c), SessoesFalso(emptyList(), c), ConversasFalso(emptyList(), c), MapeadorNaoUsado, { agora }, zona)
         servico.registrarTrecho("s1", TrechoAtivo(agora, agora + 60_000))
         servico.registrarTrecho("s1", TrechoAtivo(agora + 60_000, agora + 120_000))
         servico.registrarTrecho("s2", TrechoAtivo(agora, agora)) // vazio: ignorado
-        assertEquals(1, progresso.ciclosSalvos.size)
-        assertEquals(novoCiclo(agora, zona), progresso.ciclosSalvos.single())
+        assertTrue(progresso.ciclosSalvos.isEmpty())
         assertEquals(2, progresso.trechosSalvos["s1"]?.size)
         assertEquals(null, progresso.trechosSalvos["s2"])
     }

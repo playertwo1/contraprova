@@ -147,6 +147,7 @@ class RegrasProgressoTest {
         override suspend fun salvarRevisao(item: RevisaoEntidade) { revisoes[item.id] = item }
         override suspend fun salvarRevisoes(itens: List<RevisaoEntidade>) { itens.forEach { revisoes[it.id] = it } }
         override suspend fun revisoes() = revisoes.values.toList()
+        override suspend fun contarReferencia(referencia: String) = 0
         override suspend fun revisaoPorId(id: String) = revisoes[id]
         override suspend fun revisoesPendentes(agora: Long) =
             revisoes.values.filter { !it.concluido && it.proximaEm <= agora }.sortedBy { it.proximaEm }

@@ -172,7 +172,12 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
 }
 
 @Composable fun TelaProgresso(progresso:ServicoProgresso, voltar:()->Unit, abrirDiario:()->Unit) {
+ val scope = rememberCoroutineScope()
  var estadoTela by remember { mutableStateOf<EstadoTela<MetricasD9>>(EstadoTela.Carregando) }
+ // Momento em que o diálogo foi aberto: a data confirmada é a data gravada.
+ var confirmarEm by remember { mutableStateOf<Long?>(null) }
+ var iniciando by remember { mutableStateOf(false) }
+ var falhaAoIniciar by remember { mutableStateOf<Long?>(null) }
  var tentativa by remember { mutableStateOf(0) }
  val zona = remember { ZoneId.systemDefault() }
 
@@ -182,6 +187,27 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
    progresso.metricas()
   }
  }
+
+ fun iniciar(em: Long) {
+  if (iniciando) return
+  iniciando = true
+  confirmarEm = null
+  falhaAoIniciar = null
+  scope.launch {
+   try {
+    progresso.iniciarCiclo(em)
+    tentativa++
+   } catch (cancelamento: CancellationException) {
+    throw cancelamento
+   } catch (_: Exception) {
+    falhaAoIniciar = em
+   } finally {
+    iniciando = false
+   }
+  }
+ }
+
+ confirmarEm?.let { em -> DialogoInicioCiclo(em, zona, confirmar = { iniciar(em) }, cancelar = { confirmarEm = null }) }
 
  Pagina("Progresso", voltar) {
   when (val atual = estadoTela) {
@@ -201,17 +227,89 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
     val fracao = (d9.sessoesNaSemana.toFloat() / d9.metaSemanal.coerceAtLeast(1)).coerceIn(0f, 1f)
     LinearProgressIndicator(progress = { fracao }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões" })
     Text("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    d9.ciclo?.let { PainelCiclo(it, zona) } ?: Text("Nenhum ciclo de 4 semanas começou. Ele começa na primeira análise concluída.")
+    val agora = remember(d9) { System.currentTimeMillis() }
+    d9.ciclo?.let { PainelCiclo(it, zona, agora) }
+    if (d9.ciclo == null || agora >= d9.ciclo.ciclo.fimMs) {
+     Text(if (d9.ciclo == null) "Nenhum ciclo de 4 semanas em andamento." else "Este ciclo terminou.", style = MaterialTheme.typography.titleMedium)
+     Text("O treino livre continua disponível, mas não entra nas metas. Para medir as quatro metas, inicie um ciclo.")
+     falhaAoIniciar?.let { em ->
+      PainelErroLocal(
+       titulo = "Não foi possível iniciar o ciclo",
+       mensagem = "Nada foi gravado. Tente novamente.",
+       onTentarDeNovo = { iniciar(em) },
+       onDispensar = { falhaAoIniciar = null },
+      )
+     }
+     Button(
+      onClick = { confirmarEm = System.currentTimeMillis() },
+      enabled = !iniciando,
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+     ) { Text(if (iniciando) "Iniciando…" else "Iniciar quatro semanas") }
+    }
+    CiclosAnteriores(progresso, zona)
     Button(onClick = abrirDiario) { Text("Registrar no diário") }
    }
   }
  }
 }
 
-@Composable private fun PainelCiclo(m: MetricasCiclo, zona: ZoneId) {
+@Composable private fun DialogoInicioCiclo(em: Long, zona: ZoneId, confirmar: () -> Unit, cancelar: () -> Unit) {
+ val ciclo = novoCiclo(em, zona)
+ AlertDialog(
+  onDismissRequest = cancelar,
+  title = { Text("Iniciar quatro semanas?", modifier = Modifier.semantics { heading() }) },
+  text = {
+   Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("Início: ${dataCurta(ciclo.inicioMs, zona)} (hoje).")
+    Text("Último dia: ${dataCurta(ciclo.fimMs - 1, zona)}.")
+    Text("Sessões já concluídas hoje entram no ciclo.")
+   }
+  },
+  confirmButton = { TextButton(onClick = confirmar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Confirmar") } },
+  dismissButton = { TextButton(onClick = cancelar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } },
+ )
+}
+
+/** Seção recolhível: os ciclos anteriores só são calculados quando alguém pede. */
+@Composable private fun CiclosAnteriores(progresso: ServicoProgresso, zona: ZoneId) {
+ var expandido by remember { mutableStateOf(false) }
+ var tentativa by remember { mutableStateOf(0) }
+ var estado by remember { mutableStateOf<EstadoTela<List<MetricasCiclo>>>(EstadoTela.Carregando) }
+ LaunchedEffect(expandido, tentativa) {
+  if (!expandido) return@LaunchedEffect
+  estado = EstadoTela.Carregando
+  estado = executarEstadoTela("Não foi possível carregar os ciclos anteriores.") { progresso.ciclosAnteriores() }
+ }
+ TextButton(onClick = { expandido = !expandido }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+  Text(if (expandido) "Ocultar ciclos anteriores" else "Ver ciclos anteriores")
+ }
+ if (!expandido) return
+ Text("Ciclos anteriores", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+ when (val atual = estado) {
+  is EstadoTela.Carregando -> EstadoCarregamento("Carregando ciclos…", Modifier.fillMaxWidth())
+  is EstadoTela.Erro -> PainelErroLocal(titulo = atual.titulo, mensagem = atual.mensagem, onTentarDeNovo = { tentativa++ })
+  is EstadoTela.Sucesso -> {
+   if (atual.dados.isEmpty()) Text("Nenhum ciclo anterior guardado.")
+   val agora = System.currentTimeMillis()
+   atual.dados.forEach { m ->
+    val situacao = if (agora >= m.ciclo.fimMs) "Encerrado" else "Em andamento"
+    val origem = if (m.ciclo.iniciadoPeloUsuario) "" else " · Automático de versão anterior"
+    Card(Modifier.fillMaxWidth()) {
+     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(textoPeriodo(m, zona), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+      Text(situacao + origem, style = MaterialTheme.typography.labelLarge)
+      SelectionContainer { Text(resumoCiclo(m, agora, zona), style = MaterialTheme.typography.bodyMedium) }
+     }
+    }
+   }
+  }
+ }
+}
+
+@Composable private fun PainelCiclo(m: MetricasCiclo, zona: ZoneId, agora: Long) {
  var resumo by remember(m) { mutableStateOf<String?>(null) }
  Text("Ciclo de 4 semanas · ${textoPeriodo(m, zona)}",style=MaterialTheme.typography.titleLarge, modifier=Modifier.semantics { heading() })
- resultadoDasMetas(m).forEach { meta ->
+ resultadoDasMetas(m, agora).forEach { meta ->
   Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${meta.nome}: ${meta.status.rotulo}. ${meta.detalhe}" }) {
    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
     Text("${meta.nome} · ${meta.status.rotulo}",style=MaterialTheme.typography.titleMedium)
@@ -222,7 +320,7 @@ private data class DadosRevisoes(val itens: List<ItemRevisao>, val retencao: Ret
  val r = m.recorrencia
  if (r.recorrentesSemana4.isNotEmpty()) { Text("Pontos recorrentes na semana 4",style=MaterialTheme.typography.titleMedium); r.recorrentesSemana4.forEach { Text("• ${it.texto}") } }
  Text("Semana a semana",style=MaterialTheme.typography.titleMedium, modifier=Modifier.semantics { heading() })
- m.semanas.forEach { Text(textoSemana(it)) }
+ m.semanas.forEach { Text(textoSemana(it, agora)) }
  Text("Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}")
  OutlinedButton(onClick={ resumo = resumoCiclo(m, System.currentTimeMillis(), zona) }, modifier=Modifier.fillMaxWidth()){Text("Gerar resumo do ciclo")}
  resumo?.let { SelectionContainer { Text(it, style=MaterialTheme.typography.bodyMedium) } }

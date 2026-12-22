@@ -207,16 +207,20 @@ private fun sessoesAvaliadas(analises: List<SessaoAnalise>, conversas: List<Sess
         conversas.mapNotNull { s -> s.avaliacao?.let { SessaoAvaliada(s.id, it.avaliadaEm, tempo(s.id)) } }
 }
 
-/** Pontos recorrentes entre os casos novos com mapa gerado antes de [fimMs] e quantos casos novos existem até lá. */
-private fun recorrenciaAte(mapas: List<MapaPontosCegos>, fimMs: Long): Pair<List<PontoChave>, Int> {
-    val ate = mapas.filter { it.geradoEm < fimMs }
+/**
+ * Pontos recorrentes e quantos casos novos há na amostra até [fimMs]: mapas, gerados antes de [fimMs], das sessões de
+ * [sessoes] (casos novos avaliados no ciclo até lá). O filtro é por sessão: o mapa de uma repetição não vale pelo caso.
+ */
+private fun recorrenciaAte(mapas: List<MapaPontosCegos>, sessoes: Set<String>, fimMs: Long): Pair<List<PontoChave>, Int> {
+    val ate = mapas.filter { it.sessaoId in sessoes && it.geradoEm < fimMs }
     val ids = recorrentes(ate, ate.map { it.casoId }.toSet())
     return CATALOGO_PONTOS.filter { it.id in ids } to ate.distinctBy { it.casoId }.size
 }
 
 /**
  * Métricas do ciclo. Semana n vai de início + 7·(n−1) dias (inclusive) até início + 7·n dias (exclusivo).
- * Uma sessão pertence à semana da sua avaliação; recorrência usa os mapas de todo o histórico até o fim de cada semana.
+ * Uma sessão pertence à semana da sua avaliação; recorrência usa só os casos novos avaliados no ciclo até o fim de cada
+ * semana, e um mapa gerado depois do fim de uma semana não muda essa semana.
  */
 internal fun calcularCiclo(
     ciclo: CicloProgresso,
@@ -238,7 +242,8 @@ internal fun calcularCiclo(
         val em = sessao.avaliacao?.avaliadaEm ?: return@mapNotNull null
         if (sessao.tentativaDe.isNullOrBlank()) null else em
     }
-    val sessoesComMapa = mapas.map { it.sessaoId }.toSet()
+    val mapaGeradoEm = mapas.associate { it.sessaoId to it.geradoEm }
+    fun temMapaAntesDe(sessaoId: String, fimMs: Long) = mapaGeradoEm[sessaoId]?.let { it < fimMs } == true
 
     val semanas = limites.map { (n, de, ate) ->
         val doPeriodo = avaliadas.filter { it.avaliadaEm in de until ate }
@@ -252,14 +257,22 @@ internal fun calcularCiclo(
             sessoesSemMedida = doPeriodo.count { it.tempoMs == null },
             duracaoMediaMin = medidas.takeIf { it.isNotEmpty() }?.let { it.average() / MINUTO_MS },
             analisesAvaliadas = analisesDaSemana.size,
-            mapasDisponiveis = analisesDaSemana.count { it.id in sessoesComMapa },
+            mapasDisponiveis = analisesDaSemana.count { temMapaAntesDe(it.id, ate) },
             casosNovos = analisesDaSemana.count { it.id in idsDeCasosNovos },
             repeticoes = analisesDaSemana.count { it.id !in idsDeCasosNovos } + repeticoesDeConversa.count { it in de until ate },
         )
     }
 
-    val (recorrentes1, casosAte1) = recorrenciaAte(mapas, semanas.first().fimMs)
-    val (recorrentes4, casosAte4) = recorrenciaAte(mapas, semanas.last().fimMs)
+    val de = semanas.first().inicioMs
+    val ate = semanas.last().fimMs
+    val analisesDoCiclo = analisesAvaliadas.filter { it.second in de until ate }
+    fun recorrenciaAteOFimDe(semana: SemanaCiclo) = recorrenciaAte(
+        mapas,
+        analisesDoCiclo.filter { it.second < semana.fimMs && it.first.id in idsDeCasosNovos }.map { it.first.id }.toSet(),
+        semana.fimMs,
+    )
+    val (recorrentes1, casosAte1) = recorrenciaAteOFimDe(semanas.first())
+    val (recorrentes4, casosAte4) = recorrenciaAteOFimDe(semanas.last())
     val situacao = when {
         casosAte1 < 1 || casosAte4 < AMOSTRA_MINIMA_RECORRENCIA -> SituacaoRecorrencia.AMOSTRA_INSUFICIENTE
         recorrentes4.isEmpty() -> SituacaoRecorrencia.SEM_RECORRENCIA
@@ -267,8 +280,6 @@ internal fun calcularCiclo(
         else -> SituacaoRecorrencia.ESTAVEL
     }
 
-    val de = semanas.first().inicioMs
-    val ate = semanas.last().fimMs
     val respostas = analises.mapNotNull { s -> s.resposta?.takeIf { it.respondidaEm in de until ate }?.let { s.casoId to it.naoTinhaPensado } }
     val contraprova = ContraprovaCiclo(
         contraprovasRespondidas = respostas.size,
@@ -285,7 +296,7 @@ internal fun calcularCiclo(
         entradasDiario = diario.count { it.criadaEm in de until ate },
         casosNovos = semanas.sumOf { it.casosNovos },
         repeticoes = semanas.sumOf { it.repeticoes },
-        casosSemMapa = semanas.sumOf { it.analisesAvaliadas - it.mapasDisponiveis },
+        casosSemMapa = analisesDoCiclo.count { !temMapaAntesDe(it.first.id, ate) },
     )
 }
 

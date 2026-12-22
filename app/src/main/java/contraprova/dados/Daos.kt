@@ -80,6 +80,36 @@ interface ProgressoDao {
     @Query("SELECT * FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC")
     suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
 
+    /**
+     * Se há revisão com esta referência, sem carregar as linhas. A referência fica no JSON, gravado sempre compacto;
+     * aspas dentro de textos são escapadas, então o trecho só casa com o campo.
+     */
+    @Query("SELECT COUNT(*) FROM progresso_revisao WHERE instr(dados, '\"referencia\":\"' || :referencia || '\"') > 0")
+    suspend fun contarReferencia(referencia: String): Int
+
+    /** Lê, transforma e grava uma linha na mesma transação; [transformar] devolve nulo para não gravar. */
+    @Transaction
+    suspend fun atualizarRevisao(id: String, transformar: (RevisaoEntidade) -> RevisaoEntidade?) {
+        revisaoPorId(id)?.let(transformar)?.let { salvarRevisao(it) }
+    }
+
+    /**
+     * Grava o mapa e a agenda juntos: [novas] recebe as revisões já gravadas, lidas dentro da transação.
+     * [aposEtapa] recebe o nome de cada etapa concluída; serve para injetar falhas em testes.
+     */
+    @Transaction
+    suspend fun salvarMapaERevisoes(
+        mapa: MapaEntidade?,
+        novas: (List<RevisaoEntidade>) -> List<RevisaoEntidade>,
+        aposEtapa: (String) -> Unit,
+    ) {
+        mapa?.let { salvarMapas(listOf(it)) }
+        aposEtapa("mapa")
+        val itens = novas(revisoes())
+        if (itens.isNotEmpty()) salvarRevisoes(itens)
+        aposEtapa("revisoes")
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarEntradaDiario(item: DiarioEntidade)
 
@@ -104,6 +134,22 @@ interface ProgressoDao {
     /** Todos os trechos em uma consulta, agrupados depois por sessão: evita uma consulta por sessão. */
     @Query("SELECT * FROM progresso_trecho ORDER BY sessaoId, inicioMs")
     suspend fun trechos(): List<TrechoEntidade>
+}
+
+/** Exercícios rápidos: só insere por id, sem sobrescrever o que já está no banco. */
+@Dao
+abstract class ExercicioRapidoDao {
+    @Query("SELECT * FROM exercicio_rapido ORDER BY respondidoEm, id")
+    abstract suspend fun listar(): List<ExercicioRapidoEntidade>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun inserirSeAusente(item: ExercicioRapidoEntidade)
+
+    /** Cópia do arquivo antigo: tudo ou nada. [aposItem] serve para injetar interrupções em testes. */
+    @Transaction
+    open suspend fun copiar(itens: List<ExercicioRapidoEntidade>, aposItem: () -> Unit) {
+        itens.forEach { inserirSeAusente(it); aposItem() }
+    }
 }
 
 /**
@@ -136,6 +182,9 @@ abstract class RestauracaoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun inserirDocumento(documento: DocumentoEntidade)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun inserirExercicios(itens: List<ExercicioRapidoEntidade>)
+
     /** [aposEtapa] recebe o nome de cada etapa concluída; serve para injetar falhas em testes. */
     @Transaction
     open suspend fun restaurar(
@@ -146,6 +195,7 @@ abstract class RestauracaoDao {
         diario: List<DiarioEntidade>,
         ciclos: List<CicloEntidade>,
         trechos: List<TrechoEntidade>,
+        exercicios: List<ExercicioRapidoEntidade>,
         configuracao: DocumentoEntidade,
         aposEtapa: (String) -> Unit,
     ) {
@@ -156,6 +206,7 @@ abstract class RestauracaoDao {
         inserirDiario(diario); aposEtapa("diario")
         inserirCiclos(ciclos); aposEtapa("ciclos")
         inserirTrechos(trechos); aposEtapa("trechos")
+        inserirExercicios(exercicios); aposEtapa("exercicios")
         inserirDocumento(configuracao); aposEtapa("configuracao")
     }
 }

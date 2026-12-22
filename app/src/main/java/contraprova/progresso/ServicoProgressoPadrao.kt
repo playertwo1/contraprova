@@ -21,8 +21,7 @@ class ServicoProgressoPadrao(
     private val agora: () -> Long = System::currentTimeMillis,
     private val zona: ZoneId = ZoneId.systemDefault(),
 ) : ServicoProgresso {
-    private val revisoesEmCurso = mutableSetOf<String>()
-    private val travaRevisao = Mutex()
+    private val travaCiclo = Mutex()
     override suspend fun exportarMapas() = arquivo.mapas()
     override suspend fun exportarRevisoes() = arquivo.revisoes()
     override suspend fun importarMapa(mapa: MapaPontosCegos) = arquivo.salvarMapa(mapa)
@@ -34,7 +33,7 @@ class ServicoProgressoPadrao(
 
     /**
      * Lê casos, sessões, conversas, mapas, diário, ciclos e trechos em uma consulta cada, sem consulta por caso (M05),
-     * e calcula a D9. O ciclo mostrado é o mais recente que já começou, inclusive um ciclo encerrado.
+     * e calcula a D9. O ciclo mostrado é o último iniciado pelo usuário, inclusive um ciclo encerrado.
      */
     override suspend fun metricas(agora: Long): MetricasD9 = calcularMetricas(
         casosAtuais = casos.listar(),
@@ -94,32 +93,57 @@ class ServicoProgressoPadrao(
         trechosAtuais: Map<String, List<TrechoAtivo>>,
         agora: Long,
     ): MetricasD9 {
+        val mapas = mapasValidos(casosAtuais, sessoesAtuais, mapasAtuais)
+        return metricasD9(mapas, sessoesAtuais, conversasAtuais, diarioAtual, agora, zona, trechosAtuais, cicloMostrado(ciclosAtuais, agora))
+    }
+
+    private fun mapasValidos(
+        casosAtuais: List<contraprova.caso.Caso>,
+        sessoesAtuais: List<SessaoAnalise>,
+        mapasAtuais: List<MapaPontosCegos>,
+    ): List<MapaPontosCegos> {
         val idsCasos = casosAtuais.map { it.id }.toSet()
         val sessoesPorId = sessoesAtuais.associateBy { it.id }
-        val mapasValidos = mapasAtuais.filter { mapa ->
+        return mapasAtuais.filter { mapa ->
             mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
         }
-        val ciclo = ciclosAtuais.filter { it.inicioMs <= agora }.maxByOrNull { it.inicioMs }
-        return metricasD9(mapasValidos, sessoesAtuais, conversasAtuais, diarioAtual, agora, zona, trechosAtuais, ciclo)
+    }
+
+    private fun cicloMostrado(ciclos: List<CicloProgresso>, agora: Long): CicloProgresso? =
+        ciclos.filter { it.iniciadoPeloUsuario && it.inicioMs <= agora }.maxByOrNull { it.inicioMs }
+
+    /**
+     * A trava cobre toque duplo e chamadas simultâneas. O id gravado é o início do dia, então um ciclo automático
+     * antigo do mesmo dia é promovido em vez de duplicado.
+     */
+    override suspend fun iniciarCiclo(agora: Long): CicloProgresso = travaCiclo.withLock {
+        cicloMostrado(arquivo.ciclos(), agora)?.takeIf { agora < it.fimMs }
+            ?: novoCiclo(agora, zona).copy(iniciadoPeloUsuario = true).also { arquivo.salvarCiclos(listOf(it)) }
+    }
+
+    override suspend fun ciclosAnteriores(agora: Long): List<MetricasCiclo> {
+        val ciclos = arquivo.ciclos()
+        val mostrado = cicloMostrado(ciclos, agora)
+        val anteriores = ciclos.filter { it != mostrado }.sortedByDescending { it.inicioMs }
+        if (anteriores.isEmpty()) return emptyList()
+        val sessoesAtuais = sessoes.listar()
+        val conversasAtuais = conversas.listar()
+        val mapas = mapasValidos(casos.listar(), sessoesAtuais, arquivo.mapas())
+        val diarioAtual = arquivo.diario()
+        val trechosAtuais = arquivo.trechos()
+        return anteriores.map { calcularCiclo(it, mapas, sessoesAtuais, diarioAtual, conversasAtuais, trechosAtuais, zona) }
     }
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = arquivo.revisoesPendentes(agora)
 
-    override suspend fun concluirRevisao(id: String, agora: Long) {
-        val alvo = arquivo.revisaoPorId(id)?.takeIf { !it.concluido } ?: return
-        arquivo.salvarRevisao(concluir(alvo, agora))
-    }
+    override suspend fun concluirRevisao(id: String, agora: Long) = atualizarVencida(id, agora) { concluir(it, agora) }
 
-    override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) {
-        val entrou = travaRevisao.withLock { if (id in revisoesEmCurso) false else { revisoesEmCurso += id; true } }
-        if (!entrou) return
-        try {
-            val alvo = arquivo.revisaoPorId(id)?.takeIf { !it.concluido } ?: return
-            arquivo.salvarRevisao(responder(alvo, resposta, agora))
-        } finally {
-            travaRevisao.withLock { revisoesEmCurso -= id }
-        }
-    }
+    override suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long) =
+        atualizarVencida(id, agora) { responder(it, resposta, agora) }
+
+    /** Item concluído ou ainda não vencido fica como está: assim o toque repetido avança uma vez só. */
+    private suspend fun atualizarVencida(id: String, agora: Long, transformar: (ItemRevisao) -> ItemRevisao) =
+        arquivo.atualizarRevisao(id) { if (it.concluido || it.proximaEm > agora) null else transformar(it) }
 
     override suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(arquivo.revisoes())
 
@@ -131,58 +155,51 @@ class ServicoProgressoPadrao(
     override suspend fun diario(): List<EntradaDiario> = arquivo.diarioOrdenado()
 
     /**
-     * Salva o mapa e agenda uma sequência de revisão por ponto esquecido desta avaliação. A referência inclui a sessão
-     * (`sessaoId:pontoId`): reavaliar ou reabrir a mesma análise não cria outra sequência (B12).
+     * Salva o mapa e agenda, juntos, uma sequência de revisão por ponto esquecido desta avaliação. A referência inclui a
+     * sessão (`sessaoId:pontoId`): reavaliar ou reabrir a mesma análise não cria outra sequência (B12).
+     * A IA é chamada antes, fora da transação.
      */
     override suspend fun aposAnalise(caso: contraprova.caso.Caso, sessao: SessaoAnalise): MapaPontosCegos {
         val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
-        arquivo.salvarMapa(mapa)
-        garantirCiclo(agora())
-        if (mapa.esquecidos.isNotEmpty()) {
-            var itens = arquivo.revisoes()
-            val novas = mutableListOf<ItemRevisao>()
-            mapa.esquecidos.forEach { id ->
-                val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
-                val antes = itens.size
-                itens = agendar(itens, OrigemRevisao.PONTO_CEGO, "${sessao.id}:$id", texto, agora()) { UUID.randomUUID().toString() }
-                if (itens.size > antes) novas += itens.last()
-            }
-            if (novas.isNotEmpty()) arquivo.salvarRevisoes(novas)
-        }
+        arquivo.salvarMapaERevisoes(mapa) { revisoesDosPontos(it, sessao.id, mapa.esquecidos) }
         return mapa
     }
 
     /** Uma sequência por comentário (`mensagemId`): reabrir uma conversa concluída não reagenda a revisão (B12). */
     override suspend fun aposConversa(sessao: SessaoConversa) {
         val comentarios = sessao.avaliacao?.comentarios.orEmpty().filter { it.tipo == contraprova.conversa.TipoComentario.PONTO_FRACO }
-        garantirCiclo(agora())
         if (comentarios.isEmpty()) return
-        var itens = arquivo.revisoes()
-        val novas = mutableListOf<ItemRevisao>()
-        comentarios.forEach { comentario ->
-            val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
-            val antes = itens.size
-            itens = agendar(itens, OrigemRevisao.CONVERSA, comentario.mensagemId, texto, agora()) { UUID.randomUUID().toString() }
-            if (itens.size > antes) novas += itens.last()
+        arquivo.salvarMapaERevisoes(null) { existentes ->
+            comentarios.fold(existentes) { itens, comentario ->
+                val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
+                agendar(itens, OrigemRevisao.CONVERSA, comentario.mensagemId, texto, agora()) { UUID.randomUUID().toString() }
+            }.drop(existentes.size)
         }
-        if (novas.isNotEmpty()) arquivo.salvarRevisoes(novas)
     }
 
-    override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? =
-        arquivo.mapaPorSessao(sessaoId)?.takeIf { sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm }
+    /** Ao devolver o mapa, agenda o que ficou faltando (mapa salvo sem a agenda por uma falha). */
+    override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? {
+        val mapa = arquivo.mapaPorSessao(sessaoId)?.takeIf { sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm }
+            ?: return null
+        // Checagem barata primeiro: com a agenda completa não se lê nem decodifica a lista de revisões.
+        val incompleta = mapa.esquecidos.any { !arquivo.temRevisao("${mapa.sessaoId}:$it") && !arquivo.temRevisao(it) }
+        if (incompleta) arquivo.salvarMapaERevisoes(null) { existentes ->
+            // Revisões antigas guardavam só o ponto como referência: também contam como sequência existente.
+            val legadas = existentes.filter { it.origem == OrigemRevisao.PONTO_CEGO }.map { it.referencia }.toSet()
+            revisoesDosPontos(existentes, mapa.sessaoId, mapa.esquecidos.filterNot { it in legadas })
+        }
+        return mapa
+    }
+
+    /** Só as revisões novas: [agendar] ignora o ponto que já tem sequência, aberta ou concluída. */
+    private fun revisoesDosPontos(existentes: List<ItemRevisao>, sessaoId: String, pontos: List<String>): List<ItemRevisao> =
+        pontos.fold(existentes) { itens, id ->
+            val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
+            agendar(itens, OrigemRevisao.PONTO_CEGO, "$sessaoId:$id", texto, agora()) { UUID.randomUUID().toString() }
+        }.drop(existentes.size)
 
     override suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) {
         if (trecho.fimMs <= trecho.inicioMs) return
-        garantirCiclo(trecho.inicioMs)
         arquivo.salvarTrecho(sessaoId, trecho)
-    }
-
-    /**
-     * Devolve o ciclo que cobre [em]; se não houver, começa um novo no dia local de [em] e o persiste.
-     * O id do ciclo é o início, então duas chamadas simultâneas gravam o mesmo registro.
-     */
-    private suspend fun garantirCiclo(em: Long): CicloProgresso {
-        arquivo.ciclos().firstOrNull { em >= it.inicioMs && em < it.fimMs }?.let { return it }
-        return novoCiclo(em, zona).also { arquivo.salvarCiclos(listOf(it)) }
     }
 }

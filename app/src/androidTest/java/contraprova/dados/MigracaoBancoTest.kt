@@ -70,7 +70,27 @@ class MigracaoBancoTest {
         db.close()
     }
 
-    private fun abrir() = Room.databaseBuilder(context, BancoContraprova::class.java, nome).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3).build().also { banco = it }
+    /** Versão 3: ciclo sem a marca de início explícito e sem a tabela de exercícios rápidos. */
+    private fun criarBancoV3() {
+        criarBancoV2()
+        val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)")
+        db.execSQL("INSERT INTO caso (id, criadoEm, dados) VALUES ('c1', 1, '{}')")
+        db.execSQL("INSERT INTO sessao (id, casoId, modo, criadaEm, dados) VALUES ('s1', 'c1', 'analise', 1, '{}')")
+        db.execSQL("INSERT INTO documento (chave, dados) VALUES ('$CHAVE_CONFIG', '{}')")
+        db.execSQL("INSERT INTO progresso_ciclo (id, inicioMs, fimMs) VALUES ('1000', 1000, 2000)")
+        db.execSQL("INSERT INTO progresso_trecho (id, sessaoId, inicioMs, fimMs) VALUES ('s1@1', 's1', 1, 2)")
+        db.execSQL("PRAGMA user_version = 3")
+        db.close()
+    }
+
+    private fun abrir() = Room.databaseBuilder(context, BancoContraprova::class.java, nome).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4).build().also { banco = it }
 
     @Test fun migracaoPreservaMapasRevisoesEDiarioExistentes() = runTest {
         criarBancoV1(mapOf(
@@ -109,6 +129,33 @@ class MigracaoBancoTest {
         val db = abrir()
         assertTrue(db.progressoDao().mapas().isEmpty() && db.progressoDao().revisoes().isEmpty() && db.progressoDao().diario().isEmpty())
         assertTrue(db.progressoDao().ciclos().isEmpty() && db.progressoDao().trechos().isEmpty())
+    }
+
+    /** Versão 3 → 4: nenhuma linha muda; o ciclo antigo vira automático e a tabela de exercícios começa vazia. */
+    @Test fun migracao3para4PreservaLinhasECriaExercicios() = runTest {
+        criarBancoV3()
+        val db = abrir()
+        val arquivo = ArquivoProgressoRoom(db.progressoDao())
+        assertEquals("{}", db.casoDao().buscar("c1")?.dados)
+        assertEquals("{}", db.sessaoDao().buscar("s1")?.dados)
+        assertEquals("{}", db.documentoDao().buscar(CHAVE_CONFIG)?.dados)
+        assertEquals(listOf(mapa), arquivo.mapas())
+        assertEquals(listOf(revisao), arquivo.revisoes())
+        assertEquals(listOf(entrada), arquivo.diario())
+        assertEquals(listOf(CicloEntidade("1000", 1000, 2000, false)), db.progressoDao().ciclos())
+        assertEquals(listOf(TrechoAtivo(1, 2)), arquivo.trechos()["s1"])
+        assertTrue(db.exercicioRapidoDao().listar().isEmpty())
+        val exercicio = ExercicioRapidoEntidade("e1", "REESCRITA", "ref-01", 5)
+        db.exercicioRapidoDao().inserirSeAusente(exercicio)
+        assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
+    }
+
+    @Test fun bancoDaVersaoUmAbreNaVersaoQuatro() = runTest {
+        criarBancoV1(emptyMap())
+        val db = abrir()
+        assertTrue(db.progressoDao().ciclos().isEmpty())
+        assertTrue(db.exercicioRapidoDao().listar().isEmpty())
+        assertEquals(4, db.openHelper.readableDatabase.version)
     }
 
     /**

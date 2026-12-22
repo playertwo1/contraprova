@@ -6,6 +6,8 @@ import contraprova.conversa.Autor
 import contraprova.conversa.Mensagem
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.*
+import contraprova.treino.RegistroExercicioRapido
+import contraprova.treino.TipoExercicioRapido
 
 /** Dados fictícios para os testes de backup. */
 internal fun casoFicticio(id: String, criadoEm: Long = 1, nome: String = "Padaria Fictícia") = Caso(
@@ -22,4 +24,6 @@ internal fun revisaoFicticia(id: String, origem: OrigemRevisao = OrigemRevisao.P
     ItemRevisao(id, origem, referencia, "revisar $id", etapa, proximaEm)
 internal fun diarioFicticio(id: String, criadaEm: Long = 1, texto: String = "anotação fictícia") = EntradaDiario(id, texto, null, criadaEm)
 internal fun cicloFicticio(id: String, inicioMs: Long = 1, fimMs: Long = 100) = CicloBackup(id, inicioMs, fimMs)
+internal fun exercicioFicticio(id: String, respondidoEm: Long = 1, tipo: TipoExercicioRapido = TipoExercicioRapido.REESCRITA, casoReferenciaId: String = "ref-01") =
+    RegistroExercicioRapido(id, tipo, casoReferenciaId, respondidoEm)
 internal fun trechoFicticio(sessaoId: String, inicioMs: Long = 1, fimMs: Long = 2, id: String = "$sessaoId@$inicioMs") = TrechoBackup(id, sessaoId, inicioMs, fimMs)

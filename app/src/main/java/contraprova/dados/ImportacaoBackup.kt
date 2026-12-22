@@ -7,6 +7,8 @@ import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.treino.RegistroExercicioRapido
+import contraprova.treino.paraEntidade
 import kotlinx.serialization.json.Json
 
 /** Valores de `SessaoEntidade.modo` usados por ArquivoSessoesRoom e ArquivoConversasRoom. */
@@ -68,8 +70,12 @@ internal val ordemMapa: Comparator<MapaPontosCegos> = compareBy { it.geradoEm }
 /** Revisão avança por etapas; a que está mais adiante (e, no empate, com data mais tardia) é a mais recente. */
 internal val ordemRevisao: Comparator<ItemRevisao> = compareBy<ItemRevisao> { it.etapa }.thenBy { it.proximaEm }
 internal val ordemDiario: Comparator<EntradaDiario> = compareBy { it.criadaEm }
-/** Mesmo id: fica o ciclo cujo fim é mais tardio. Empate de fim mantém o registro atual. */
-internal val ordemCiclo: Comparator<CicloBackup> = compareBy { it.fimMs }
+/**
+ * Mesmo id: fica o ciclo cujo fim é mais tardio. Com o mesmo fim, o iniciado pelo usuário vence o automático;
+ * empate nos dois mantém o registro atual.
+ */
+internal val ordemCiclo: Comparator<CicloBackup> = compareBy<CicloBackup> { it.fimMs }.thenBy { it.iniciadoPeloUsuario }
+internal val ordemExercicio: Comparator<RegistroExercicioRapido> = compareBy { it.respondidoEm }
 /**
  * Mesmo id e mesmo conteúdo contam como iguais e o registro fica.
  * Se o fim diferir, fica o fim mais tardio; empate de fim mantém o atual.
@@ -85,9 +91,10 @@ internal fun mesclarDiario(atuais: List<EntradaDiario>, recebidas: List<EntradaD
 /**
  * Monta a prévia de uma restauração sem gravar nada.
  * Recusa o backup inteiro (IllegalArgumentException) se sessões, mapas, revisões ou trechos apontarem para casos,
- * mensagens ou sessões que não existem nem no backup nem no banco atual.
+ * mensagens ou sessões que não existem nem no backup nem no banco atual, ou se um exercício rápido for inválido.
+ * [idsDeReferencia] são os casos da biblioteca embutida; sem eles, nenhum exercício é aceito.
  */
-fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup): PlanoImportacao {
+fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup, idsDeReferencia: Set<String> = emptySet()): PlanoImportacao {
     val casos = mesclarMaisRecente("Caso", atual.casos, recebido.casos, { it.id }, ordemCaso, { it.empresa.nomeFantasia })
     val analises = mesclarMaisRecente("Análise", atual.analises, recebido.analises, { it.id }, ordemAnalise, { "Análise de ${trecho(it.casoId)}" })
     val conversas = mesclarMaisRecente("Conversa", atual.conversas, recebido.conversas, { it.id }, ordemConversa, { "Conversa de ${trecho(it.casoId)}" })
@@ -96,6 +103,7 @@ fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup): PlanoImportac
     val diario = mesclarDiario(atual.diario, recebido.diario)
     val ciclos = mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, { it.id }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
     val trechosAtivos = mesclarMaisRecente("Trecho", atual.trechos, recebido.trechos, { it.id }, ordemTrecho, { "Trecho de ${trecho(it.sessaoId)}" })
+    val exercicios = mesclarMaisRecente("Exercício rápido", atual.exerciciosRapidos, recebido.exerciciosRapidos, { it.id }, ordemExercicio, { it.tipo.rotulo })
 
     val idsCasos = casos.valores.mapTo(HashSet()) { it.id }
     val idsMensagens = conversas.valores.flatMapTo(HashSet()) { s -> s.mensagens.map { it.id } }
@@ -109,16 +117,19 @@ fun planejarImportacao(recebido: DadosBackup, atual: DadosBackup): PlanoImportac
     exigir(recebido.mapas.count { it.casoId !in idsCasos }, "mapa(s) apontam para casos que não existem")
     exigir(recebido.revisoes.count { it.origem == OrigemRevisao.CONVERSA && it.referencia !in idsMensagens }, "revisão(ões) apontam para mensagens de conversa que não existem")
     exigir(recebido.trechos.count { it.sessaoId !in idsSessoes }, "trecho(s) apontam para sessões que não existem")
+    exigir(recebido.exerciciosRapidos.count { it.id.isBlank() || it.respondidoEm <= 0 || it.casoReferenciaId !in idsDeReferencia }, "exercício(s) rápido(s) com identificador, data ou caso de referência inválido")
 
     val pacote = DadosBackup(
         casos = casos.valores, analises = analises.valores, conversas = conversas.valores,
         mapas = mapas.valores, revisoes = revisoes.valores, diario = diario.valores,
         ciclos = ciclos.valores, trechos = trechosAtivos.valores,
+        exerciciosRapidos = exercicios.valores,
         configuracao = recebido.configuracao,
     )
     val todos = listOf(casos.resumo to casos.conflitos, analises.resumo to analises.conflitos, conversas.resumo to conversas.conflitos,
         mapas.resumo to mapas.conflitos, revisoes.resumo to revisoes.conflitos, diario.resumo to diario.conflitos,
-        ciclos.resumo to ciclos.conflitos, trechosAtivos.resumo to trechosAtivos.conflitos)
+        ciclos.resumo to ciclos.conflitos, trechosAtivos.resumo to trechosAtivos.conflitos,
+        exercicios.resumo to exercicios.conflitos)
     return PlanoImportacao(pacote, todos.map { it.first }, todos.flatMap { it.second })
 }
 
@@ -136,8 +147,9 @@ class ImportadorBackup(private val dao: RestauracaoDao) {
             mapas = p.mapas.map { MapaEntidade(it.sessaoId, it.casoId, it.geradoEm, jsonImportacao.encodeToString(MapaPontosCegos.serializer(), it)) },
             revisoes = p.revisoes.map { RevisaoEntidade(it.id, it.proximaEm, it.concluido, jsonImportacao.encodeToString(ItemRevisao.serializer(), it)) },
             diario = p.diario.map { DiarioEntidade(it.id, it.criadaEm, jsonImportacao.encodeToString(EntradaDiario.serializer(), it)) },
-            ciclos = p.ciclos.map { CicloEntidade(it.id, it.inicioMs, it.fimMs) },
+            ciclos = p.ciclos.map { CicloEntidade(it.id, it.inicioMs, it.fimMs, it.iniciadoPeloUsuario) },
             trechos = p.trechos.map { TrechoEntidade(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
+            exercicios = p.exerciciosRapidos.map { it.paraEntidade() },
             configuracao = DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
             aposEtapa = aposEtapa,
         )

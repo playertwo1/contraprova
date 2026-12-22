@@ -1,5 +1,6 @@
 package contraprova.dados
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -56,12 +57,25 @@ data class DiarioEntidade(
     val dados: String,
 )
 
-/** Ciclo de quatro semanas da D9 (B07): início e fim em epoch ms; as semanas são derivadas. */
+/**
+ * Ciclo de quatro semanas da D9 (B07): início e fim em epoch ms; as semanas são derivadas.
+ * [iniciadoPeloUsuario] separa o ciclo real dos criados sozinhos por versões antigas.
+ */
 @Entity(tableName = "progresso_ciclo")
 data class CicloEntidade(
     @PrimaryKey val id: String,
     val inicioMs: Long,
     val fimMs: Long,
+    @ColumnInfo(defaultValue = "0") val iniciadoPeloUsuario: Boolean = false,
+)
+
+/** Exercício rápido respondido (M12): só o tipo, o caso de referência e a data. Fica fora das métricas D9. */
+@Entity(tableName = "exercicio_rapido")
+data class ExercicioRapidoEntidade(
+    @PrimaryKey val id: String,
+    val tipo: String,
+    val casoReferenciaId: String,
+    val respondidoEm: Long,
 )
 
 /** Trecho em primeiro plano de uma sessão (B07). O id é `sessaoId@inicioMs`, então regravar o mesmo trecho não duplica. */
