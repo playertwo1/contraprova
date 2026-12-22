@@ -293,4 +293,50 @@ object IconesContraprova {
             }
         }.build()
     }
+
+    val ModoOffline: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ModoOffline",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.Black),
+            ) {
+                moveTo(19.35f, 10.04f)
+                curveTo(18.67f, 6.59f, 15.64f, 4f, 12f, 4f)
+                curveTo(10.52f, 4f, 9.15f, 4.43f, 7.99f, 5.17f)
+                lineTo(9.45f, 6.63f)
+                curveTo(10.21f, 6.23f, 11.08f, 6f, 12f, 6f)
+                curveTo(15.04f, 6f, 17.5f, 8.46f, 17.5f, 11.5f)
+                verticalLineTo(12f)
+                horizontalLineTo(19f)
+                curveTo(20.66f, 12f, 22f, 13.34f, 22f, 15f)
+                curveTo(22f, 16.13f, 21.37f, 17.11f, 20.44f, 17.62f)
+                lineTo(21.89f, 19.07f)
+                curveTo(23.16f, 18.16f, 24f, 16.68f, 24f, 15f)
+                curveTo(24f, 12.36f, 21.95f, 10.22f, 19.35f, 10.04f)
+                close()
+                moveTo(3f, 5.27f)
+                lineTo(5.75f, 8.01f)
+                curveTo(2.56f, 8.15f, 0f, 10.77f, 0f, 14f)
+                curveTo(0f, 17.31f, 2.69f, 20f, 6f, 20f)
+                horizontalLineTo(17.73f)
+                lineTo(19.73f, 22f)
+                lineTo(21f, 20.73f)
+                lineTo(4.27f, 4f)
+                lineTo(3f, 5.27f)
+                close()
+                moveTo(7.73f, 10f)
+                lineTo(15.73f, 18f)
+                horizontalLineTo(6f)
+                curveTo(3.79f, 18f, 2f, 16.21f, 2f, 14f)
+                curveTo(2f, 11.79f, 3.79f, 10f, 6f, 10f)
+                horizontalLineTo(7.73f)
+                close()
+            }
+        }.build()
+    }
 }

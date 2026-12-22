@@ -14,6 +14,8 @@ import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.progresso.MetricasD9
+import contraprova.progresso.ResumoInicio
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -181,6 +183,46 @@ class NavegacaoOfflineTest {
             assertTrue(acao.titulo.isNotBlank())
             assertTrue(acao.descricao.isNotBlank())
         }
+    }
+
+    @Test
+    fun casoDestaqueInicioPrefereCasoDoDiaECaiParaPrimeiroRecenteOuNulo() {
+        val caso1 = casoFicticio("c1")
+        val caso2 = casoFicticio("c2")
+
+        assertEquals(
+            caso2,
+            casoDestaqueInicio(
+                ResumoInicio(
+                    casos = listOf(caso1, caso2),
+                    metricas = MetricasD9(0, 3),
+                    revisoesPendentes = 0,
+                    casoDoDia = caso2,
+                ),
+            ),
+        )
+        assertEquals(
+            caso1,
+            casoDestaqueInicio(
+                ResumoInicio(
+                    casos = listOf(caso1, caso2),
+                    metricas = MetricasD9(0, 3),
+                    revisoesPendentes = 0,
+                    casoDoDia = null,
+                ),
+            ),
+        )
+        assertEquals(
+            null,
+            casoDestaqueInicio(
+                ResumoInicio(
+                    casos = emptyList(),
+                    metricas = MetricasD9(0, 3),
+                    revisoesPendentes = 0,
+                    casoDoDia = null,
+                ),
+            ),
+        )
     }
 
     private class CasosFalsos(vararg casos: Caso) : ArquivoCasos {
