@@ -99,7 +99,8 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("2 de 3 sessões nesta semana").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Metalúrgica Norte · abrir caso").assertIsDisplayed()
+        compose.onNodeWithText("Metalúrgica Norte · Indústria").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Abrir caso").performScrollTo().assertIsDisplayed()
     }
 
     @Test

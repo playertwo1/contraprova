@@ -1,6 +1,5 @@
 package contraprova
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -470,7 +472,6 @@ fun App() {
             Rota.RESULTADO_CONVERSA -> { val c=casoSelecionado; val s=conversaSelecionada; if(c!=null&&s!=null&&sessaoConversaPertenceAoCaso(c.id,s)) TelaResultadoConversa(c,s,Dependencias.avaliadorConversa,Dependencias.arquivoConversas,{conversaSelecionada=it},{conversaSelecionada=it;rota=Rota.REPLAY},voltarInicio,{ Dependencias.progresso.aposConversa(it) }) { rota = Rota.AJUSTES } else rota=Rota.INICIO }
             Rota.REPLAY -> conversaSelecionada?.let { atual -> TelaReplay(atual, onRepetir={ nova -> scope.launch { Dependencias.arquivoConversas.salvar(nova); conversaSelecionada=nova; rota=if(nova.persona==null) Rota.PERSONA else Rota.CONVERSA } }) { rota=Rota.RESULTADO_CONVERSA } } ?: run { rota=Rota.INICIO }
             Rota.INICIO -> {
-                BackHandler(enabled = true) { }
                 TelaInicio(
                     progresso = Dependencias.progresso,
                     avisoRestauracao = avisoRestauracao,
@@ -484,7 +485,6 @@ fun App() {
                     onAbrirTreino = { rota = Rota.TREINO },
                     onAbrirExerciciosRapidos = { rota = Rota.EXERCICIOS_RAPIDOS },
                     onAbrirCaso = { casoSelecionado = it; rota = Rota.DOSSIÊ },
-                    onAbrirHistorico = { rota = Rota.CASOS },
                     onConversar = { abrirConversa(it) },
                     onNovoCaso = abrirNovoCaso,
                     onAbrirRevisoes = { rota = Rota.REVISOES },
@@ -539,6 +539,54 @@ fun App() {
     }
 }
 
+internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? =
+    resumo.casoDoDia ?: resumo.casos.firstOrNull()
+
+@Composable
+private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    imageVector = IconesContraprova.ModoOffline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Modo offline",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Conecte uma conta para gerar novos casos e conversar com clientes",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                FilledTonalButton(onClick = onAbrirConta) {
+                    Text("Conectar conta de IA")
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun TelaInicio(
     progresso: ServicoProgresso,
@@ -550,7 +598,6 @@ internal fun TelaInicio(
     onAbrirTreino: () -> Unit = {},
     onAbrirExerciciosRapidos: () -> Unit = {},
     onAbrirCaso: (Caso) -> Unit = {},
-    onAbrirHistorico: () -> Unit = {},
     onConversar: (Caso) -> Unit = {},
     onNovoCaso: () -> Unit = {},
     onAbrirRevisoes: () -> Unit = {},
@@ -622,8 +669,16 @@ internal fun TelaInicio(
                 val (resumo, recomendacao) = atual.dados
                 val metricas = resumo.metricas
                 val recentes = resumo.casos
-                val casoDoDia = resumo.casoDoDia
-                if (!conectada && recentes.isEmpty()) {
+                val casoDestaque = casoDestaqueInicio(resumo)
+                val inicioOfflineVazio = !conectada && recentes.isEmpty()
+                if (!conectada) {
+                    CartaoBannerOffline(onAbrirConta = onAbrirConta)
+                }
+                Text(
+                    "${textoMetaSemanal(metricas.sessoesNaSemana, metricas.metaSemanal)} nesta semana",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (inicioOfflineVazio) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
@@ -641,33 +696,62 @@ internal fun TelaInicio(
                             OutlinedButton(onClick = onAbrirExerciciosRapidos, modifier = Modifier.fillMaxWidth()) {
                                 Text("Fazer exercício de 5 minutos")
                             }
-                            TextButton(onClick = onAbrirConta) {
-                                Text("Conectar conta de IA")
-                            }
                         }
                     }
-                }
-                Text("${textoMetaSemanal(metricas.sessoesNaSemana, metricas.metaSemanal)} nesta semana", style = MaterialTheme.typography.titleLarge)
-                CartaoTreinoDeHoje(recomendacao, onAbrir = onAbrirTreino, onRapidos = onAbrirExerciciosRapidos)
-                Text("Caso do dia", style = MaterialTheme.typography.titleLarge)
-                casoDoDia?.let {
-                    Button(onClick = { onAbrirCaso(it) }) { Text("${it.empresa.nomeFantasia} · abrir caso") }
-                } ?: Text("Você está em dia com seus casos.")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onAbrirHistorico) { Text("Analisar") }
-                    OutlinedButton(onClick = { recentes.firstOrNull()?.let(onConversar) ?: onNovoCaso() }) { Text("Conversar") }
-                }
-                TextButton(onClick = onAbrirRevisoes) { Text("Revisões pendentes (${resumo.revisoesPendentes})") }
-                Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) { Text("Novo caso") }
-                Text("Casos recentes", style = MaterialTheme.typography.titleLarge)
-                if (recentes.isEmpty()) Text("Seus casos gerados aparecerão aqui.")
-                recentes.forEach { caso ->
-                    TextButton(onClick = { onAbrirCaso(caso) }) {
-                        Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
+                    if (resumo.revisoesPendentes > 0) {
+                        TextButton(onClick = onAbrirRevisoes) {
+                            Text("Revisões pendentes (${resumo.revisoesPendentes})")
+                        }
+                    }
+                } else {
+                    CartaoTreinoDeHoje(recomendacao, onAbrir = onAbrirTreino, onRapidos = onAbrirExerciciosRapidos)
+                    Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
+                        Text("Novo caso")
+                    }
+                    if (resumo.revisoesPendentes > 0) {
+                        TextButton(onClick = onAbrirRevisoes) {
+                            Text("Revisões pendentes (${resumo.revisoesPendentes})")
+                        }
+                    }
+                    Text(
+                        "Casos recentes",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    if (casoDestaque == null) {
+                        Text(
+                            "Seus casos gerados aparecerão aqui.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { onAbrirCaso(casoDestaque) }) {
+                                        Text("Abrir caso")
+                                    }
+                                    OutlinedButton(onClick = { onConversar(casoDestaque) }) {
+                                        Text("Conversar")
+                                    }
+                                }
+                            }
+                        }
+                        recentes
+                            .filter { it.id != casoDestaque.id }
+                            .forEach { caso ->
+                                TextButton(onClick = { onAbrirCaso(caso) }) {
+                                    Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
+                                }
+                            }
+                    }
+                    OutlinedButton(onClick = onAbrirCasosReferencia, modifier = Modifier.fillMaxWidth()) {
+                        Text("Casos de referência")
                     }
                 }
-                Button(onClick = onAbrirHistorico) { Text("Histórico de casos") }
-                OutlinedButton(onClick = onAbrirCasosReferencia) { Text("Casos de referência") }
             }
         }
     }
