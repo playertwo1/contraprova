@@ -17,9 +17,11 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Typography
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
-import androidx.core.view.WindowCompat
 import contraprova.dados.ModoTema
 
 private fun cor(hex: Long) = Color(hex)
@@ -38,11 +40,16 @@ object Raios { val sm=8.dp; val padrao=12.dp; val lg=16.dp; val xl=20.dp }
     val numero = TextStyle(fontFamily=FontFamily.Monospace, fontFeatureSettings="tnum", fontSize=15.sp, lineHeight=20.sp, fontWeight=FontWeight.Medium)
     val typography = Typography(displayLarge=base.displayLarge.copy(fontWeight=FontWeight.ExtraBold, letterSpacing=(-0.6).sp), headlineLarge=base.headlineLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-0.4).sp), titleLarge=base.titleLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-0.2).sp), titleMedium=base.titleMedium.copy(fontWeight=FontWeight.SemiBold), bodyLarge=base.bodyLarge.copy(fontSize=16.sp,lineHeight=24.sp), bodyMedium=base.bodyMedium.copy(fontSize=15.sp,lineHeight=22.sp), labelLarge=base.labelLarge.copy(fontSize=14.sp,fontWeight=FontWeight.SemiBold), labelSmall=base.labelSmall.copy(fontSize=12.sp,fontWeight=FontWeight.SemiBold), displaySmall=numero.copy(fontSize=24.sp,lineHeight=28.sp,fontWeight=FontWeight.Bold))
     val view = LocalView.current
-    SideEffect { (view.context as? android.app.Activity)?.window?.let { window ->
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !escuro; isAppearanceLightNavigationBars = !escuro }
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-    } }
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = view.context as? ComponentActivity ?: return@SideEffect
+            val estilo = if (escuro) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            }
+            activity.enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+        }
+    }
     CompositionLocalProvider(LocalCoresContraprova provides sem, LocalNumero provides numero) { MaterialTheme(colorScheme=scheme, typography=typography, content=content) }
 }
