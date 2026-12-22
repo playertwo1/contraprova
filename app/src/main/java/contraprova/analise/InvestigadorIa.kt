@@ -1,6 +1,7 @@
 package contraprova.analise
 
 import contraprova.caso.Caso
+import contraprova.normalizarAlfanumerico
 import contraprova.conversa.TENTATIVAS_REVELACAO
 import contraprova.conversa.problemaRevelacao
 import contraprova.ia.ErroIa
@@ -10,7 +11,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class InvestigadorIa(
     private val provedor: ProvedorIa,
@@ -76,16 +76,14 @@ class InvestigadorIa(
             "Como a empresa reagiria a uma queda de receita ou atraso de recebimentos?",
             "Que garantias podem ser oferecidas e quais documentos comprovam sua titularidade e valor?",
         )
-        val feitas = sessao.perguntas.map { normalizar(it.texto) }.toSet()
-        return candidatas.filterNot { normalizar(it) in feitas }
+        val feitas = sessao.perguntas.map { normalizarAlfanumerico(it.texto) }.toSet()
+        return candidatas.filterNot { normalizarAlfanumerico(it) in feitas }
     }
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de investigador. */
         const val VERSAO_PROMPT = "investigador-v3"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosLiberados":{"type":"array","items":{"type":"string"}}},"required":["resposta","fatosLiberados"],"additionalProperties":false}"""
-        private fun normalizar(s: String) = Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
-            .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
     }
 }
 

@@ -19,11 +19,11 @@ import contraprova.conversa.LacunaFeedback
 import contraprova.conversa.derivarLacuna
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarEspacos
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.text.Normalizer
 
 /** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
 internal data class AlvoAnalise(val id: String, val rotulo: String, val texto: String)
@@ -67,12 +67,9 @@ internal fun criteriosDoAlvo(citacoes: List<ParCriterioAlvo>, alvoId: String): L
 internal fun lacunaDaNota(nota: NotaCriterio): LacunaFeedback = derivarLacuna(nota.comentario, nota.criterio.rotulo)
 
 internal fun contemCitacao(texto: String, evidencia: String): Boolean {
-    val trecho = normalizarCitacao(evidencia)
-    return trecho.length >= 8 && normalizarCitacao(texto).contains(trecho)
+    val trecho = normalizarEspacos(evidencia)
+    return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
 }
-
-private fun normalizarCitacao(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
-    .replace("\\p{M}+".toRegex(), "").lowercase().replace("\\s+".toRegex(), " ").trim()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

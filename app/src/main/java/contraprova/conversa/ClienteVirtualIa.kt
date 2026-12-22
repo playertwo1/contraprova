@@ -2,6 +2,8 @@ package contraprova.conversa
 
 import contraprova.caso.Caso
 import contraprova.caso.FatoOculto
+import contraprova.normalizarAlfanumerico
+import contraprova.normalizarSemAcentos
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
@@ -10,7 +12,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
     override val limiteFalas: Int = 12
@@ -104,9 +105,9 @@ internal fun problemaRevelacao(texto: String, declarados: List<String>, fatosOcu
     val idsValidos = fatosOcultos.map { it.id }.toSet()
     val novos = declarados.filter { it in idsValidos && it !in jaRevelados }.distinct()
     if (novos.size > 1) return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
-    val normalizado = normalizarRevelacao(texto)
+    val normalizado = normalizarAlfanumerico(texto)
     val vazados = fatosOcultos.filter { fato ->
-        val descricao = normalizarRevelacao(fato.descricao)
+        val descricao = normalizarAlfanumerico(fato.descricao)
         fato.id !in jaRevelados && fato.id !in novos && descricao.length >= 12 && descricao in normalizado
     }
     if (vazados.isNotEmpty()) return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString { it.id }})"
@@ -115,12 +116,9 @@ internal fun problemaRevelacao(texto: String, declarados: List<String>, fatosOcu
 
 /** "false", "não" e "null" mantêm a conversa aberta. Qualquer outro texto é o motivo do encerramento. */
 internal fun motivoEncerramento(encerrar: String): String? {
-    val normalizado = Normalizer.normalize(encerrar.trim(), Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+    val normalizado = normalizarSemAcentos(encerrar.trim())
     return if (normalizado == "" || normalizado == "false" || normalizado == "nao" || normalizado == "null") null else encerrar.trim()
 }
-
-private fun normalizarRevelacao(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
-    .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
 
 @Serializable private data class RespostaTurno(val resposta: String, val fatosRevelados: List<String>, val humor: String, val encerrar: String)
 @Serializable private data class FatoGatilho(val id: String, val descricao: String, val gatilho: String)

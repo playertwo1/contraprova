@@ -13,11 +13,11 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 /** Orientação tática instantânea gerada localmente, sem rede e sem expor fatos ocultos. */
 data class DicaLocalConversa(
@@ -212,13 +212,8 @@ class TreinadorConversaIa(private val provedor: ProvedorIa) : TreinadorConversa 
     }
 }
 
-/** Normalização compartilhada para deduplicar perguntas já enviadas (mesmo padrão de InvestigadorIa). */
-internal fun normalizarTextoDica(s: String): String =
-    Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("[^a-z0-9]+".toRegex(), " ")
-        .trim()
+/** Normalização compartilhada para deduplicar perguntas já enviadas. */
+internal fun normalizarTextoDica(s: String): String = normalizarAlfanumerico(s)
 
 private fun contemGatilhoNaoRevelado(
     texto: String,

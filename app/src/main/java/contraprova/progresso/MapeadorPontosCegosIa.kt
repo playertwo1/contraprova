@@ -3,6 +3,7 @@ package contraprova.progresso
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.textosDoAutor
 import contraprova.caso.Caso
+import contraprova.normalizarAlfanumerico
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
@@ -11,7 +12,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class MapeadorPontosCegosIa(
     private val provedor: ProvedorIa,
@@ -56,7 +56,7 @@ class MapeadorPontosCegosIa(
         val riscos = dados.riscosDoCaso.map { it.trim() }.filter { it.isNotEmpty() }.take(3)
         if (riscos.isEmpty())
             throw ErroIa("O mapa de pontos cegos veio inconsistente", TipoErroIa.AVALIACAO_INVALIDA)
-        val textosNormalizados = textos.map { normalizar(it) }
+        val textosNormalizados = textos.map(::normalizarAlfanumerico)
         val daIa = dados.pontos.distinctBy { it.id }.associateBy { it.id }
         val pontos = catalogo.map { classificar(it.id, daIa[it.id], textosNormalizados) }
         return MapaPontosCegos(
@@ -77,7 +77,7 @@ class MapeadorPontosCegosIa(
         val base = ClassificacaoPonto(id, ia.situacao, ia.observado.trim(), ia.inferencia.trim(), ia.evidenciaGerente.trim())
         return when (ia.situacao) {
             SituacaoPonto.INVESTIGADO -> {
-                val evidencia = normalizar(base.evidenciaGerente)
+                val evidencia = normalizarAlfanumerico(base.evidenciaGerente)
                 if (evidencia.length >= 8 && textosNormalizados.any { evidencia in it }) base
                 else base.copy(situacao = SituacaoPonto.INFORMACAO_INSUFICIENTE, evidenciaGerente = "",
                     motivoAjuste = "A IA indicou cobertura sem citar trecho literal das falas ou hipóteses do gerente; o ponto não conta como esquecido.")
@@ -96,8 +96,6 @@ class MapeadorPontosCegosIa(
         const val SCHEMA = """{"type":"object","properties":{"pontos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"situacao":{"type":"string","enum":["investigado","esquecido","nao_aplicavel","informacao_insuficiente"]},"observado":{"type":"string"},"inferencia":{"type":"string"},"evidenciaGerente":{"type":"string"}},"required":["id","situacao","observado","inferencia","evidenciaGerente"],"additionalProperties":false}},"riscosDoCaso":{"type":"array","items":{"type":"string"}}},"required":["pontos","riscosDoCaso"],"additionalProperties":false}"""
         private val ListSerializerPonto = kotlinx.serialization.builtins.ListSerializer(PontoChave.serializer())
         private val JSON_ESTRITO = Json { ignoreUnknownKeys = false }
-        private fun normalizar(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
-            .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
     }
 }
 
