@@ -87,6 +87,7 @@ fun repetirAPartirDe(original: SessaoConversa, mensagemId: String, novoId: Strin
         versaoPrompt = original.versaoPrompt,
         casoReferenciaId = original.casoReferenciaId,
         tentativaDe = original.id,
+        dicasUsadas = 0,
     )
 }
 

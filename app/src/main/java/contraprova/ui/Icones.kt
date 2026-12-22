@@ -339,4 +339,125 @@ object IconesContraprova {
             }
         }.build()
     }
+
+    val Dica: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Dica",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.Black),
+            ) {
+                moveTo(9f, 21f)
+                curveTo(9f, 21.55f, 9.45f, 22f, 10f, 22f)
+                horizontalLineTo(14f)
+                curveTo(14.55f, 22f, 15f, 21.55f, 15f, 21f)
+                verticalLineTo(20f)
+                horizontalLineTo(9f)
+                verticalLineTo(21f)
+                close()
+                moveTo(12f, 2f)
+                curveTo(8.14f, 2f, 5f, 5.14f, 5f, 9f)
+                curveTo(5f, 11.38f, 6.19f, 13.47f, 8f, 14.74f)
+                verticalLineTo(17f)
+                curveTo(8f, 17.55f, 8.45f, 18f, 9f, 18f)
+                horizontalLineTo(15f)
+                curveTo(15.55f, 18f, 16f, 17.55f, 16f, 17f)
+                verticalLineTo(14.74f)
+                curveTo(17.81f, 13.47f, 19f, 11.38f, 19f, 9f)
+                curveTo(19f, 5.14f, 15.86f, 2f, 12f, 2f)
+                close()
+                moveTo(14.85f, 13.1f)
+                lineTo(14f, 13.7f)
+                verticalLineTo(16f)
+                horizontalLineTo(10f)
+                verticalLineTo(13.7f)
+                lineTo(9.15f, 13.1f)
+                curveTo(7.8f, 12.16f, 7f, 10.63f, 7f, 9f)
+                curveTo(7f, 6.24f, 9.24f, 4f, 12f, 4f)
+                curveTo(14.76f, 4f, 17f, 6.24f, 17f, 9f)
+                curveTo(17f, 10.63f, 16.2f, 12.16f, 14.85f, 13.1f)
+                close()
+            }
+        }.build()
+    }
+
+    val Alvo: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Alvo",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3f)
+                arcTo(9f, 9f, 0f, true, true, 11.99f, 3f)
+                close()
+                moveTo(12f, 7f)
+                arcTo(5f, 5f, 0f, true, true, 11.99f, 7f)
+                close()
+            }
+            path(
+                fill = SolidColor(Color.Black),
+            ) {
+                moveTo(12f, 10f)
+                arcTo(2f, 2f, 0f, true, true, 11.99f, 10f)
+                close()
+            }
+        }.build()
+    }
+
+    val IaBrilho: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "IaBrilho",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.Black),
+            ) {
+                moveTo(19f, 9f)
+                lineTo(20.25f, 6.25f)
+                lineTo(23f, 5f)
+                lineTo(20.25f, 3.75f)
+                lineTo(19f, 1f)
+                lineTo(17.75f, 3.75f)
+                lineTo(15f, 5f)
+                lineTo(17.75f, 6.25f)
+                lineTo(19f, 9f)
+                close()
+                moveTo(11.5f, 9.5f)
+                lineTo(9f, 4f)
+                lineTo(6.5f, 9.5f)
+                lineTo(1f, 12f)
+                lineTo(6.5f, 14.5f)
+                lineTo(9f, 20f)
+                lineTo(11.5f, 14.5f)
+                lineTo(17f, 12f)
+                lineTo(11.5f, 9.5f)
+                close()
+                moveTo(19f, 15f)
+                lineTo(17.75f, 17.75f)
+                lineTo(15f, 19f)
+                lineTo(17.75f, 20.25f)
+                lineTo(19f, 23f)
+                lineTo(20.25f, 20.25f)
+                lineTo(23f, 19f)
+                lineTo(20.25f, 17.75f)
+                lineTo(19f, 15f)
+                close()
+            }
+        }.build()
+    }
 }

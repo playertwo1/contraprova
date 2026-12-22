@@ -6,14 +6,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -55,7 +58,29 @@ fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorCo
  if(cancelada&&!carregando&&s.avaliacao==null&&erro==null){Text("A avaliação foi cancelada.");Button(onClick={avaliar()},modifier=Modifier.fillMaxWidth()){Text("Avaliar de novo")}}
  s.avaliacao?.let{a->
   val vinculos=vinculosConversa(a)
-  Text("${a.total}/100",style=MaterialTheme.typography.displaySmall,color=MaterialTheme.colorScheme.primary);Text(a.resumo)
+  Text("${a.total}/100",style=MaterialTheme.typography.displaySmall,color=MaterialTheme.colorScheme.primary)
+  textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
+   Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+    Row(
+     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+     horizontalArrangement = Arrangement.spacedBy(6.dp),
+     verticalAlignment = Alignment.CenterVertically,
+    ) {
+     Icon(
+      imageVector = IconesContraprova.Dica,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onPrimaryContainer,
+      modifier = Modifier.size(16.dp),
+     )
+     Text(
+      text = rotulo,
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onPrimaryContainer,
+     )
+    }
+   }
+  }
+  Text(a.resumo)
   if(s.tentativaDe!=null) ComparacaoCard(compararNotas(original?.avaliacao,a,avaliador.criterios.map{it.id}),avaliador.criterios)
   Text("Critérios",style=MaterialTheme.typography.titleLarge)
   a.criterios.forEach{n->

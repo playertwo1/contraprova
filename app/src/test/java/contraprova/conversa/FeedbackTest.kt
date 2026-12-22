@@ -50,6 +50,7 @@ class FeedbackTest {
                 40, "resumo", emptyList(), 9,
             ),
             criadaEm = 1, atualizadaEm = 2, modelo = "gpt", versaoPrompt = "v", casoReferenciaId = "ref-01",
+            dicasUsadas = 3,
         )
         val foto = original.copy(mensagens = original.mensagens.toList(), fatosRevelados = original.fatosRevelados.toList())
 
@@ -57,6 +58,8 @@ class FeedbackTest {
         assertEquals(foto, original)
         assertEquals("novo", nova!!.id)
         assertEquals("orig", nova.tentativaDe)
+        assertEquals(0, nova.dicasUsadas)
+        assertEquals(3, original.dicasUsadas)
         assertEquals(listOf("Qual o prazo?", "Uns 40 dias."), nova.mensagens.map { it.texto })
         assertEquals(listOf(Autor.GERENTE, Autor.CLIENTE), nova.mensagens.map { it.autor })
         assertEquals(listOf(10L, 11L), nova.mensagens.map { it.enviadaEm })
@@ -90,5 +93,6 @@ class FeedbackTest {
     @Test fun conversaAntigaNaoTemMarcaDeRepeticao() {
         val sessao = Json.decodeFromString<SessaoConversa>("""{"id":"c1","casoId":"ref-01","criadaEm":1,"atualizadaEm":2}""")
         assertNull(sessao.tentativaDe)
+        assertEquals(0, sessao.dicasUsadas)
     }
 }
