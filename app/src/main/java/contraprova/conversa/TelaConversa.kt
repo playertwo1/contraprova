@@ -68,12 +68,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
+import contraprova.caso.ConteudoDossieSomenteLeitura
 import contraprova.caso.FatoOculto
-import contraprova.caso.coberturaDivida
-import contraprova.caso.formatarPercentual
+import contraprova.caso.LinhaContexto
+import contraprova.caso.SecaoContexto
 import contraprova.caso.formatarReais
-import contraprova.caso.formatarVezes
-import contraprova.caso.margemEbitda
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
@@ -583,116 +582,10 @@ private fun FolhaContextoConversa(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (abaAtual) {
-                AbaContextoConversa.DOSSIE -> ConteudoDossieConversa(caso)
+                AbaContextoConversa.DOSSIE -> ConteudoDossieSomenteLeitura(caso)
                 AbaContextoConversa.PERSONA -> ConteudoPersonaConversa(persona)
             }
             Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun ConteudoDossieConversa(caso: Caso) {
-    val margemTexto = if (caso.dre.receitaLiquida > 0) formatarPercentual(margemEbitda(caso)) else "—"
-    val coberturaTexto = if (caso.fluxo.servicoDividaComPedido > 0) formatarVezes(coberturaDivida(caso)) else "—"
-
-    SecaoContexto("Pedido") {
-        LinhaContexto("Linha", caso.pedido.linha)
-        LinhaContexto("Valor solicitado", formatarReais(caso.pedido.valor))
-        LinhaContexto("Prazo", "${caso.pedido.prazoMeses} meses")
-        LinhaContexto("Carência", "${caso.pedido.carenciaMeses} meses")
-        LinhaContexto("Finalidade", caso.pedido.finalidade, divisoria = false)
-    }
-
-    SecaoContexto("Empresa") {
-        LinhaContexto("Nome fantasia", caso.empresa.nomeFantasia)
-        LinhaContexto("Razão social", caso.empresa.razaoSocial)
-        LinhaContexto("Setor", "${caso.empresa.setor} · ${caso.empresa.cidadeUf}")
-        LinhaContexto("Fundação", caso.empresa.fundadaEm.toString())
-        LinhaContexto("Funcionários", "${caso.empresa.funcionarios} pessoas")
-        LinhaContexto("História", caso.empresa.historia, divisoria = false)
-    }
-
-    SecaoContexto("DRE · ${caso.dre.periodo}") {
-        LinhaContexto("Receita bruta", formatarReais(caso.dre.receitaBruta))
-        LinhaContexto("Deduções", formatarReais(caso.dre.deducoes))
-        LinhaContexto("Receita líquida", formatarReais(caso.dre.receitaLiquida))
-        LinhaContexto("CMV", formatarReais(caso.dre.cmv))
-        LinhaContexto("Despesas operacionais", formatarReais(caso.dre.despesasOperacionais))
-        LinhaContexto("EBITDA", formatarReais(caso.dre.ebitda))
-        LinhaContexto("Margem EBITDA", margemTexto)
-        LinhaContexto("Depreciação", formatarReais(caso.dre.depreciacao))
-        LinhaContexto("Resultado financeiro", formatarReais(caso.dre.resultadoFinanceiro))
-        LinhaContexto("Lucro líquido", formatarReais(caso.dre.lucroLiquido), divisoria = false)
-    }
-
-    SecaoContexto("Balanço · ${caso.balanco.dataBase}") {
-        LinhaContexto("Ativo circulante", formatarReais(caso.balanco.ativoCirculante))
-        LinhaContexto("Ativo não circulante", formatarReais(caso.balanco.ativoNaoCirculante))
-        LinhaContexto("Ativo total", formatarReais(caso.balanco.ativoTotal))
-        LinhaContexto("Passivo circulante", formatarReais(caso.balanco.passivoCirculante))
-        LinhaContexto("Passivo não circulante", formatarReais(caso.balanco.passivoNaoCirculante))
-        LinhaContexto("Patrimônio líquido", formatarReais(caso.balanco.patrimonioLiquido))
-        LinhaContexto("Passivo total + PL", formatarReais(caso.balanco.passivoTotalMaisPl))
-        LinhaContexto("Prazo de recebimento", "${caso.balanco.prazoMedioRecebimentoDias} dias")
-        LinhaContexto("Prazo de pagamento", "${caso.balanco.prazoMedioPagamentoDias} dias")
-        LinhaContexto("Prazo de estoque", "${caso.balanco.prazoMedioEstoqueDias} dias", divisoria = false)
-    }
-
-    SecaoContexto("Fluxo e cobertura · ${caso.fluxo.periodo}") {
-        LinhaContexto("Geração operacional", formatarReais(caso.fluxo.geracaoOperacional))
-        LinhaContexto("Serviço da dívida atual", formatarReais(caso.fluxo.servicoDividaAtual))
-        LinhaContexto("Serviço da dívida com pedido", formatarReais(caso.fluxo.servicoDividaComPedido))
-        LinhaContexto("Cobertura da dívida com pedido", coberturaTexto, divisoria = false)
-    }
-
-    SecaoContexto("Dívidas") {
-        if (caso.dividas.isEmpty()) {
-            Text(
-                "Nenhuma dívida informada",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            caso.dividas.forEachIndexed { indice, divida ->
-                LinhaContexto(
-                    rotulo = divida.credor,
-                    valor = "Saldo ${formatarReais(divida.saldo)} · parcela ${formatarReais(divida.parcelaMensal)} · venc. ${divida.vencimentoFinal}",
-                    divisoria = indice < caso.dividas.lastIndex,
-                )
-            }
-        }
-    }
-
-    SecaoContexto("Garantias") {
-        if (caso.garantias.isEmpty()) {
-            Text(
-                "Nenhuma garantia informada",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            caso.garantias.forEachIndexed { indice, garantia ->
-                LinhaContexto(
-                    rotulo = garantia.tipo,
-                    valor = "${garantia.descricao} · avaliação ${formatarReais(garantia.valorAvaliado)}",
-                    divisoria = indice < caso.garantias.lastIndex,
-                )
-            }
-        }
-    }
-
-    SecaoContexto("Documentos faltantes") {
-        if (caso.documentosFaltantes.isEmpty()) {
-            Text(
-                "Nenhum documento pendente",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            caso.documentosFaltantes.forEach { documento ->
-                Text("• $documento", style = MaterialTheme.typography.bodyMedium)
-            }
         }
     }
 }
@@ -732,67 +625,19 @@ private fun ConteudoPersonaConversa(persona: PersonaCliente?) {
                         "Nenhum item registrado",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                     )
                 } else {
-                    itens.forEach { item ->
-                        Text("• $item", style = MaterialTheme.typography.bodyMedium)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itens.forEach { item ->
+                            Text("• $item", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SecaoContexto(
-    titulo: String,
-    conteudo: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = titulo,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() },
-        )
-        conteudo()
-    }
-}
-
-@Composable
-private fun LinhaContexto(
-    rotulo: String,
-    valor: String,
-    divisoria: Boolean = true,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .padding(vertical = 8.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "$rotulo, $valor" },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = rotulo,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = valor,
-                style = if (valor.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (divisoria) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         }
     }
 }

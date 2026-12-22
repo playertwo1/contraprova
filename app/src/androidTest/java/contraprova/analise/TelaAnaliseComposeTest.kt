@@ -3,16 +3,20 @@ package contraprova.analise
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -138,6 +142,59 @@ class TelaAnaliseComposeTest {
         assertEquals(TipoNota.HIPOTESE, notas.single().tipo)
         compose.onNodeWithText("Adicionar anotação").assertIsDisplayed()
         compose.onNodeWithText("Texto alterado").assertIsDisplayed()
+        compose.onNodeWithText("Perguntas relacionadas").assertDoesNotExist()
+    }
+
+    @Test fun dossieNoCabecalhoAbreFolhaEPreservaRascunhoNaEtapaHipoteses() {
+        val salva = SessaoAnalise("sessao-folha", "caso-ficticio", etapa = Etapa.HIPOTESES, criadaEm = 1, atualizadaEm = 10)
+        val arquivo = ArquivoMemoria(salva)
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(), inicial = salva,
+                investigador = investigadorNaoEsperado(), arquivo = arquivo, arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(), onDossie = {}, onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasContentDescription("Progresso da análise: 40 por cento")).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Rascunho preservado")
+        compose.onNodeWithText("Dossiê").performClick()
+
+        compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
+        compose.onNodeWithText("Abrir dossiê completo").assertIsDisplayed()
+        compose.onNodeWithText("Rascunho preservado").assertExists()
+    }
+
+    @Test fun voltarDuranteInvestigacaoAtivaCancelaSemSairParaDossie() {
+        val salva = SessaoAnalise("sessao-cancela", "caso-ficticio", etapa = Etapa.INVESTIGACAO, criadaEm = 1, atualizadaEm = 10)
+        val arquivo = ArquivoMemoria(salva)
+        val voltasDossie = AtomicInteger()
+        val suspenso = CompletableDeferred<Pergunta>()
+        val investigadorSuspenso = object : Investigador {
+            override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String): Pergunta = suspenso.await()
+            override fun sugestoes(caso: Caso, sessao: SessaoAnalise) = emptyList<String>()
+        }
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(), inicial = salva,
+                investigador = investigadorSuspenso, arquivo = arquivo, arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(), onDossie = { voltasDossie.incrementAndGet() }, onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso")).performTextInput("Como está o fluxo?")
+        compose.onNodeWithText("Perguntar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Perguntar").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, voltasDossie.get())
     }
 
     private class ArquivoMemoria(inicial: SessaoAnalise) : ArquivoSessoes {
