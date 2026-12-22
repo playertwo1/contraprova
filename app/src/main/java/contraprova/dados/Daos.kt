@@ -37,8 +37,13 @@ interface SessaoDao {
     @Query("SELECT * FROM sessao WHERE modo = :modo ORDER BY criadaEm DESC, id")
     suspend fun listarPorModo(modo: String): List<SessaoEntidade>
 
-    @Query("SELECT * FROM sessao WHERE casoId = :casoId AND modo = :modo ORDER BY criadaEm DESC, id")
-    suspend fun doCaso(casoId: String, modo: String): List<SessaoEntidade>
+    @Query(
+        "SELECT * FROM sessao WHERE casoId = :casoId AND modo = :modo ORDER BY criadaEm DESC, id",
+    )
+    suspend fun doCaso(
+        casoId: String,
+        modo: String,
+    ): List<SessaoEntidade>
 
     @Query("DELETE FROM sessao WHERE id = :id")
     suspend fun excluir(id: String)
@@ -77,19 +82,26 @@ interface ProgressoDao {
     @Query("SELECT * FROM progresso_revisao WHERE id = :id LIMIT 1")
     suspend fun revisaoPorId(id: String): RevisaoEntidade?
 
-    @Query("SELECT * FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC")
+    @Query(
+        "SELECT * FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC",
+    )
     suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
 
     /**
      * Se há revisão com esta referência, sem carregar as linhas. A referência fica no JSON, gravado sempre compacto;
      * aspas dentro de textos são escapadas, então o trecho só casa com o campo.
      */
-    @Query("SELECT COUNT(*) FROM progresso_revisao WHERE instr(dados, '\"referencia\":\"' || :referencia || '\"') > 0")
+    @Query(
+        "SELECT COUNT(*) FROM progresso_revisao WHERE instr(dados, '\"referencia\":\"' || :referencia || '\"') > 0",
+    )
     suspend fun contarReferencia(referencia: String): Int
 
     /** Lê, transforma e grava uma linha na mesma transação; [transformar] devolve nulo para não gravar. */
     @Transaction
-    suspend fun atualizarRevisao(id: String, transformar: (RevisaoEntidade) -> RevisaoEntidade?) {
+    suspend fun atualizarRevisao(
+        id: String,
+        transformar: (RevisaoEntidade) -> RevisaoEntidade?,
+    ) {
         revisaoPorId(id)?.let(transformar)?.let { salvarRevisao(it) }
     }
 
@@ -147,8 +159,14 @@ abstract class ExercicioRapidoDao {
 
     /** Cópia do arquivo antigo: tudo ou nada. [aposItem] serve para injetar interrupções em testes. */
     @Transaction
-    open suspend fun copiar(itens: List<ExercicioRapidoEntidade>, aposItem: () -> Unit) {
-        itens.forEach { inserirSeAusente(it); aposItem() }
+    open suspend fun copiar(
+        itens: List<ExercicioRapidoEntidade>,
+        aposItem: () -> Unit,
+    ) {
+        itens.forEach {
+            inserirSeAusente(it)
+            aposItem()
+        }
     }
 }
 
@@ -199,14 +217,23 @@ abstract class RestauracaoDao {
         configuracao: DocumentoEntidade,
         aposEtapa: (String) -> Unit,
     ) {
-        inserirCasos(casos); aposEtapa("casos")
-        inserirSessoes(sessoes); aposEtapa("sessoes")
-        inserirMapas(mapas); aposEtapa("mapas")
-        inserirRevisoes(revisoes); aposEtapa("revisoes")
-        inserirDiario(diario); aposEtapa("diario")
-        inserirCiclos(ciclos); aposEtapa("ciclos")
-        inserirTrechos(trechos); aposEtapa("trechos")
-        inserirExercicios(exercicios); aposEtapa("exercicios")
-        inserirDocumento(configuracao); aposEtapa("configuracao")
+        inserirCasos(casos)
+        aposEtapa("casos")
+        inserirSessoes(sessoes)
+        aposEtapa("sessoes")
+        inserirMapas(mapas)
+        aposEtapa("mapas")
+        inserirRevisoes(revisoes)
+        aposEtapa("revisoes")
+        inserirDiario(diario)
+        aposEtapa("diario")
+        inserirCiclos(ciclos)
+        aposEtapa("ciclos")
+        inserirTrechos(trechos)
+        aposEtapa("trechos")
+        inserirExercicios(exercicios)
+        aposEtapa("exercicios")
+        inserirDocumento(configuracao)
+        aposEtapa("configuracao")
     }
 }

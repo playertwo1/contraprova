@@ -10,17 +10,26 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.random.Random
 
-data class PerfilCaso(val setor: String, val incomum: Boolean)
+data class PerfilCaso(
+    val setor: String,
+    val incomum: Boolean,
+)
 
-enum class SituacaoCredito(val coberturaMinima: Double, val coberturaMaxima: Double) {
-    SAUDAVEL(1.30, 2.00), LIMITROFE(1.00, 1.30), FRAGIL(0.70, 1.00)
+enum class SituacaoCredito(
+    val coberturaMinima: Double,
+    val coberturaMaxima: Double,
+) {
+    SAUDAVEL(1.30, 2.00),
+    LIMITROFE(1.00, 1.30),
+    FRAGIL(0.70, 1.00),
 }
 
-fun sortearSituacaoCredito(random: Random): SituacaoCredito = when (random.nextInt(100)) {
-    in 0..39 -> SituacaoCredito.SAUDAVEL
-    in 40..79 -> SituacaoCredito.LIMITROFE
-    else -> SituacaoCredito.FRAGIL
-}
+fun sortearSituacaoCredito(random: Random): SituacaoCredito =
+    when (random.nextInt(100)) {
+        in 0..39 -> SituacaoCredito.SAUDAVEL
+        in 40..79 -> SituacaoCredito.LIMITROFE
+        else -> SituacaoCredito.FRAGIL
+    }
 
 /** SAUDAVEL inclui o teto; as outras faixas são semiabertas para não sobrepor o limite. */
 private fun SituacaoCredito.tetoInclusivo() = this == SituacaoCredito.SAUDAVEL
@@ -35,17 +44,32 @@ private fun textoFaixa(situacao: SituacaoCredito): String {
     return ">= ${situacao.coberturaMinima} e $teto ${situacao.coberturaMaxima}"
 }
 
-private val setoresDiaADia = listOf(
-    "mercado de bairro", "oficina mecânica", "loja de materiais de construção", "clínica odontológica",
-    "transportadora regional", "cooperativa agrícola", "beneficiadora de café", "confecção de uniformes",
-    "fábrica de móveis", "laticínio artesanal"
-)
-private val setoresIncomuns = listOf(
-    "criação de abelhas sem ferrão", "cultivo de cogumelos exóticos", "restauro de instrumentos musicais",
-    "produção de biojoias com sementes", "observação turística de aves", "fabricação de pipas acrobáticas",
-    "cultivo de flores comestíveis", "aluguel de figurinos históricos", "extração de óleo de plantas nativas",
-    "manutenção de relógios mecânicos antigos"
-)
+private val setoresDiaADia =
+    listOf(
+        "mercado de bairro",
+        "oficina mecânica",
+        "loja de materiais de construção",
+        "clínica odontológica",
+        "transportadora regional",
+        "cooperativa agrícola",
+        "beneficiadora de café",
+        "confecção de uniformes",
+        "fábrica de móveis",
+        "laticínio artesanal",
+    )
+private val setoresIncomuns =
+    listOf(
+        "criação de abelhas sem ferrão",
+        "cultivo de cogumelos exóticos",
+        "restauro de instrumentos musicais",
+        "produção de biojoias com sementes",
+        "observação turística de aves",
+        "fabricação de pipas acrobáticas",
+        "cultivo de flores comestíveis",
+        "aluguel de figurinos históricos",
+        "extração de óleo de plantas nativas",
+        "manutenção de relógios mecânicos antigos",
+    )
 
 /** Sorteio puro: a raridade é determinada pelo app, nunca pela resposta do modelo. */
 fun sortearPerfil(random: Random): PerfilCaso {
@@ -57,31 +81,51 @@ fun sortearPerfil(random: Random): PerfilCaso {
 class GeradorCasoIa(
     private val provedor: ProvedorIa,
     private val sorteio: Random = Random.Default,
-    private val agora: () -> Long = System::currentTimeMillis
+    private val agora: () -> Long = System::currentTimeMillis,
 ) : GeradorCaso {
     override suspend fun gerar(nivel: Nivel): Caso = gerarComFoco(nivel, null)
 
     /** [focoCompetencia] é opcional. Nulo mantém o sorteio de setor de sempre (treino livre). */
-    suspend fun gerarComFoco(nivel: Nivel, focoCompetencia: String?): Caso {
+    suspend fun gerarComFoco(
+        nivel: Nivel,
+        focoCompetencia: String?,
+    ): Caso {
         var feedback = ""
         val perfil = sortearPerfil(sorteio) // um sorteio por caso, mantido nas novas tentativas
         val situacao = sortearSituacaoCredito(sorteio)
         repeat(3) {
-            val resposta = provedor.gerarJson(Papel.GERADOR, montarPrompt(nivel, perfil, situacao, feedback, focoCompetencia), SCHEMA)
-            val dados = try {
-                Json.decodeFromString<DadosCasoIa>(resposta)
-            } catch (e: Exception) {
-                feedback = "A resposta anterior não pôde ser decodificada como o formato exigido: ${e.message ?: "JSON inválido"}."
-                return@repeat
-            }
+            val resposta =
+                provedor.gerarJson(
+                    Papel.GERADOR,
+                    montarPrompt(nivel, perfil, situacao, feedback, focoCompetencia),
+                    SCHEMA,
+                )
+            val dados =
+                try {
+                    Json.decodeFromString<DadosCasoIa>(resposta)
+                } catch (e: Exception) {
+                    feedback =
+                        "A resposta anterior não pôde ser decodificada como o formato exigido: ${e.message ?: "JSON inválido"}."
+                    return@repeat
+                }
             // Setor e nível são decisões do app e do usuário; a IA não pode trocá-los.
-            val divergencias = buildList {
-                if (!dados.empresa.setor.trim().equals(perfil.setor, ignoreCase = true))
-                    add("empresa.setor deve ser exatamente '${perfil.setor}', mas veio '${dados.empresa.setor}'")
-                if (dados.nivel != nivel) add("nivel deve ser $nivel, mas veio ${dados.nivel}")
-            }
+            val divergencias =
+                buildList {
+                    if (!dados.empresa.setor
+                            .trim()
+                            .equals(perfil.setor, ignoreCase = true)
+                    ) {
+                        add(
+                            "empresa.setor deve ser exatamente '${perfil.setor}', mas veio '${dados.empresa.setor}'",
+                        )
+                    }
+                    if (dados.nivel != nivel) add("nivel deve ser $nivel, mas veio ${dados.nivel}")
+                }
             if (divergencias.isNotEmpty()) {
-                feedback = "A resposta anterior divergiu do que o app definiu: " + divergencias.joinToString("; ") + "."
+                feedback =
+                    "A resposta anterior divergiu do que o app definiu: " +
+                    divergencias.joinToString("; ") +
+                    "."
                 return@repeat
             }
             val caso = dados.comoCaso(UUID.randomUUID().toString(), agora(), perfil.incomum)
@@ -90,29 +134,56 @@ class GeradorCasoIa(
             val dentroFaixa = situacao.contem(cobertura)
             if (falhas.isEmpty() && dentroFaixa) return caso
             val erros = falhas.map { "${it.regra}: ${it.detalhe}" }.toMutableList()
-            if (!dentroFaixa) erros += "coberturaDivida recebido $cobertura fora da faixa ${textoFaixa(situacao)} (${situacao})"
-            feedback = "A validação determinística reprovou a resposta anterior: " + erros.joinToString("; ")
+            if (!dentroFaixa) {
+                erros +=
+                    "coberturaDivida recebido $cobertura fora da faixa ${textoFaixa(
+                        situacao,
+                    )} ($situacao)"
+            }
+            feedback =
+                "A validação determinística reprovou a resposta anterior: " +
+                erros.joinToString("; ")
         }
-        throw ErroIa("Não foi possível gerar um caso consistente. Tente de novo.", TipoErroIa.CASO_INVALIDO)
+        throw ErroIa(
+            "Não foi possível gerar um caso consistente. Tente de novo.",
+            TipoErroIa.CASO_INVALIDO,
+        )
     }
 
-    private fun montarPrompt(nivel: Nivel, perfil: PerfilCaso, situacao: SituacaoCredito, feedback: String, focoCompetencia: String? = null): String {
-        val orientacaoNivel = when (nivel) {
-            Nivel.INICIANTE -> "INICIANTE: operação direta, histórico limpo, 2 fatos ocultos com gatilhos claros e tensão principal fácil de identificar ao cruzar DRE, fluxo e pedido."
-            Nivel.INTERMEDIARIO -> "INTERMEDIARIO: operação com sazonalidade, prazo ou concentração relevantes, 3 fatos ocultos de nuance comercial/operacional e necessidade de cruzar balanço, dívidas e garantias."
-            Nivel.AVANCADO -> "AVANCADO: números visíveis aparentemente plausíveis com tensões sutis (ex.: descasamento de prazos, dependência operacional, passivo contingente ou garantia de liquidez difícil), 3 a 4 fatos ocultos interdependentes e documentos faltantes críticos."
-        }
-        val blocoFoco = if (focoCompetencia.isNullOrBlank()) "" else """
+    private fun montarPrompt(
+        nivel: Nivel,
+        perfil: PerfilCaso,
+        situacao: SituacaoCredito,
+        feedback: String,
+        focoCompetencia: String? = null,
+    ): String {
+        val orientacaoNivel =
+            when (nivel) {
+                Nivel.INICIANTE -> "INICIANTE: operação direta, histórico limpo, 2 fatos ocultos com gatilhos claros e tensão principal fácil de identificar ao cruzar DRE, fluxo e pedido."
+                Nivel.INTERMEDIARIO -> "INTERMEDIARIO: operação com sazonalidade, prazo ou concentração relevantes, 3 fatos ocultos de nuance comercial/operacional e necessidade de cruzar balanço, dívidas e garantias."
+                Nivel.AVANCADO -> "AVANCADO: números visíveis aparentemente plausíveis com tensões sutis (ex.: descasamento de prazos, dependência operacional, passivo contingente ou garantia de liquidez difícil), 3 a 4 fatos ocultos interdependentes e documentos faltantes críticos."
+            }
+        val blocoFoco =
+            if (focoCompetencia.isNullOrBlank()) {
+                ""
+            } else {
+                """
             |
             |[FOCO DO TREINO]
             |Foco de competência definido pelo app: $focoCompetencia
             |O setor continua sendo exatamente '${perfil.setor}'; não troque o setor por causa do foco e não anuncie a conclusão desse foco no dossiê visível.
-        """.trimMargin()
-        val blocoFeedback = if (feedback.isBlank()) "" else """
+                """.trimMargin()
+            }
+        val blocoFeedback =
+            if (feedback.isBlank()) {
+                ""
+            } else {
+                """
             |
             |[CORREÇÃO OBRIGATÓRIA DA TENTATIVA ANTERIOR]
             |$feedback
-        """.trimMargin()
+                """.trimMargin()
+            }
         return """
             |[PAPEL E OBJETIVO]
             |Você é um especialista em crédito empresarial PJ no Brasil criando um dossiê fictício para treino de análise de crédito e atendimento a clientes, em português do Brasil (pt-BR).
@@ -123,7 +194,9 @@ class GeradorCasoIa(
             |- Setor sugerido pelo app: ${perfil.setor} (use exatamente esse texto em empresa.setor; não altere nem generalize o setor).
             |- Não determine nem mencione se o caso é incomum: isso é controlado pelo app.
             |- Situação de crédito sorteada pelo app: $situacao.
-            |- Cobertura da dívida com o pedido (fluxo.geracaoOperacional / fluxo.servicoDividaComPedido) deve satisfazer ${textoFaixa(situacao)}.
+            |- Cobertura da dívida com o pedido (fluxo.geracaoOperacional / fluxo.servicoDividaComPedido) deve satisfazer ${textoFaixa(
+            situacao,
+        )}.
             |
             |[CALIBRAÇÃO DE DIFICULDADE E REALISMO]
             |- $orientacaoNivel
@@ -154,7 +227,7 @@ class GeradorCasoIa(
             |
             |[FORMATO DE SAÍDA]
             |Responda somente o JSON correspondente ao schema estrito, sem texto adicional e sem propriedades extras.
-        """.trimMargin()
+            """.trimMargin()
     }
 
     companion object {
@@ -165,12 +238,34 @@ class GeradorCasoIa(
 
 @Serializable
 private data class DadosCasoIa(
-    val empresa: Empresa, val nivel: Nivel, val pedido: Pedido, val dre: Dre, val balanco: Balanco,
-    val fluxo: FluxoCaixa, val dividas: List<Divida>, val garantias: List<Garantia>,
-    val documentosFaltantes: List<String>, val fatosOcultos: List<FatoOculto>
+    val empresa: Empresa,
+    val nivel: Nivel,
+    val pedido: Pedido,
+    val dre: Dre,
+    val balanco: Balanco,
+    val fluxo: FluxoCaixa,
+    val dividas: List<Divida>,
+    val garantias: List<Garantia>,
+    val documentosFaltantes: List<String>,
+    val fatosOcultos: List<FatoOculto>,
 ) {
-    fun comoCaso(id: String, criadoEm: Long, incomum: Boolean) = Caso(
-        id, empresa, nivel, incomum, pedido, dre, balanco, fluxo, dividas, garantias,
-        documentosFaltantes, fatosOcultos, criadoEm
+    fun comoCaso(
+        id: String,
+        criadoEm: Long,
+        incomum: Boolean,
+    ) = Caso(
+        id,
+        empresa,
+        nivel,
+        incomum,
+        pedido,
+        dre,
+        balanco,
+        fluxo,
+        dividas,
+        garantias,
+        documentosFaltantes,
+        fatosOcultos,
+        criadoEm,
     )
 }

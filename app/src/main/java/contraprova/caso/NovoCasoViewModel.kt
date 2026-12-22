@@ -37,22 +37,23 @@ class NovoCasoViewModel(
         if (job?.isActive == true) return
         val nivel = _estado.value.nivel
         _estado.value = _estado.value.copy(gerando = true, erro = null, casoPronto = null)
-        job = viewModelScope.launch {
-            try {
-                val caso = gerador.gerar(nivel)
-                arquivo.salvar(caso)
-                _estado.value = _estado.value.copy(casoPronto = caso)
-            } catch (cancelamento: CancellationException) {
-                throw cancelamento
-            } catch (falha: ErroIa) {
-                _estado.value = _estado.value.copy(erro = falha)
-            } catch (_: Exception) {
-                _estado.value = _estado.value.copy(erro = ErroIa(mensagemFalha, TipoErroIa.OUTRO))
-            } finally {
-                _estado.value = _estado.value.copy(gerando = false)
-                job = null
+        job =
+            viewModelScope.launch {
+                try {
+                    val caso = gerador.gerar(nivel)
+                    arquivo.salvar(caso)
+                    _estado.value = _estado.value.copy(casoPronto = caso)
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (falha: ErroIa) {
+                    _estado.value = _estado.value.copy(erro = falha)
+                } catch (_: Exception) {
+                    _estado.value = _estado.value.copy(erro = ErroIa(mensagemFalha, TipoErroIa.OUTRO))
+                } finally {
+                    _estado.value = _estado.value.copy(gerando = false)
+                    job = null
+                }
             }
-        }
     }
 
     fun cancelar() {

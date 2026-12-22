@@ -20,70 +20,124 @@ private val jsonMigracao = Json { ignoreUnknownKeys = true }
  * Os documentos antigos continuam na tabela `documento`: um documento ilegível não é copiado, não é apagado
  * e não vira coleção vazia, então fica disponível para recuperação.
  */
-val MIGRACAO_1_2: Migration = object : Migration(1, 2) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_mapa` (`sessaoId` TEXT NOT NULL, `casoId` TEXT NOT NULL, `geradoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`sessaoId`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_revisao` (`id` TEXT NOT NULL, `proximaEm` INTEGER NOT NULL, `concluido` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_diario` (`id` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
+val MIGRACAO_1_2: Migration =
+    object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `progresso_mapa` (`sessaoId` TEXT NOT NULL, `casoId` TEXT NOT NULL, `geradoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`sessaoId`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `progresso_revisao` (`id` TEXT NOT NULL, `proximaEm` INTEGER NOT NULL, `concluido` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `progresso_diario` (`id` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            )
 
-        copiar(db, CHAVE_LEGADA_MAPAS, ListSerializer(MapaPontosCegos.serializer())) { itens ->
-            itens.forEach {
-                db.execSQL("INSERT OR REPLACE INTO progresso_mapa (sessaoId, casoId, geradoEm, dados) VALUES (?, ?, ?, ?)",
-                    arrayOf<Any?>(it.sessaoId, it.casoId, it.geradoEm, jsonMigracao.encodeToString(MapaPontosCegos.serializer(), it)))
+            copiar(db, CHAVE_LEGADA_MAPAS, ListSerializer(MapaPontosCegos.serializer())) { itens ->
+                itens.forEach {
+                    db.execSQL(
+                        "INSERT OR REPLACE INTO progresso_mapa (sessaoId, casoId, geradoEm, dados) VALUES (?, ?, ?, ?)",
+                        arrayOf<Any?>(
+                            it.sessaoId,
+                            it.casoId,
+                            it.geradoEm,
+                            jsonMigracao.encodeToString(MapaPontosCegos.serializer(), it),
+                        ),
+                    )
+                }
+            }
+            copiar(db, CHAVE_LEGADA_REVISOES, ListSerializer(ItemRevisao.serializer())) { itens ->
+                itens.forEach {
+                    db.execSQL(
+                        "INSERT OR REPLACE INTO progresso_revisao (id, proximaEm, concluido, dados) VALUES (?, ?, ?, ?)",
+                        arrayOf<Any?>(
+                            it.id,
+                            it.proximaEm,
+                            if (it.concluido) 1 else 0,
+                            jsonMigracao.encodeToString(ItemRevisao.serializer(), it),
+                        ),
+                    )
+                }
+            }
+            copiar(db, CHAVE_LEGADA_DIARIO, ListSerializer(EntradaDiario.serializer())) { itens ->
+                itens.forEach {
+                    db.execSQL(
+                        "INSERT OR REPLACE INTO progresso_diario (id, criadaEm, dados) VALUES (?, ?, ?)",
+                        arrayOf<Any?>(
+                            it.id,
+                            it.criadaEm,
+                            jsonMigracao.encodeToString(EntradaDiario.serializer(), it),
+                        ),
+                    )
+                }
             }
         }
-        copiar(db, CHAVE_LEGADA_REVISOES, ListSerializer(ItemRevisao.serializer())) { itens ->
-            itens.forEach {
-                db.execSQL("INSERT OR REPLACE INTO progresso_revisao (id, proximaEm, concluido, dados) VALUES (?, ?, ?, ?)",
-                    arrayOf<Any?>(it.id, it.proximaEm, if (it.concluido) 1 else 0, jsonMigracao.encodeToString(ItemRevisao.serializer(), it)))
-            }
-        }
-        copiar(db, CHAVE_LEGADA_DIARIO, ListSerializer(EntradaDiario.serializer())) { itens ->
-            itens.forEach {
-                db.execSQL("INSERT OR REPLACE INTO progresso_diario (id, criadaEm, dados) VALUES (?, ?, ?)",
-                    arrayOf<Any?>(it.id, it.criadaEm, jsonMigracao.encodeToString(EntradaDiario.serializer(), it)))
-            }
+
+        private fun <T> copiar(
+            db: SupportSQLiteDatabase,
+            chave: String,
+            serializador: kotlinx.serialization.KSerializer<List<T>>,
+            gravar: (List<T>) -> Unit,
+        ) {
+            val texto =
+                db.query("SELECT dados FROM documento WHERE chave = ?", arrayOf<Any?>(chave)).use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                } ?: return
+            val itens =
+                try {
+                    jsonMigracao.decodeFromString(serializador, texto)
+                } catch (e: Exception) {
+                    RegistroFalhas.registrar("migrar $chave", e)
+                    return
+                }
+            gravar(itens)
         }
     }
-
-    private fun <T> copiar(db: SupportSQLiteDatabase, chave: String, serializador: kotlinx.serialization.KSerializer<List<T>>, gravar: (List<T>) -> Unit) {
-        val texto = db.query("SELECT dados FROM documento WHERE chave = ?", arrayOf<Any?>(chave)).use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: return
-        val itens = try {
-            jsonMigracao.decodeFromString(serializador, texto)
-        } catch (e: Exception) {
-            RegistroFalhas.registrar("migrar $chave", e)
-            return
-        }
-        gravar(itens)
-    }
-}
 
 /**
  * Versão 2 → 3 (C6A.6): cria as tabelas do ciclo e dos trechos de tempo ativo e os índices de consulta.
  * Não altera nem apaga nenhuma linha existente. Os nomes dos índices seguem o padrão do Room
  * (`index_<tabela>_<colunas>`), que o Room confere ao abrir o banco.
  */
-val MIGRACAO_2_3: Migration = object : Migration(2, 3) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)")
+val MIGRACAO_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)",
+            )
+        }
     }
-}
 
 /**
  * Versão 3 → 4 (C6B): marca o ciclo iniciado pelo usuário e cria a tabela dos exercícios rápidos.
  * Ciclos já gravados ficam como automáticos (0). Não altera nem apaga nenhuma linha existente.
  */
-val MIGRACAO_3_4: Migration = object : Migration(3, 4) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE `progresso_ciclo` ADD COLUMN `iniciadoPeloUsuario` INTEGER NOT NULL DEFAULT 0")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `exercicio_rapido` (`id` TEXT NOT NULL, `tipo` TEXT NOT NULL, `casoReferenciaId` TEXT NOT NULL, `respondidoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+val MIGRACAO_3_4: Migration =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `progresso_ciclo` ADD COLUMN `iniciadoPeloUsuario` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `exercicio_rapido` (`id` TEXT NOT NULL, `tipo` TEXT NOT NULL, `casoReferenciaId` TEXT NOT NULL, `respondidoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+        }
     }
-}

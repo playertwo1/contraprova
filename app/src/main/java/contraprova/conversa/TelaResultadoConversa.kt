@@ -18,129 +18,338 @@ import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TelaResultadoConversa(caso:Caso,inicial:SessaoConversa,avaliador:AvaliadorConversa,arquivo:ArquivoConversas,onSessao:(SessaoConversa)->Unit,onReplay:(SessaoConversa)->Unit,onVoltar:()->Unit,aposAvaliar:suspend (SessaoConversa)->Unit={},onSecundaria:(()->Unit)?=null){
- val scope=rememberCoroutineScope();var s by remember(inicial.id){mutableStateOf(inicial)};var carregando by remember{mutableStateOf(false)};var erro by remember{mutableStateOf<ErroIa?>(null)};var job by remember{mutableStateOf<Job?>(null)}
- var cancelada by remember(inicial.id){mutableStateOf(false)};var erroAgenda by remember(inicial.id){mutableStateOf<ErroIa?>(null)}
- var original by remember(inicial.id){mutableStateOf<SessaoConversa?>(null)}
- var foco by remember(inicial.id){mutableStateOf<String?>(null)}
- val ancoras = remember(inicial.id){mutableMapOf<String, BringIntoViewRequester>()}
- fun avaliar(){
-  if(carregando||job?.isActive==true)return
-  carregando=true;erro=null;cancelada=false
-  job=scope.launch{
-   try{val a=avaliador.avaliar(caso,s);val atualizado=s.copy(avaliacao=a,atualizadaEm=System.currentTimeMillis());arquivo.salvar(atualizado);s=atualizado;onSessao(atualizado)}
-   catch(e:CancellationException){cancelada=true;throw e}
-   catch(e:ErroIa){erro=e}
-   catch(_:Exception){erro=ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)}
-   finally{carregando=false;job=null}
-  }
- }
- suspend fun agendar(){
-  try{aposAvaliar(s);erroAgenda=null}
-  catch(e:CancellationException){throw e}
-  catch(e:ErroIa){erroAgenda=e}
-  catch(_:Exception){erroAgenda=ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)}
- }
- fun irPara(id:String){foco=id;ancoras[id]?.let{alvo->scope.launch{alvo.bringIntoView()}}}
- BackHandler{if(carregando)job?.cancel() else onVoltar()};LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao==null&&erro==null)avaliar()}; LaunchedEffect(s.id,s.avaliacao?.avaliadaEm){if(s.avaliacao!=null)agendar()}
- LaunchedEffect(s.tentativaDe){original=s.tentativaDe?.let{arquivo.buscar(it)}}
- Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
- TextButton(onClick=onVoltar){Text("← Voltar")};Text("Resultado da conversa",style=MaterialTheme.typography.headlineMedium)
- if(carregando){CircularProgressIndicator();Text("Avaliando a conversa…");TextButton(onClick={job?.cancel()}){Text("Cancelar")}}
- erro?.let { PainelErroIa(it, onTentarDeNovo=::avaliar,onSecundaria=onSecundaria) }
- erroAgenda?.let { PainelErroIa(it, onTentarDeNovo={scope.launch{agendar()}},onSecundaria=onSecundaria) }
- if(cancelada&&!carregando&&s.avaliacao==null&&erro==null){Text("A avaliação foi cancelada.");Button(onClick={avaliar()},modifier=Modifier.fillMaxWidth()){Text("Avaliar de novo")}}
- s.avaliacao?.let{a->
-  val vinculos=vinculosConversa(a)
-  Text("${a.total}/100",style=MaterialTheme.typography.displaySmall,color=MaterialTheme.colorScheme.primary)
-  textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
-   Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-    Row(
-     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-     horizontalArrangement = Arrangement.spacedBy(6.dp),
-     verticalAlignment = Alignment.CenterVertically,
+fun TelaResultadoConversa(
+    caso: Caso,
+    inicial: SessaoConversa,
+    avaliador: AvaliadorConversa,
+    arquivo: ArquivoConversas,
+    onSessao: (SessaoConversa) -> Unit,
+    onReplay: (SessaoConversa) -> Unit,
+    onVoltar: () -> Unit,
+    aposAvaliar: suspend (SessaoConversa) -> Unit = {},
+    onSecundaria: (() -> Unit)? = null,
+) {
+    val scope = rememberCoroutineScope()
+    var s by remember(inicial.id) { mutableStateOf(inicial) }
+    var carregando by remember { mutableStateOf(false) }
+    var erro by remember { mutableStateOf<ErroIa?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var cancelada by remember(inicial.id) { mutableStateOf(false) }
+    var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
+    var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
+    var foco by remember(inicial.id) { mutableStateOf<String?>(null) }
+    val ancoras = remember(inicial.id) { mutableMapOf<String, BringIntoViewRequester>() }
+
+    fun avaliar() {
+        if (carregando || job?.isActive == true)return
+        carregando = true
+        erro = null
+        cancelada = false
+        job =
+            scope.launch {
+                try {
+                    val a = avaliador.avaliar(caso, s)
+                    val atualizado = s.copy(avaliacao = a, atualizadaEm = System.currentTimeMillis())
+                    arquivo.salvar(atualizado)
+                    s =
+                        atualizado
+                    onSessao(atualizado)
+                } catch (
+                    e: CancellationException,
+                ) {
+                    cancelada = true
+                    throw e
+                } catch (e: ErroIa) {
+                    erro = e
+                } catch (_: Exception) {
+                    erro =
+                        ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
+                } finally {
+                    carregando = false
+                    job = null
+                }
+            }
+    }
+
+    suspend fun agendar() {
+        try {
+            aposAvaliar(s)
+            erroAgenda = null
+        } catch (
+            e: CancellationException,
+        ) {
+            throw e
+        } catch (e: ErroIa) {
+            erroAgenda = e
+        } catch (_: Exception) {
+            erroAgenda =
+                ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)
+        }
+    }
+
+    fun irPara(id: String) {
+        foco = id
+        ancoras[id]?.let { alvo -> scope.launch { alvo.bringIntoView() } }
+    }
+    BackHandler { if (carregando)job?.cancel() else onVoltar() }
+    LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
+        if (s.avaliacao ==
+            null &&
+            erro == null
+        ) {
+            avaliar()
+        }
+    }
+    LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
+        if (s.avaliacao !=
+            null
+        ) {
+            agendar()
+        }
+    }
+    LaunchedEffect(s.tentativaDe) { original = s.tentativaDe?.let { arquivo.buscar(it) } }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-     Icon(
-      imageVector = IconesContraprova.Dica,
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onPrimaryContainer,
-      modifier = Modifier.size(16.dp),
-     )
-     Text(
-      text = rotulo,
-      style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onPrimaryContainer,
-     )
+        TextButton(onClick = onVoltar) { Text("← Voltar") }
+        Text("Resultado da conversa", style = MaterialTheme.typography.headlineMedium)
+        if (carregando) {
+            CircularProgressIndicator()
+            Text("Avaliando a conversa…")
+            TextButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+        }
+        erro?.let { PainelErroIa(it, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria) }
+        erroAgenda?.let {
+            PainelErroIa(it, onTentarDeNovo = {
+                scope.launch { agendar() }
+            }, onSecundaria = onSecundaria)
+        }
+        if (cancelada &&
+            !carregando &&
+            s.avaliacao == null &&
+            erro == null
+        ) {
+            Text("A avaliação foi cancelada.")
+            Button(onClick = {
+                avaliar()
+            }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+        }
+        s.avaliacao?.let { a ->
+            val vinculos = vinculosConversa(a)
+            Text(
+                "${a.total}/100",
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Dica,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = rotulo,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+            Text(a.resumo)
+            if (s.tentativaDe !=
+                null
+            ) {
+                ComparacaoCard(
+                    compararNotas(
+                        original?.avaliacao,
+                        a,
+                        avaliador.criterios.map {
+                            it.id
+                        },
+                    ),
+                    avaliador.criterios,
+                )
+            }
+            Text("Critérios", style = MaterialTheme.typography.titleLarge)
+            a.criterios.forEach { n ->
+                val c = avaliador.criterios.firstOrNull { it.id == n.criterioId }
+                val idCriterio = "criterio:${n.criterioId}"
+                val ancora = remember(idCriterio) { BringIntoViewRequester() }
+                DisposableEffect(idCriterio) {
+                    ancoras[idCriterio] = ancora
+                    onDispose { ancoras.remove(idCriterio) }
+                }
+                val lacuna = lacunaDoCriterio(n, avaliador.criterios)
+                Card(
+                    Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor =
+                                if (foco ==
+                                    idCriterio
+                                ) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                        ),
+                ) {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                c?.nome ?: n.criterioId,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "${n.nota}/${c?.maximo ?: 0}",
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(n.justificativa)
+                        textoAjusteConversa(n)?.let {
+                            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("O que ficou incerto", style = MaterialTheme.typography.labelLarge)
+                        Text(lacuna.incerto)
+                        Text("Por que importa", style = MaterialTheme.typography.labelLarge)
+                        Text(lacuna.porqueImporta)
+                        Text("Pergunta alternativa", style = MaterialTheme.typography.labelLarge)
+                        Text(lacuna.perguntaAlternativa)
+                        mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
+                            val mensagem = s.mensagens.firstOrNull { it.id == id }
+                            Text(
+                                "“${mensagem?.texto ?: id}”",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (mensagem != null) {
+                                TextButton(onClick = {
+                                    irPara("mensagem:$id")
+                                }) { Text("Ver a fala citada") }
+                            }
+                        }
+                    }
+                }
+            }
+            val citadas =
+                vinculos.map { it.mensagemId }.distinct().mapNotNull { id ->
+                    s.mensagens.firstOrNull {
+                        it.id ==
+                            id
+                    }
+                }
+            if (citadas.isNotEmpty()) {
+                Text("Falas citadas", style = MaterialTheme.typography.titleLarge)
+                citadas.forEach { m ->
+                    val idMensagem = "mensagem:${m.id}"
+                    val ancora = remember(idMensagem) { BringIntoViewRequester() }
+                    DisposableEffect(idMensagem) {
+                        ancoras[idMensagem] = ancora
+                        onDispose { ancoras.remove(idMensagem) }
+                    }
+                    Card(
+                        Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor =
+                                    if (foco ==
+                                        idMensagem
+                                    ) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                            ),
+                    ) {
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                if (m.autor ==
+                                    Autor.GERENTE
+                                ) {
+                                    "Gerente"
+                                } else {
+                                    "Cliente"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(m.texto)
+                            criteriosDaMensagem(vinculos, m.id).forEach { criterioId ->
+                                val nome =
+                                    avaliador.criterios.firstOrNull { it.id == criterioId }?.nome
+                                        ?: criterioId
+                                TextButton(onClick = {
+                                    irPara("criterio:$criterioId")
+                                }) { Text("Ver critério $nome") }
+                            }
+                        }
+                    }
+                }
+            }
+            Button(onClick = {
+                onReplay(s)
+            }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
+        }
     }
-   }
-  }
-  Text(a.resumo)
-  if(s.tentativaDe!=null) ComparacaoCard(compararNotas(original?.avaliacao,a,avaliador.criterios.map{it.id}),avaliador.criterios)
-  Text("Critérios",style=MaterialTheme.typography.titleLarge)
-  a.criterios.forEach{n->
-   val c=avaliador.criterios.firstOrNull{it.id==n.criterioId}
-   val idCriterio="criterio:${n.criterioId}"
-   val ancora=remember(idCriterio){BringIntoViewRequester()}
-   DisposableEffect(idCriterio){ancoras[idCriterio]=ancora;onDispose{ancoras.remove(idCriterio)}}
-   val lacuna=lacunaDoCriterio(n,avaliador.criterios)
-   Card(Modifier.fillMaxWidth().bringIntoViewRequester(ancora),colors=CardDefaults.cardColors(containerColor=if(foco==idCriterio) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(c?.nome?:n.criterioId,style=MaterialTheme.typography.titleMedium);Text("${n.nota}/${c?.maximo ?: 0}",color=MaterialTheme.colorScheme.primary)}
-    Text(n.justificativa);textoAjusteConversa(n)?.let{Text(it,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    Text("O que ficou incerto",style=MaterialTheme.typography.labelLarge);Text(lacuna.incerto)
-    Text("Por que importa",style=MaterialTheme.typography.labelLarge);Text(lacuna.porqueImporta)
-    Text("Pergunta alternativa",style=MaterialTheme.typography.labelLarge);Text(lacuna.perguntaAlternativa)
-    mensagensDoCriterio(vinculos,n.criterioId).forEach{id->
-     val mensagem=s.mensagens.firstOrNull{it.id==id}
-     Text("“${mensagem?.texto ?: id}”",color=MaterialTheme.colorScheme.onSurfaceVariant)
-     if(mensagem!=null) TextButton(onClick={irPara("mensagem:$id")}){Text("Ver a fala citada")}
-    }
-   }}
-  }
-  val citadas=vinculos.map{it.mensagemId}.distinct().mapNotNull{id->s.mensagens.firstOrNull{it.id==id}}
-  if(citadas.isNotEmpty()){
-   Text("Falas citadas",style=MaterialTheme.typography.titleLarge)
-   citadas.forEach{m->
-    val idMensagem="mensagem:${m.id}"
-    val ancora=remember(idMensagem){BringIntoViewRequester()}
-    DisposableEffect(idMensagem){ancoras[idMensagem]=ancora;onDispose{ancoras.remove(idMensagem)}}
-    Card(Modifier.fillMaxWidth().bringIntoViewRequester(ancora),colors=CardDefaults.cardColors(containerColor=if(foco==idMensagem) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-     Text(if(m.autor==Autor.GERENTE) "Gerente" else "Cliente",style=MaterialTheme.typography.labelLarge);Text(m.texto)
-     criteriosDaMensagem(vinculos,m.id).forEach{criterioId->
-      val nome=avaliador.criterios.firstOrNull{it.id==criterioId}?.nome ?: criterioId
-      TextButton(onClick={irPara("criterio:$criterioId")}){Text("Ver critério $nome")}
-     }
-    }}
-   }
-  }
-  Button(onClick={onReplay(s)},modifier=Modifier.fillMaxWidth()){Text("Ver replay comentado")}
- }
- }
 }
 
 @Composable
-private fun ComparacaoCard(comparacao:ComparacaoNotas,criterios:List<CriterioConversa>){
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-  Text("Comparação com a tentativa original",style=MaterialTheme.typography.titleMedium)
-  Text("Original: ${notaOuSem(comparacao.originalTotal)} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}")
-  comparacao.criterios.forEach{linha->
-   val nome=criterios.firstOrNull{it.id==linha.criterioId}?.nome ?: linha.criterioId
-   Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
-  }
- }}
+private fun ComparacaoCard(
+    comparacao: ComparacaoNotas,
+    criterios: List<CriterioConversa>,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Comparação com a tentativa original",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                "Original: ${notaOuSem(
+                    comparacao.originalTotal,
+                )} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}",
+            )
+            comparacao.criterios.forEach { linha ->
+                val nome =
+                    criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
+                Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
+            }
+        }
+    }
 }
 
-private fun notaOuSem(total:Int?):String = total?.let{"$it/100"} ?: "sem nota"
+private fun notaOuSem(total: Int?): String = total?.let { "$it/100" } ?: "sem nota"
 
 /** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */
 internal fun textoAjusteConversa(n: NotaCriterioConversa): String? {
- val razao = n.razaoAjuste ?: return null
- val original = n.notaOriginal?.let { "de $it para ${n.nota}" } ?: "para ${n.nota}"
- val teto = n.teto?.let { " (teto $it)" }.orEmpty()
- return "Ajuste do app: nota reduzida $original$teto: $razao."
+    val razao = n.razaoAjuste ?: return null
+    val original = n.notaOriginal?.let { "de $it para ${n.nota}" } ?: "para ${n.nota}"
+    val teto = n.teto?.let { " (teto $it)" }.orEmpty()
+    return "Ajuste do app: nota reduzida $original$teto: $razao."
 }

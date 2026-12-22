@@ -45,6 +45,9 @@ class ConfigJsonTest {
     }
 
     @Test fun configAntigaUsaTemaSistema() {
-        assertEquals(ModoTema.SISTEMA, decodificarConfig("""{"modelos":{"GERADOR":"x"}}""").modoTema)
+        assertEquals(
+            ModoTema.SISTEMA,
+            decodificarConfig("""{"modelos":{"GERADOR":"x"}}""").modoTema,
+        )
     }
 }

@@ -63,21 +63,34 @@ import kotlinx.serialization.Serializable
 const val VERSAO_PROMPT_ANALISE = "${InvestigadorIa.VERSAO_PROMPT}+${ContraditorIa.VERSAO_PROMPT}+${AvaliadorIa.VERSAO_PROMPT}"
 
 /** Registra a procedência do exercício; [casoReferenciaId] só quando o caso é da biblioteca de referência. */
-fun SessaoAnalise.comProcedencia(modelo: String?, casoReferenciaId: String? = null): SessaoAnalise =
-    copy(modelo = modelo, versaoPrompt = VERSAO_PROMPT_ANALISE, casoReferenciaId = casoReferenciaId)
+fun SessaoAnalise.comProcedencia(
+    modelo: String?,
+    casoReferenciaId: String? = null,
+): SessaoAnalise = copy(modelo = modelo, versaoPrompt = VERSAO_PROMPT_ANALISE, casoReferenciaId = casoReferenciaId)
 
 /** Responde perguntas sobre o caso; fato oculto só é liberado pela pergunta que bate com o gatilho (C2.1). */
 interface Investigador {
-    suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String): Pergunta
+    suspend fun perguntar(
+        caso: Caso,
+        sessao: SessaoAnalise,
+        texto: String,
+    ): Pergunta
+
     /** Perguntas sugeridas, sem revelar fatos ocultos. */
-    fun sugestoes(caso: Caso, sessao: SessaoAnalise): List<String>
+    fun sugestoes(
+        caso: Caso,
+        sessao: SessaoAnalise,
+    ): List<String>
 }
 
 /** Sessões guardadas no aparelho. */
 interface ArquivoSessoes {
     suspend fun salvar(sessao: SessaoAnalise)
+
     suspend fun buscar(id: String): SessaoAnalise?
+
     suspend fun listar(): List<SessaoAnalise>
+
     /** Sessão de análise mais recente do caso, se houver. */
     suspend fun doCaso(casoId: String): SessaoAnalise?
 }
@@ -107,7 +120,10 @@ interface AvisoCota {
 )
 
 /** Rubrica D8, 100 pontos. */
-@Serializable enum class Criterio(val maximo: Int, val rotulo: String) {
+@Serializable enum class Criterio(
+    val maximo: Int,
+    val rotulo: String,
+) {
     CAPACIDADE_PAGAMENTO(30, "Capacidade de pagamento"),
     EVIDENCIAS(25, "Evidências e consistência"),
     RISCO(20, "Risco e mitigação"),
@@ -143,10 +159,16 @@ interface AvisoCota {
 
 /** Gera a contraprova depois da decisão. */
 interface Contraditor {
-    suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova
+    suspend fun gerar(
+        caso: Caso,
+        sessao: SessaoAnalise,
+    ): Contraprova
 }
 
 /** Avalia a sessão com resposta à contraprova. Lança [contraprova.ia.ErroIa] se a avaliação não passar na validação: erro, nunca nota. */
 interface Avaliador {
-    suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao
+    suspend fun avaliar(
+        caso: Caso,
+        sessao: SessaoAnalise,
+    ): Avaliacao
 }

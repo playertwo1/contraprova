@@ -5,7 +5,12 @@ package contraprova.dados
  * Mensagens de exceção e textos de casos, diário ou senhas nunca entram no log.
  */
 object RegistroFalhas {
-    internal var escritor: (String) -> Unit = { texto -> runCatching { android.util.Log.w("Contraprova", texto) } }
+    internal var escritor: (
+        String,
+    ) -> Unit = { texto -> runCatching { android.util.Log.w("Contraprova", texto) } }
 
-    fun registrar(operacao: String, causa: Throwable) = escritor("$operacao falhou: ${causa::class.java.simpleName}")
+    fun registrar(
+        operacao: String,
+        causa: Throwable,
+    ) = escritor("$operacao falhou: ${causa::class.java.simpleName}")
 }

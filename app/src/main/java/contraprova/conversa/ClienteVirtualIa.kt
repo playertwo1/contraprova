@@ -12,18 +12,32 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.text.Normalizer
 
-class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
+class ClienteVirtualIa(
+    private val provedor: ProvedorIa,
+) : ClienteVirtual {
     override val limiteFalas: Int = 12
 
-    override suspend fun responder(caso: Caso, sessao: SessaoConversa, texto: String): TurnoCliente {
+    override suspend fun responder(
+        caso: Caso,
+        sessao: SessaoConversa,
+        texto: String,
+    ): TurnoCliente {
         // A tela já inclui a fala atual como última mensagem; ela não conta contra o limite.
-        val atualIncluida = sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } == true
-        val falasAnteriores = sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
-        if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= limiteFalas)
+        val atualIncluida =
+            sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } ==
+                true
+        val falasAnteriores =
+            sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
+        if (sessao.encerramento != null ||
+            sessao.avaliacao != null ||
+            falasAnteriores >= limiteFalas
+        ) {
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
+        }
         val persona = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
         val revelados = sessao.fatosRevelados.toSet()
-        val prompt = """
+        val prompt =
+            """
             |[PAPEL E POSTURA]
             |Você interpreta o(a) cliente fictício(a) descrito(a) em PERSONA em uma conversa de crédito PJ com um gerente de relacionamento, em português do Brasil (pt-BR).
             |Permaneça integralmente no personagem: aja como um(a) empresário(a) ou gestor(a) real defendendo os interesses do negócio, sem agir como assistente, professor(a) ou avaliador(a) do gerente.
@@ -56,32 +70,66 @@ class ClienteVirtualIa(private val provedor: ProvedorIa) : ClienteVirtual {
             |PERSONA: ${Json.encodeToString(persona)}
             |DOSSIÊ: ${Json.encodeToString(caso)}
             |HISTÓRICO: ${Json.encodeToString(sessao.mensagens)}
-            |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(caso.fatosOcultos.map { FatoGatilho(it.id, it.descricao, it.gatilho) })}
+            |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(
+                caso.fatosOcultos.map {
+                    FatoGatilho(it.id, it.descricao, it.gatilho)
+                },
+            )}
             |IDS JÁ REVELADOS: ${Json.encodeToString(revelados.toList())}
             |FALA ATUAL DO GERENTE: $texto
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
-        """.trimMargin()
+            """.trimMargin()
         // Fala que declara mais de um fato oculto, ou que conta no texto um fato não declarado, é rejeitada e regenerada.
         var correcao = ""
         repeat(TENTATIVAS_REVELACAO) {
             val resposta = lerResposta(provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA))
-            val problema = problemaRevelacao(resposta.resposta, resposta.fatosRevelados, caso.fatosOcultos, revelados)
+            val problema =
+                problemaRevelacao(
+                    resposta.resposta,
+                    resposta.fatosRevelados,
+                    caso.fatosOcultos,
+                    revelados,
+                )
             if (problema == null) {
                 val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
-                return TurnoCliente(resposta.resposta, resposta.fatosRevelados.firstOrNull { it in idsValidos && it !in revelados }?.let(::listOf).orEmpty(),
-                    resposta.humor, motivoEncerramento(resposta.encerrar))
+                return TurnoCliente(
+                    resposta.resposta,
+                    resposta.fatosRevelados
+                        .firstOrNull {
+                            it in
+                                idsValidos &&
+                                it !in revelados
+                        }?.let(::listOf)
+                        .orEmpty(),
+                    resposta.humor,
+                    motivoEncerramento(resposta.encerrar),
+                )
             }
-            correcao = "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, e sem contar no texto nenhum fato que não declarar."
+            correcao =
+                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, e sem contar no texto nenhum fato que não declarar."
         }
-        throw ErroIa("O cliente virtual não conseguiu responder sem revelar fatos em excesso. Tente enviar a fala de novo.", TipoErroIa.OUTRO)
+        throw ErroIa(
+            "O cliente virtual não conseguiu responder sem revelar fatos em excesso. Tente enviar a fala de novo.",
+            TipoErroIa.OUTRO,
+        )
     }
 
     private fun lerResposta(bruto: String): RespostaTurno {
-        val resposta = try { Json.decodeFromString<RespostaTurno>(bruto) }
-        catch (_: Exception) { throw ErroIa("A resposta do cliente virtual veio em formato inválido.") }
-        if (resposta.resposta.isBlank()) throw ErroIa("A resposta do cliente virtual veio em formato inválido.")
+        val resposta =
+            try {
+                Json.decodeFromString<RespostaTurno>(bruto)
+            } catch (
+                _: Exception,
+            ) {
+                throw ErroIa("A resposta do cliente virtual veio em formato inválido.")
+            }
+        if (resposta.resposta.isBlank()) {
+            throw ErroIa(
+                "A resposta do cliente virtual veio em formato inválido.",
+            )
+        }
         return resposta
     }
 
@@ -100,27 +148,73 @@ internal const val TENTATIVAS_REVELACAO = 3
  * e nenhum fato oculto ainda não revelado contado no texto sem estar declarado (texto x ids divergentes).
  * A checagem do texto é literal (descrição do fato); a correspondência semântica com o gatilho fica no prompt.
  */
-internal fun problemaRevelacao(texto: String, declarados: List<String>, fatosOcultos: List<FatoOculto>, jaRevelados: Set<String>): String? {
+internal fun problemaRevelacao(
+    texto: String,
+    declarados: List<String>,
+    fatosOcultos: List<FatoOculto>,
+    jaRevelados: Set<String>,
+): String? {
     val idsValidos = fatosOcultos.map { it.id }.toSet()
     val novos = declarados.filter { it in idsValidos && it !in jaRevelados }.distinct()
-    if (novos.size > 1) return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
-    val normalizado = normalizarRevelacao(texto)
-    val vazados = fatosOcultos.filter { fato ->
-        val descricao = normalizarRevelacao(fato.descricao)
-        fato.id !in jaRevelados && fato.id !in novos && descricao.length >= 12 && descricao in normalizado
+    if (novos.size >
+        1
+    ) {
+        return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
     }
-    if (vazados.isNotEmpty()) return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString { it.id }})"
+    val normalizado = normalizarRevelacao(texto)
+    val vazados =
+        fatosOcultos.filter { fato ->
+            val descricao = normalizarRevelacao(fato.descricao)
+            fato.id !in jaRevelados &&
+                fato.id !in novos &&
+                descricao.length >= 12 &&
+                descricao in normalizado
+        }
+    if (vazados.isNotEmpty()) {
+        return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString {
+            it.id
+        }})"
+    }
     return null
 }
 
 /** "false", "não" e "null" mantêm a conversa aberta. Qualquer outro texto é o motivo do encerramento. */
 internal fun motivoEncerramento(encerrar: String): String? {
-    val normalizado = Normalizer.normalize(encerrar.trim(), Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
-    return if (normalizado == "" || normalizado == "false" || normalizado == "nao" || normalizado == "null") null else encerrar.trim()
+    val normalizado =
+        Normalizer
+            .normalize(
+                encerrar.trim(),
+                Normalizer.Form.NFD,
+            ).replace("\\p{M}+".toRegex(), "")
+            .lowercase()
+    return if (normalizado == "" ||
+        normalizado == "false" ||
+        normalizado == "nao" ||
+        normalizado == "null"
+    ) {
+        null
+    } else {
+        encerrar.trim()
+    }
 }
 
-private fun normalizarRevelacao(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
-    .replace("\\p{M}+".toRegex(), "").lowercase().replace("[^a-z0-9]+".toRegex(), " ").trim()
+private fun normalizarRevelacao(s: String) =
+    Normalizer
+        .normalize(s, Normalizer.Form.NFD)
+        .replace("\\p{M}+".toRegex(), "")
+        .lowercase()
+        .replace("[^a-z0-9]+".toRegex(), " ")
+        .trim()
 
-@Serializable private data class RespostaTurno(val resposta: String, val fatosRevelados: List<String>, val humor: String, val encerrar: String)
-@Serializable private data class FatoGatilho(val id: String, val descricao: String, val gatilho: String)
+@Serializable private data class RespostaTurno(
+    val resposta: String,
+    val fatosRevelados: List<String>,
+    val humor: String,
+    val encerrar: String,
+)
+
+@Serializable private data class FatoGatilho(
+    val id: String,
+    val descricao: String,
+    val gatilho: String,
+)

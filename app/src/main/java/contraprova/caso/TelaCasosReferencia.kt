@@ -26,21 +26,41 @@ import androidx.compose.ui.unit.dp
  * respostas da referência ficam fora da tela para não antecipar a análise.
  */
 @Composable
-fun TelaCasosReferencia(onVoltar: () -> Unit, onAbrir: (Caso) -> Unit) {
+fun TelaCasosReferencia(
+    onVoltar: () -> Unit,
+    onAbrir: (Caso) -> Unit,
+) {
     val contexto = LocalContext.current
-    val casos = remember {
-        runCatching {
-            carregarCasosReferencia { caminho -> contexto.assets.open(caminho).bufferedReader(Charsets.UTF_8).use { it.readText() } }
-                .map { it.caso }
+    val casos =
+        remember {
+            runCatching {
+                carregarCasosReferencia { caminho ->
+                    contexto.assets
+                        .open(caminho)
+                        .bufferedReader(Charsets.UTF_8)
+                        .use { it.readText() }
+                }.map { it.caso }
+            }
         }
-    }
     BackHandler(onBack = onVoltar)
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onVoltar) { Text("←  Voltar") }
-        Text("Casos de referência", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            "Casos de referência",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
         Text(
             "Casos fictícios prontos para treinar, sem precisar de internet. Abra um para analisar o dossiê.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -48,15 +68,28 @@ fun TelaCasosReferencia(onVoltar: () -> Unit, onAbrir: (Caso) -> Unit) {
         casos.fold(
             onSuccess = { lista ->
                 lista.forEach { caso ->
-                    OutlinedButton(onClick = { onAbrir(caso) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        onAbrir(caso)
+                    }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth()) {
-                            Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleMedium)
-                            Text("${caso.empresa.setor} · ${caso.nivel.rotulo()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                caso.empresa.nomeFantasia,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "${caso.empresa.setor} · ${caso.nivel.rotulo()}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
             },
-            onFailure = { Text("Não foi possível carregar os casos de referência.", color = MaterialTheme.colorScheme.error) },
+            onFailure = {
+                Text(
+                    "Não foi possível carregar os casos de referência.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
         )
     }
 }
