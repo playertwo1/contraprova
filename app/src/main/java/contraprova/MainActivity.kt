@@ -24,6 +24,8 @@ import contraprova.conversa.ClienteVirtual
 import contraprova.conversa.ClienteVirtualIa
 import contraprova.conversa.GeradorPersona
 import contraprova.conversa.GeradorPersonaIa
+import contraprova.conversa.TreinadorConversa
+import contraprova.conversa.TreinadorConversaIa
 import contraprova.conversa.ArquivoConversasRoom
 import contraprova.caso.ArquivoCasosRoom
 import contraprova.caso.GeradorCaso
@@ -68,6 +70,8 @@ object Dependencias {
         private set
     lateinit var clienteVirtual: ClienteVirtual
         private set
+    lateinit var treinadorConversa: TreinadorConversa
+        private set
     lateinit var avaliadorConversa: AvaliadorConversa
         private set
     lateinit var arquivoConversas: ArquivoConversas
@@ -99,6 +103,7 @@ object Dependencias {
         avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
         geradorPersona = GeradorPersonaIa(provedorIa)
         clienteVirtual = ClienteVirtualIa(provedorIa)
+        treinadorConversa = TreinadorConversaIa(provedorIa)
         avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
         arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
         progresso = ServicoProgressoPadrao(

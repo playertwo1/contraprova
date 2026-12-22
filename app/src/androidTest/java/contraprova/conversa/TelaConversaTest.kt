@@ -132,6 +132,22 @@ class TelaConversaTest {
         compose.runOnIdle { assertFalse(saiu) }
     }
 
+    @Test fun dicaAbreFolhaOfflineEPreencheSuaFalaSemEnviar() {
+        val arquivo = ArquivoEmMemoria()
+        val casoComOculto = caso(
+            fatosOcultos = listOf(FatoOculto("f1", "Segredo trabalhista oculto", "gatilho trabalhista", "alto")),
+        )
+        compose.setContent {
+            TelaConversa(casoComOculto, sessao(), ClienteSimulado(), arquivo, {}, {}, {})
+        }
+        compose.onNodeWithText("Dica").performClick()
+        compose.onNodeWithText("Dica do treinador").assertIsDisplayed()
+        compose.onNodeWithText("Foco sugerido").assertIsDisplayed()
+        compose.onNodeWithText("Sugestões rápidas (offline)").assertIsDisplayed()
+        compose.onNodeWithText("Sugestão da IA").assertIsDisplayed()
+        compose.onNodeWithText("Segredo trabalhista oculto").assertDoesNotExist()
+    }
+
     private class ClienteSimulado : ClienteVirtual {
         override val limiteFalas = 12
         override suspend fun responder(caso: Caso, sessao: SessaoConversa, texto: String) = TurnoCliente("O caixa está estável.", emptyList(), "neutro")

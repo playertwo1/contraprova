@@ -41,6 +41,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -92,12 +94,13 @@ fun TelaConversa(
     onAvaliar: (SessaoConversa) -> Unit,
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
+    treinadorIa: TreinadorConversa? = null,
 ) {
-    val fabrica = remember(caso, inicial.id, cliente, arquivo) {
+    val fabrica = remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ConversaViewModel(caso, inicial, cliente, arquivo) as T
+                ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa) as T
         }
     }
     val modelo = viewModel<ConversaViewModel>(key = "conversa-${inicial.id}", factory = fabrica)
@@ -121,6 +124,7 @@ fun TelaConversa(
     val voltarOuCancelar: () -> Unit = {
         if (estado.carregando) modelo.cancelar() else onVoltar()
     }
+    val fechado = estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
 
     RegistrarTempoAtivo(inicial.id)
     BackHandler(onBack = voltarOuCancelar)
@@ -143,7 +147,9 @@ fun TelaConversa(
             humor = estado.sessao.humor,
             falas = falasDoGerente(estado.sessao),
             limiteFalas = cliente.limiteFalas,
+            mostrarDica = !fechado && !estado.carregando,
             onVoltar = voltarOuCancelar,
+            onAbrirDica = modelo::abrirDica,
             onAbrirContexto = { mostrarContexto = true },
         )
 
@@ -209,7 +215,6 @@ fun TelaConversa(
                     TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
                 }
             }
-            val fechado = estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
             if (!fechado) {
                 OutlinedTextField(
                     value = estado.texto,
@@ -251,6 +256,22 @@ fun TelaConversa(
             onDispensar = { mostrarContexto = false },
         )
     }
+
+    if (estado.folhaDicaAberta) {
+        estado.dicaLocal?.let { dicaLocal ->
+            FolhaDicaTreinador(
+                dicasUsadas = estado.sessao.dicasUsadas,
+                dicaLocal = dicaLocal,
+                dicaIa = estado.dicaIa,
+                carregandoDicaIa = estado.carregandoDicaIa,
+                erroDicaIa = estado.erroDicaIa,
+                onAplicarDica = modelo::aplicarDica,
+                onSolicitarDicaIa = modelo::solicitarDicaIa,
+                onCancelarDicaIa = modelo::cancelarDicaIa,
+                onDispensar = modelo::fecharDica,
+            )
+        }
+    }
 }
 
 @Composable
@@ -260,7 +281,9 @@ private fun CabecalhoConversa(
     humor: String,
     falas: Int,
     limiteFalas: Int,
+    mostrarDica: Boolean,
     onVoltar: () -> Unit,
+    onAbrirDica: () -> Unit,
     onAbrirContexto: () -> Unit,
 ) {
     Surface(
@@ -273,7 +296,7 @@ private fun CabecalhoConversa(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
@@ -333,12 +356,35 @@ private fun CabecalhoConversa(
                     )
                 }
 
+                if (mostrarDica) {
+                    OutlinedButton(
+                        onClick = onAbrirDica,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 38.dp),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Dica,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Dica",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
                 OutlinedButton(
                     onClick = onAbrirContexto,
                     shape = CircleShape,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 40.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 38.dp),
                 ) {
                     Icon(
                         imageVector = IconesContraprova.Documento,
@@ -638,6 +684,218 @@ private fun ConteudoPersonaConversa(persona: PersonaCliente?) {
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolhaDicaTreinador(
+    dicasUsadas: Int,
+    dicaLocal: DicaLocalConversa,
+    dicaIa: DicaIaConversa?,
+    carregandoDicaIa: Boolean,
+    erroDicaIa: String?,
+    onAplicarDica: (String) -> Unit,
+    onSolicitarDicaIa: () -> Unit,
+    onCancelarDicaIa: () -> Unit,
+    onDispensar: () -> Unit,
+) {
+    val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var rascunhoIa by remember(dicaIa?.sugestaoFala) { mutableStateOf(dicaIa?.sugestaoFala.orEmpty()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDispensar,
+        sheetState = estadoFolha,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Dica do treinador",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (dicasUsadas > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = formatarContagemDicas(dicasUsadas),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(Raios.padrao),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Alvo,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Foco sugerido",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        text = dicaLocal.foco,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Sugestões rápidas (offline)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                dicaLocal.sugestoes.forEach { sugestao ->
+                    SuggestionChip(
+                        onClick = { onAplicarDica(sugestao) },
+                        label = {
+                            Text(
+                                text = sugestao,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
+                        },
+                        shape = RoundedCornerShape(Raios.sm),
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = IconesContraprova.IaBrilho,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Sugestão contextual da IA",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                erroDicaIa?.let { mensagemErro ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(Raios.sm),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = mensagemErro,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+
+                when {
+                    carregandoDicaIa -> {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Gerando sugestão contextual…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = onCancelarDicaIa) {
+                                Text("Cancelar")
+                            }
+                        }
+                    }
+                    dicaIa != null -> {
+                        Text(
+                            text = dicaIa.justificativa,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = rascunhoIa,
+                            onValueChange = { rascunhoIa = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                        )
+                        Button(
+                            onClick = { onAplicarDica(rascunhoIa) },
+                            enabled = rascunhoIa.isNotBlank(),
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Usar na minha fala")
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text = "Receba uma justificativa tática e uma sugestão de fala editável para o turno atual. A IA só é chamada quando você pedir.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = onSolicitarDicaIa,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Sugestão da IA")
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -85,6 +85,8 @@ import kotlinx.serialization.Serializable
      * Nulo em sessões normais e antigas. A sessão apontada permanece intacta.
      */
     val tentativaDe: String? = null,
+    /** Quantidade de dicas do treinador aplicadas nesta sessão (padrão 0 para compatibilidade com JSON legado). */
+    val dicasUsadas: Int = 0,
 )
 
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */

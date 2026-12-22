@@ -147,6 +147,92 @@ class ConversaViewModelTest {
         assertEquals(1, modelo.estado.value.sessao.mensagens.count { it.autor == Autor.GERENTE })
     }
 
+    @Test fun abrirEAplicarDicaPreencheRascunhoSemEnviarEPersisteDicasUsadas() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val arquivo = ArquivoFalso()
+        val notificadas = mutableListOf<SessaoConversa>()
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+        modelo.definirAoSessao { notificadas += it }
+
+        modelo.abrirDica()
+        assertTrue(modelo.estado.value.folhaDicaAberta)
+        val local = modelo.estado.value.dicaLocal
+        assertNotNull(local)
+        assertTrue(local!!.sugestoes.size in 2..3)
+
+        val escolhida = local.sugestoes.first()
+        modelo.aplicarDica(escolhida)
+        advanceUntilIdle()
+
+        assertFalse(modelo.estado.value.folhaDicaAberta)
+        assertEquals(escolhida, modelo.estado.value.texto)
+        assertEquals(0, cliente.chamadas)
+        assertTrue(modelo.estado.value.sessao.mensagens.isEmpty())
+        assertEquals(1, modelo.estado.value.sessao.dicasUsadas)
+        assertEquals(1, arquivo.salvas.last().dicasUsadas)
+        assertEquals(1, notificadas.last().dicasUsadas)
+    }
+
+    @Test fun dicaIaOfflineMostraFallbackEPreservaRascunhoEDicasLocais() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val treinadorFalha = object : TreinadorConversa {
+            override suspend fun sugerir(caso: Caso, sessao: SessaoConversa): DicaIaConversa {
+                throw ErroIa("Sem internet", TipoErroIa.SEM_INTERNET)
+            }
+        }
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso(), treinadorIa = treinadorFalha)
+        modelo.editar("Rascunho do gerente")
+        modelo.abrirDica()
+        modelo.solicitarDicaIa()
+        advanceUntilIdle()
+
+        assertFalse(modelo.estado.value.carregandoDicaIa)
+        assertNotNull(modelo.estado.value.erroDicaIa)
+        assertNotNull(modelo.estado.value.dicaLocal)
+        assertEquals("Rascunho do gerente", modelo.estado.value.texto)
+        assertTrue(modelo.estado.value.folhaDicaAberta)
+    }
+
+    @Test fun cancelarDicaIaEmAndamentoPreservaRascunhoEDicasLocais() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val pendente = CompletableDeferred<DicaIaConversa>()
+        val treinadorSuspenso = object : TreinadorConversa {
+            override suspend fun sugerir(caso: Caso, sessao: SessaoConversa): DicaIaConversa = pendente.await()
+        }
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso(), treinadorIa = treinadorSuspenso)
+        modelo.editar("Meu rascunho atual")
+        modelo.abrirDica()
+        modelo.solicitarDicaIa()
+        advanceUntilIdle()
+        assertTrue(modelo.estado.value.carregandoDicaIa)
+
+        modelo.cancelarDicaIa()
+        advanceUntilIdle()
+        assertFalse(modelo.estado.value.carregandoDicaIa)
+        assertNull(modelo.estado.value.erroDicaIa)
+        assertNotNull(modelo.estado.value.dicaLocal)
+        assertEquals("Meu rascunho atual", modelo.estado.value.texto)
+        assertTrue(modelo.estado.value.folhaDicaAberta)
+    }
+
+    @Test fun dicaIaComSucessoRetornaJustificativaESugestaoEditavel() = runTest(dispatcher) {
+        val cliente = ClienteFalso(CompletableDeferred())
+        val treinadorOk = object : TreinadorConversa {
+            override suspend fun sugerir(caso: Caso, sessao: SessaoConversa) = DicaIaConversa(
+                justificativa = "Explore o ciclo de recebimento antes de ceder na taxa.",
+                sugestaoFala = "Como estão seus prazos de recebimento hoje?",
+            )
+        }
+        val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso(), treinadorIa = treinadorOk)
+        modelo.abrirDica()
+        modelo.solicitarDicaIa()
+        advanceUntilIdle()
+
+        assertFalse(modelo.estado.value.carregandoDicaIa)
+        assertNull(modelo.estado.value.erroDicaIa)
+        assertEquals("Como estão seus prazos de recebimento hoje?", modelo.estado.value.dicaIa?.sugestaoFala)
+    }
+
     private class ClienteFalso(private val turno: CompletableDeferred<TurnoCliente>) : ClienteVirtual {
         override val limiteFalas = 12
         var chamadas = 0
