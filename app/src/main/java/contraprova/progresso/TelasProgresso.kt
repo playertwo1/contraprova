@@ -15,10 +15,14 @@ import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.relatorio.FolhaExportarRelatorio
+import contraprova.relatorio.RelatorioCoaching
+import contraprova.relatorio.montarRelatorioCiclo
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
+import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.executarEstadoTela
@@ -420,7 +424,7 @@ private data class DadosRevisoes(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "O treino livre continua disponível, mas não entra nas metas. Para medir as quatro metas, inicie um ciclo.",
+                        "O treino livre continua disponível, mas não entra nas metas. Para medir as quatro metas e exportar o relatório do ciclo em PDF, inicie um ciclo.",
                     )
                     falhaAoIniciar?.let { em ->
                         PainelErroLocal(
@@ -519,6 +523,7 @@ private data class DadosRevisoes(
                 tentativa++
             })
         is EstadoTela.Sucesso -> {
+            var relatorioCicloAnterior by remember { mutableStateOf<RelatorioCoaching?>(null) }
             if (atual.dados.isEmpty()) Text("Nenhum ciclo anterior guardado.")
             val agora = System.currentTimeMillis()
             atual.dados.forEach { m ->
@@ -527,7 +532,7 @@ private data class DadosRevisoes(
                 Card(Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             textoPeriodo(m, zona),
@@ -544,8 +549,29 @@ private data class DadosRevisoes(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
+                        OutlinedButton(
+                            onClick = {
+                                relatorioCicloAnterior =
+                                    montarRelatorioCiclo(m, System.currentTimeMillis(), zona)
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = IconesContraprova.Exportar,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Exportar relatório")
+                        }
                     }
                 }
+            }
+            relatorioCicloAnterior?.let { relatorio ->
+                FolhaExportarRelatorio(
+                    relatorio = relatorio,
+                    onDispensar = { relatorioCicloAnterior = null },
+                )
             }
         }
     }
@@ -557,6 +583,7 @@ private data class DadosRevisoes(
     agora: Long,
 ) {
     var resumo by remember(m) { mutableStateOf<String?>(null) }
+    var relatorioExportacao by remember(m) { mutableStateOf<RelatorioCoaching?>(null) }
     Text(
         "Ciclo de 4 semanas · ${textoPeriodo(m, zona)}",
         style = MaterialTheme.typography.titleLarge,
@@ -595,10 +622,30 @@ private data class DadosRevisoes(
     Text(
         "Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}",
     )
+    Button(
+        onClick = {
+            relatorioExportacao = montarRelatorioCiclo(m, System.currentTimeMillis(), zona)
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Icon(
+            imageVector = IconesContraprova.Exportar,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text("Exportar relatório")
+    }
     OutlinedButton(onClick = {
         resumo = resumoCiclo(m, System.currentTimeMillis(), zona)
     }, modifier = Modifier.fillMaxWidth()) { Text("Gerar resumo do ciclo") }
     resumo?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) } }
+    relatorioExportacao?.let { relatorio ->
+        FolhaExportarRelatorio(
+            relatorio = relatorio,
+            onDispensar = { relatorioExportacao = null },
+        )
+    }
 }
 
 @Composable fun TelaDiario(

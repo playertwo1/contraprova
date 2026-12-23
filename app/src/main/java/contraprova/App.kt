@@ -668,7 +668,9 @@ fun App() {
                                     sessaoSelecionada = atual
                                     rota =
                                         Rota.MAPA
-                                }, { rota = Rota.AJUSTES })
+                                }, { rota = Rota.AJUSTES }, { atual ->
+                                    Dependencias.progresso.mapaDaSessao(atual.id, atual.atualizadaEm)
+                                })
                             } else {
                                 rota = Rota.INICIO
                             }
