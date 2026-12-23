@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CabecalhoEtapaAnaliseTest {
-
     @Test fun etapasMapeiamRotulosProgressoEAcessoAoDossieDe1A5() {
         val investigacao = metadadosEtapaAnalise(Etapa.INVESTIGACAO)
         assertEquals("1/5 · Investigar", investigacao.rotulo)
@@ -64,11 +63,29 @@ class CabecalhoEtapaAnaliseTest {
     }
 
     @Test fun voltarOciosoSegueNavegacaoEsperadaPorEtapa() {
-        assertEquals(AcaoVoltarAnalise.ETAPA_HIPOTESES, resolverVoltarAnalise(Etapa.DECISAO, folhaAberta = false, iaAtiva = false))
-        assertEquals(AcaoVoltarAnalise.ETAPA_INVESTIGACAO, resolverVoltarAnalise(Etapa.HIPOTESES, folhaAberta = false, iaAtiva = false))
-        assertEquals(AcaoVoltarAnalise.IR_DOSSIE, resolverVoltarAnalise(Etapa.INVESTIGACAO, folhaAberta = false, iaAtiva = false))
-        assertEquals(AcaoVoltarAnalise.IR_INICIO, resolverVoltarAnalise(Etapa.CONTRAPROVA, folhaAberta = false, iaAtiva = false))
-        assertEquals(AcaoVoltarAnalise.IR_DOSSIE, resolverVoltarAnalise(Etapa.RESULTADO, folhaAberta = false, iaAtiva = false))
-        assertEquals(AcaoVoltarAnalise.IR_DOSSIE, resolverVoltarAnalise(Etapa.CONCLUIDA, folhaAberta = false, iaAtiva = false))
+        assertEquals(
+            AcaoVoltarAnalise.ETAPA_HIPOTESES,
+            resolverVoltarAnalise(Etapa.DECISAO, folhaAberta = false, iaAtiva = false),
+        )
+        assertEquals(
+            AcaoVoltarAnalise.ETAPA_INVESTIGACAO,
+            resolverVoltarAnalise(Etapa.HIPOTESES, folhaAberta = false, iaAtiva = false),
+        )
+        assertEquals(
+            AcaoVoltarAnalise.IR_DOSSIE,
+            resolverVoltarAnalise(Etapa.INVESTIGACAO, folhaAberta = false, iaAtiva = false),
+        )
+        assertEquals(
+            AcaoVoltarAnalise.IR_INICIO,
+            resolverVoltarAnalise(Etapa.CONTRAPROVA, folhaAberta = false, iaAtiva = false),
+        )
+        assertEquals(
+            AcaoVoltarAnalise.IR_DOSSIE,
+            resolverVoltarAnalise(Etapa.RESULTADO, folhaAberta = false, iaAtiva = false),
+        )
+        assertEquals(
+            AcaoVoltarAnalise.IR_DOSSIE,
+            resolverVoltarAnalise(Etapa.CONCLUIDA, folhaAberta = false, iaAtiva = false),
+        )
     }
 }

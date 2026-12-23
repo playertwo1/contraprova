@@ -29,13 +29,20 @@ class NavegacaoAvisoTest {
         val iniciadas = mutableListOf<AcaoAvisoPendente>()
         lateinit var definirAcao: (AcaoAvisoPendente?) -> Unit
         compose.setContent {
-            var acao by remember { mutableStateOf<AcaoAvisoPendente?>(AcaoAvisoPendente(ModoInicioAviso.CONVERSA, "caso-conversa")) }
+            var acao by remember {
+                mutableStateOf<AcaoAvisoPendente?>(
+                    AcaoAvisoPendente(ModoInicioAviso.CONVERSA, "caso-conversa"),
+                )
+            }
             definirAcao = { acao = it }
             DialogoAvisoCota(
                 texto = "Cota fictícia",
                 acao = acao,
                 aoDispensar = { acao = null },
-                aoConfirmar = { iniciadas += it; acao = null },
+                aoConfirmar = {
+                    iniciadas += it
+                    acao = null
+                },
             )
         }
 
@@ -43,7 +50,9 @@ class NavegacaoAvisoTest {
         compose.onNodeWithText("Aviso de cota").assertDoesNotExist()
         assertEquals(emptyList<AcaoAvisoPendente>(), iniciadas)
 
-        compose.runOnIdle { definirAcao(AcaoAvisoPendente(ModoInicioAviso.ANALISE, "caso-analise")) }
+        compose.runOnIdle {
+            definirAcao(AcaoAvisoPendente(ModoInicioAviso.ANALISE, "caso-analise"))
+        }
         compose.onNodeWithText("Começar mesmo assim").performClick()
         compose.waitForIdle()
 
@@ -114,8 +123,14 @@ class NavegacaoAvisoTest {
                 DialogoAvisoCota(
                     texto = "Cota fictícia",
                     acao = acaoAvisoPendente,
-                    aoDispensar = { mostrarAviso = false; acaoAvisoPendente = null },
-                    aoConfirmar = { mostrarAviso = false; acaoAvisoPendente = null },
+                    aoDispensar = {
+                        mostrarAviso = false
+                        acaoAvisoPendente = null
+                    },
+                    aoConfirmar = {
+                        mostrarAviso = false
+                        acaoAvisoPendente = null
+                    },
                 )
             }
         }
@@ -183,24 +198,41 @@ class NavegacaoAvisoTest {
 
     private object CasosVazios : ArquivoCasos {
         override suspend fun salvar(caso: Caso) = Unit
+
         override suspend fun buscar(id: String): Caso? = null
+
         override suspend fun listar(): List<Caso> = emptyList()
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ) = Unit
     }
 
-    private fun casoFicticio() = Caso(
-        id = "caso-ficticio",
-        empresa = Empresa("Armazém Aurora", "Aurora Comércio Ltda.", "Comércio", "SP", 2010, 5, "Caso totalmente fictício"),
-        nivel = Nivel.INICIANTE,
-        incomum = false,
-        pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
-        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        fluxo = FluxoCaixa("2026", 0, 0, 0),
-        dividas = emptyList(),
-        garantias = emptyList(),
-        documentosFaltantes = emptyList(),
-        fatosOcultos = emptyList(),
-        criadoEm = 1,
-    )
+    private fun casoFicticio() =
+        Caso(
+            id = "caso-ficticio",
+            empresa =
+                Empresa(
+                    "Armazém Aurora",
+                    "Aurora Comércio Ltda.",
+                    "Comércio",
+                    "SP",
+                    2010,
+                    5,
+                    "Caso totalmente fictício",
+                ),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+            dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            fluxo = FluxoCaixa("2026", 0, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1,
+        )
 }

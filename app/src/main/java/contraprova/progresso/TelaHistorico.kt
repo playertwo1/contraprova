@@ -21,9 +21,17 @@ import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.executarEstadoTela
 
-private fun rotuloModo(modo: FiltroModo) = when (modo) { FiltroModo.TODOS -> "Todos"; FiltroModo.ANALISE -> "Análise"; FiltroModo.CONVERSA -> "Conversa" }
+private fun rotuloModo(modo: FiltroModo) =
+    when (modo) {
+        FiltroModo.TODOS -> "Todos"
+        FiltroModo.ANALISE -> "Análise"
+        FiltroModo.CONVERSA -> "Conversa"
+    }
 
-private data class DadosHistorico(val casos: List<Caso>, val estado: EstadoDosCasos)
+private data class DadosHistorico(
+    val casos: List<Caso>,
+    val estado: EstadoDosCasos,
+)
 
 /**
  * Histórico de casos. Os filtros quebram de linha (F06) para continuarem inteiros a fonte 200%; a lista usa LazyColumn
@@ -48,11 +56,12 @@ fun TelaHistorico(
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
-        estadoTela = executarEstadoTela("Não foi possível carregar o histórico de casos.") {
-            val casos = arquivoCasos.listar()
-            val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
-            DadosHistorico(casos, estado)
-        }
+        estadoTela =
+            executarEstadoTela("Não foi possível carregar o histórico de casos.") {
+                val casos = arquivoCasos.listar()
+                val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
+                DadosHistorico(casos, estado)
+            }
     }
 
     Column(
@@ -63,7 +72,14 @@ fun TelaHistorico(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = voltar) { Text("← Voltar") }
-        Text("Histórico de casos", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            "Histórico de casos",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
         when (val atual = estadoTela) {
             is EstadoTela.Carregando -> {
                 EstadoCarregamento("Carregando casos…", Modifier.fillMaxWidth().weight(1f))
@@ -80,10 +96,11 @@ fun TelaHistorico(
                 val estado = atual.dados.estado
                 if (casos.isEmpty()) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
                         contentAlignment = Alignment.Center,
                     ) {
                         EstadoVazio(
@@ -96,25 +113,39 @@ fun TelaHistorico(
                     }
                 } else {
                     val setores = remember(casos) { casos.map { it.empresa.setor }.distinct() }
-                    val filtrados = remember(casos, estado, modo, setor) {
-                        filtrarHistorico(casos, modo, estado.comAnalise, estado.comConversa, setor)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val filtrados =
+                        remember(casos, estado, modo, setor) {
+                            filtrarHistorico(casos, modo, estado.comAnalise, estado.comConversa, setor)
+                        }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         FiltroModo.values().forEach {
-                            FilterChip(selected = modo == it, onClick = { modo = it }, label = { Text(rotuloModo(it)) })
+                            FilterChip(selected = modo == it, onClick = {
+                                modo = it
+                            }, label = { Text(rotuloModo(it)) })
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         (listOf<String?>(null) + setores).forEach { s ->
-                            FilterChip(selected = setor == s, onClick = { setor = s }, label = { Text(s ?: "Todos os setores") })
+                            FilterChip(selected = setor == s, onClick = { setor = s }, label = {
+                                Text(
+                                    s ?: "Todos os setores",
+                                )
+                            })
                         }
                     }
                     if (filtrados.isEmpty()) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
                             contentAlignment = Alignment.Center,
                         ) {
                             EstadoVazio(
@@ -131,9 +162,14 @@ fun TelaHistorico(
                             )
                         }
                     } else {
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyColumn(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             items(filtrados, key = { it.id }) { c ->
-                                OutlinedButton(onClick = { abrir(c) }, modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = {
+                                    abrir(c)
+                                }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${c.empresa.nomeFantasia} · ${c.empresa.setor}")
                                 }
                             }

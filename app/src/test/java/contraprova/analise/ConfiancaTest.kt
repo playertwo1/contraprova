@@ -15,16 +15,32 @@ class ConfiancaTest {
     }
 
     @Test fun textoMostraMudancaEAvisaQueNaoEProbabilidade() {
-        assertEquals("Confiança antes da contraprova: 80% · depois: 65% · caiu 15 pontos.", textoMudancaConfianca(80, 65))
-        assertEquals("Confiança antes da contraprova: 50% · depois: 51% · subiu 1 ponto.", textoMudancaConfianca(50, 51))
-        assertEquals("Confiança antes da contraprova: 60% · depois: 60% · não mudou.", textoMudancaConfianca(60, 60))
-        assertEquals("Confiança antes da contraprova: não registrada · depois: 70%.", textoMudancaConfianca(null, 70))
+        assertEquals(
+            "Confiança antes da contraprova: 80% · depois: 65% · caiu 15 pontos.",
+            textoMudancaConfianca(80, 65),
+        )
+        assertEquals(
+            "Confiança antes da contraprova: 50% · depois: 51% · subiu 1 ponto.",
+            textoMudancaConfianca(50, 51),
+        )
+        assertEquals(
+            "Confiança antes da contraprova: 60% · depois: 60% · não mudou.",
+            textoMudancaConfianca(60, 60),
+        )
+        assertEquals(
+            "Confiança antes da contraprova: não registrada · depois: 70%.",
+            textoMudancaConfianca(null, 70),
+        )
         assertTrue(AVISO_CONFIANCA.contains("Indicador exploratório"))
         assertTrue(AVISO_CONFIANCA.contains("Não é a probabilidade"))
     }
 
     @Test fun sessaoAntigaSemConfiancaContinuaLegivel() {
-        val antiga = kotlinx.serialization.json.Json.decodeFromString<SessaoAnalise>("""{"id":"s","casoId":"c","criadaEm":1,"atualizadaEm":2}""")
-        assertNull(antiga.confiancaAntes); assertNull(antiga.confiancaDepois)
+        val antiga =
+            kotlinx.serialization.json.Json.decodeFromString<SessaoAnalise>(
+                """{"id":"s","casoId":"c","criadaEm":1,"atualizadaEm":2}""",
+            )
+        assertNull(antiga.confiancaAntes)
+        assertNull(antiga.confiancaDepois)
     }
 }

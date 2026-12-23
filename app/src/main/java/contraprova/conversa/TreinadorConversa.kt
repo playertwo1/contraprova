@@ -32,7 +32,10 @@ data class DicaIaConversa(
 )
 
 interface TreinadorConversa {
-    suspend fun sugerir(caso: Caso, sessao: SessaoConversa): DicaIaConversa
+    suspend fun sugerir(
+        caso: Caso,
+        sessao: SessaoConversa,
+    ): DicaIaConversa
 }
 
 /**
@@ -41,30 +44,37 @@ interface TreinadorConversa {
  * do [SessaoConversa.humor] e da contagem de [falasDoGerente].
  */
 class TreinadorConversaLocal {
-    fun gerar(caso: Caso, sessao: SessaoConversa): DicaLocalConversa {
+    fun gerar(
+        caso: Caso,
+        sessao: SessaoConversa,
+    ): DicaLocalConversa {
         val turnos = falasDoGerente(sessao)
         val revelados = resolverFatosRevelados(caso, sessao.fatosRevelados)
         val humorNorm = normalizarTextoDica(sessao.humor)
         val foco = escolherFoco(caso, sessao.persona, revelados, humorNorm, turnos)
         val candidatas = montarCandidatas(caso, sessao.persona, revelados, turnos)
-        val feitas = sessao.mensagens
-            .filter { it.autor == Autor.GERENTE }
-            .map { normalizarTextoDica(it.texto) }
-            .toSet()
-        val filtradas = candidatas
-            .distinctBy { normalizarTextoDica(it) }
-            .filterNot { normalizarTextoDica(it) in feitas }
-            .take(3)
-        val sugestoes = if (filtradas.size >= 2) {
-            filtradas
-        } else {
-            val extras = listOf(
-                "Qual ponto da proposta mais preocupa você hoje para avançarmos com segurança?",
-                "Quais documentos ou números você consegue confirmar para fecharmos o próximo passo?",
-                "Se ajustarmos prazo ou carência ao seu ciclo de caixa, o que faria sentido para o negócio?",
-            ).filterNot { normalizarTextoDica(it) in feitas }
-            (filtradas + extras).distinctBy { normalizarTextoDica(it) }.take(3)
-        }
+        val feitas =
+            sessao.mensagens
+                .filter { it.autor == Autor.GERENTE }
+                .map { normalizarTextoDica(it.texto) }
+                .toSet()
+        val filtradas =
+            candidatas
+                .distinctBy { normalizarTextoDica(it) }
+                .filterNot { normalizarTextoDica(it) in feitas }
+                .take(3)
+        val sugestoes =
+            if (filtradas.size >= 2) {
+                filtradas
+            } else {
+                val extras =
+                    listOf(
+                        "Qual ponto da proposta mais preocupa você hoje para avançarmos com segurança?",
+                        "Quais documentos ou números você consegue confirmar para fecharmos o próximo passo?",
+                        "Se ajustarmos prazo ou carência ao seu ciclo de caixa, o que faria sentido para o negócio?",
+                    ).filterNot { normalizarTextoDica(it) in feitas }
+                (filtradas + extras).distinctBy { normalizarTextoDica(it) }.take(3)
+            }
         return DicaLocalConversa(foco = foco, sugestoes = sugestoes)
     }
 
@@ -75,8 +85,15 @@ class TreinadorConversaLocal {
         humorNorm: String,
         turnos: Int,
     ): String {
-        val humorSensivel = listOf("irritad", "desconfiad", "cautel", "impacient", "defensiv", "tens")
-            .any { it in humorNorm }
+        val humorSensivel =
+            listOf(
+                "irritad",
+                "desconfiad",
+                "cautel",
+                "impacient",
+                "defensiv",
+                "tens",
+            ).any { it in humorNorm }
         return when {
             humorSensivel ->
                 "Valide a preocupação do cliente antes de defender taxa ou prazo; uma pergunta aberta reduz resistência."
@@ -84,7 +101,8 @@ class TreinadorConversaLocal {
                 "Abra confirmando a finalidade de ${caso.pedido.linha} e como o recurso entra na rotina da ${caso.empresa.nomeFantasia}."
             caso.documentosFaltantes.isNotEmpty() && turnos >= 2 ->
                 "Explore prazos de recebimento e documentos pendentes (${caso.documentosFaltantes.first()}) antes de fechar condições."
-            caso.fluxo.servicoDividaComPedido > caso.fluxo.geracaoOperacional && caso.fluxo.geracaoOperacional > 0 ->
+            caso.fluxo.servicoDividaComPedido > caso.fluxo.geracaoOperacional &&
+                caso.fluxo.geracaoOperacional > 0 ->
                 "A parcela projetada pressiona o caixa operacional: investigue folga mensal, prazo e carência antes de propor taxa."
             revelados.isNotEmpty() && turnos < 6 ->
                 "Aprofunde o impacto do ponto já trazido pelo cliente no fluxo de caixa e no calendário de pagamentos."
@@ -102,36 +120,57 @@ class TreinadorConversaLocal {
         persona: PersonaCliente?,
         revelados: List<FatoOculto>,
         turnos: Int,
-    ): List<String> = buildList {
-        if (turnos == 0) {
-            add("Como você pretende aplicar o recurso de ${caso.pedido.linha} nos próximos meses e qual resultado espera no caixa?")
+    ): List<String> =
+        buildList {
+            if (turnos == 0) {
+                add(
+                    "Como você pretende aplicar o recurso de ${caso.pedido.linha} nos próximos meses e qual resultado espera no caixa?",
+                )
+            }
+            if (caso.balanco.prazoMedioRecebimentoDias > caso.balanco.prazoMedioPagamentoDias) {
+                add(
+                    "Como o prazo médio de recebimento (${caso.balanco.prazoMedioRecebimentoDias} dias) pressiona o caixa frente aos pagamentos (${caso.balanco.prazoMedioPagamentoDias} dias)?",
+                )
+            } else {
+                add(
+                    "Como o ciclo de recebimento e pagamento se comporta nos meses de menor faturamento?",
+                )
+            }
+            if (caso.documentosFaltantes.isNotEmpty()) {
+                add(
+                    "Como está a atualização de ${caso.documentosFaltantes.first()} e quais documentos já estão prontos para análise?",
+                )
+            }
+            if (caso.garantias.isNotEmpty()) {
+                add(
+                    "Entre as garantias disponíveis (${caso.garantias.first().tipo}), quais já têm documentação pronta e livre de pendências?",
+                )
+            } else {
+                add(
+                    "Quais garantias ou avalistas a empresa conseguiria estruturar para dar segurança à operação?",
+                )
+            }
+            if (caso.dividas.isNotEmpty()) {
+                add(
+                    "Como as parcelas das dívidas atuais convivem com a nova parcela nos meses mais apertados?",
+                )
+            }
+            if (revelados.isNotEmpty()) {
+                add(
+                    "Considerando o que você já compartilhou, que ajuste de prazo ou carência deixaria a parcela confortável?",
+                )
+            }
+            if (persona?.prioridades?.isNotEmpty() == true) {
+                add(
+                    "Pensando na sua prioridade de ${persona.prioridades.first()}, o que precisa ficar claro antes de avançarmos?",
+                )
+            }
+            if (turnos >= 5) {
+                add(
+                    "Para encaminharmos a análise sem surpresas, podemos combinar quais documentos você envia e quando retomamos?",
+                )
+            }
         }
-        if (caso.balanco.prazoMedioRecebimentoDias > caso.balanco.prazoMedioPagamentoDias) {
-            add("Como o prazo médio de recebimento (${caso.balanco.prazoMedioRecebimentoDias} dias) pressiona o caixa frente aos pagamentos (${caso.balanco.prazoMedioPagamentoDias} dias)?")
-        } else {
-            add("Como o ciclo de recebimento e pagamento se comporta nos meses de menor faturamento?")
-        }
-        if (caso.documentosFaltantes.isNotEmpty()) {
-            add("Como está a atualização de ${caso.documentosFaltantes.first()} e quais documentos já estão prontos para análise?")
-        }
-        if (caso.garantias.isNotEmpty()) {
-            add("Entre as garantias disponíveis (${caso.garantias.first().tipo}), quais já têm documentação pronta e livre de pendências?")
-        } else {
-            add("Quais garantias ou avalistas a empresa conseguiria estruturar para dar segurança à operação?")
-        }
-        if (caso.dividas.isNotEmpty()) {
-            add("Como as parcelas das dívidas atuais convivem com a nova parcela nos meses mais apertados?")
-        }
-        if (revelados.isNotEmpty()) {
-            add("Considerando o que você já compartilhou, que ajuste de prazo ou carência deixaria a parcela confortável?")
-        }
-        if (persona?.prioridades?.isNotEmpty() == true) {
-            add("Pensando na sua prioridade de ${persona.prioridades.first()}, o que precisa ficar claro antes de avançarmos?")
-        }
-        if (turnos >= 5) {
-            add("Para encaminharmos a análise sem surpresas, podemos combinar quais documentos você envia e quando retomamos?")
-        }
-    }
 }
 
 /**
@@ -139,37 +178,45 @@ class TreinadorConversaLocal {
  * contexto visível (nunca envia fatos ocultos não revelados, gatilhos ou [PersonaCliente.naoAceita]).
  * Toda saída passa por [problemaRevelacao] e checagem de gatilhos antes de chegar à UI.
  */
-class TreinadorConversaIa(private val provedor: ProvedorIa) : TreinadorConversa {
-    override suspend fun sugerir(caso: Caso, sessao: SessaoConversa): DicaIaConversa {
+class TreinadorConversaIa(
+    private val provedor: ProvedorIa,
+) : TreinadorConversa {
+    override suspend fun sugerir(
+        caso: Caso,
+        sessao: SessaoConversa,
+    ): DicaIaConversa {
         val reveladosIds = sessao.fatosRevelados.toSet()
         val revelados = resolverFatosRevelados(caso, sessao.fatosRevelados)
-        val contextoVisivel = ContextoVisivelTreinador(
-            empresa = caso.empresa,
-            pedido = caso.pedido,
-            dre = caso.dre,
-            balanco = caso.balanco,
-            fluxo = caso.fluxo,
-            dividas = caso.dividas,
-            garantias = caso.garantias,
-            documentosFaltantes = caso.documentosFaltantes,
-            persona = sessao.persona?.let {
-                PersonaVisivelTreinador(
-                    nome = it.nome,
-                    idade = it.idade,
-                    cargo = it.cargo,
-                    temperamento = it.temperamento,
-                    estiloFala = it.estiloFala,
-                    prioridades = it.prioridades,
-                    irritaCom = it.irritaCom,
-                    objecoes = it.objecoes,
-                )
-            },
-            fatosJaRevelados = revelados.map { it.descricao },
-            humorAtual = sessao.humor,
-            falasDoGerente = falasDoGerente(sessao),
-            mensagens = sessao.mensagens,
-        )
-        val prompt = """
+        val contextoVisivel =
+            ContextoVisivelTreinador(
+                empresa = caso.empresa,
+                pedido = caso.pedido,
+                dre = caso.dre,
+                balanco = caso.balanco,
+                fluxo = caso.fluxo,
+                dividas = caso.dividas,
+                garantias = caso.garantias,
+                documentosFaltantes = caso.documentosFaltantes,
+                persona =
+                    sessao.persona?.let {
+                        PersonaVisivelTreinador(
+                            nome = it.nome,
+                            idade = it.idade,
+                            cargo = it.cargo,
+                            temperamento = it.temperamento,
+                            estiloFala = it.estiloFala,
+                            prioridades = it.prioridades,
+                            irritaCom = it.irritaCom,
+                            objecoes = it.objecoes,
+                        )
+                    },
+                fatosJaRevelados = revelados.map { it.descricao },
+                humorAtual = sessao.humor,
+                falasDoGerente = falasDoGerente(sessao),
+                mensagens = sessao.mensagens,
+            )
+        val prompt =
+            """
             |[PAPEL]
             |Você é um treinador de atendimento de crédito PJ orientando um gerente de relacionamento durante uma conversa fictícia em português do Brasil (pt-BR).
             |
@@ -184,24 +231,35 @@ class TreinadorConversaIa(private val provedor: ProvedorIa) : TreinadorConversa 
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
-        """.trimMargin()
+            """.trimMargin()
 
         val bruto = provedor.gerarJson(Papel.CONTRAPROVA, prompt, SCHEMA)
-        val dados = try {
-            Json.decodeFromString<RespostaDicaIa>(bruto)
-        } catch (_: Exception) {
-            throw ErroIa("A sugestão da IA veio em formato inválido. Use as sugestões rápidas offline.", TipoErroIa.OUTRO)
-        }
+        val dados =
+            try {
+                Json.decodeFromString<RespostaDicaIa>(bruto)
+            } catch (_: Exception) {
+                throw ErroIa(
+                    "A sugestão da IA veio em formato inválido. Use as sugestões rápidas offline.",
+                    TipoErroIa.OUTRO,
+                )
+            }
         val justificativa = dados.justificativa.trim()
         val sugestaoFala = dados.sugestaoFala.trim()
         if (justificativa.isBlank() || sugestaoFala.isBlank()) {
-            throw ErroIa("A sugestão da IA veio incompleta. Use as sugestões rápidas offline.", TipoErroIa.OUTRO)
+            throw ErroIa(
+                "A sugestão da IA veio incompleta. Use as sugestões rápidas offline.",
+                TipoErroIa.OUTRO,
+            )
         }
         val combinado = "$justificativa $sugestaoFala"
-        val vazamentoDescricao = problemaRevelacao(combinado, emptyList(), caso.fatosOcultos, reveladosIds)
+        val vazamentoDescricao =
+            problemaRevelacao(combinado, emptyList(), caso.fatosOcultos, reveladosIds)
         val vazamentoGatilho = contemGatilhoNaoRevelado(combinado, caso.fatosOcultos, reveladosIds)
         if (vazamentoDescricao != null || vazamentoGatilho) {
-            throw ErroIa("A sugestão da IA foi descartada por segurança. Continue com as sugestões rápidas offline.", TipoErroIa.OUTRO)
+            throw ErroIa(
+                "A sugestão da IA foi descartada por segurança. Continue com as sugestões rápidas offline.",
+                TipoErroIa.OUTRO,
+            )
         }
         return DicaIaConversa(justificativa = justificativa, sugestaoFala = sugestaoFala)
     }
@@ -228,11 +286,9 @@ private fun contemGatilhoNaoRevelado(
     }
 }
 
-internal fun formatarContagemDicas(dicasUsadas: Int): String =
-    if (dicasUsadas == 1) "1 dica usada" else "$dicasUsadas dicas usadas"
+internal fun formatarContagemDicas(dicasUsadas: Int): String = if (dicasUsadas == 1) "1 dica usada" else "$dicasUsadas dicas usadas"
 
-internal fun textoTentativaAssistida(dicasUsadas: Int): String? =
-    if (dicasUsadas > 0) "Tentativa assistida · ${formatarContagemDicas(dicasUsadas)}" else null
+internal fun textoTentativaAssistida(dicasUsadas: Int): String? = if (dicasUsadas > 0) "Tentativa assistida · ${formatarContagemDicas(dicasUsadas)}" else null
 
 @Serializable
 private data class PersonaVisivelTreinador(

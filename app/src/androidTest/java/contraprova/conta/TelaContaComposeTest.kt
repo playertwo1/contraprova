@@ -52,16 +52,17 @@ class TelaContaComposeTest {
     fun cancelarLoginPeloBotaoCancelaCorrotinaERehabilitaAcoes() {
         val gate = CompletableDeferred<Unit>()
         var cancelado = false
-        val conta = ContaFicticia(
-            aoEntrar = {
-                try {
-                    gate.await()
-                } catch (e: CancellationException) {
-                    cancelado = true
-                    throw e
-                }
-            },
-        )
+        val conta =
+            ContaFicticia(
+                aoEntrar = {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        cancelado = true
+                        throw e
+                    }
+                },
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -88,16 +89,17 @@ class TelaContaComposeTest {
     fun voltarDoSistemaDuranteLoginDesconectadoCancelaLoginSemSair() {
         val gate = CompletableDeferred<Unit>()
         var cancelado = false
-        val conta = ContaFicticia(
-            aoEntrar = {
-                try {
-                    gate.await()
-                } catch (e: CancellationException) {
-                    cancelado = true
-                    throw e
-                }
-            },
-        )
+        val conta =
+            ContaFicticia(
+                aoEntrar = {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        cancelado = true
+                        throw e
+                    }
+                },
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -125,16 +127,17 @@ class TelaContaComposeTest {
         var cancelado = false
         var voltas = 0
         var exibirTela by mutableStateOf(true)
-        val conta = ContaFicticia(
-            aoEntrar = {
-                try {
-                    gate.await()
-                } catch (e: CancellationException) {
-                    cancelado = true
-                    throw e
-                }
-            },
-        )
+        val conta =
+            ContaFicticia(
+                aoEntrar = {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        cancelado = true
+                        throw e
+                    }
+                },
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -176,16 +179,17 @@ class TelaContaComposeTest {
         var cancelado = false
         var voltas = 0
         var exibirTela by mutableStateOf(true)
-        val conta = ContaFicticia(
-            aoEntrar = {
-                try {
-                    gate.await()
-                } catch (e: CancellationException) {
-                    cancelado = true
-                    throw e
-                }
-            },
-        )
+        val conta =
+            ContaFicticia(
+                aoEntrar = {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        cancelado = true
+                        throw e
+                    }
+                },
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -226,15 +230,31 @@ class TelaContaComposeTest {
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
                 // Os insets (barras e teclado) são os da janela real, não desta caixa compacta simulada.
-                Box(Modifier.size(width = 320.dp, height = 240.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                Box(
+                    Modifier
+                        .size(
+                            width = 320.dp,
+                            height = 240.dp,
+                        ).consumeWindowInsets(WindowInsets.safeDrawing),
+                ) {
                     TelaConta(conta = conta, onConcluido = {}, onVoltar = {})
                 }
             }
         }
 
         compose.onNodeWithText("Usar chave de API").performScrollTo().performClick()
-        compose.onNodeWithText("Chave de API").performScrollTo().assertIsDisplayed().performTextInput("chave-ficticia-teste")
-        compose.onNodeWithText("Salvar chave de API").performScrollTo().assertIsDisplayed().performClick()
+        compose
+            .onNodeWithText(
+                "Chave de API",
+            ).performScrollTo()
+            .assertIsDisplayed()
+            .performTextInput("chave-ficticia-teste")
+        compose
+            .onNodeWithText(
+                "Salvar chave de API",
+            ).performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         compose.waitForIdle()
 
         assertEquals("chave-ficticia-teste", chaveSalva)
@@ -247,9 +267,16 @@ class TelaContaComposeTest {
         private val aoDefinirChave: suspend (String) -> Unit = {},
     ) : Conta {
         override fun estado(): EstadoConta = estadoAtual
+
         override suspend fun definirChaveApi(chave: String) = aoDefinirChave(chave)
-        override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (Uri) -> Unit) = aoEntrar()
+
+        override suspend fun entrarComChatGpt(
+            aguardarRetorno: suspend () -> Unit,
+            abrirNavegador: (Uri) -> Unit,
+        ) = aoEntrar()
+
         override suspend fun sair(): Boolean = true
+
         override suspend fun credencialParaUso(): CredencialIa = CredencialIa("token-ficticio", true)
     }
 }

@@ -50,14 +50,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-suspend fun GeradorCaso.gerarParaTreino(nivel: Nivel, foco: String?): Caso =
-    if (this is GeradorCasoIa) gerarComFoco(nivel, foco) else gerar(nivel)
+suspend fun GeradorCaso.gerarParaTreino(
+    nivel: Nivel,
+    foco: String?,
+): Caso = if (this is GeradorCasoIa) gerarComFoco(nivel, foco) else gerar(nivel)
 
 @Composable
-fun CartaoTreinoDeHoje(recomendacao: RecomendacaoDia?, onAbrir: () -> Unit, onRapidos: () -> Unit) {
+fun CartaoTreinoDeHoje(
+    recomendacao: RecomendacaoDia?,
+    onAbrir: () -> Unit,
+    onRapidos: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Treino de hoje", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(
+                "Treino de hoje",
+                style = MaterialTheme.typography.titleLarge,
+                modifier =
+                    Modifier.semantics {
+                        heading()
+                    },
+            )
             if (recomendacao == null) {
                 Text("Calculando a recomendação a partir do histórico salvo.")
             } else {
@@ -90,27 +103,29 @@ fun TelaTreino(
     var gerando by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+
     fun gerar(nivelEscolhido: Nivel = nivel) {
         if (gerando || job?.isActive == true) return
         if (!onAntesDeGerar(nivelEscolhido)) return
         erro = null
         gerando = true
-        job = scope.launch {
-            try {
-                val caso = gerador.gerarParaTreino(nivelEscolhido, recomendacao.focoGeracao)
-                arquivo.salvar(caso)
-                onCasoGerado(caso)
-            } catch (cancelamento: CancellationException) {
-                throw cancelamento
-            } catch (falha: ErroIa) {
-                erro = falha
-            } catch (_: Exception) {
-                erro = ErroIa("Não foi possível gerar o caso.", TipoErroIa.OUTRO)
-            } finally {
-                gerando = false
-                job = null
+        job =
+            scope.launch {
+                try {
+                    val caso = gerador.gerarParaTreino(nivelEscolhido, recomendacao.focoGeracao)
+                    arquivo.salvar(caso)
+                    onCasoGerado(caso)
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (falha: ErroIa) {
+                    erro = falha
+                } catch (_: Exception) {
+                    erro = ErroIa("Não foi possível gerar o caso.", TipoErroIa.OUTRO)
+                } finally {
+                    gerando = false
+                    job = null
+                }
             }
-        }
     }
     LaunchedEffect(nivelGeracaoAutomatica) {
         val pendente = nivelGeracaoAutomatica ?: return@LaunchedEffect
@@ -120,31 +135,56 @@ fun TelaTreino(
     }
     BackHandler(onBack = { if (gerando) job?.cancel() else onVoltar() })
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         TextButton(onClick = { if (gerando) job?.cancel() else onVoltar() }) { Text("← Voltar") }
-        Text("Treino de hoje", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            "Treino de hoje",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
         Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleLarge)
         Text(recomendacao.justificativa)
-        Text("O setor do caso recomendado continua sendo sorteado. O foco só diz qual competência praticar.")
+        Text(
+            "O setor do caso recomendado continua sendo sorteado. O foco só diz qual competência praticar.",
+        )
         Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Nivel.entries.forEach { opcao ->
-            FilterChip(selected = nivel == opcao, onClick = { nivel = opcao }, label = { Text(opcao.rotulo()) }, enabled = !gerando)
+            FilterChip(selected = nivel == opcao, onClick = {
+                nivel = opcao
+            }, label = { Text(opcao.rotulo()) }, enabled = !gerando)
         }
-        Button(enabled = !gerando, modifier = Modifier.fillMaxWidth(), onClick = { gerar() }) { Text("Gerar caso recomendado") }
-        OutlinedButton(onClick = onLivre, enabled = !gerando, modifier = Modifier.fillMaxWidth()) { Text("Treino livre") }
+        Button(enabled = !gerando, modifier = Modifier.fillMaxWidth(), onClick = {
+            gerar()
+        }) { Text("Gerar caso recomendado") }
+        OutlinedButton(onClick = onLivre, enabled = !gerando, modifier = Modifier.fillMaxWidth()) {
+            Text("Treino livre")
+        }
         TextButton(onClick = onExercicios, enabled = !gerando) { Text("Exercícios de 5 minutos") }
         if (gerando) {
             CircularProgressIndicator()
-            Text("Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.")
+            Text(
+                "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
+            )
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = { gerar() }, onSecundaria = null) }
     }
 }
 
 @Composable
-fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
+fun TelaExerciciosRapidos(
+    registro: RegistroTreino,
+    onVoltar: () -> Unit,
+) {
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
     var biblioteca by remember { mutableStateOf<List<CasoReferencia>?>(null) }
@@ -155,15 +195,21 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
     var enviado by remember { mutableStateOf(false) }
     var erroRegistro by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        val carregada = try {
-            withContext(Dispatchers.IO) {
-                carregarCasosReferencia { caminho -> contexto.assets.open(caminho).bufferedReader().use { it.readText() } }
+        val carregada =
+            try {
+                withContext(Dispatchers.IO) {
+                    carregarCasosReferencia { caminho ->
+                        contexto.assets
+                            .open(caminho)
+                            .bufferedReader()
+                            .use { it.readText() }
+                    }
+                }
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (_: Exception) {
+                null
             }
-        } catch (cancelamento: CancellationException) {
-            throw cancelamento
-        } catch (_: Exception) {
-            null
-        }
         biblioteca = carregada
         falhaCarga = carregada == null
     }
@@ -173,10 +219,18 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
             exercicio = null
             resposta = ""
             enviado = false
-        } else onVoltar()
+        } else {
+            onVoltar()
+        }
     })
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         TextButton(onClick = {
@@ -185,25 +239,40 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
                 exercicio = null
                 resposta = ""
                 enviado = false
-            } else onVoltar()
+            } else {
+                onVoltar()
+            }
         }) { Text("← Voltar") }
-        Text("Exercícios rápidos", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Text("Cerca de 5 minutos. Não entram na meta de sessões completas e uma repetição não conta como caso novo.")
+        Text(
+            "Exercícios rápidos",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
+        Text(
+            "Cerca de 5 minutos. Não entram na meta de sessões completas e uma repetição não conta como caso novo.",
+        )
         when {
             biblioteca == null && !falhaCarga -> CircularProgressIndicator()
-            falhaCarga || biblioteca.isNullOrEmpty() -> Text("Não foi possível abrir os casos de referência.")
+            falhaCarga || biblioteca.isNullOrEmpty() ->
+                Text(
+                    "Não foi possível abrir os casos de referência.",
+                )
             tipoAberto == null -> {
                 Text("Escolha um tipo. O caso é fictício e vem da biblioteca de referência.")
                 TipoExercicioRapido.entries.forEach { tipo ->
                     OutlinedButton(onClick = {
                         scope.launch {
-                            val feitas = try {
-                                registro.listar().count { it.tipo == tipo }
-                            } catch (cancelamento: CancellationException) {
-                                throw cancelamento
-                            } catch (_: Exception) {
-                                0
-                            }
+                            val feitas =
+                                try {
+                                    registro.listar().count { it.tipo == tipo }
+                                } catch (cancelamento: CancellationException) {
+                                    throw cancelamento
+                                } catch (_: Exception) {
+                                    0
+                                }
                             tipoAberto = tipo
                             exercicio = montarExercicio(tipo, biblioteca.orEmpty(), feitas)
                             resposta = ""
@@ -232,7 +301,14 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
                         Button(
                             onClick = {
                                 scope.launch {
-                                    val item = concluirExercicioRapido(atual.tipo, atual.casoId, System.currentTimeMillis()) { UUID.randomUUID().toString() }
+                                    val item =
+                                        concluirExercicioRapido(
+                                            atual.tipo,
+                                            atual.casoId,
+                                            System.currentTimeMillis(),
+                                        ) {
+                                            UUID.randomUUID().toString()
+                                        }
                                     try {
                                         registro.registrar(item)
                                         erroRegistro = false
@@ -248,10 +324,18 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Ver uma leitura possível") }
                     } else {
-                        Text("Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.")
+                        Text(
+                            "Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.",
+                        )
                         Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Uma leitura possível", style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    "Uma leitura possível",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text(atual.devolutiva)
                             }
                         }
@@ -262,7 +346,11 @@ fun TelaExerciciosRapidos(registro: RegistroTreino, onVoltar: () -> Unit) {
                             enviado = false
                         }, modifier = Modifier.fillMaxWidth()) { Text("Outro exercício") }
                     }
-                    if (erroRegistro) Text("Não foi possível guardar este exercício. Sua resposta não virou caso novo.")
+                    if (erroRegistro) {
+                        Text(
+                            "Não foi possível guardar este exercício. Sua resposta não virou caso novo.",
+                        )
+                    }
                 }
             }
         }

@@ -44,13 +44,20 @@ data class MetadadosEtapaAnalise(
 }
 
 /** Mapeia as 5 etapas contínuas da análise (1/5 a 5/5). */
-fun metadadosEtapaAnalise(etapa: Etapa): MetadadosEtapaAnalise = when (etapa) {
-    Etapa.INVESTIGACAO -> MetadadosEtapaAnalise("1/5 · Investigar", 0.2f, 20, permiteDossie = true)
-    Etapa.HIPOTESES -> MetadadosEtapaAnalise("2/5 · Hipóteses", 0.4f, 40, permiteDossie = true)
-    Etapa.DECISAO -> MetadadosEtapaAnalise("3/5 · Decidir", 0.6f, 60, permiteDossie = true)
-    Etapa.CONTRAPROVA -> MetadadosEtapaAnalise("4/5 · Contraprova", 0.8f, 80, permiteDossie = true)
-    Etapa.RESULTADO, Etapa.CONCLUIDA -> MetadadosEtapaAnalise("5/5 · Resultado", 1.0f, 100, permiteDossie = false)
-}
+fun metadadosEtapaAnalise(etapa: Etapa): MetadadosEtapaAnalise =
+    when (etapa) {
+        Etapa.INVESTIGACAO -> MetadadosEtapaAnalise("1/5 · Investigar", 0.2f, 20, permiteDossie = true)
+        Etapa.HIPOTESES -> MetadadosEtapaAnalise("2/5 · Hipóteses", 0.4f, 40, permiteDossie = true)
+        Etapa.DECISAO -> MetadadosEtapaAnalise("3/5 · Decidir", 0.6f, 60, permiteDossie = true)
+        Etapa.CONTRAPROVA -> MetadadosEtapaAnalise("4/5 · Contraprova", 0.8f, 80, permiteDossie = true)
+        Etapa.RESULTADO, Etapa.CONCLUIDA ->
+            MetadadosEtapaAnalise(
+                "5/5 · Resultado",
+                1.0f,
+                100,
+                permiteDossie = false,
+            )
+    }
 
 /** Prioridade do botão Voltar nas telas de análise: fechar folha, cancelar IA ou navegar. */
 enum class AcaoVoltarAnalise {
@@ -67,17 +74,19 @@ fun resolverVoltarAnalise(
     etapa: Etapa,
     folhaAberta: Boolean,
     iaAtiva: Boolean,
-): AcaoVoltarAnalise = when {
-    folhaAberta -> AcaoVoltarAnalise.FECHAR_FOLHA
-    iaAtiva -> AcaoVoltarAnalise.CANCELAR_IA
-    else -> when (etapa) {
-        Etapa.DECISAO -> AcaoVoltarAnalise.ETAPA_HIPOTESES
-        Etapa.HIPOTESES -> AcaoVoltarAnalise.ETAPA_INVESTIGACAO
-        Etapa.INVESTIGACAO -> AcaoVoltarAnalise.IR_DOSSIE
-        Etapa.CONTRAPROVA -> AcaoVoltarAnalise.IR_INICIO
-        Etapa.RESULTADO, Etapa.CONCLUIDA -> AcaoVoltarAnalise.IR_DOSSIE
+): AcaoVoltarAnalise =
+    when {
+        folhaAberta -> AcaoVoltarAnalise.FECHAR_FOLHA
+        iaAtiva -> AcaoVoltarAnalise.CANCELAR_IA
+        else ->
+            when (etapa) {
+                Etapa.DECISAO -> AcaoVoltarAnalise.ETAPA_HIPOTESES
+                Etapa.HIPOTESES -> AcaoVoltarAnalise.ETAPA_INVESTIGACAO
+                Etapa.INVESTIGACAO -> AcaoVoltarAnalise.IR_DOSSIE
+                Etapa.CONTRAPROVA -> AcaoVoltarAnalise.IR_INICIO
+                Etapa.RESULTADO, Etapa.CONCLUIDA -> AcaoVoltarAnalise.IR_DOSSIE
+            }
     }
-}
 
 /** Cabeçalho compartilhado e fixo no topo para as 5 etapas da análise, com barra de progresso e acesso ao dossiê. */
 @Composable
@@ -99,9 +108,10 @@ fun CabecalhoEtapaAnalise(
         Column(modifier = Modifier.fillMaxWidth()) {
             if (rotuloVoltar != null) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
                     verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
                 ) {
                     TextButton(
@@ -133,9 +143,10 @@ fun CabecalhoEtapaAnalise(
                 }
             } else {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Espacamento.md, vertical = Espacamento.sm),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Espacamento.md, vertical = Espacamento.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
                 ) {
@@ -174,7 +185,11 @@ fun CabecalhoEtapaAnalise(
                             onClick = onAbrirDossie,
                             shape = CircleShape,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            contentPadding = PaddingValues(horizontal = Espacamento.md, vertical = 6.dp),
+                            contentPadding =
+                                PaddingValues(
+                                    horizontal = Espacamento.md,
+                                    vertical = 6.dp,
+                                ),
                             modifier = Modifier.heightIn(min = 36.dp),
                         ) {
                             Icon(
@@ -197,10 +212,11 @@ fun CabecalhoEtapaAnalise(
             }
             LinearProgressIndicator(
                 progress = { meta.progresso },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .semantics { contentDescription = meta.descricaoProgresso },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .semantics { contentDescription = meta.descricaoProgresso },
             )
         }
     }

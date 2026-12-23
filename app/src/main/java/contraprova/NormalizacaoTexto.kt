@@ -9,7 +9,8 @@ internal val REGEX_NAO_LETRA_DIGITO = Regex("[^\\p{L}\\p{Nd}\\s]")
 
 /** Decompõe em NFD, remove marcas diacríticas e converte para minúsculas. */
 internal fun normalizarSemAcentos(texto: String): String =
-    Normalizer.normalize(texto, Normalizer.Form.NFD)
+    Normalizer
+        .normalize(texto, Normalizer.Form.NFD)
         .replace(REGEX_MARCAS_DIACRITICAS, "")
         .lowercase()
 

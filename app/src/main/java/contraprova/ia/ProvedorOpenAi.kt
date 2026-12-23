@@ -5,8 +5,8 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
 class ProvedorOpenAi(
@@ -17,23 +17,45 @@ class ProvedorOpenAi(
 ) : ProvedorIa {
     // O CIO corta cada requisição em 15 s por padrão; o limite real é o withTimeout abaixo.
     private val client = HttpClient(CIO) { engine { requestTimeout = 0 } }
-    override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String {
+
+    override suspend fun gerarJson(
+        papel: Papel,
+        prompt: String,
+        schema: String,
+        timeoutSegundos: Long,
+    ): String {
         val credencial = conta.credencialParaUso()
         // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
-        val pedido = montarPedidoOpenAiResponses(modeloDe(papel), prompt, schema, modoPlano = credencial.chatGpt)
-        val resposta = try {
-            withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
-                val response = client.post("https://api.openai.com/v1/responses") {
-                    header(HttpHeaders.Authorization, "Bearer ${credencial.token}")
-                    header(HttpHeaders.Accept, "text/event-stream")
-                    contentType(ContentType.Application.Json)
-                    setBody(pedido)
+        val pedido =
+            montarPedidoOpenAiResponses(
+                modeloDe(papel),
+                prompt,
+                schema,
+                modoPlano = credencial.chatGpt,
+            )
+        val resposta =
+            try {
+                withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
+                    val response =
+                        client.post("https://api.openai.com/v1/responses") {
+                            header(HttpHeaders.Authorization, "Bearer ${credencial.token}")
+                            header(HttpHeaders.Accept, "text/event-stream")
+                            contentType(ContentType.Application.Json)
+                            setBody(pedido)
+                        }
+                    response.status.value to response.bodyAsText()
                 }
-                response.status.value to response.bodyAsText()
+            } catch (
+                _: TimeoutCancellationException,
+            ) {
+                throw ErroIa("A OpenAI não respondeu em ${timeoutSegundos}s. Tente de novo.")
+            } catch (
+                cancelamento: CancellationException,
+            ) {
+                throw cancelamento
+            } catch (e: Exception) {
+                throw erroChamadaOpenAi(e)
             }
-        } catch (_: TimeoutCancellationException) { throw ErroIa("A OpenAI não respondeu em ${timeoutSegundos}s. Tente de novo.") }
-        catch (cancelamento: CancellationException) { throw cancelamento }
-        catch (e: Exception) { throw erroChamadaOpenAi(e) }
         if (resposta.first !in 200..299) {
             val erro = erroHttpOpenAiResponses(resposta.first, resposta.second)
             if (erro.tipo == TipoErroIa.COTA) aoFalharCota()
@@ -46,9 +68,11 @@ class ProvedorOpenAi(
 }
 
 /** Só falha de alcance (DNS, conexão recusada, sem rota) é "sem internet"; o resto mostra a causa. */
-internal fun erroChamadaOpenAi(e: Throwable): ErroIa = when (e) {
-    is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException,
-    is java.nio.channels.UnresolvedAddressException ->
-        erroRedeIa("Não foi possível alcançar api.openai.com (${e.javaClass.simpleName}).")
-    else -> ErroIa("Falha ao chamar a OpenAI (${e.javaClass.simpleName}).")
-}
+internal fun erroChamadaOpenAi(e: Throwable): ErroIa =
+    when (e) {
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException,
+        is java.nio.channels.UnresolvedAddressException,
+        ->
+            erroRedeIa("Não foi possível alcançar api.openai.com (${e.javaClass.simpleName}).")
+        else -> ErroIa("Falha ao chamar a OpenAI (${e.javaClass.simpleName}).")
+    }

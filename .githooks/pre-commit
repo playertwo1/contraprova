@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+case "$(uname -s 2>/dev/null || echo "")" in
+  MINGW*|MSYS*|CYGWIN*)
+    exec cmd.exe //c gradlew.bat --no-daemon ktlintCheck
+    ;;
+  *)
+    if [ "${OS:-}" = "Windows_NT" ]; then
+      exec cmd.exe //c gradlew.bat --no-daemon ktlintCheck
+    fi
+    exec ./gradlew --no-daemon ktlintCheck
+    ;;
+esac

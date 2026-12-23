@@ -3,7 +3,6 @@ package contraprova.config
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,14 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,28 +33,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import contraprova.ui.Espacamento
-import contraprova.dados.ConfigApp
-import contraprova.dados.RepositorioConfig
-import contraprova.dados.ModoTema
+import contraprova.analise.ArquivoSessoes
+import contraprova.caso.ArquivoCasos
+import contraprova.caso.carregarCasosReferencia
+import contraprova.conversa.ArquivoConversas
 import contraprova.dados.CicloBackup
+import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
-import contraprova.dados.TrechoBackup
 import contraprova.dados.ImportadorBackup
+import contraprova.dados.ModoTema
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RegistroFalhas
+import contraprova.dados.RepositorioConfig
 import contraprova.dados.SenhaBackupInvalida
 import contraprova.dados.TAMANHO_MINIMO_SENHA
+import contraprova.dados.TrechoBackup
 import contraprova.dados.abrirBanco
 import contraprova.dados.decifrarBackup
 import contraprova.dados.ehBackupCifrado
@@ -64,30 +67,30 @@ import contraprova.dados.exportarBackup
 import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
 import contraprova.dados.planejarImportacao
-import contraprova.caso.ArquivoCasos
-import contraprova.caso.carregarCasosReferencia
-import contraprova.treino.abrirRegistroTreino
-import contraprova.analise.ArquivoSessoes
-import contraprova.conversa.ArquivoConversas
-import contraprova.progresso.ServicoProgresso
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import contraprova.ia.Papel
+import contraprova.progresso.ServicoProgresso
+import contraprova.treino.abrirRegistroTreino
+import contraprova.ui.Espacamento
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val MODELOS_SUGERIDOS = listOf("gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna")
 private const val OUTRO = "__outro__"
 private const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
 
-private fun rotuloPapel(papel: Papel): String = when (papel) {
-    Papel.GERADOR -> "Gerador de casos"
-    Papel.PERSONA -> "Personagem do cliente"
-    Papel.CONTRAPROVA -> "Contraprova"
-    Papel.AVALIADOR -> "Avaliador"
-}
+private fun rotuloPapel(papel: Papel): String =
+    when (papel) {
+        Papel.GERADOR -> "Gerador de casos"
+        Papel.PERSONA -> "Personagem do cliente"
+        Papel.CONTRAPROVA -> "Contraprova"
+        Papel.AVALIADOR -> "Avaliador"
+    }
 
-internal class ControleBackupEmAndamento(statusInicial: String? = null) {
+internal class ControleBackupEmAndamento(
+    statusInicial: String? = null,
+) {
     var statusEmAndamento by mutableStateOf(statusInicial)
         private set
 
@@ -104,7 +107,10 @@ internal class ControleBackupEmAndamento(statusInicial: String? = null) {
         statusEmAndamento = null
     }
 
-    suspend inline fun executar(mensagem: String, bloco: suspend () -> Unit): Boolean {
+    suspend inline fun executar(
+        mensagem: String,
+        bloco: suspend () -> Unit,
+    ): Boolean {
         if (!iniciar(mensagem)) return false
         try {
             bloco()
@@ -116,7 +122,18 @@ internal class ControleBackupEmAndamento(statusInicial: String? = null) {
 }
 
 @Composable
-fun TelaConfiguracoes(repo: RepositorioConfig, onVoltar: () -> Unit, configAtual: ConfigApp = ConfigApp(), aoAlterarConfig: (ConfigApp) -> Unit = {}, abrirConta: () -> Unit = {}, casos: ArquivoCasos? = null, sessoes: ArquivoSessoes? = null, conversas: ArquivoConversas? = null, progresso: ServicoProgresso? = null, testarIa: () -> Unit = {}) {
+fun TelaConfiguracoes(
+    repo: RepositorioConfig,
+    onVoltar: () -> Unit,
+    configAtual: ConfigApp = ConfigApp(),
+    aoAlterarConfig: (ConfigApp) -> Unit = {},
+    abrirConta: () -> Unit = {},
+    casos: ArquivoCasos? = null,
+    sessoes: ArquivoSessoes? = null,
+    conversas: ArquivoConversas? = null,
+    progresso: ServicoProgresso? = null,
+    testarIa: () -> Unit = {},
+) {
     TelaConfiguracoesInterna(
         repo = repo,
         onVoltar = onVoltar,
@@ -158,15 +175,26 @@ internal fun TelaConfiguracoesInterna(
     var textoCifrado by remember { mutableStateOf<String?>(null) }
     var erroSenhaImportacao by remember { mutableStateOf<String?>(null) }
     var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
-    val backupDisponivel = casos != null && sessoes != null && conversas != null && progresso != null
+    val backupDisponivel =
+        casos != null && sessoes != null && conversas != null && progresso != null
 
     suspend fun capturarDadosAtuais(): DadosBackup {
         val progressoDao = abrirBanco(context).progressoDao()
         return DadosBackup(
-            casos = casos!!.listar(), analises = sessoes!!.listar(), conversas = conversas!!.listar(),
-            mapas = progresso!!.exportarMapas(), revisoes = progresso.exportarRevisoes(), diario = progresso.diario(),
-            ciclos = progressoDao.ciclos().map { CicloBackup(it.id, it.inicioMs, it.fimMs, it.iniciadoPeloUsuario) },
-            trechos = progressoDao.trechos().map { TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
+            casos = casos!!.listar(),
+            analises = sessoes!!.listar(),
+            conversas = conversas!!.listar(),
+            mapas = progresso!!.exportarMapas(),
+            revisoes = progresso.exportarRevisoes(),
+            diario = progresso.diario(),
+            ciclos =
+                progressoDao.ciclos().map {
+                    CicloBackup(it.id, it.inicioMs, it.fimMs, it.iniciadoPeloUsuario)
+                },
+            trechos =
+                progressoDao.trechos().map {
+                    TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs)
+                },
             // Copia o arquivo antigo antes de ler: quem nunca abriu os exercícios não perde o histórico.
             exerciciosRapidos = abrirRegistroTreino(context).listar(),
             configuracao = repo.carregar(),
@@ -174,61 +202,104 @@ internal fun TelaConfiguracoesInterna(
     }
 
     suspend fun prepararPrevia(texto: String) {
-        val plano = withContext(Dispatchers.IO) {
-            val referencias = carregarCasosReferencia { caminho -> context.assets.open(caminho).bufferedReader().use { it.readText() } }
-            planejarImportacao(lerBackup(texto), capturarDadosAtuais(), referencias.mapTo(HashSet()) { it.caso.id })
-        }
+        val plano =
+            withContext(Dispatchers.IO) {
+                val referencias =
+                    carregarCasosReferencia { caminho ->
+                        context.assets
+                            .open(caminho)
+                            .bufferedReader()
+                            .use { it.readText() }
+                    }
+                planejarImportacao(
+                    lerBackup(texto),
+                    capturarDadosAtuais(),
+                    referencias.mapTo(HashSet()) {
+                        it.caso.id
+                    },
+                )
+            }
         previa = plano
     }
 
-    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        val senha = senhaExportacao
-        senhaExportacao = null
-        if (uri != null && exportacaoComSenha && senha.isNullOrEmpty()) {
+    val exportar =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            val senha = senhaExportacao
+            senhaExportacao = null
+            if (uri != null && exportacaoComSenha && senha.isNullOrEmpty()) {
+                exportacaoComSenha = false
+                mensagemBackup = "A senha foi perdida. O backup não foi gravado; exporte novamente."
+                return@rememberLauncherForActivityResult
+            }
             exportacaoComSenha = false
-            mensagemBackup = "A senha foi perdida. O backup não foi gravado; exporte novamente."
-            return@rememberLauncherForActivityResult
-        }
-        exportacaoComSenha = false
-        if (uri != null && backupDisponivel && controleBackup.iniciar("Exportando backup…")) {
-            mensagemBackup = null
-            scope.launch {
-                try {
-                    val texto = withContext(Dispatchers.IO) { exportarBackup(capturarDadosAtuais(), senha) }
-                    withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(texto) } ?: error("Não foi possível gravar o arquivo.") }
-                    mensagemBackup = if (senha != null) "Backup exportado com senha." else "Backup exportado."
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    RegistroFalhas.registrar("exportar backup", e)
-                    mensagemBackup = "Não foi possível exportar o backup."
-                } finally {
-                    controleBackup.finalizar()
+            if (uri != null && backupDisponivel && controleBackup.iniciar("Exportando backup…")) {
+                mensagemBackup = null
+                scope.launch {
+                    try {
+                        val texto =
+                            withContext(Dispatchers.IO) {
+                                exportarBackup(capturarDadosAtuais(), senha)
+                            }
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                                it.write(texto)
+                            }
+                                ?: error("Não foi possível gravar o arquivo.")
+                        }
+                        mensagemBackup =
+                            if (senha !=
+                                null
+                            ) {
+                                "Backup exportado com senha."
+                            } else {
+                                "Backup exportado."
+                            }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        RegistroFalhas.registrar("exportar backup", e)
+                        mensagemBackup = "Não foi possível exportar o backup."
+                    } finally {
+                        controleBackup.finalizar()
+                    }
                 }
             }
         }
-    }
-    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && backupDisponivel && controleBackup.iniciar("Lendo backup…")) {
-            mensagemBackup = null
-            scope.launch {
-                try {
-                    val texto = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { lerTextoLimitado(it) } ?: error("Não foi possível ler o arquivo.") }
-                    if (ehBackupCifrado(texto)) { erroSenhaImportacao = null; textoCifrado = texto } else prepararPrevia(texto)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: IllegalArgumentException) {
-                    RegistroFalhas.registrar("ler backup", e)
-                    mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}"
-                } catch (e: Exception) {
-                    RegistroFalhas.registrar("ler backup", e)
-                    mensagemBackup = "Backup não importado: não foi possível ler o arquivo."
-                } finally {
-                    controleBackup.finalizar()
+    val importar =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null && backupDisponivel && controleBackup.iniciar("Lendo backup…")) {
+                mensagemBackup = null
+                scope.launch {
+                    try {
+                        val texto =
+                            withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use {
+                                    lerTextoLimitado(it)
+                                }
+                                    ?: error("Não foi possível ler o arquivo.")
+                            }
+                        if (ehBackupCifrado(texto)) {
+                            erroSenhaImportacao = null
+                            textoCifrado = texto
+                        } else {
+                            prepararPrevia(texto)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: IllegalArgumentException) {
+                        RegistroFalhas.registrar("ler backup", e)
+                        mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}"
+                    } catch (e: Exception) {
+                        RegistroFalhas.registrar("ler backup", e)
+                        mensagemBackup = "Backup não importado: não foi possível ler o arquivo."
+                    } finally {
+                        controleBackup.finalizar()
+                    }
                 }
             }
         }
-    }
 
     BackHandler(onBack = onVoltar)
 
@@ -243,7 +314,10 @@ internal fun TelaConfiguracoesInterna(
         }
     }
 
-    fun salvarModelo(papel: Papel, id: String) {
+    fun salvarModelo(
+        papel: Papel,
+        id: String,
+    ) {
         val atual = config ?: return
         val nova = atual.copy(modelos = atual.modelos + (papel to id))
         scope.launch {
@@ -261,10 +335,17 @@ internal fun TelaConfiguracoesInterna(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         TextButton(onClick = onVoltar) { Text("Voltar") }
-        Text("Configurações", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        TextButton(onClick=abrirConta) { Text("Conta") }
-        TextButton(onClick=testarIa) { Text("Testar IA") }
-        Text("Aparência", style=MaterialTheme.typography.titleMedium)
+        Text(
+            "Configurações",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
+        TextButton(onClick = abrirConta) { Text("Conta") }
+        TextButton(onClick = testarIa) { Text("Testar IA") }
+        Text("Aparência", style = MaterialTheme.typography.titleMedium)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
@@ -283,8 +364,12 @@ internal fun TelaConfiguracoesInterna(
                 }
             }
         }
-        Text("Backup", style=MaterialTheme.typography.titleMedium)
-        Text(AVISO_BACKUP, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Backup", style = MaterialTheme.typography.titleMedium)
+        Text(
+            AVISO_BACKUP,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         TextButton(
             enabled = !controleBackup.ocupado,
             onClick = { if (!controleBackup.ocupado) dialogoExportar = true },
@@ -296,7 +381,7 @@ internal fun TelaConfiguracoesInterna(
         controleBackup.statusEmAndamento?.let { status ->
             IndicadorBackupEmAndamento(status)
         }
-        mensagemBackup?.let { Text(it, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+        mensagemBackup?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Spacer(Modifier.height(8.dp))
         Text("Modelos por papel", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -338,7 +423,15 @@ internal fun TelaConfiguracoesInterna(
                     dialogoExportar = false
                     senhaExportacao = senha
                     exportacaoComSenha = senha != null
-                    exportar.launch(if (senha != null) "contraprova-backup-cifrado.json" else "contraprova-backup.json")
+                    exportar.launch(
+                        if (senha !=
+                            null
+                        ) {
+                            "contraprova-backup-cifrado.json"
+                        } else {
+                            "contraprova-backup.json"
+                        },
+                    )
                 }
             },
             onCancelar = { if (!controleBackup.ocupado) dialogoExportar = false },
@@ -354,7 +447,8 @@ internal fun TelaConfiguracoesInterna(
                     erroSenhaImportacao = null
                     scope.launch {
                         try {
-                            val aberto = withContext(Dispatchers.IO) { decifrarBackup(cifrado, senha) }
+                            val aberto =
+                                withContext(Dispatchers.IO) { decifrarBackup(cifrado, senha) }
                             textoCifrado = null
                             prepararPrevia(aberto)
                         } catch (e: CancellationException) {
@@ -364,11 +458,13 @@ internal fun TelaConfiguracoesInterna(
                         } catch (e: IllegalArgumentException) {
                             RegistroFalhas.registrar("abrir backup cifrado", e)
                             textoCifrado = null
-                            mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}"
+                            mensagemBackup =
+                                "Backup não importado: ${e.message ?: "arquivo inválido"}"
                         } catch (e: Exception) {
                             RegistroFalhas.registrar("abrir backup cifrado", e)
                             textoCifrado = null
-                            mensagemBackup = "Backup não importado: não foi possível abrir o arquivo."
+                            mensagemBackup =
+                                "Backup não importado: não foi possível abrir o arquivo."
                         } finally {
                             controleBackup.finalizar()
                         }
@@ -393,14 +489,22 @@ internal fun TelaConfiguracoesInterna(
                     mensagemBackup = null
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { ImportadorBackup(abrirBanco(context).restauracaoDao()).aplicar(plano) }
-                            val nova = repo.carregar(); config = nova; aoAlterarConfig(nova)
-                            mensagemBackup = "Backup importado: ${plano.pacote.casos.size} casos e ${plano.pacote.analises.size + plano.pacote.conversas.size} sessões no total, mais o progresso e as configurações."
+                            withContext(Dispatchers.IO) {
+                                ImportadorBackup(
+                                    abrirBanco(context).restauracaoDao(),
+                                ).aplicar(plano)
+                            }
+                            val nova = repo.carregar()
+                            config = nova
+                            aoAlterarConfig(nova)
+                            mensagemBackup =
+                                "Backup importado: ${plano.pacote.casos.size} casos e ${plano.pacote.analises.size + plano.pacote.conversas.size} sessões no total, mais o progresso e as configurações."
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             RegistroFalhas.registrar("importar backup", e)
-                            mensagemBackup = "Backup não importado: ocorreu um erro e nada foi alterado."
+                            mensagemBackup =
+                                "Backup não importado: ocorreu um erro e nada foi alterado."
                         } finally {
                             controleBackup.finalizar()
                         }
@@ -458,8 +562,7 @@ private fun DialogoModelo(
                                 selected = selecao == opcao,
                                 onClick = { selecao = opcao },
                                 role = Role.RadioButton,
-                            )
-                            .padding(vertical = 8.dp),
+                            ).padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = selecao == opcao, onClick = null)
@@ -488,12 +591,16 @@ private fun DialogoModelo(
 }
 
 @Composable
-internal fun IndicadorBackupEmAndamento(mensagem: String, modifier: Modifier = Modifier) {
+internal fun IndicadorBackupEmAndamento(
+    mensagem: String,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = Espacamento.xs)
-            .semantics(mergeDescendants = true) { contentDescription = mensagem },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = Espacamento.xs)
+                .semantics(mergeDescendants = true) { contentDescription = mensagem },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
     ) {
@@ -524,26 +631,60 @@ internal fun DialogoExportar(
         title = { Text("Exportar backup") },
         text = {
             Column {
-                Text("O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.")
-                listOf(false to "Sem senha", true to "Com senha (recomendado)").forEach { (valor, rotulo) ->
+                Text(
+                    "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
+                )
+                listOf(
+                    false to "Sem senha",
+                    true to "Com senha (recomendado)",
+                ).forEach { (valor, rotulo) ->
                     Row(
-                        Modifier.fillMaxWidth().selectable(selected = comSenha == valor, enabled = !ocupado, onClick = { comSenha = valor }, role = Role.RadioButton).padding(vertical = 8.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = comSenha == valor, enabled = !ocupado, onClick = {
+                                comSenha =
+                                    valor
+                            }, role = Role.RadioButton)
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = comSenha == valor, enabled = !ocupado, onClick = null)
+                        RadioButton(
+                            selected = comSenha == valor,
+                            enabled = !ocupado,
+                            onClick = null,
+                        )
                         Spacer(Modifier.width(12.dp))
                         Text(rotulo)
                     }
                 }
                 if (comSenha) {
-                    OutlinedTextField(value = senha, onValueChange = { senha = it }, enabled = !ocupado, singleLine = true, label = { Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = confirmacao, onValueChange = { confirmacao = it }, enabled = !ocupado, singleLine = true, label = { Text("Repita a senha") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    Text("Sem a senha não há como recuperar o arquivo.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = senha, onValueChange = {
+                        senha = it
+                    }, enabled = !ocupado, singleLine = true, label = {
+                        Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)")
+                    }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = confirmacao, onValueChange = {
+                        confirmacao = it
+                    }, enabled = !ocupado, singleLine = true, label = {
+                        Text("Repita a senha")
+                    }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "Sem a senha não há como recuperar o arquivo.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirmar(if (comSenha) senha else null) }, enabled = !ocupado && (!comSenha || senhaValida)) { Text("Exportar") } },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirmar(if (comSenha) senha else null) },
+                enabled =
+                    !ocupado && (!comSenha || senhaValida),
+            ) { Text("Exportar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
+        },
     )
 }
 
@@ -561,15 +702,27 @@ internal fun DialogoSenhaImportacao(
         title = { Text("Backup protegido por senha") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
-                OutlinedTextField(value = senha, onValueChange = { senha = it }, enabled = !ocupado, singleLine = true, label = { Text("Senha") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = senha, onValueChange = {
+                    senha = it
+                }, enabled = !ocupado, singleLine = true, label = {
+                    Text("Senha")
+                }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 if (ocupado) {
                     IndicadorBackupEmAndamento(statusOcupado ?: "Abrindo backup…")
                 }
                 erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirmar(senha) }, enabled = !ocupado && senha.isNotEmpty()) { Text("Abrir") } },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirmar(senha) },
+                enabled =
+                    !ocupado && senha.isNotEmpty(),
+            ) { Text("Abrir") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
+        },
     )
 }
 
@@ -586,22 +739,47 @@ internal fun DialogoPrevia(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 plano.resumos.forEach { r ->
-                    Text("${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
-                if (plano.conflitos.isEmpty()) Text("Nenhum conflito.") else {
-                    Text("Conflitos (vale o registro mais recente):", style = MaterialTheme.typography.titleSmall)
+                if (plano.conflitos.isEmpty()) {
+                    Text("Nenhum conflito.")
+                } else {
+                    Text(
+                        "Conflitos (vale o registro mais recente):",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     plano.conflitos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
-                        Text("• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
-                    if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) Text("… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).", style = MaterialTheme.typography.bodySmall)
+                    if (plano.conflitos.size >
+                        LIMITE_CONFLITOS_VISIVEIS
+                    ) {
+                        Text(
+                            "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         },
-        confirmButton = { TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        confirmButton = {
+            TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
+        },
     )
 }
 

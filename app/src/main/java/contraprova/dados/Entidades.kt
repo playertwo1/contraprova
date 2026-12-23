@@ -13,8 +13,10 @@ data class CasoEntidade(
     val dados: String,
 )
 
-/** Sessão de um caso. `modo` é "ANALISE" ou "CONVERSA"; `dados` é o JSON da sessão. */
-/** O índice (casoId, modo) atende a busca da sessão mais recente de um caso. */
+/**
+ * Sessão de um caso. `modo` é "ANALISE" ou "CONVERSA"; `dados` é o JSON da sessão.
+ * O índice (casoId, modo) atende a busca da sessão mais recente de um caso.
+ */
 @Entity(tableName = "sessao", indices = [Index(value = ["casoId", "modo"])])
 data class SessaoEntidade(
     @PrimaryKey val id: String,
