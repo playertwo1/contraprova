@@ -1,18 +1,27 @@
 package contraprova.conversa
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.core.content.ContextCompat
 import java.util.Locale
 
 private const val PREFS_VOZ = "contraprova_voz"
 private const val CHAVE_CONSENTIMENTO_DITADO = "consentimento_ditado"
+private const val ERRO_LEITURA = "Não foi possível ler a mensagem em voz alta."
 
 /** Combina o texto que já estava no rascunho com o trecho transcrito pelo ditado. */
 internal fun mesclarTextoDitado(
@@ -213,15 +222,110 @@ internal class ReconhecedorVozAndroid(
     }
 }
 
+/**
+ * Guarda o foco de áudio enquanto a voz lê. Perder o foco ou desconectar o fone avisa uma vez e solta tudo.
+ */
+internal class FocoLeitura(
+    context: Context,
+) {
+    private val appContext = context.applicationContext
+    private val audioManager: AudioManager = appContext.getSystemService(AudioManager::class.java)
+    private val principal = Handler(Looper.getMainLooper())
+    private var pedido: AudioFocusRequest? = null
+    private var receptor: BroadcastReceiver? = null
+    private var aoPerderAtual: ((String) -> Unit)? = null
+    private var geracao = 0
+
+    @Synchronized
+    fun assumir(aoPerder: (String) -> Unit): Boolean {
+        soltar()
+        val geracaoDoPedido = geracao
+        val novoPedido =
+            AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(
+                    AudioAttributes
+                        .Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                ).setOnAudioFocusChangeListener({ mudanca -> aoMudarFoco(geracaoDoPedido, mudanca) }, principal)
+                .build()
+        if (audioManager.requestAudioFocus(novoPedido) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        val novoReceptor =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context?,
+                    intent: Intent?,
+                ) {
+                    if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) tratarFoneDesconectado()
+                }
+            }
+        ContextCompat.registerReceiver(
+            appContext,
+            novoReceptor,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        pedido = novoPedido
+        receptor = novoReceptor
+        aoPerderAtual = aoPerder
+        return true
+    }
+
+    @Synchronized
+    fun soltar() {
+        geracao++
+        aoPerderAtual = null
+        pedido?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
+        pedido = null
+        receptor?.let { runCatching { appContext.unregisterReceiver(it) } }
+        receptor = null
+    }
+
+    internal fun tratarFoneDesconectado() {
+        avisarPerda(null, "Fone desconectado. A leitura parou.")
+    }
+
+    private fun aoMudarFoco(
+        geracaoDoPedido: Int,
+        mudanca: Int,
+    ) {
+        if (mudanca != AudioManager.AUDIOFOCUS_LOSS && mudanca != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) return
+        avisarPerda(geracaoDoPedido, "Leitura interrompida por outro áudio.")
+    }
+
+    private fun avisarPerda(
+        geracaoDoPedido: Int?,
+        motivo: String,
+    ) {
+        // Chamado fora da trava: o aviso pode mexer na UI ou no TTS.
+        val aviso = tirarAviso(geracaoDoPedido) ?: return
+        aviso(motivo)
+    }
+
+    @Synchronized
+    private fun tirarAviso(geracaoDoPedido: Int?): ((String) -> Unit)? {
+        if (geracaoDoPedido != null && geracaoDoPedido != geracao) return null
+        val aviso = aoPerderAtual ?: return null
+        soltar()
+        return aviso
+    }
+}
+
 internal class LeitorVozAndroid(
     context: Context,
 ) : LeitorVoz {
     private val appContext = context.applicationContext
+    private val foco = FocoLeitura(appContext)
     private var pronto = false
     private var falhaInit = false
     private var pendente: Triple<String, String, Pair<() -> Unit, (String) -> Unit>>? = null
     private var aoTerminarAtual: (() -> Unit)? = null
     private var aoErroAtual: ((String) -> Unit)? = null
+
+    @Volatile private var utteranceAtual: String? = null
+    private var sequenciaFala = 0
     private val localePtBr =
         Locale
             .Builder()
@@ -261,23 +365,20 @@ internal class LeitorVozAndroid(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
 
-                override fun onDone(utteranceId: String?) {
-                    aoTerminarAtual?.invoke()
-                }
+                override fun onStop(
+                    utteranceId: String?,
+                    interrupted: Boolean,
+                ) = encerrarFala(utteranceId)
+
+                override fun onDone(utteranceId: String?) = encerrarFala(utteranceId)
 
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    aoErroAtual?.invoke("Não foi possível ler a mensagem em voz alta.")
-                    aoTerminarAtual?.invoke()
-                }
+                override fun onError(utteranceId: String?) = encerrarFala(utteranceId, ERRO_LEITURA)
 
                 override fun onError(
                     utteranceId: String?,
                     errorCode: Int,
-                ) {
-                    aoErroAtual?.invoke("Não foi possível ler a mensagem em voz alta.")
-                    aoTerminarAtual?.invoke()
-                }
+                ) = encerrarFala(utteranceId, ERRO_LEITURA)
             },
         )
     }
@@ -303,26 +404,56 @@ internal class LeitorVozAndroid(
         executarFala(mensagemId, texto, aoTerminar, aoErro)
     }
 
+    /** Terminou, falhou ou foi parada pelo sistema. Callback de uma fala anterior é ignorado. */
+    private fun encerrarFala(
+        utteranceId: String?,
+        erro: String? = null,
+    ) {
+        if (utteranceId == null || utteranceId != utteranceAtual) return
+        utteranceAtual = null
+        foco.soltar()
+        erro?.let { aoErroAtual?.invoke(it) }
+        aoTerminarAtual?.invoke()
+    }
+
     private fun executarFala(
         mensagemId: String,
         texto: String,
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
     ) {
+        if (!foco.assumir { motivo -> interromperPorPerdaDeFoco(motivo) }) {
+            aoErro("Outro app está usando o áudio. Tente ouvir depois.")
+            aoTerminar()
+            return
+        }
         aoTerminarAtual = aoTerminar
         aoErroAtual = aoErro
-        val resultado = tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, mensagemId)
+        // Id único por chamada: o callback de uma fala anterior não pode encerrar a nova.
+        sequenciaFala++
+        val idFala = "$mensagemId#$sequenciaFala"
+        utteranceAtual = idFala
+        val resultado = tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, idFala)
         if (resultado != TextToSpeech.SUCCESS) {
-            aoErro("Não foi possível ler a mensagem em voz alta.")
-            aoTerminar()
+            encerrarFala(idFala, ERRO_LEITURA)
         }
+    }
+
+    private fun interromperPorPerdaDeFoco(motivo: String) {
+        val aoErroDaFala = aoErroAtual
+        val aoTerminarDaFala = aoTerminarAtual
+        parar()
+        aoErroDaFala?.invoke(motivo)
+        aoTerminarDaFala?.invoke()
     }
 
     override fun parar() {
         pendente = null
+        utteranceAtual = null
         runCatching { tts?.stop() }
         aoTerminarAtual = null
         aoErroAtual = null
+        foco.soltar()
     }
 
     override fun liberar() {

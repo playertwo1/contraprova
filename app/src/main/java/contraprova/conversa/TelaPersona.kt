@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,8 +37,8 @@ fun TelaPersona(
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var cancelada by remember(inicial.id) { mutableStateOf(false) }
-    var temperamentoEscolhido by remember(inicial.id) { mutableStateOf<String?>(null) }
-    var objecaoPersonalizada by remember(inicial.id) { mutableStateOf("") }
+    var temperamentoEscolhido by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
+    var objecaoPersonalizada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val podePersonalizar = sessao.mensagens.isEmpty()
 
     fun gerarPersona() {

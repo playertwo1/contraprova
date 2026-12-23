@@ -56,7 +56,7 @@ fun PainelErroIa(
                         "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
                             (erro.message?.let { "\n$it" } ?: "")
                     TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
-                    TipoErroIa.AUTENTICACAO -> "Sua sessão expirou ou precisa ser renovada."
+                    TipoErroIa.AUTENTICACAO -> "A IA recusou o acesso. Entre de novo ou confira a chave em Conta."
                     TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
                     TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
                     TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."

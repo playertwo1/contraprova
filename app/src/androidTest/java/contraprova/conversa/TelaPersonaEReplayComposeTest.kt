@@ -2,12 +2,16 @@ package contraprova.conversa
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
 import contraprova.caso.Dre
@@ -16,6 +20,8 @@ import contraprova.caso.FluxoCaixa
 import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.dados.ModoTema
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +34,33 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class TelaPersonaEReplayComposeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun objecaoDigitadaContinuaDepoisDeGirarATela() {
+        val restauracao = StateRestorationTester(compose)
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente = throw ErroIa("Sem conexão", TipoErroIa.SEM_INTERNET)
+            }
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = sessaoSemPersona(),
+                    gerador = gerador,
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Taxa alta")
+
+        restauracao.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Taxa alta").assertExists()
+    }
 
     @Test
     fun cancelarCriacaoDaPersonaMostraAvisoEBotaoParaTentarDeNovo() {

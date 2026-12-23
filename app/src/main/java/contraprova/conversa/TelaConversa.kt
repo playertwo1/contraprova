@@ -69,8 +69,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -195,6 +197,11 @@ fun TelaConversa(
         estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
     // Celular deitado tem pouca altura: cabeçalho e ações ficam em uma linha só para sobrar espaço para as mensagens.
     val telaBaixa = LocalConfiguration.current.screenHeightDp < 480
+
+    // Deitado com o teclado aberto sobram uns 120 dp: ficam só o campo e Enviar, e o resto da parte de baixo rola.
+    var semEspaco by remember { mutableStateOf(false) }
+    val alturaMinima = with(LocalDensity.current) { 200.dp.roundToPx() }
+    val rolagemEntrada = rememberScrollState()
 
     fun pararLeitura() {
         leitor.parar()
@@ -362,29 +369,32 @@ fun TelaConversa(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .safeDrawingPadding()
-                .imePadding(),
+                .imePadding()
+                .onSizeChanged { semEspaco = it.height < alturaMinima },
     ) {
-        CabecalhoConversa(
-            nomePersona = estado.sessao.persona?.nome ?: "Cliente",
-            nomeEmpresa = caso.empresa.nomeFantasia,
-            humor = estado.sessao.humor,
-            falas = falasDoGerente(estado.sessao),
-            limiteFalas = cliente.limiteFalas,
-            emLinhaUnica = telaBaixa,
-            mostrarDica = !fechado && !estado.carregando,
-            mostrarLeituraAutomatica = leitor.disponivel,
-            leituraAutomaticaAtiva = leituraAutomatica,
-            onVoltar = voltarOuCancelar,
-            onAbrirDica = modelo::abrirDica,
-            onAbrirContexto = { mostrarContexto = true },
-            onAlternarLeituraAutomatica = {
-                val novoEstado = !leituraAutomatica
-                leituraAutomatica = novoEstado
-                if (!novoEstado) pararLeitura()
-            },
-        )
+        if (!semEspaco) {
+            CabecalhoConversa(
+                nomePersona = estado.sessao.persona?.nome ?: "Cliente",
+                nomeEmpresa = caso.empresa.nomeFantasia,
+                humor = estado.sessao.humor,
+                falas = falasDoGerente(estado.sessao),
+                limiteFalas = cliente.limiteFalas,
+                emLinhaUnica = telaBaixa,
+                mostrarDica = !fechado && !estado.carregando,
+                mostrarLeituraAutomatica = leitor.disponivel,
+                leituraAutomaticaAtiva = leituraAutomatica,
+                onVoltar = voltarOuCancelar,
+                onAbrirDica = modelo::abrirDica,
+                onAbrirContexto = { mostrarContexto = true },
+                onAlternarLeituraAutomatica = {
+                    val novoEstado = !leituraAutomatica
+                    leituraAutomatica = novoEstado
+                    if (!novoEstado) pararLeitura()
+                },
+            )
+        }
 
-        if (fatosRevelados.isNotEmpty()) {
+        if (fatosRevelados.isNotEmpty() && !semEspaco) {
             FaixaFatosRevelados(
                 fatos = fatosRevelados,
                 selecionadoId = fatoSelecionado?.id,
@@ -432,9 +442,41 @@ fun TelaConversa(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    // Invertida: começa pelo campo, que fica embaixo; avisos longos são vistos rolando para cima.
+                    .then(
+                        if (telaBaixa || semEspaco) Modifier.verticalScroll(rolagemEntrada, reverseScrolling = true) else Modifier,
+                    ).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val botaoEnviar: @Composable (Modifier) -> Unit = { modificador ->
+                Button(
+                    onClick = ::enviarMensagem,
+                    enabled =
+                        podeEnviar(
+                            estado.sessao,
+                            cliente.limiteFalas,
+                            estado.texto,
+                            estado.carregando,
+                        ),
+                    modifier = modificador,
+                ) {
+                    Text("Enviar")
+                }
+            }
+            // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
+            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando
+            val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
+                OutlinedButton(
+                    onClick = {
+                        pararLeitura()
+                        onAvaliar(estado.sessao)
+                    },
+                    modifier = modificador,
+                ) {
+                    Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
+                }
+            }
+            if (semEspaco && mostrarAvaliar) botaoAvaliar(Modifier.fillMaxWidth())
             estado.erro?.let { falha ->
                 PainelErroIa(falha, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria)
             }
@@ -558,37 +600,11 @@ fun TelaConversa(
                             )
                         }
                     }
+                    if (semEspaco) botaoEnviar(Modifier)
                 }
             }
-            val botaoEnviar: @Composable (Modifier) -> Unit = { modificador ->
-                Button(
-                    onClick = ::enviarMensagem,
-                    enabled =
-                        podeEnviar(
-                            estado.sessao,
-                            cliente.limiteFalas,
-                            estado.texto,
-                            estado.carregando,
-                        ),
-                    modifier = modificador,
-                ) {
-                    Text("Enviar")
-                }
-            }
-            // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
-            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando
-            val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
-                OutlinedButton(
-                    onClick = {
-                        pararLeitura()
-                        onAvaliar(estado.sessao)
-                    },
-                    modifier = modificador,
-                ) {
-                    Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
-                }
-            }
-            if (telaBaixa && !fechado && mostrarAvaliar) {
+            // Sem espaço, Enviar já está ao lado do campo e Encerrar, no alto desta parte rolável.
+            if (telaBaixa && !fechado && mostrarAvaliar && !semEspaco) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -597,11 +613,11 @@ fun TelaConversa(
                     botaoAvaliar(Modifier.weight(1f))
                 }
             } else {
-                if (!fechado) botaoEnviar(Modifier.fillMaxWidth())
+                if (!fechado && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
                 estado.sessao.encerramento?.let {
                     Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium)
                 }
-                if (mostrarAvaliar) botaoAvaliar(Modifier.fillMaxWidth())
+                if (mostrarAvaliar && !semEspaco) botaoAvaliar(Modifier.fillMaxWidth())
             }
         }
     }
@@ -1365,7 +1381,7 @@ private fun FolhaDicaTreinador(
                             TipoErroIa.COTA ->
                                 "Aguarde um pouco ou troque o modelo do papel em Ajustes."
                             TipoErroIa.AUTENTICACAO ->
-                                "Sua sessão expirou ou precisa ser renovada."
+                                "A IA recusou o acesso. Entre de novo ou confira a chave em Conta."
                             else ->
                                 falha.message
                                     ?: "Não foi possível gerar a sugestão da IA agora. Use as sugestões rápidas acima."

@@ -8,17 +8,21 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -561,7 +566,7 @@ class TelaConversaTest {
         val limites = Rect(area.positionInRoot, area.size.toSize()).inflate(1f)
         val falhas = mutableListOf<String>()
 
-        val lista = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
+        val lista = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode()
         val alturaLista = lista.size.height / densidade
         if (alturaLista < 130f) falhas += "lista de mensagens com $alturaLista dp (mínimo 130)"
 
@@ -574,6 +579,83 @@ class TelaConversaTest {
             if (altura < 39f) falhas += "'$texto' espremido em $altura dp"
         }
         assertTrue(falhas.joinToString("\n"), falhas.isEmpty())
+    }
+
+    @Test fun celularDeitadoComTecladoMantemCampoEEnviarNaTelaMesmoComErro() {
+        val densidade =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext.resources.displayMetrics.widthPixels / 800f
+        // 363 dp é a área sem teclado; com ele aberto sobram uns 120 dp.
+        var altura by mutableStateOf(363.dp)
+        val clienteComFalha =
+            object : ClienteVirtual {
+                override val limiteFalas = 12
+
+                override suspend fun responder(
+                    caso: Caso,
+                    sessao: SessaoConversa,
+                    texto: String,
+                ): TurnoCliente = throw ErroIa("Sem conexão", TipoErroIa.SEM_INTERNET)
+            }
+        compose.setContent {
+            val deitada =
+                Configuration(LocalConfiguration.current).apply {
+                    screenWidthDp = 800
+                    screenHeightDp = 411
+                }
+            CompositionLocalProvider(LocalConfiguration provides deitada, LocalDensity provides Density(densidade)) {
+                Box(
+                    Modifier
+                        .size(width = 800.dp, height = altura)
+                        .consumeWindowInsets(WindowInsets.safeDrawing)
+                        .testTag("area"),
+                ) {
+                    TelaConversa(
+                        caso = caso(),
+                        inicial = sessao().copy(mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1))),
+                        cliente = clienteComFalha,
+                        arquivo = ArquivoEmMemoria(),
+                        onSessao = {},
+                        onAvaliar = {},
+                        onVoltar = {},
+                        reconhecedorVoz = ReconhecedorFalso(),
+                        leitorVoz = LeitorFalso(),
+                    )
+                }
+            }
+        }
+
+        fun conferir(momento: String) {
+            compose.waitForIdle()
+            val area = compose.onNodeWithTag("area").fetchSemanticsNode()
+            val limites = Rect(area.positionInRoot, area.size.toSize()).inflate(1f)
+            val nos =
+                mapOf(
+                    "campo" to compose.onNode(hasSetTextAction()),
+                    "Enviar" to compose.onNodeWithText("Enviar"),
+                    "Ditar fala" to compose.onNodeWithContentDescription("Ditar fala"),
+                )
+            nos.forEach { (nome, no) ->
+                val b = no.fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+                assertTrue("$momento: '$nome' fora da área $limites: $b", b.top >= limites.top && b.bottom <= limites.bottom)
+                assertTrue("$momento: '$nome' espremido", b.height / densidade >= 39f)
+            }
+        }
+
+        compose.onNode(hasSetTextAction()).performTextInput("Quanto vence este mês?")
+        compose.runOnIdle { altura = 120.dp }
+        conferir("teclado aberto")
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+
+        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithText("Quanto vence este mês?").assertExists()
+        conferir("com erro")
+        compose.onNodeWithText("Encerrar e avaliar").performScrollTo().assertIsDisplayed()
+
+        compose.runOnIdle { altura = 363.dp }
+        conferir("com erro, teclado fechado")
+        compose.onNodeWithText("Contexto").assertIsDisplayed()
     }
 
     private class ReconhecedorFalso(
