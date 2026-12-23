@@ -2,9 +2,9 @@
 
 [Roadmap](docs/roadmap/APP.md) · [Fase C6B](docs/roadmap/app/C6B-PROGRESSO.md) · [Resultados da C6B](docs/reviews/C6B.md)
 
-- **Base** — `main` em `ff9cb29` (PRs até #30, que inclui ditado e leitura em voz alta na conversa). Correções B1–B6 na `main`; aceite CP6A pendente.
-- **Verificação** — 458 testes unitários e os dois APKs: PASS. Instrumentados no emulador API 36: 130, 0 falhas. O CI só compila os instrumentados. Aparelho físico, voz real e IA real: NOT_RUN.
-- **Em aberto** — testes de interface restantes do M02 (C6A), C0.7 com login e chamada real, CP1–CP5, CP6A e decisão sobre acesso ao histórico após logout. C7.1–C7.4 em código, validação visual e acessibilidade pendentes.
+- **Base** — `main` com os PRs até #30 (ditado e leitura em voz alta na conversa), a fonte do resumo da C4 e os testes do M02. Correções B1–B6 na `main`; aceite CP6A pendente.
+- **Verificação** — 458 testes unitários e os dois APKs: PASS. Instrumentados no emulador API 36: 137, 0 falhas. O CI só compila os instrumentados. Aparelho físico, voz real e IA real: NOT_RUN.
+- **Em aberto** — aceites da C6A no aparelho ([evidências](docs/reviews/C6A.md)), C0.7 com login e chamada real, CP1–CP5, CP6A e decisão sobre acesso ao histórico após logout. C7.1–C7.4 em código, validação visual e acessibilidade pendentes.
 - **Depois** — C6 com o autor, CP7 e aprovação para v1.0.0, quatro semanas de C8 e expansão C10–C21. Gemini segue condicional.
 
 ## Planejamento de 16/12/2026

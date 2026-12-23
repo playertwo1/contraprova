@@ -1,6 +1,6 @@
 # C6A — Confiabilidade e treinamento adaptativo
 
-**Estado:** Não iniciada. Escopo aprovado em 12/12/2026. **Checkpoint:** CP6A. **Índice:** [APP](../APP.md).
+**Estado:** Código pronto, aceite do autor pendente. Escopo aprovado em 12/12/2026. **Checkpoint:** CP6A. **Índice:** [APP](../APP.md).
 
 **Resultado:** o gerente retoma o trabalho sem perda, confere a origem do feedback e pratica novamente as dificuldades observadas. O painel mede as quatro metas da [D9](../../questionario/2026-12-08-contraprova.md#d9---sucesso-em-1-mês) no mesmo ciclo.
 
@@ -40,13 +40,15 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 - [x] **F07 · Baixa · 1h** Um único atalho “Revisões pendentes (n)” com contador. App.kt.
 - [x] **F08 · Baixa · 1–2h** HISTORICO e CONFIGURACOES removidas; estados salvos antigos são convertidos para CASOS e AJUSTES. NavegacaoViewModel.kt.
 - [x] **F09 · Baixa · 1–2h** “Continuar análise” é recalculado a cada troca de rota ou caso. App.kt.
-- [ ] **M02 · Alta · 2–4 dias** Criar testes de interface com IA simulada e dados descartáveis para B01–B04, B10–B12 e backup inválido. Cobrir encerramento do processo, troca de tema e fonte a 200%. A cobertura instrumentada inicial está em [BancoContraprovaTest.kt](../../../app/src/androidTest/java/contraprova/dados/BancoContraprovaTest.kt).
+- [x] **M02 · Alta · 2–4 dias** Criar testes de interface com IA simulada e dados descartáveis para B01–B04, B10–B12 e backup inválido. Cobrir encerramento do processo, troca de tema e fonte a 200%. A cobertura instrumentada inicial está em [BancoContraprovaTest.kt](../../../app/src/androidTest/java/contraprova/dados/BancoContraprovaTest.kt).
 
 **Aceite:** retomar a investigação após encerrar o processo, sem trocar empresas nem perder registros confirmados. Comprovar recuperação após erro de avaliação e edição cancelada. Completar os cenários de M02 conforme as demais subfases forem entregues.
 
 **Progresso em 12/12/2026:** suíte com 113 testes unitários sem falhas, APKs debug e de testes compilados, e 13 testes instrumentados aprovados no emulador golfinho_api36 (API 36). Pendentes: retomada após encerrar o processo, tema e fonte a 200% no aparelho (M02). A C6A.1 e o CP6A continuam abertos.
 
-**Progresso em 22/12/2026 (emulador, API 36):** retomada após encerrar o processo na Análise (Investigar e Hipóteses), troca de tema dentro da tela e fonte a 200% nas telas principais: PASS. Recriar a Activity (tema do sistema, fonte ou rotação) com um caso aberto voltava ao Início; correção feita, com regressão em `RecriacaoActivityTest`: PASS em 23/12/2026, na suíte instrumentada completa (113 testes, 0 falhas). M02 continua aberto; aparelho físico e TalkBack: NOT_RUN.
+**Progresso em 22/12/2026 (emulador, API 36):** retomada após encerrar o processo na Análise (Investigar e Hipóteses), troca de tema dentro da tela e fonte a 200% nas telas principais: PASS. Recriar a Activity (tema do sistema, fonte ou rotação) com um caso aberto voltava ao Início; correção feita, com regressão em `RecriacaoActivityTest`: PASS em 23/12/2026, na suíte instrumentada completa (113 testes, 0 falhas). Aparelho físico e TalkBack: NOT_RUN.
+
+**Progresso em 23/12/2026:** M02 concluído no emulador, com dois casos sem troca de conversa, revisão concluída que não volta, backup inválido pela tela e nova tentativa após falha na avaliação da conversa. Resultados em [C6A](../../reviews/C6A.md).
 
 ### C6A.2 — Backup seguro e recuperação
 
@@ -130,7 +132,7 @@ Cada item mantém o ID da auditoria, prioridade e esforço. B identifica bug ou 
 
 ## Aceite (CP6A)
 
-- [ ] Demonstrar os oito aceites e anexar evidências dos testes de regressão, incluindo resultados antes e depois das correções, sem usar dados reais de clientes.
+- [ ] Demonstrar os oito aceites e anexar evidências dos testes de regressão, incluindo resultados antes e depois das correções, sem usar dados reais de clientes. Evidências automatizadas em [docs/reviews/C6A.md](../../reviews/C6A.md); faltam a demonstração no aparelho e o aceite do autor.
 - [x] Executar `gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`. Registrar separadamente a execução instrumentada, a retomada no aparelho e as chamadas reais. Compilar o APK de testes não comprova sua execução. Em 12/12/2026: 273 testes unitários e `connectedDebugAndroidTest` com 21 testes no emulador golfinho_api36, sem falhas. Retomada no aparelho e chamadas reais pendentes.
 - [x] **F10 · Baixa · 1–2h** Manter [STATE.md](../../../STATE.md) e o [índice](../APP.md) sincronizados com cada marco, versões publicadas, simulações e pendências. A atualização inicial registra o plano. No fechamento, conferir evidências e registrar o aceite do autor antes da C6.
 - [ ] Confirmar C0.7 e CP1–CP5 com o autor na ordem prevista. Preservar a calibração humana da C6, a revisão dos dois temas, TalkBack e fonte a 200% da C7 e o mês real da C8.
