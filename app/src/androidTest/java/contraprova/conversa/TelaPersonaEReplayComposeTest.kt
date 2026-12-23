@@ -253,6 +253,24 @@ class TelaPersonaEReplayComposeTest {
         compose.onNodeWithText("Como poderia ser:", substring = true).assertDoesNotExist()
     }
 
+    @Test
+    fun replayMostraRitmoSoNaFalaDitada() {
+        val sessao =
+            sessaoSemPersona().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("m1", Autor.GERENTE, "Bom dia", 1L, ritmo = RitmoFala(45_000, 96, 2)),
+                        Mensagem("m2", Autor.GERENTE, "Como está o caixa?", 2L),
+                    ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) { TelaReplay(sessao = sessao, onVoltar = {}) }
+        }
+
+        compose.onNodeWithText("Ritmo:", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ritmo: 45 s · 128 palavras por minuto · 2 pausas").assertIsDisplayed()
+    }
+
     private class ArquivoConversasEmMemoria : ArquivoConversas {
         var salva: SessaoConversa? = null
 

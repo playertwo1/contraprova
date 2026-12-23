@@ -16,7 +16,7 @@ Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio.
 
 ## Estado local e recuperação
 
-- [ ] **C17.4** — Persistir texto confirmado e, se autorizado, duração, pausas e palavras por minuto. Excluir áudio temporário em sucesso, cancelamento e erro. Limpar resíduos na próxima abertura. Sem áudio em logs ou backups. Revogar impede nova captação.
+- [x] **C17.4** — Persistir texto confirmado e, se autorizado, duração, pausas e palavras por minuto. Excluir áudio temporário em sucesso, cancelamento e erro. Limpar resíduos na próxima abertura. Sem áudio em logs ou backups. Revogar impede nova captação.
 - [ ] **C17.5** — Permissão negada, telefonema, fone desconectado, ruído, segundo plano e ausência de motor devem preservar o rascunho e oferecer teclado. Indicador textual Gravando, botão Parar acessível e legenda durante síntese.
 
 ## Aceite CP17

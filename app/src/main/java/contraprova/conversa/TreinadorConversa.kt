@@ -221,7 +221,7 @@ class TreinadorConversaIa(
                 fatosJaRevelados = revelados.map { it.descricao },
                 humorAtual = sessao.humor,
                 falasDoGerente = falasDoGerente(sessao),
-                mensagens = sessao.mensagens,
+                mensagens = sessao.semRitmo().mensagens,
             )
         val prompt =
             """

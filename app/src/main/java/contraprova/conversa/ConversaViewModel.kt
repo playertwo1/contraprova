@@ -55,6 +55,9 @@ class ConversaViewModel(
     private var versaoSessao: Long = 0L
     private var aoSessao: ((SessaoConversa) -> Unit)? = null
 
+    // Ritmo dos ditados da fala em montagem: só em memória; some quando a fala é gravada ou o rascunho é descartado.
+    private var ritmoAcumulado: RitmoFala? = null
+
     /**
      * A tela registra o callback atual ao entrar na composição e o solta ao sair.
      * Assim, após recriação, o ViewModel nunca chama um callback de uma tela antiga.
@@ -65,7 +68,23 @@ class ConversaViewModel(
 
     fun editar(texto: String) {
         salvo[CHAVE_RASCUNHO] = texto
+        if (texto.isBlank()) ritmoAcumulado = null
         _estado.value = _estado.value.copy(texto = texto)
+    }
+
+    /** Soma o ritmo de um ditado ao da fala em montagem; ditados seguidos viram uma fala só. */
+    fun anexarRitmo(ritmo: RitmoFala) {
+        val atual = ritmoAcumulado
+        ritmoAcumulado =
+            if (atual == null) {
+                ritmo
+            } else {
+                RitmoFala(
+                    duracaoMs = atual.duracaoMs + ritmo.duracaoMs,
+                    palavras = atual.palavras + ritmo.palavras,
+                    pausas = atual.pausas + ritmo.pausas,
+                )
+            }
     }
 
     fun abrirDica() {
@@ -155,6 +174,7 @@ class ConversaViewModel(
     fun aplicarDica(sugestao: String) {
         val limpa = sugestao.trim()
         if (limpa.isEmpty()) return
+        ritmoAcumulado = null
         salvo[CHAVE_RASCUNHO] = limpa
         dicaIaPendente?.cancel()
         dicaIaPendente = null
@@ -198,6 +218,7 @@ class ConversaViewModel(
         dicaIaPendente = null
         val fala = atual.texto.trim()
         val idFala = UUID.randomUUID().toString()
+        val ritmoEnviado = ritmoAcumulado
         salvo[CHAVE_FALA_ENVIADA] = idFala
         val base =
             atual.sessao.copy(
@@ -208,6 +229,7 @@ class ConversaViewModel(
                             Autor.GERENTE,
                             fala,
                             System.currentTimeMillis(),
+                            ritmo = ritmoEnviado,
                         ),
                 atualizadaEm = System.currentTimeMillis(),
             )
@@ -249,6 +271,8 @@ class ConversaViewModel(
                             arquivo.salvar(final)
                             // Só com a resposta gravada a fala deixa de ser rascunho; antes disso ela volta se o processo cair.
                             esquecerRascunho()
+                            // Limpa só o ritmo que foi nesta fala; um ditado feito durante a espera fica para a próxima.
+                            if (ritmoAcumulado === ritmoEnviado) ritmoAcumulado = null
                             _estado.value =
                                 _estado.value.copy(
                                     sessao = final,

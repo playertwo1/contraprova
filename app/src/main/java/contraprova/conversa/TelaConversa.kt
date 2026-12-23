@@ -2,6 +2,7 @@ package contraprova.conversa
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -174,6 +175,7 @@ fun TelaConversa(
     // Cada interrupção do ditado muda a geração; resultado de uma geração antiga é descartado.
     var geracaoDitado by remember(inicial.id) { mutableIntStateOf(0) }
     var rascunhoAntesDitado by remember(inicial.id) { mutableStateOf("") }
+    var medidorRitmo by remember(inicial.id) { mutableStateOf<MedidorRitmo?>(null) }
     var mostrarConsentimentoVoz by remember(inicial.id) { mutableStateOf(false) }
     var consentimentoVozDado by remember(inicial.id, consentimentoVozInicial) {
         mutableStateOf(consentimentoVozInicial ?: consentimentoDitadoRegistrado(contexto))
@@ -232,6 +234,12 @@ fun TelaConversa(
         )
     }
 
+    /** Uma vez por ditado, e só com autorização; sem resultado final vale o último texto que já está no campo. */
+    fun entregarRitmo(textoFinal: String? = null) {
+        medidorRitmo?.encerrar(textoFinal)?.let(modelo::anexarRitmo)
+        medidorRitmo = null
+    }
+
     fun iniciarDitado() {
         pararLeitura()
         avisoVoz = null
@@ -239,12 +247,19 @@ fun TelaConversa(
         gravandoVoz = true
         // Cada ditado tem a sua geração: retorno atrasado do anterior não mexe no atual.
         val geracao = ++geracaoDitado
+        medidorRitmo = if (ritmoAutorizado(contexto)) MedidorRitmo(SystemClock::elapsedRealtime) else null
         reconhecedor.iniciar(
             aoParcial = { parcial ->
-                if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
+                if (geracao == geracaoDitado) {
+                    modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
+                    medidorRitmo?.parcial(parcial)
+                }
             },
             aoFinal = { textoFinal ->
-                if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
+                if (geracao == geracaoDitado) {
+                    modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
+                    entregarRitmo(textoFinal)
+                }
             },
             aoErro = { erro ->
                 if (geracao == geracaoDitado) {
@@ -253,7 +268,10 @@ fun TelaConversa(
                 }
             },
             aoEncerrar = {
-                if (geracao == geracaoDitado) gravandoVoz = false
+                if (geracao == geracaoDitado) {
+                    gravandoVoz = false
+                    entregarRitmo()
+                }
             },
         )
     }
@@ -269,9 +287,13 @@ fun TelaConversa(
         reconhecedor.cancelar()
         gravandoVoz = false
         geracaoDitado++
+        // Entra antes do envio: o ritmo deste ditado tem de estar na fala que está sendo enviada.
+        entregarRitmo()
     }
 
     fun cancelarDitado() {
+        // Descarta o ritmo antes de interromper, para que a interrupção não o entregue.
+        medidorRitmo = null
         interromperDitado()
         modelo.editar(rascunhoAntesDitado)
     }

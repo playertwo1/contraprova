@@ -658,6 +658,71 @@ class TelaConversaTest {
         compose.onNodeWithText("Contexto").assertIsDisplayed()
     }
 
+    @Test fun ditadoSemAutorizacaoDoRitmoNaoGuardaRitmoNaFala() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        definirRitmoAutorizado(contexto, false)
+        try {
+            val arquivo = ArquivoEmMemoria()
+            ditarEEnviar(arquivo)
+            assertNull(
+                arquivo.sessao
+                    ?.mensagens
+                    ?.first { it.autor == Autor.GERENTE }
+                    ?.ritmo,
+            )
+        } finally {
+            definirRitmoAutorizado(contexto, false)
+        }
+    }
+
+    @Test fun ditadoAutorizadoGuardaORitmoNaFalaEnviada() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        definirRitmoAutorizado(contexto, true)
+        try {
+            val arquivo = ArquivoEmMemoria()
+            ditarEEnviar(arquivo)
+            // "Parar" veio antes do resultado final, que ainda completa as palavras.
+            assertEquals(
+                3,
+                arquivo.sessao
+                    ?.mensagens
+                    ?.first { it.autor == Autor.GERENTE }
+                    ?.ritmo
+                    ?.palavras,
+            )
+        } finally {
+            definirRitmoAutorizado(contexto, false)
+        }
+    }
+
+    // Dita "Bom dia Lia", para, envia e espera a resposta do cliente simulado.
+    private fun ditarEEnviar(arquivo: ArquivoEmMemoria) {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Bom dia") }
+        val finalDepoisDeParar = reconhecedor.ultimoAoFinal()
+        reconhecedor.encerrarAoParar = false
+        compose.onNodeWithContentDescription("Parar ditado").performClick()
+        compose.runOnIdle { finalDepoisDeParar?.invoke("Bom dia Lia") }
+        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
+    }
+
     private class ReconhecedorFalso(
         override val disponivel: Boolean = true,
         override val reconhecimentoLocalDisponivel: Boolean = true,
@@ -691,8 +756,11 @@ class TelaConversaTest {
 
         fun ultimoAoErro(): ((String) -> Unit)? = aoErro
 
+        /** No Android, o encerramento só chega depois do resultado final. */
+        var encerrarAoParar = true
+
         override fun parar() {
-            aoEncerrar?.invoke()
+            if (encerrarAoParar) aoEncerrar?.invoke()
         }
 
         // Como no Android, depois de cancelar nenhum resultado chega.

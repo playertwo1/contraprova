@@ -80,7 +80,7 @@ class ClienteVirtualIa(
             |[CONTEXTO DA SESSÃO]
             |PERSONA: ${Json.encodeToString(persona)}
             |DOSSIÊ: ${Json.encodeToString(caso)}
-            |HISTÓRICO: ${Json.encodeToString(sessao.mensagens)}
+            |HISTÓRICO: ${Json.encodeToString(sessao.semRitmo().mensagens)}
             |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(
                 caso.fatosOcultos.map {
                     FatoGatilho(it.id, it.descricao, it.gatilho)

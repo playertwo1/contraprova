@@ -125,8 +125,12 @@ class FormularioDecisaoComposeTest {
             .performTextInput(condicaoLonga)
         compose.onNodeWithText("Adicionar condição").performScrollTo().performClick()
 
+        // O teclado abre depois da digitação e encolhe a tela: rola de novo até ela assentar.
+        compose.waitUntil(5_000) {
+            runCatching { compose.onNodeWithText("Remover").performScrollTo().assertIsDisplayed() }.isSuccess
+        }
         val conteinerBounds = compose.onNodeWithTag("conteiner").getUnclippedBoundsInRoot()
-        val removerNode = compose.onNodeWithText("Remover").performScrollTo().assertIsDisplayed()
+        val removerNode = compose.onNodeWithText("Remover")
         val removerBounds = removerNode.getUnclippedBoundsInRoot()
         assertTrue(
             "Botão Remover deve permanecer dentro da largura do contêiner",

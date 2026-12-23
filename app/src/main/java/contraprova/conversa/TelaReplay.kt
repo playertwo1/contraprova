@@ -12,6 +12,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.util.UUID
 
+/** Linha do ritmo no replay, por exemplo "Ritmo: 42 s · 128 palavras por minuto · 2 pausas". */
+internal fun textoRitmo(ritmo: RitmoFala): String {
+    val partes = mutableListOf("Ritmo: ${ritmo.duracaoMs / 1000} s")
+    ritmo.palavrasPorMinuto?.let { partes += "$it palavras por minuto" }
+    partes +=
+        when (ritmo.pausas) {
+            0 -> "sem pausas"
+            1 -> "1 pausa"
+            else -> "${ritmo.pausas} pausas"
+        }
+    return partes.joinToString(" · ")
+}
+
 @Composable fun TelaReplay(
     sessao: SessaoConversa,
     onRepetir: (SessaoConversa) -> Unit = {
@@ -51,6 +64,7 @@ import java.util.UUID
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(m.texto)
+                    m.ritmo?.let { Text(textoRitmo(it), style = MaterialTheme.typography.bodySmall) }
                     TextButton(onClick = {
                         val agora = System.currentTimeMillis()
                         repetirAPartirDe(

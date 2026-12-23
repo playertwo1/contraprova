@@ -8,6 +8,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isHeading
@@ -22,8 +24,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.ConteinerPrincipalApp
 import contraprova.Rota
 import contraprova.conversa.consentimentoDitadoRegistrado
+import contraprova.conversa.definirRitmoAutorizado
 import contraprova.conversa.registrarConsentimentoDitado
 import contraprova.conversa.retirarConsentimentoDitado
+import contraprova.conversa.ritmoAutorizado
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
 import contraprova.dados.ModoTema
@@ -188,6 +192,32 @@ class TelaConfiguracoesETesteIaComposeTest {
             assertFalse(consentimentoDitadoRegistrado(contexto))
         } finally {
             retirarConsentimentoDitado(contexto)
+        }
+    }
+
+    @Test
+    fun telaConfiguracoesGuardaORitmoDoDitadoSoQuandoOInterruptorLiga() {
+        retirarConsentimentoDitado(contexto)
+        registrarConsentimentoDitado(contexto)
+        definirRitmoAutorizado(contexto, false)
+        try {
+            compose.setContent {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaConfiguracoesInterna(
+                        repo = RepoConfigFalso(),
+                        onVoltar = {},
+                    )
+                }
+            }
+
+            compose.onNodeWithText("Guardar o ritmo das falas ditadas").performScrollTo().assertIsOff()
+            compose.onNodeWithText("Guardar o ritmo das falas ditadas").performClick()
+
+            compose.onNodeWithText("Guardar o ritmo das falas ditadas").assertIsOn()
+            assertTrue(ritmoAutorizado(contexto))
+        } finally {
+            retirarConsentimentoDitado(contexto)
+            definirRitmoAutorizado(contexto, false)
         }
     }
 

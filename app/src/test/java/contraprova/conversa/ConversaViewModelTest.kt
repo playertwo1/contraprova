@@ -485,6 +485,118 @@ class ConversaViewModelTest {
             assertEquals("Próxima pergunta", outraVez.estado.value.texto)
         }
 
+    @Test fun ritmoDosDitadosSeguidosEntraSomadoNaFalaEnviadaELimpaAoGravar() =
+        runTest(dispatcher) {
+            val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso())
+            modelo.editar("Como está o caixa?")
+            modelo.anexarRitmo(RitmoFala(4_000, 4, 1))
+            modelo.anexarRitmo(RitmoFala(2_000, 2, 0))
+            modelo.enviar()
+            advanceUntilIdle()
+            assertEquals(
+                RitmoFala(6_000, 6, 1),
+                modelo.estado.value.sessao.mensagens
+                    .first { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+
+            // Fala gravada: o acumulado acabou, e a próxima fala sem ditado não leva ritmo.
+            modelo.editar("Outra pergunta")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertNull(
+                modelo.estado.value.sessao.mensagens
+                    .last { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+        }
+
+    @Test fun cancelarOEnvioMantemORitmoParaOReenvio() =
+        runTest(dispatcher) {
+            val turno = CompletableDeferred<TurnoCliente>()
+            val modelo = ConversaViewModel(caso(), sessao(), ClienteFalso(turno), ArquivoFalso())
+            modelo.editar("Como está o caixa?")
+            modelo.anexarRitmo(RitmoFala(4_000, 4, 0))
+            modelo.enviar()
+            advanceUntilIdle()
+            modelo.cancelar()
+            advanceUntilIdle()
+            assertEquals("Como está o caixa?", modelo.estado.value.texto)
+
+            turno.complete(TurnoCliente("Vou explicar.", emptyList(), "neutro"))
+            modelo.enviar()
+            advanceUntilIdle()
+            assertEquals(
+                RitmoFala(4_000, 4, 0),
+                modelo.estado.value.sessao.mensagens
+                    .first { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+        }
+
+    @Test fun falhaDaIaMantemORitmoParaOReenvio() =
+        runTest(dispatcher) {
+            val cliente =
+                object : ClienteVirtual {
+                    override val limiteFalas = 12
+                    var tentativas = 0
+
+                    override suspend fun responder(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                        texto: String,
+                    ): TurnoCliente {
+                        tentativas++
+                        if (tentativas == 1) throw ErroIa("Sem conexão.", TipoErroIa.SEM_INTERNET)
+                        return TurnoCliente("Vou explicar.", emptyList(), "neutro")
+                    }
+                }
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso())
+            modelo.editar("Como está o caixa?")
+            modelo.anexarRitmo(RitmoFala(4_000, 4, 0))
+            modelo.enviar()
+            advanceUntilIdle()
+            assertNotNull(modelo.estado.value.erro)
+            assertEquals("Como está o caixa?", modelo.estado.value.texto)
+
+            modelo.enviar()
+            advanceUntilIdle()
+            assertEquals(
+                RitmoFala(4_000, 4, 0),
+                modelo.estado.value.sessao.mensagens
+                    .first { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+        }
+
+    @Test fun aplicarDicaELimparOTextoLimpamORitmoDaFalaEmMontagem() =
+        runTest(dispatcher) {
+            val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso())
+            modelo.editar("Rascunho")
+            modelo.anexarRitmo(RitmoFala(4_000, 4, 0))
+            modelo.aplicarDica("Quando vence a parcela?")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertNull(
+                modelo.estado.value.sessao.mensagens
+                    .first { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+
+            modelo.anexarRitmo(RitmoFala(3_000, 3, 0))
+            modelo.editar("   ")
+            modelo.editar("Como está o caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertNull(
+                modelo.estado.value.sessao.mensagens
+                    .last { it.autor == Autor.GERENTE }
+                    .ritmo,
+            )
+        }
+
     private class ClienteFalso(
         private val turno: CompletableDeferred<TurnoCliente>,
     ) : ClienteVirtual {

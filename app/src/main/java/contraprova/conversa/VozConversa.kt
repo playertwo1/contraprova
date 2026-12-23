@@ -21,7 +21,9 @@ import java.util.Locale
 
 private const val PREFS_VOZ = "contraprova_voz"
 private const val CHAVE_CONSENTIMENTO_DITADO = "consentimento_ditado"
+private const val CHAVE_RITMO_AUTORIZADO = "ritmo_autorizado"
 private const val ERRO_LEITURA = "Não foi possível ler a mensagem em voz alta."
+private const val LIMITE_PAUSA_MS = 2000L
 
 /** Combina o texto que já estava no rascunho com o trecho transcrito pelo ditado. */
 internal fun mesclarTextoDitado(
@@ -55,6 +57,43 @@ internal fun mensagemErroReconhecimento(codigoErro: Int): String =
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "O microfone está ocupado no momento. Tente novamente em instantes."
         else -> "Não foi possível usar o ditado neste aparelho. Continue digitando."
     }
+
+/**
+ * Mede o ritmo de um ditado pelos textos parciais do reconhecedor; não guarda áudio. Use uma instância por ditado.
+ * A duração vai do primeiro parcial até a última mudança. Pausa é um intervalo de 2 s ou mais entre dois textos diferentes.
+ */
+internal class MedidorRitmo(
+    private val agora: () -> Long,
+) {
+    private var inicio: Long? = null
+    private var ultimaMudanca = 0L
+    private var ultimoTexto = ""
+    private var pausas = 0
+
+    fun parcial(texto: String) {
+        val limpo = texto.trim()
+        if (limpo.isEmpty() || limpo == ultimoTexto) return
+        val momento = agora()
+        if (inicio == null) {
+            inicio = momento
+        } else if (momento - ultimaMudanca >= LIMITE_PAUSA_MS) {
+            pausas++
+        }
+        ultimoTexto = limpo
+        ultimaMudanca = momento
+    }
+
+    /** O texto final só conta palavras: ele chega depois da fala, e essa espera não é ritmo. Nulo se não houve parciais. */
+    fun encerrar(textoFinal: String? = null): RitmoFala? {
+        val comeco = inicio ?: return null
+        val texto = textoFinal?.takeIf { it.isNotBlank() } ?: ultimoTexto
+        return RitmoFala(
+            duracaoMs = ultimaMudanca - comeco,
+            palavras = texto.split(Regex("\\s+")).count { it.isNotBlank() },
+            pausas = pausas,
+        )
+    }
+}
 
 interface ReconhecedorVoz {
     val disponivel: Boolean
@@ -107,6 +146,24 @@ internal fun retirarConsentimentoDitado(context: Context) {
         .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
         .edit()
         .remove(CHAVE_CONSENTIMENTO_DITADO)
+        .remove(CHAVE_RITMO_AUTORIZADO)
+        .apply()
+}
+
+/** Padrão falso: o ritmo das falas só é medido e guardado se o usuário autorizar. */
+internal fun ritmoAutorizado(context: Context): Boolean =
+    context
+        .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
+        .getBoolean(CHAVE_RITMO_AUTORIZADO, false)
+
+internal fun definirRitmoAutorizado(
+    context: Context,
+    autorizado: Boolean,
+) {
+    context
+        .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(CHAVE_RITMO_AUTORIZADO, autorizado)
         .apply()
 }
 

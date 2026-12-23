@@ -60,7 +60,9 @@ class AvaliadorConversaIa(
         caso: Caso,
         sessao: SessaoConversa,
     ): AvaliacaoConversa {
-        val gerente = sessao.mensagens.filter { it.autor == Autor.GERENTE }
+        // Sem o ritmo do ditado: a IA avalia o conteúdo, nunca duração ou pausas.
+        val sessaoSemRitmo = sessao.semRitmo()
+        val gerente = sessaoSemRitmo.mensagens.filter { it.autor == Autor.GERENTE }
         if (gerente.isEmpty()) {
             throw ErroIa(
                 "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
@@ -120,7 +122,7 @@ class AvaliadorConversaIa(
             |[CONTEXTO]
             |Critérios: ${Json.encodeToString(criterios)}
             |Caso: ${Json.encodeToString(caso)}
-            |Sessão: ${Json.encodeToString(sessao)}
+            |Sessão: ${Json.encodeToString(sessaoSemRitmo)}
             |Falas do gerente elegíveis: ${Json.encodeToString(gerente)}
             |
             |[FORMATO DE SAÍDA]

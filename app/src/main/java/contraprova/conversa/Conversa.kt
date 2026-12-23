@@ -2,6 +2,7 @@ package contraprova.conversa
 
 import contraprova.caso.Caso
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /** Cliente virtual gerado a partir do caso (C4.2). Fatos ocultos são os do próprio [Caso]. */
 @Serializable data class PersonaCliente(
@@ -18,6 +19,19 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class Autor { GERENTE, CLIENTE }
 
+/**
+ * Ritmo de uma fala ditada (só se o usuário autorizou guardar). É descritivo: não altera a nota e nunca vai para a IA (ver [semRitmo]).
+ */
+@Serializable data class RitmoFala(
+    val duracaoMs: Long,
+    val palavras: Int,
+    val pausas: Int,
+) {
+    /** Palavras por minuto; nulo em ditados curtos demais (menos de 3 s) para uma média. Fora do JSON. */
+    val palavrasPorMinuto: Int?
+        get() = if (duracaoMs < 3000) null else (palavras * 60_000.0 / duracaoMs).roundToInt()
+}
+
 @Serializable data class Mensagem(
     val id: String,
     val autor: Autor,
@@ -25,6 +39,8 @@ import kotlinx.serialization.Serializable
     val enviadaEm: Long,
     /** Ids de fatos contados pelo cliente nesta fala; vazio em falas do gerente e em conversas antigas. */
     val fatosRevelados: List<String> = emptyList(),
+    /** Ritmo do ditado desta fala do gerente; nulo em falas digitadas, do cliente e em conversas antigas. */
+    val ritmo: RitmoFala? = null,
 )
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */
@@ -116,6 +132,9 @@ fun SessaoConversa.comProcedencia(
         versaoPrompt = VERSAO_PROMPT_CONVERSA,
         casoReferenciaId = casoReferenciaId,
     )
+
+/** Cópia sem o ritmo das falas: o que vai para prompts de IA nunca carrega duração, pausas ou palavras por minuto. */
+internal fun SessaoConversa.semRitmo(): SessaoConversa = copy(mensagens = mensagens.map { it.copy(ritmo = null) })
 
 /** Parâmetros opcionais para ajustar temperamento e objeção inicial da persona antes da conversa. */
 data class ParametrosPersona(

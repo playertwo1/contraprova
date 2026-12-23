@@ -393,6 +393,43 @@ class ConversaIaTest {
             assertEquals("Não aceito essa condição", motivoEncerramento(" Não aceito essa condição "))
         }
 
+    @Test fun promptsDeConversaNaoLevamORitmoDaFala() =
+        runBlocking {
+            val comRitmo =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Como posso ajudar?", 1, ritmo = RitmoFala(42_000, 90, 2)),
+                        ),
+                )
+
+            val clienteFalso =
+                Falso("""{"resposta":"Oi.","fatosRevelados":[],"humor":"neutro","encerrar":""}""")
+            ClienteVirtualIa(clienteFalso).responder(caso(), comRitmo, "Como posso ajudar?")
+            assertSemRitmo(clienteFalso.prompt)
+
+            val notas =
+                AvaliadorConversaIa(Falso("{}"), { 8 }).criterios.joinToString(",") {
+                    """{"criterioId":"${it.id}","nota":${it.maximo},"justificativa":"Boa condução","mensagens":["g1"]}"""
+                }
+            val avalFalso =
+                Falso("""{"criterios":[$notas],"resumo":"Conversa clara","comentarios":[]}""")
+            AvaliadorConversaIa(avalFalso, { 8 }).avaliar(caso(), comRitmo)
+            assertSemRitmo(avalFalso.prompt)
+
+            val treinadorFalso =
+                Falso("""{"justificativa":"Entender o prazo.","sugestaoFala":"Quando vence?"}""")
+            TreinadorConversaIa(treinadorFalso).sugerir(caso(), comRitmo)
+            assertSemRitmo(treinadorFalso.prompt)
+        }
+
+    private fun assertSemRitmo(prompt: String) {
+        assertTrue(prompt.contains("Como posso ajudar?"))
+        assertFalse(prompt.contains("ritmo"))
+        assertFalse(prompt.contains("duracaoMs"))
+        assertFalse(prompt.contains("pausas"))
+    }
+
     @Test fun sessaoSerializaEDesserializa() {
         val original = sessao().copy(mensagens = listOf(Mensagem("1", Autor.GERENTE, "Oi", 3)))
         assertEquals(original, Json.decodeFromString<SessaoConversa>(Json.encodeToString(original)))

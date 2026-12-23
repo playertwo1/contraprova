@@ -13,18 +13,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +53,9 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.carregarCasosReferencia
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.consentimentoDitadoRegistrado
+import contraprova.conversa.definirRitmoAutorizado
 import contraprova.conversa.retirarConsentimentoDitado
+import contraprova.conversa.ritmoAutorizado
 import contraprova.dados.CicloBackup
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
@@ -185,6 +190,7 @@ internal fun TelaConfiguracoesInterna(
     var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
     val ditadoAutorizado = remember { consentimentoDitadoRegistrado(context) }
     var ditadoRetirado by remember { mutableStateOf(false) }
+    var ritmoGuardado by remember { mutableStateOf(ritmoAutorizado(context)) }
     val backupDisponivel =
         casos != null && sessoes != null && conversas != null && progresso != null
 
@@ -428,6 +434,36 @@ internal fun TelaConfiguracoesInterna(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = ritmoGuardado,
+                            role = Role.Switch,
+                            onValueChange = {
+                                ritmoGuardado = it
+                                definirRitmoAutorizado(context, it)
+                            },
+                        ).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            "Guardar o ritmo das falas ditadas",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            "Duração, pausas e palavras por minuto, só neste aparelho e no seu backup. Não muda a nota e não vai para a IA.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = ritmoGuardado,
+                        onCheckedChange = null,
+                    )
+                }
                 TextButton(
                     onClick = {
                         retirarConsentimentoDitado(context)
