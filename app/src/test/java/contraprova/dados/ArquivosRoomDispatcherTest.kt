@@ -517,8 +517,10 @@ class ArquivosRoomDispatcherTest {
             }
 
             val iteracoes = 15
+            // O relógio de CPU do Windows avança em passos de ~16 ms: com poucas leituras as duas medidas davam zero.
+            val iteracoesListar = 300
             val antesListar =
-                medirCpuMs(iteracoes) {
+                medirCpuMs(iteracoesListar) {
                     assertEquals(12, casosAntes.listar().size)
                     assertEquals(24, sessoesAntes.listar().size)
                     assertEquals(24, conversasAntes.listar().size)
@@ -559,7 +561,7 @@ class ArquivosRoomDispatcherTest {
                 worker.despachos.set(0)
 
                 val depoisListar =
-                    medirCpuMs(iteracoes) {
+                    medirCpuMs(iteracoesListar) {
                         assertEquals(12, casosDepois.listar().size)
                         assertEquals(24, sessoesDepois.listar().size)
                         assertEquals(24, conversasDepois.listar().size)
@@ -612,8 +614,8 @@ class ArquivosRoomDispatcherTest {
                     )}ms after=${"%.3f".format(depoisMarcarFraco)}ms",
                 )
 
-                // 15 iterações * (3 listar + 3 buscar + 2 doCaso + 3 salvar + 2 marcarFraco) = 195 despachos no worker.
-                assertEquals(iteracoes * 13, worker.despachos.get())
+                // Por iteração: 3 listar; 3 buscar + 2 doCaso + 3 salvar + 2 marcarFraco.
+                assertEquals(iteracoesListar * 3 + iteracoes * 10, worker.despachos.get())
                 if (cpuSuportada) {
                     assertTrue(
                         "CPU na thread chamadora em listar deveria cair com dispatcher de fundo (antes=$antesListar ms, depois=$depoisListar ms)",
