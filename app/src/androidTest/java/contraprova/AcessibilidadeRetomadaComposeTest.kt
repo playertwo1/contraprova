@@ -44,21 +44,24 @@ class AcessibilidadeRetomadaComposeTest {
 
     @Test fun inicio200() = verificar { Inicio() }
 
-    @Test fun historico200() = verificar {
-        ConteinerPrincipalApp(Rota.CASOS, {}) { TelaHistorico(Casos, Analises(), Conversas, voltar = {}, novoCaso = {}) {} }
-    }
+    @Test fun historico200() =
+        verificar {
+            ConteinerPrincipalApp(Rota.CASOS, {}) { TelaHistorico(casosVazios, Analises(), Conversas, voltar = {}, novoCaso = {}) {} }
+        }
 
-    @Test fun progresso200() = verificar {
-        ConteinerPrincipalApp(Rota.PROGRESSO, {}) { TelaProgresso(Progresso, {}) {} }
-    }
+    @Test fun progresso200() =
+        verificar {
+            ConteinerPrincipalApp(Rota.PROGRESSO, {}) { TelaProgresso(Progresso, {}) {} }
+        }
 
-    @Test fun ajustes200() = verificar {
-        ConteinerPrincipalApp(Rota.AJUSTES, {}) { TelaConfiguracoesInterna(repo = Repo, onVoltar = {}) }
-    }
+    @Test fun ajustes200() =
+        verificar {
+            ConteinerPrincipalApp(Rota.AJUSTES, {}) { TelaConfiguracoesInterna(repo = Repo, onVoltar = {}) }
+        }
 
     @Test fun conta200() = verificar { TelaConta(ContaFalsa, onConcluido = {}, onVoltar = {}) }
 
-    @Test fun dossie200() = verificar { TelaDossie(caso, Casos, {}, onComecarAnalise = {}, onConversar = {}) }
+    @Test fun dossie200() = verificar { TelaDossie(caso, casosVazios, {}, onComecarAnalise = {}, onConversar = {}) }
 
     @Test fun investigacao200() = verificar { Analise(Analises(sessao(Etapa.INVESTIGACAO))) }
 
@@ -66,10 +69,11 @@ class AcessibilidadeRetomadaComposeTest {
 
     @Test fun decisao200() = verificar { Analise(Analises(sessao(Etapa.DECISAO))) }
 
-    @Test fun conversa200() = verificar {
-        val persona = PersonaCliente("Pessoa Fictícia", 40, "Direção", "calmo", "direto", listOf("prazo"), listOf("pressa"), listOf("taxa"), "nada")
-        TelaConversa(caso, SessaoConversa("conversa-ficticia", caso.id, persona, criadaEm = 1, atualizadaEm = 1), ClienteNaoEsperado, Conversas, {}, {}, {})
-    }
+    @Test fun conversa200() =
+        verificar {
+            val persona = PersonaCliente("Pessoa Fictícia", 40, "Direção", "calmo", "direto", listOf("prazo"), listOf("pressa"), listOf("taxa"), "nada")
+            TelaConversa(caso, SessaoConversa("conversa-ficticia", caso.id, persona, criadaEm = 1, atualizadaEm = 1), ClienteNaoEsperado, Conversas, {}, {}, {})
+        }
 
     @Test fun trocaDeTemaPreservaRascunhoERegistroConfirmado() {
         var modo by mutableStateOf(ModoTema.CLARO)
@@ -101,8 +105,7 @@ class AcessibilidadeRetomadaComposeTest {
         assertEquals(caso.id, arquivo.sessao?.casoId)
     }
 
-    private fun esperar(texto: String) =
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
+    private fun esperar(texto: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
 
     /** shortcut: só cobre o que está composto; itens fora da janela de listas lazy ficam de fora. */
     private fun verificar(tela: @Composable () -> Unit) {
@@ -136,92 +139,176 @@ class AcessibilidadeRetomadaComposeTest {
 
     /** Só a densidade da composição muda; a configuração do aparelho fica intacta. */
     @Composable
-    private fun Fonte200(conteudo: @Composable () -> Unit) =
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f), content = conteudo)
+    private fun Fonte200(conteudo: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f), content = conteudo)
 
     @Composable
     private fun Inicio() = ConteinerPrincipalApp(Rota.INICIO, {}) { TelaInicio(progresso = Progresso, conectada = false) }
 
     @Composable
-    private fun Analise(arquivo: ArquivoSessoes) = TelaAnalise(
-        caso = caso, inicial = (arquivo as Analises).sessao!!,
-        investigador = object : Investigador {
-            override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String) = error("Não esperado")
-            override fun sugestoes(caso: Caso, sessao: SessaoAnalise) = listOf("Como está o fluxo de caixa?")
-        },
-        arquivo = arquivo, arquivoCasos = Casos,
-        contraditor = object : Contraditor {
-            override suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova = error("Não esperado")
-        },
-        avaliador = object : Avaliador {
-            override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao = error("Não esperado")
-        },
-        onDossie = {}, onInicio = {},
-    )
+    private fun Analise(arquivo: ArquivoSessoes) =
+        TelaAnalise(
+            caso = caso,
+            inicial = (arquivo as Analises).sessao!!,
+            investigador =
+                object : Investigador {
+                    override suspend fun perguntar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                        texto: String,
+                    ) = error("Não esperado")
 
-    private fun sessao(etapa: Etapa) = SessaoAnalise(
-        "sessao-ficticia", caso.id, etapa = etapa,
-        notas = listOf(Nota("nota-ficticia", TipoNota.HIPOTESE, "Nota confirmada", emptyList(), 1)),
-        criadaEm = 1, atualizadaEm = 10,
-    )
+                    override fun sugestoes(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ) = listOf("Como está o fluxo de caixa?")
+                },
+            arquivo = arquivo,
+            arquivoCasos = casosVazios,
+            contraditor =
+                object : Contraditor {
+                    override suspend fun gerar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Contraprova = error("Não esperado")
+                },
+            avaliador =
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao = error("Não esperado")
+                },
+            onDossie = {},
+            onInicio = {},
+        )
 
-    private val caso = Caso(
-        id = "caso-ficticio",
-        empresa = Empresa("Armazém Aurora", "Aurora Comércio Ltda.", "Comércio", "SP", 2010, 5, "Caso totalmente fictício"),
-        nivel = Nivel.INICIANTE, incomum = false, pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
-        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0), balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        fluxo = FluxoCaixa("2026", 0, 0, 0), dividas = emptyList(), garantias = emptyList(),
-        documentosFaltantes = emptyList(), fatosOcultos = emptyList(), criadoEm = 1,
-    )
+    private fun sessao(etapa: Etapa) =
+        SessaoAnalise(
+            "sessao-ficticia",
+            caso.id,
+            etapa = etapa,
+            notas = listOf(Nota("nota-ficticia", TipoNota.HIPOTESE, "Nota confirmada", emptyList(), 1)),
+            criadaEm = 1,
+            atualizadaEm = 10,
+        )
 
-    private class Analises(@Volatile var sessao: SessaoAnalise? = null) : ArquivoSessoes {
-        override suspend fun salvar(sessao: SessaoAnalise) { this.sessao = sessao }
+    private val caso =
+        Caso(
+            id = "caso-ficticio",
+            empresa = Empresa("Armazém Aurora", "Aurora Comércio Ltda.", "Comércio", "SP", 2010, 5, "Caso totalmente fictício"),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+            dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            fluxo = FluxoCaixa("2026", 0, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1,
+        )
+
+    private class Analises(
+        @Volatile var sessao: SessaoAnalise? = null,
+    ) : ArquivoSessoes {
+        override suspend fun salvar(sessao: SessaoAnalise) {
+            this.sessao = sessao
+        }
+
         override suspend fun buscar(id: String) = sessao?.takeIf { it.id == id }
+
         override suspend fun listar() = listOfNotNull(sessao)
+
         override suspend fun doCaso(casoId: String) = sessao?.takeIf { it.casoId == casoId }
     }
 
-    private val Casos = object : ArquivoCasos {
-        override suspend fun salvar(caso: Caso) = Unit
-        override suspend fun buscar(id: String): Caso? = null
-        override suspend fun listar(): List<Caso> = listOf(caso)
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
-    }
+    private val casosVazios =
+        object : ArquivoCasos {
+            override suspend fun salvar(caso: Caso) = Unit
+
+            override suspend fun buscar(id: String): Caso? = null
+
+            override suspend fun listar(): List<Caso> = listOf(caso)
+
+            override suspend fun marcarFraco(
+                id: String,
+                motivo: String,
+                agora: Long,
+            ) = Unit
+        }
 
     private object Conversas : ArquivoConversas {
         override suspend fun salvar(sessao: SessaoConversa) = Unit
+
         override suspend fun buscar(id: String): SessaoConversa? = null
+
         override suspend fun listar(): List<SessaoConversa> = emptyList()
+
         override suspend fun doCaso(casoId: String): SessaoConversa? = null
     }
 
     private object ClienteNaoEsperado : ClienteVirtual {
         override val limiteFalas = 20
-        override suspend fun responder(caso: Caso, sessao: SessaoConversa, textoGerente: String): TurnoCliente = error("Não esperado")
+
+        override suspend fun responder(
+            caso: Caso,
+            sessao: SessaoConversa,
+            textoGerente: String,
+        ): TurnoCliente = error("Não esperado")
     }
 
     private object Repo : RepositorioConfig {
         override suspend fun carregar() = ConfigApp()
+
         override suspend fun salvar(c: ConfigApp) = Unit
     }
 
     private object ContaFalsa : Conta {
         override fun estado() = EstadoConta.DESCONECTADA
+
         override suspend fun definirChaveApi(chave: String) = Unit
-        override suspend fun entrarComChatGpt(aguardarRetorno: suspend () -> Unit, abrirNavegador: (android.net.Uri) -> Unit) = Unit
+
+        override suspend fun entrarComChatGpt(
+            aguardarRetorno: suspend () -> Unit,
+            abrirNavegador: (android.net.Uri) -> Unit,
+        ) = Unit
+
         override suspend fun sair() = true
+
         override suspend fun credencialParaUso(): CredencialIa = error("Não esperado")
     }
 
     private object Progresso : ServicoProgresso {
         override suspend fun metricas(agora: Long) = MetricasD9(0, 3)
+
         override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
-        override suspend fun concluirRevisao(id: String, agora: Long) = Unit
+
+        override suspend fun concluirRevisao(
+            id: String,
+            agora: Long,
+        ) = Unit
+
         override suspend fun retencaoRevisoes() = RetencaoRevisao(0)
-        override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) = Unit
+
+        override suspend fun registrarDiario(
+            texto: String,
+            pontoId: String?,
+            agora: Long,
+        ) = Unit
+
         override suspend fun diario(): List<EntradaDiario> = emptyList()
-        override suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos = error("Não esperado")
+
+        override suspend fun aposAnalise(
+            caso: Caso,
+            sessao: SessaoAnalise,
+        ): MapaPontosCegos = error("Não esperado")
+
         override suspend fun aposConversa(sessao: SessaoConversa) = Unit
-        override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? = null
+
+        override suspend fun mapaDaSessao(
+            sessaoId: String,
+            sessaoAtualizadaEm: Long?,
+        ): MapaPontosCegos? = null
     }
 }

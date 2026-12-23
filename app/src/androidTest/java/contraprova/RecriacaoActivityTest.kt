@@ -22,10 +22,17 @@ class RecriacaoActivityTest {
                 Caso(
                     id = "caso-recriacao",
                     empresa = Empresa("Padaria Recriação", "Padaria Recriação Ltda.", "Comércio", "SP", 2010, 5, "Caso totalmente fictício"),
-                    nivel = Nivel.INICIANTE, incomum = false, pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
-                    dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0), balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-                    fluxo = FluxoCaixa("2026", 0, 0, 0), dividas = emptyList(), garantias = emptyList(),
-                    documentosFaltantes = emptyList(), fatosOcultos = emptyList(), criadoEm = 1,
+                    nivel = Nivel.INICIANTE,
+                    incomum = false,
+                    pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+                    dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+                    balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+                    fluxo = FluxoCaixa("2026", 0, 0, 0),
+                    dividas = emptyList(),
+                    garantias = emptyList(),
+                    documentosFaltantes = emptyList(),
+                    fatosOcultos = emptyList(),
+                    criadoEm = 1,
                 ),
             )
         }
@@ -51,7 +58,10 @@ class RecriacaoActivityTest {
     }
 
     // findAccessibilityNodeInfosByText não enxerga os nós virtuais do Compose.
-    private fun procurar(no: AccessibilityNodeInfo?, texto: String): AccessibilityNodeInfo? {
+    private fun procurar(
+        no: AccessibilityNodeInfo?,
+        texto: String,
+    ): AccessibilityNodeInfo? {
         if (no == null || no.text?.toString() == texto) return no
         return (0 until no.childCount).firstNotNullOfOrNull { procurar(no.getChild(it), texto) }
     }

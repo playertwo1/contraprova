@@ -87,7 +87,7 @@ import java.util.UUID
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Text(c.texto)
-                            c.reescrita?.let { Text("Como poderia ser: $it") }
+                            c.reescrita?.takeIf { it.isNotBlank() }?.let { Text("Como poderia ser: $it") }
                         }
                     }
                 }

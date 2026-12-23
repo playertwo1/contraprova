@@ -198,6 +198,28 @@ class TelaPersonaEReplayComposeTest {
         compose.onNode(hasText("Replay comentado") and isHeading()).assertIsDisplayed()
     }
 
+    @Test
+    fun replaySemReescritaNaoMostraRotuloVazio() {
+        val sessao =
+            sessaoSemPersona().copy(
+                mensagens = listOf(Mensagem("m1", Autor.GERENTE, "Bom dia", 1L)),
+                avaliacao =
+                    AvaliacaoConversa(
+                        criterios = emptyList(),
+                        total = 0,
+                        resumo = "",
+                        avaliadaEm = 1L,
+                        comentarios = listOf(ComentarioReplay("m1", TipoComentario.PONTO_FORTE, "Abertura cordial", "")),
+                    ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) { TelaReplay(sessao = sessao, onVoltar = {}) }
+        }
+
+        compose.onNodeWithText("Abertura cordial").assertIsDisplayed()
+        compose.onNodeWithText("Como poderia ser:", substring = true).assertDoesNotExist()
+    }
+
     private class ArquivoConversasEmMemoria : ArquivoConversas {
         var salva: SessaoConversa? = null
 
