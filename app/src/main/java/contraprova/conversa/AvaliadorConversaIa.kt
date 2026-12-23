@@ -1,15 +1,16 @@
 package contraprova.conversa
 
+import contraprova.REGEX_NAO_ALFANUMERICO_ASCII
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class AvaliadorConversaIa(
     private val provedor: ProvedorIa,
@@ -266,13 +267,7 @@ fun problemasAvaliacaoConversa(
 
 /** Recusa só a afirmação. "não/nao", "sem" ou "nenhuma" nas cinco palavras anteriores mantém a avaliação. */
 internal fun declaraRespostaCerta(texto: String): Boolean {
-    val normalizado =
-        Normalizer
-            .normalize(
-                texto,
-                Normalizer.Form.NFD,
-            ).replace("\\p{M}+".toRegex(), "")
-            .lowercase()
+    val normalizado = normalizarSemAcentos(texto)
     return FRASES_RESPOSTA_CERTA.any { ocorreSemNegacao(normalizado, it) }
 }
 
@@ -297,7 +292,7 @@ private fun negacaoImediata(antes: String): Boolean {
     val corte = listOf('.', '!', '?', '\n', ';').maxOf { antes.lastIndexOf(it) }
     val clausula = if (corte >= 0) antes.substring(corte + 1) else antes
     val palavras =
-        clausula.replace("[^a-z0-9]+".toRegex(), " ").trim().split(' ').filter {
+        clausula.replace(REGEX_NAO_ALFANUMERICO_ASCII, " ").trim().split(' ').filter {
             it.isNotEmpty()
         }
     return palavras.takeLast(5).any { it in NEGACOES_RESPOSTA }

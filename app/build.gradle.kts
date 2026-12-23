@@ -38,7 +38,6 @@ android {
 
     buildTypes {
         release {
-            // Sem as variáveis de assinatura o APK release sai sem assinatura; nunca usa a chave debug.
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -55,6 +54,24 @@ android {
     lint {
         abortOnError = true
         checkDependencies = false
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val empacotandoRelease =
+        allTasks.any { task ->
+            task.project == project &&
+                task.name in setOf("assembleRelease", "bundleRelease", "packageRelease")
+        }
+    if (empacotandoRelease) {
+        val ausentes =
+            listOf("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+                .filter { System.getenv(it).isNullOrBlank() }
+        if (ausentes.isNotEmpty()) {
+            throw org.gradle.api.GradleException(
+                "Assinatura de release obrigatória. Defina as variáveis de ambiente: ${ausentes.joinToString()}",
+            )
+        }
     }
 }
 

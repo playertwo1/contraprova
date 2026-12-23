@@ -3,6 +3,9 @@ package contraprova.caso
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +18,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,11 +27,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.ui.PainelErroIa
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaNovoCaso(
     gerador: GeradorCaso,
@@ -65,9 +74,20 @@ fun TelaNovoCaso(
                     onVoltar
                 },
         ) { Text("←  Voltar") }
-        Text("Novo caso", style = MaterialTheme.typography.headlineMedium)
-        Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "Novo caso",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            "Nível de complexidade",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Nivel.entries.forEach { opcao ->
                 FilterChip(
                     selected = estado.nivel == opcao,
@@ -77,6 +97,104 @@ fun TelaNovoCaso(
                 )
             }
         }
+        Text(
+            "Setor da empresa (opcional)",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FilterChip(
+                selected = estado.setorSelecionado == null && !estado.outroSetorAtivo,
+                onClick = { modelo.escolherSetor(null) },
+                label = { Text("Aleatório") },
+                enabled = !estado.gerando,
+            )
+            SETORES_DIA_A_DIA.forEach { setor ->
+                FilterChip(
+                    selected = !estado.outroSetorAtivo && estado.setorSelecionado == setor,
+                    onClick = { modelo.escolherSetor(setor) },
+                    label = { Text(setor.replaceFirstChar { it.uppercase() }) },
+                    enabled = !estado.gerando,
+                )
+            }
+            FilterChip(
+                selected = estado.outroSetorAtivo,
+                onClick = { modelo.ativarOutroSetor() },
+                label = { Text("Outro setor") },
+                enabled = !estado.gerando,
+            )
+        }
+        if (estado.outroSetorAtivo) {
+            OutlinedTextField(
+                value = estado.outroSetorTexto,
+                onValueChange = modelo::editarOutroSetor,
+                label = { Text("Qual setor você quer treinar?") },
+                placeholder = { Text("Ex.: Instaladora de energia solar") },
+                singleLine = true,
+                enabled = !estado.gerando,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (estado.setorSelecionado == null && !estado.outroSetorAtivo) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        "Incluir setores incomuns",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        "Permite sortear negócios fora do comum para ampliar o repertório.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = estado.incluirSetoresIncomuns,
+                    onCheckedChange = modelo::alternarSetoresIncomuns,
+                    enabled = !estado.gerando,
+                )
+            }
+        }
+        Text(
+            "Situação de crédito (opcional)",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FilterChip(
+                selected = estado.situacaoCredito == null,
+                onClick = { modelo.escolherSituacaoCredito(null) },
+                label = { Text("Aleatória") },
+                enabled = !estado.gerando,
+            )
+            SituacaoCredito.entries.forEach { situacao ->
+                FilterChip(
+                    selected = estado.situacaoCredito == situacao,
+                    onClick = { modelo.escolherSituacaoCredito(situacao) },
+                    label = { Text(situacao.rotulo()) },
+                    enabled = !estado.gerando,
+                )
+            }
+        }
+        OutlinedTextField(
+            value = estado.focoConversa,
+            onValueChange = modelo::editarFocoConversa,
+            label = { Text("Foco da conversa (opcional)") },
+            placeholder = { Text("Ex.: capital de giro, garantias ou prazo de pagamento") },
+            singleLine = true,
+            enabled = !estado.gerando,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(
             enabled = !estado.gerando,
             modifier = Modifier.fillMaxWidth(),
@@ -165,4 +283,11 @@ internal fun Nivel.rotulo(): String =
         Nivel.INICIANTE -> "Iniciante"
         Nivel.INTERMEDIARIO -> "Intermediário"
         Nivel.AVANCADO -> "Avançado"
+    }
+
+internal fun SituacaoCredito.rotulo(): String =
+    when (this) {
+        SituacaoCredito.SAUDAVEL -> "Saudável"
+        SituacaoCredito.LIMITROFE -> "Limítrofe"
+        SituacaoCredito.FRAGIL -> "Frágil"
     }

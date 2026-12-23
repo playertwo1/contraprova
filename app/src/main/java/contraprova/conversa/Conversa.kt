@@ -113,8 +113,28 @@ fun SessaoConversa.comProcedencia(
         casoReferenciaId = casoReferenciaId,
     )
 
+/** Parâmetros opcionais para ajustar temperamento e objeção inicial da persona antes da conversa. */
+data class ParametrosPersona(
+    val temperamento: String? = null,
+    val objecaoPersonalizada: String? = null,
+)
+
+val TEMPERAMENTOS_PERSONA =
+    listOf(
+        "Cauteloso",
+        "Cético",
+        "Apressado",
+        "Defensivo",
+        "Colaborativo",
+    )
+
 interface GeradorPersona {
     suspend fun gerar(caso: Caso): PersonaCliente
+
+    suspend fun gerar(
+        caso: Caso,
+        parametros: ParametrosPersona,
+    ): PersonaCliente = gerar(caso)
 }
 
 interface ClienteVirtual {

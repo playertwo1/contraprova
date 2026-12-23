@@ -7,11 +7,11 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class MapeadorPontosCegosIa(
     private val provedor: ProvedorIa,
@@ -89,7 +89,7 @@ class MapeadorPontosCegosIa(
         if (riscos.isEmpty()) {
             throw ErroIa("O mapa de pontos cegos veio inconsistente", TipoErroIa.AVALIACAO_INVALIDA)
         }
-        val textosNormalizados = textos.map { normalizar(it) }
+        val textosNormalizados = textos.map(::normalizarAlfanumerico)
         val daIa = dados.pontos.distinctBy { it.id }.associateBy { it.id }
         val pontos = catalogo.map { classificar(it.id, daIa[it.id], textosNormalizados) }
         return MapaPontosCegos(
@@ -126,7 +126,7 @@ class MapeadorPontosCegosIa(
             )
         return when (ia.situacao) {
             SituacaoPonto.INVESTIGADO -> {
-                val evidencia = normalizar(base.evidenciaGerente)
+                val evidencia = normalizarAlfanumerico(base.evidenciaGerente)
                 if (evidencia.length >= 8 && textosNormalizados.any { evidencia in it }) {
                     base
                 } else {
@@ -160,16 +160,6 @@ class MapeadorPontosCegosIa(
                 PontoChave.serializer(),
             )
         private val JSON_ESTRITO = Json { ignoreUnknownKeys = false }
-
-        private fun normalizar(s: String) =
-            Normalizer
-                .normalize(s, Normalizer.Form.NFD)
-                .replace(
-                    "\\p{M}+".toRegex(),
-                    "",
-                ).lowercase()
-                .replace("[^a-z0-9]+".toRegex(), " ")
-                .trim()
     }
 }
 

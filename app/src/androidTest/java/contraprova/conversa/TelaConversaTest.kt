@@ -1,17 +1,26 @@
 package contraprova.conversa
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import contraprova.caso.*
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -199,6 +208,190 @@ class TelaConversaTest {
         compose.onNodeWithText("Sugestões rápidas (offline)").assertIsDisplayed()
         compose.onNodeWithText("Sugestão da IA").assertIsDisplayed()
         compose.onNodeWithText("Segredo trabalhista oculto").assertDoesNotExist()
+    }
+
+    @Test fun cabecalhoEmTelaEstreitaPreservaIdentidadeEBotoesDe48dp() {
+        compose.setContent {
+            Box(Modifier.width(320.dp)) {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = ArquivoEmMemoria(),
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = ReconhecedorFalso(),
+                    leitorVoz = LeitorFalso(),
+                )
+            }
+        }
+        val nomeBounds = compose.onNodeWithText("Ana").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dicaBounds =
+            compose
+                .onNodeWithText("Dica")
+                .assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        compose.onNodeWithText("Contexto").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        assertTrue(
+            "Botões de ação devem ficar em uma segunda linha abaixo da identidade",
+            dicaBounds.top >= nomeBounds.bottom,
+        )
+    }
+
+    @Test fun folhaDicaIaExibeRotuloEditavelEAcaoDeRecuperacaoEmErroDeCota() {
+        var abriuAjustes = false
+        val treinadorFalha =
+            object : TreinadorConversa {
+                override suspend fun sugerir(
+                    caso: Caso,
+                    sessao: SessaoConversa,
+                ): DicaIaConversa = throw ErroIa("Cota excedida", TipoErroIa.COTA)
+            }
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                onSecundaria = { abriuAjustes = true },
+                treinadorIa = treinadorFalha,
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Dica").performClick()
+        compose.onNodeWithText("Sugestão da IA").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ajustes").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Sugestões rápidas (offline)").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").performClick()
+        compose.runOnIdle { assertTrue(abriuAjustes) }
+    }
+
+    @Test fun ditadoSolicitaConsentimentoPreencheRascunhoECancelarRestauraTextoAnterior() {
+        val reconhecedor = ReconhecedorFalso()
+        val leitor = LeitorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = leitor,
+                consentimentoVozInicial = false,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithText("Sua fala").performTextInput("Rascunho prévio")
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.onNodeWithText("Usar ditado por voz").assertIsDisplayed()
+        compose.onNodeWithText("Continuar").performClick()
+
+        compose.onNodeWithText("Gravando · pt-BR").assertIsDisplayed()
+        compose.runOnIdle { reconhecedor.emitirParcial("complemento falado") }
+        compose.onNodeWithText("Rascunho prévio complemento falado").assertIsDisplayed()
+
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Rascunho prévio").assertIsDisplayed()
+        compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+    }
+
+    @Test fun leituraEmVozAltaNaBolhaDoClienteAlternaOuvirEPararAudio() {
+        val leitor = LeitorFalso()
+        val sessaoComResposta =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Nosso caixa está equilibrado.", 2),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessaoComResposta,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = leitor,
+            )
+        }
+        compose.onNodeWithText("Ouvir").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Parar áudio").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("c1", leitor.ultimoId) }
+
+        compose.onNodeWithText("Parar áudio").performClick()
+        compose.onNodeWithText("Ouvir").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(leitor.paradas >= 1) }
+    }
+
+    private class ReconhecedorFalso(
+        override val disponivel: Boolean = true,
+        override val reconhecimentoLocalDisponivel: Boolean = true,
+    ) : ReconhecedorVoz {
+        private var aoParcial: ((String) -> Unit)? = null
+        private var aoFinal: ((String) -> Unit)? = null
+        private var aoEncerrar: (() -> Unit)? = null
+
+        override fun iniciar(
+            aoParcial: (String) -> Unit,
+            aoFinal: (String) -> Unit,
+            aoErro: (String) -> Unit,
+            aoEncerrar: () -> Unit,
+        ) {
+            this.aoParcial = aoParcial
+            this.aoFinal = aoFinal
+            this.aoEncerrar = aoEncerrar
+        }
+
+        fun emitirParcial(texto: String) {
+            aoParcial?.invoke(texto)
+        }
+
+        override fun parar() {
+            aoEncerrar?.invoke()
+        }
+
+        override fun cancelar() {
+            aoEncerrar?.invoke()
+        }
+
+        override fun liberar() = Unit
+    }
+
+    private class LeitorFalso(
+        override val disponivel: Boolean = true,
+    ) : LeitorVoz {
+        var ultimoId: String? = null
+        var paradas = 0
+
+        override fun falar(
+            mensagemId: String,
+            texto: String,
+            aoTerminar: () -> Unit,
+            aoErro: (String) -> Unit,
+        ) {
+            ultimoId = mensagemId
+        }
+
+        override fun parar() {
+            paradas++
+        }
+
+        override fun liberar() = Unit
     }
 
     private class ClienteSimulado : ClienteVirtual {

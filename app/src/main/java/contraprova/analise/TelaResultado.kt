@@ -19,11 +19,11 @@ import contraprova.conversa.LacunaFeedback
 import contraprova.conversa.derivarLacuna
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarEspacos
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.text.Normalizer
 
 /** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
 internal data class AlvoAnalise(
@@ -101,17 +101,9 @@ internal fun contemCitacao(
     texto: String,
     evidencia: String,
 ): Boolean {
-    val trecho = normalizarCitacao(evidencia)
-    return trecho.length >= 8 && normalizarCitacao(texto).contains(trecho)
+    val trecho = normalizarEspacos(evidencia)
+    return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
 }
-
-private fun normalizarCitacao(s: String): String =
-    Normalizer
-        .normalize(s, Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("\\s+".toRegex(), " ")
-        .trim()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -296,16 +288,7 @@ fun TelaResultado(
                     Card(
                         Modifier
                             .fillMaxWidth()
-                            .bringIntoViewRequester(
-                                ancora,
-                            ).semantics(mergeDescendants = true) {
-                                contentDescription =
-                                    "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos. Evidência: ${n.evidencia}. ${n.comentario} O que ficou incerto: ${lacuna.incerto} Por que importa: ${lacuna.porqueImporta} Pergunta alternativa: ${lacuna.perguntaAlternativa}${textoAjusteNota(
-                                        n,
-                                    )?.let {
-                                        " $it"
-                                    }.orEmpty()}"
-                            },
+                            .bringIntoViewRequester(ancora),
                         colors =
                             CardDefaults.cardColors(
                                 containerColor =
@@ -334,6 +317,11 @@ fun TelaResultado(
                                     "${n.pontos}/${n.criterio.maximo}",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary,
+                                    modifier =
+                                        Modifier.semantics {
+                                            contentDescription =
+                                                "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos"
+                                        },
                                 )
                             }
                             Text(

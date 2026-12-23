@@ -12,7 +12,26 @@ import kotlinx.serialization.json.Json
 class GeradorPersonaIa(
     private val provedor: ProvedorIa,
 ) : GeradorPersona {
-    override suspend fun gerar(caso: Caso): PersonaCliente {
+    override suspend fun gerar(caso: Caso): PersonaCliente = gerar(caso, ParametrosPersona())
+
+    override suspend fun gerar(
+        caso: Caso,
+        parametros: ParametrosPersona,
+    ): PersonaCliente {
+        val temperamento = parametros.temperamento?.trim()?.takeIf(String::isNotEmpty)
+        val objecao = parametros.objecaoPersonalizada?.trim()?.takeIf(String::isNotEmpty)
+        val blocoPersonalizacao =
+            buildString {
+                if (temperamento != null || objecao != null) {
+                    append("\n\n[AJUSTES SOLICITADOS PELO USUÁRIO]")
+                    if (temperamento != null) {
+                        append("\n- Temperamento obrigatório: construa a persona com temperamento '$temperamento' coerente com o dossiê.")
+                    }
+                    if (objecao != null) {
+                        append("\n- Objeção obrigatória: inclua entre as objecoes uma preocupação realista ligada a '$objecao', sem revelar fatos ocultos.")
+                    }
+                }
+            }
         val prompt =
             """
             |[PAPEL E OBJETIVO]
@@ -24,7 +43,7 @@ class GeradorPersonaIa(
             |- Construa temperamento e estiloFala naturais de um empreendedor ou gestor brasileiro do interior, evitando caricaturas ou linguagem robótica.
             |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
             |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona.
-            |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.
+            |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.$blocoPersonalizacao
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.

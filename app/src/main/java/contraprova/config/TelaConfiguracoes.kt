@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -71,6 +71,10 @@ import contraprova.ia.Papel
 import contraprova.progresso.ServicoProgresso
 import contraprova.treino.abrirRegistroTreino
 import contraprova.ui.Espacamento
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -163,9 +167,11 @@ internal fun TelaConfiguracoesInterna(
     testarIa: () -> Unit = {},
     controleBackup: ControleBackupEmAndamento = remember { ControleBackupEmAndamento() },
 ) {
-    var config by remember { mutableStateOf<ConfigApp?>(null) }
+    var estadoConfig by remember { mutableStateOf<EstadoTela<ConfigApp>>(EstadoTela.Carregando) }
+    var chaveRecarga by remember { mutableIntStateOf(0) }
     var papelEditando by remember { mutableStateOf<Papel?>(null) }
-    var erro by remember { mutableStateOf<String?>(null) }
+    var erroSalvar by remember { mutableStateOf<String?>(null) }
+    val configCarregada = (estadoConfig as? EstadoTela.Sucesso)?.dados
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var mensagemBackup by remember { mutableStateOf<String?>(null) }
@@ -304,13 +310,32 @@ internal fun TelaConfiguracoesInterna(
     BackHandler(onBack = onVoltar)
 
     // Room executa suspend fora da thread principal.
-    LaunchedEffect(repo) {
-        try {
-            config = repo.carregar()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            erro = "Não foi possível carregar as configurações."
+    LaunchedEffect(repo, chaveRecarga) {
+        estadoConfig = EstadoTela.Carregando
+        estadoConfig =
+            executarEstadoTela(
+                mensagemPadrao = "Não foi possível carregar as configurações.",
+            ) {
+                repo.carregar()
+            }
+    }
+
+    fun persistirConfig(
+        nova: ConfigApp,
+        notificarTema: Boolean = false,
+    ) {
+        scope.launch {
+            try {
+                repo.salvar(nova)
+                estadoConfig = EstadoTela.Sucesso(nova)
+                erroSalvar = null
+                if (notificarTema) aoAlterarConfig(nova)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RegistroFalhas.registrar("salvar configurações", e)
+                erroSalvar = e.message?.takeIf(String::isNotBlank) ?: "Não foi possível salvar as configurações."
+            }
         }
     }
 
@@ -318,19 +343,9 @@ internal fun TelaConfiguracoesInterna(
         papel: Papel,
         id: String,
     ) {
-        val atual = config ?: return
+        val atual = configCarregada ?: return
         val nova = atual.copy(modelos = atual.modelos + (papel to id))
-        scope.launch {
-            try {
-                repo.salvar(nova)
-                config = nova
-                erro = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                erro = "Não foi possível salvar."
-            }
-        }
+        persistirConfig(nova)
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -345,26 +360,38 @@ internal fun TelaConfiguracoesInterna(
         )
         TextButton(onClick = abrirConta) { Text("Conta") }
         TextButton(onClick = testarIa) { Text("Testar IA") }
-        Text("Aparência", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Aparência",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
         ) {
             ModoTema.entries.forEach { modo ->
                 TextButton(onClick = {
-                    scope.launch {
-                        val nova = (config ?: configAtual).copy(modoTema = modo)
-                        repo.salvar(nova)
-                        config = nova
-                        aoAlterarConfig(nova)
-                    }
+                    val nova = (configCarregada ?: configAtual).copy(modoTema = modo)
+                    persistirConfig(nova, notificarTema = true)
                 }) {
                     val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
-                    Text(if ((config ?: configAtual).modoTema == modo) "✓ $rotulo" else rotulo)
+                    Text(if ((configCarregada ?: configAtual).modoTema == modo) "✓ $rotulo" else rotulo)
                 }
             }
         }
-        Text("Backup", style = MaterialTheme.typography.titleMedium)
+        erroSalvar?.let { mensagem ->
+            Spacer(Modifier.height(8.dp))
+            PainelErroLocal(
+                titulo = "Não foi possível salvar",
+                mensagem = mensagem,
+                onDispensar = { erroSalvar = null },
+            )
+        }
+        Text(
+            "Backup",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         Text(
             AVISO_BACKUP,
             style = MaterialTheme.typography.bodySmall,
@@ -383,35 +410,47 @@ internal fun TelaConfiguracoesInterna(
         }
         mensagemBackup?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Spacer(Modifier.height(8.dp))
-        Text("Modelos por papel", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Modelos por papel",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         Spacer(Modifier.height(8.dp))
 
-        val c = config
-        if (c == null) {
-            if (erro == null) Text("Carregando…")
-        } else {
-            Papel.entries.forEach { papel ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .sizeIn(minHeight = 48.dp)
-                        .clickable { papelEditando = papel }
-                        .padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        c.modelos[papel].orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        when (val atual = estadoConfig) {
+            EstadoTela.Carregando -> {
+                EstadoCarregamento(
+                    mensagem = "Carregando configurações…",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            is EstadoTela.Erro -> {
+                PainelErroLocal(
+                    titulo = atual.titulo,
+                    mensagem = atual.mensagem,
+                    onTentarDeNovo = { chaveRecarga++ },
+                )
+            }
+            is EstadoTela.Sucesso -> {
+                val c = atual.dados
+                Papel.entries.forEach { papel ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .sizeIn(minHeight = 48.dp)
+                            .clickable { papelEditando = papel }
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            c.modelos[papel].orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
-        }
-
-        erro?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -495,7 +534,7 @@ internal fun TelaConfiguracoesInterna(
                                 ).aplicar(plano)
                             }
                             val nova = repo.carregar()
-                            config = nova
+                            estadoConfig = EstadoTela.Sucesso(nova)
                             aoAlterarConfig(nova)
                             mensagemBackup =
                                 "Backup importado: ${plano.pacote.casos.size} casos e ${plano.pacote.analises.size + plano.pacote.conversas.size} sessões no total, mais o progresso e as configurações."
@@ -521,7 +560,7 @@ internal fun TelaConfiguracoesInterna(
     }
 
     val editando = papelEditando
-    val atual = config
+    val atual = configCarregada
     if (editando != null && atual != null) {
         key(editando) {
             DialogoModelo(
@@ -553,7 +592,7 @@ private fun DialogoModelo(
         onDismissRequest = onCancelar,
         title = { Text(rotuloPapel(papel)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 (MODELOS_SUGERIDOS + OUTRO).forEach { opcao ->
                     Row(
                         Modifier
@@ -600,7 +639,7 @@ internal fun IndicadorBackupEmAndamento(
             modifier
                 .fillMaxWidth()
                 .padding(vertical = Espacamento.xs)
-                .semantics(mergeDescendants = true) { contentDescription = mensagem },
+                .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
     ) {
@@ -625,12 +664,14 @@ internal fun DialogoExportar(
     var comSenha by remember { mutableStateOf(false) }
     var senha by remember { mutableStateOf("") }
     var confirmacao by remember { mutableStateOf("") }
+    val senhaCurta = senha.isNotEmpty() && senha.length < TAMANHO_MINIMO_SENHA
+    val confirmacaoDivergente = confirmacao.isNotEmpty() && senha != confirmacao
     val senhaValida = senha.length >= TAMANHO_MINIMO_SENHA && senha == confirmacao
     AlertDialog(
         onDismissRequest = { if (!ocupado) onCancelar() },
         title = { Text("Exportar backup") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
                 )
@@ -658,16 +699,36 @@ internal fun DialogoExportar(
                     }
                 }
                 if (comSenha) {
-                    OutlinedTextField(value = senha, onValueChange = {
-                        senha = it
-                    }, enabled = !ocupado, singleLine = true, label = {
-                        Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)")
-                    }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = confirmacao, onValueChange = {
-                        confirmacao = it
-                    }, enabled = !ocupado, singleLine = true, label = {
-                        Text("Repita a senha")
-                    }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = senha,
+                        onValueChange = { senha = it },
+                        enabled = !ocupado,
+                        singleLine = true,
+                        isError = senhaCurta,
+                        label = { Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)") },
+                        supportingText = {
+                            if (senhaCurta) {
+                                Text("Use pelo menos $TAMANHO_MINIMO_SENHA caracteres.")
+                            }
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = confirmacao,
+                        onValueChange = { confirmacao = it },
+                        enabled = !ocupado,
+                        singleLine = true,
+                        isError = confirmacaoDivergente,
+                        label = { Text("Repita a senha") },
+                        supportingText = {
+                            if (confirmacaoDivergente) {
+                                Text("As senhas não conferem.")
+                            }
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Text(
                         "Sem a senha não há como recuperar o arquivo.",
                         style = MaterialTheme.typography.bodySmall,
@@ -701,7 +762,10 @@ internal fun DialogoSenhaImportacao(
         onDismissRequest = { if (!ocupado) onCancelar() },
         title = { Text("Backup protegido por senha") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+            ) {
                 OutlinedTextField(value = senha, onValueChange = {
                     senha = it
                 }, enabled = !ocupado, singleLine = true, label = {

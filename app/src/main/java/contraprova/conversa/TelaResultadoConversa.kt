@@ -12,6 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
@@ -97,7 +100,15 @@ fun TelaResultadoConversa(
         foco = id
         ancoras[id]?.let { alvo -> scope.launch { alvo.bringIntoView() } }
     }
-    BackHandler { if (carregando)job?.cancel() else onVoltar() }
+
+    fun voltarOuCancelar() {
+        if (carregando || job?.isActive == true) {
+            job?.cancel()
+        } else {
+            onVoltar()
+        }
+    }
+    BackHandler { voltarOuCancelar() }
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
         if (s.avaliacao ==
             null &&
@@ -123,8 +134,12 @@ fun TelaResultadoConversa(
             ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TextButton(onClick = onVoltar) { Text("← Voltar") }
-        Text("Resultado da conversa", style = MaterialTheme.typography.headlineMedium)
+        TextButton(onClick = ::voltarOuCancelar) { Text("← Voltar") }
+        Text(
+            "Resultado da conversa",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         if (carregando) {
             CircularProgressIndicator()
             Text("Avaliando a conversa…")
@@ -152,6 +167,10 @@ fun TelaResultadoConversa(
                 "${a.total}/100",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = "Pontuação total: ${a.total} de 100"
+                    },
             )
             textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
@@ -189,7 +208,11 @@ fun TelaResultadoConversa(
                     avaliador.criterios,
                 )
             }
-            Text("Critérios", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Critérios",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
             a.criterios.forEach { n ->
                 val c = avaliador.criterios.firstOrNull { it.id == n.criterioId }
                 val idCriterio = "criterio:${n.criterioId}"
@@ -263,7 +286,11 @@ fun TelaResultadoConversa(
                     }
                 }
             if (citadas.isNotEmpty()) {
-                Text("Falas citadas", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Falas citadas",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
                 citadas.forEach { m ->
                     val idMensagem = "mensagem:${m.id}"
                     val ancora = remember(idMensagem) { BringIntoViewRequester() }
@@ -329,6 +356,7 @@ private fun ComparacaoCard(
             Text(
                 "Comparação com a tentativa original",
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 "Original: ${notaOuSem(

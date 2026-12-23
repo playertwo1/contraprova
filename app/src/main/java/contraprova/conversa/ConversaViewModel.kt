@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -26,7 +28,7 @@ data class EstadoTelaConversa(
     val dicaLocal: DicaLocalConversa? = null,
     val dicaIa: DicaIaConversa? = null,
     val carregandoDicaIa: Boolean = false,
-    val erroDicaIa: String? = null,
+    val erroDicaIa: ErroIa? = null,
 )
 
 /** Mantém o rascunho e as operações da conversa enquanto a tela é recriada. */
@@ -42,6 +44,8 @@ class ConversaViewModel(
     val estado: StateFlow<EstadoTelaConversa> = _estado.asStateFlow()
     private var respostaPendente: Job? = null
     private var dicaIaPendente: Job? = null
+    private val travaSalvar = Mutex()
+    private var versaoSessao: Long = 0L
     private var aoSessao: ((SessaoConversa) -> Unit)? = null
 
     /**
@@ -87,7 +91,11 @@ class ConversaViewModel(
         if (servicoIa == null) {
             _estado.value =
                 atual.copy(
-                    erroDicaIa = "Sugestão da IA indisponível no momento. Continue com as sugestões rápidas offline acima.",
+                    erroDicaIa =
+                        ErroIa(
+                            "Sugestão da IA indisponível no momento. Continue com as sugestões rápidas offline acima.",
+                            TipoErroIa.OUTRO,
+                        ),
                 )
             return
         }
@@ -105,15 +113,22 @@ class ConversaViewModel(
                         when (erro.tipo) {
                             TipoErroIa.SEM_INTERNET -> "Sem conexão no momento. Continue com as sugestões rápidas offline acima."
                             TipoErroIa.COTA -> "Limite da IA atingido no momento. Continue com as sugestões rápidas offline acima."
+                            TipoErroIa.AUTENTICACAO ->
+                                erro.message?.takeIf(String::isNotBlank)
+                                    ?: "Sua sessão expirou. Entre de novo na sua conta ou continue com as sugestões rápidas offline acima."
                             else ->
                                 erro.message?.takeIf(String::isNotBlank)
                                     ?: "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima."
                         }
-                    _estado.value = _estado.value.copy(erroDicaIa = mensagem)
+                    _estado.value = _estado.value.copy(erroDicaIa = ErroIa(mensagem, erro.tipo))
                 } catch (_: Exception) {
                     _estado.value =
                         _estado.value.copy(
-                            erroDicaIa = "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima.",
+                            erroDicaIa =
+                                ErroIa(
+                                    "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima.",
+                                    TipoErroIa.OUTRO,
+                                ),
                         )
                 } finally {
                     _estado.value = _estado.value.copy(carregandoDicaIa = false)
@@ -140,6 +155,7 @@ class ConversaViewModel(
                 dicasUsadas = atual.sessao.dicasUsadas + 1,
                 atualizadaEm = System.currentTimeMillis(),
             )
+        val versao = ++versaoSessao
         _estado.value =
             atual.copy(
                 sessao = atualizada,
@@ -150,8 +166,12 @@ class ConversaViewModel(
         viewModelScope.launch {
             try {
                 withContext(NonCancellable) {
-                    arquivo.salvar(atualizada)
-                    aoSessao?.invoke(atualizada)
+                    travaSalvar.withLock {
+                        if (versao != versaoSessao) return@withLock
+                        arquivo.salvar(atualizada)
+                        if (versao != versaoSessao) return@withLock
+                        aoSessao?.invoke(atualizada)
+                    }
                 }
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
@@ -212,16 +232,19 @@ class ConversaViewModel(
                     currentCoroutineContext().ensureActive()
                     // Depois que a escrita começa, ela e a publicação do estado terminam mesmo se a coroutine for cancelada.
                     withContext(NonCancellable) {
-                        arquivo.salvar(final)
-                        _estado.value =
-                            _estado.value.copy(
-                                sessao = final,
-                                erro = null,
-                                dicaLocal = null,
-                                dicaIa = null,
-                                erroDicaIa = null,
-                            )
-                        aoSessao?.invoke(final)
+                        travaSalvar.withLock {
+                            versaoSessao++
+                            arquivo.salvar(final)
+                            _estado.value =
+                                _estado.value.copy(
+                                    sessao = final,
+                                    erro = null,
+                                    dicaLocal = null,
+                                    dicaIa = null,
+                                    erroDicaIa = null,
+                                )
+                            aoSessao?.invoke(final)
+                        }
                     }
                 } catch (cancelamento: CancellationException) {
                     restaurar(atual, null)

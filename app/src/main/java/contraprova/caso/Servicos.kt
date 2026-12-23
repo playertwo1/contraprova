@@ -8,9 +8,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
+/** Parâmetros opcionais escolhidos pelo usuário na criação de um novo caso. */
+data class ParametrosGeracaoCaso(
+    val setorPersonalizado: String? = null,
+    val incluirSetoresIncomuns: Boolean = true,
+    val situacaoCredito: SituacaoCredito? = null,
+    val focoConversa: String? = null,
+)
+
 /** Gera um caso novo que já passou em [validarCaso]. Lança [ErroIa] com mensagem legível em falha. */
 interface GeradorCaso {
     suspend fun gerar(nivel: Nivel): Caso
+
+    suspend fun gerar(
+        nivel: Nivel,
+        parametros: ParametrosGeracaoCaso,
+    ): Caso = gerar(nivel)
 }
 
 /** Casos guardados no aparelho, mais recentes primeiro. */

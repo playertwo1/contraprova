@@ -74,7 +74,7 @@ fun EstadoCarregamento(
         modifier =
             modifier
                 .padding(Espacamento.xxl)
-                .semantics(mergeDescendants = true) { contentDescription = mensagem },
+                .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Espacamento.md, Alignment.CenterVertically),
     ) {

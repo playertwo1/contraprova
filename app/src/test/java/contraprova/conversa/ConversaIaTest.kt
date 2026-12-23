@@ -439,6 +439,23 @@ class ConversaIaTest {
             assertTrue(avalFalso.prompt.contains("PONTO_FRACO"))
         }
 
+    @Test fun geradorDePersonaIncluiOpcoesDeTemperamentoEObjecaoNoPrompt() =
+        runBlocking {
+            val personaFalso =
+                Falso(
+                    """{"nome":"Carlos","idade":46,"cargo":"Diretor","temperamento":"cético","estiloFala":"objetivo","prioridades":["taxa"],"irritaCom":["enrolação"],"objecoes":["prazo de pagamento","garantia"],"naoAceita":"condições vagas"}""",
+                )
+            GeradorPersonaIa(personaFalso).gerar(
+                caso(),
+                ParametrosPersona(
+                    temperamento = "Cético",
+                    objecaoPersonalizada = "prazo de pagamento",
+                ),
+            )
+            assertTrue(personaFalso.prompt.contains("Cético"))
+            assertTrue(personaFalso.prompt.contains("prazo de pagamento"))
+        }
+
     private fun provedorSchema(a: AvaliadorConversaIa) = Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA).toString()
 
     private fun sessao() =

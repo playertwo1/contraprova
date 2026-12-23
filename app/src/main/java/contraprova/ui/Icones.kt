@@ -472,4 +472,97 @@ object IconesContraprova {
                 }
             }.build()
     }
+
+    val Microfone: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Microfone",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(12f, 14f)
+                    curveTo(13.66f, 14f, 15f, 12.66f, 15f, 11f)
+                    verticalLineTo(5f)
+                    curveTo(15f, 3.34f, 13.66f, 2f, 12f, 2f)
+                    curveTo(10.34f, 2f, 9f, 3.34f, 9f, 5f)
+                    verticalLineTo(11f)
+                    curveTo(9f, 12.66f, 10.34f, 14f, 12f, 14f)
+                    close()
+                    moveTo(17.3f, 11f)
+                    curveTo(17.3f, 14f, 14.76f, 16.1f, 12f, 16.1f)
+                    curveTo(9.24f, 16.1f, 6.7f, 14f, 6.7f, 11f)
+                    horizontalLineTo(5f)
+                    curveTo(5f, 14.41f, 7.72f, 17.23f, 11f, 17.72f)
+                    verticalLineTo(21f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(17.72f)
+                    curveTo(16.28f, 17.23f, 19f, 14.41f, 19f, 11f)
+                    horizontalLineTo(17.3f)
+                    close()
+                }
+            }.build()
+    }
+
+    val AltoFalante: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "AltoFalante",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(3f, 9f)
+                    verticalLineTo(15f)
+                    horizontalLineTo(7f)
+                    lineTo(12f, 20f)
+                    verticalLineTo(4f)
+                    lineTo(7f, 9f)
+                    horizontalLineTo(3f)
+                    close()
+                    moveTo(16.5f, 12f)
+                    curveTo(16.5f, 10.23f, 15.48f, 8.71f, 14f, 7.97f)
+                    verticalLineTo(16.02f)
+                    curveTo(15.48f, 15.29f, 16.5f, 13.77f, 16.5f, 12f)
+                    close()
+                    moveTo(14f, 3.23f)
+                    verticalLineTo(5.29f)
+                    curveTo(16.89f, 6.15f, 19f, 8.83f, 19f, 12f)
+                    curveTo(19f, 15.17f, 16.89f, 17.85f, 14f, 18.71f)
+                    verticalLineTo(20.77f)
+                    curveTo(18.01f, 19.86f, 21f, 16.28f, 21f, 12f)
+                    curveTo(21f, 7.72f, 18.01f, 4.14f, 14f, 3.23f)
+                    close()
+                }
+            }.build()
+    }
+
+    val Parar: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Parar",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(6f, 6f)
+                    horizontalLineTo(18f)
+                    verticalLineTo(18f)
+                    horizontalLineTo(6f)
+                    close()
+                }
+            }.build()
+    }
 }

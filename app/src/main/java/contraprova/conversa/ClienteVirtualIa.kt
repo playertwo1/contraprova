@@ -6,11 +6,12 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
+import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class ClienteVirtualIa(
     private val provedor: ProvedorIa,
@@ -161,10 +162,10 @@ internal fun problemaRevelacao(
     ) {
         return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
     }
-    val normalizado = normalizarRevelacao(texto)
+    val normalizado = normalizarAlfanumerico(texto)
     val vazados =
         fatosOcultos.filter { fato ->
-            val descricao = normalizarRevelacao(fato.descricao)
+            val descricao = normalizarAlfanumerico(fato.descricao)
             fato.id !in jaRevelados &&
                 fato.id !in novos &&
                 descricao.length >= 12 &&
@@ -180,13 +181,7 @@ internal fun problemaRevelacao(
 
 /** "false", "não" e "null" mantêm a conversa aberta. Qualquer outro texto é o motivo do encerramento. */
 internal fun motivoEncerramento(encerrar: String): String? {
-    val normalizado =
-        Normalizer
-            .normalize(
-                encerrar.trim(),
-                Normalizer.Form.NFD,
-            ).replace("\\p{M}+".toRegex(), "")
-            .lowercase()
+    val normalizado = normalizarSemAcentos(encerrar.trim())
     return if (normalizado == "" ||
         normalizado == "false" ||
         normalizado == "nao" ||
@@ -197,14 +192,6 @@ internal fun motivoEncerramento(encerrar: String): String? {
         encerrar.trim()
     }
 }
-
-private fun normalizarRevelacao(s: String) =
-    Normalizer
-        .normalize(s, Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("[^a-z0-9]+".toRegex(), " ")
-        .trim()
 
 @Serializable private data class RespostaTurno(
     val resposta: String,

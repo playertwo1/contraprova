@@ -1,0 +1,324 @@
+package contraprova.conversa
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+
+private const val PREFS_VOZ = "contraprova_voz"
+private const val CHAVE_CONSENTIMENTO_DITADO = "consentimento_ditado"
+
+/** Combina o texto que já estava no rascunho com o trecho transcrito pelo ditado. */
+internal fun mesclarTextoDitado(
+    rascunhoAnterior: String,
+    ditado: String,
+): String {
+    val limpo = ditado.trim()
+    if (limpo.isEmpty()) return rascunhoAnterior
+    val base = rascunhoAnterior.trimEnd()
+    return if (base.isEmpty()) limpo else "$base $limpo"
+}
+
+/** Explica ao usuário se o reconhecimento de voz disponível no aparelho é local ou remoto. */
+internal fun textoConsentimentoDitado(reconhecimentoLocalDisponivel: Boolean): String =
+    if (reconhecimentoLocalDisponivel) {
+        "O ditado usa o reconhecimento de voz do próprio Android em português (pt-BR), com processamento local disponível neste aparelho. O áudio não é gravado nem salvo no backup; apenas o texto que você revisar e enviar entra na conversa."
+    } else {
+        "O ditado usa o serviço de reconhecimento de voz configurado no Android em português (pt-BR), que pode enviar o áudio aos servidores do provedor do sistema para transcrição. O Contraprova não grava áudio nem salva gravações no backup; apenas o texto que você revisar e enviar entra na conversa."
+    }
+
+internal fun mensagemErroReconhecimento(codigoErro: Int): String =
+    when (codigoErro) {
+        SpeechRecognizer.ERROR_AUDIO -> "Não foi possível capturar o áudio do microfone. Continue digitando."
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permissão de microfone necessária para ditar. Continue digitando."
+        SpeechRecognizer.ERROR_NETWORK,
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+        -> "Sem conexão para o serviço de voz do Android. Continue digitando."
+        SpeechRecognizer.ERROR_NO_MATCH,
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+        -> "Não foi possível entender a fala. Tente falar novamente ou continue digitando."
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "O microfone está ocupado no momento. Tente novamente em instantes."
+        else -> "Não foi possível usar o ditado neste aparelho. Continue digitando."
+    }
+
+interface ReconhecedorVoz {
+    val disponivel: Boolean
+    val reconhecimentoLocalDisponivel: Boolean
+
+    fun iniciar(
+        aoParcial: (String) -> Unit,
+        aoFinal: (String) -> Unit,
+        aoErro: (String) -> Unit,
+        aoEncerrar: () -> Unit,
+    )
+
+    fun parar()
+
+    fun cancelar()
+
+    fun liberar()
+}
+
+interface LeitorVoz {
+    val disponivel: Boolean
+
+    fun falar(
+        mensagemId: String,
+        texto: String,
+        aoTerminar: () -> Unit,
+        aoErro: (String) -> Unit,
+    )
+
+    fun parar()
+
+    fun liberar()
+}
+
+internal fun consentimentoDitadoRegistrado(context: Context): Boolean =
+    context
+        .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
+        .getBoolean(CHAVE_CONSENTIMENTO_DITADO, false)
+
+internal fun registrarConsentimentoDitado(context: Context) {
+    context
+        .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(CHAVE_CONSENTIMENTO_DITADO, true)
+        .apply()
+}
+
+internal class ReconhecedorVozAndroid(
+    context: Context,
+) : ReconhecedorVoz {
+    private val appContext = context.applicationContext
+    override val reconhecimentoLocalDisponivel: Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
+    override val disponivel: Boolean =
+        reconhecimentoLocalDisponivel || SpeechRecognizer.isRecognitionAvailable(appContext)
+    private var recognizer: SpeechRecognizer? = null
+
+    override fun iniciar(
+        aoParcial: (String) -> Unit,
+        aoFinal: (String) -> Unit,
+        aoErro: (String) -> Unit,
+        aoEncerrar: () -> Unit,
+    ) {
+        if (!disponivel) {
+            aoErro("Reconhecimento de voz indisponível neste aparelho. Continue digitando.")
+            aoEncerrar()
+            return
+        }
+        liberar()
+        val instancia =
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && reconhecimentoLocalDisponivel) {
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+                } else {
+                    SpeechRecognizer.createSpeechRecognizer(appContext)
+                }
+            }.getOrNull()
+        if (instancia == null) {
+            aoErro("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
+            aoEncerrar()
+            return
+        }
+        recognizer = instancia
+        instancia.setRecognitionListener(
+            object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) = Unit
+
+                override fun onBeginningOfSpeech() = Unit
+
+                override fun onRmsChanged(rmsdB: Float) = Unit
+
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+
+                override fun onEndOfSpeech() = Unit
+
+                override fun onError(error: Int) {
+                    aoErro(mensagemErroReconhecimento(error))
+                    aoEncerrar()
+                }
+
+                override fun onResults(results: Bundle?) {
+                    val texto =
+                        results
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull()
+                            .orEmpty()
+                    if (texto.isNotBlank()) aoFinal(texto)
+                    aoEncerrar()
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val texto =
+                        partialResults
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull()
+                            .orEmpty()
+                    if (texto.isNotBlank()) aoParcial(texto)
+                }
+
+                override fun onEvent(
+                    eventType: Int,
+                    params: Bundle?,
+                ) = Unit
+            },
+        )
+        val intent =
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+        runCatching {
+            instancia.startListening(intent)
+        }.onFailure {
+            aoErro("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
+            aoEncerrar()
+        }
+    }
+
+    override fun parar() {
+        runCatching { recognizer?.stopListening() }
+    }
+
+    override fun cancelar() {
+        runCatching { recognizer?.cancel() }
+    }
+
+    override fun liberar() {
+        runCatching {
+            recognizer?.cancel()
+            recognizer?.destroy()
+        }
+        recognizer = null
+    }
+}
+
+internal class LeitorVozAndroid(
+    context: Context,
+) : LeitorVoz {
+    private val appContext = context.applicationContext
+    private var pronto = false
+    private var falhaInit = false
+    private var pendente: Triple<String, String, Pair<() -> Unit, (String) -> Unit>>? = null
+    private var aoTerminarAtual: (() -> Unit)? = null
+    private var aoErroAtual: ((String) -> Unit)? = null
+    private val localePtBr =
+        Locale
+            .Builder()
+            .setLanguage("pt")
+            .setRegion("BR")
+            .build()
+
+    private val tts: TextToSpeech? =
+        runCatching {
+            TextToSpeech(appContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val idioma = tts?.setLanguage(localePtBr)
+                    val suportado =
+                        idioma != TextToSpeech.LANG_MISSING_DATA &&
+                            idioma != TextToSpeech.LANG_NOT_SUPPORTED
+                    pronto = suportado
+                    falhaInit = !suportado
+                    val pedido = pendente
+                    pendente = null
+                    if (pedido != null) {
+                        if (suportado) {
+                            executarFala(pedido.first, pedido.second, pedido.third.first, pedido.third.second)
+                        } else {
+                            pedido.third.second("Voz em português (pt-BR) indisponível neste aparelho.")
+                        }
+                    }
+                } else {
+                    falhaInit = true
+                    pendente?.third?.second?.invoke("Leitura em voz alta indisponível neste aparelho.")
+                    pendente = null
+                }
+            }
+        }.getOrNull()
+
+    init {
+        tts?.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+
+                override fun onDone(utteranceId: String?) {
+                    aoTerminarAtual?.invoke()
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    aoErroAtual?.invoke("Não foi possível ler a mensagem em voz alta.")
+                    aoTerminarAtual?.invoke()
+                }
+
+                override fun onError(
+                    utteranceId: String?,
+                    errorCode: Int,
+                ) {
+                    aoErroAtual?.invoke("Não foi possível ler a mensagem em voz alta.")
+                    aoTerminarAtual?.invoke()
+                }
+            },
+        )
+    }
+
+    override val disponivel: Boolean
+        get() = tts != null && !falhaInit
+
+    override fun falar(
+        mensagemId: String,
+        texto: String,
+        aoTerminar: () -> Unit,
+        aoErro: (String) -> Unit,
+    ) {
+        if (tts == null || falhaInit) {
+            aoErro("Leitura em voz alta em português (pt-BR) indisponível neste aparelho.")
+            aoTerminar()
+            return
+        }
+        if (!pronto) {
+            pendente = Triple(mensagemId, texto, aoTerminar to aoErro)
+            return
+        }
+        executarFala(mensagemId, texto, aoTerminar, aoErro)
+    }
+
+    private fun executarFala(
+        mensagemId: String,
+        texto: String,
+        aoTerminar: () -> Unit,
+        aoErro: (String) -> Unit,
+    ) {
+        aoTerminarAtual = aoTerminar
+        aoErroAtual = aoErro
+        val resultado = tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, mensagemId)
+        if (resultado != TextToSpeech.SUCCESS) {
+            aoErro("Não foi possível ler a mensagem em voz alta.")
+            aoTerminar()
+        }
+    }
+
+    override fun parar() {
+        pendente = null
+        runCatching { tts?.stop() }
+        aoTerminarAtual = null
+        aoErroAtual = null
+    }
+
+    override fun liberar() {
+        parar()
+        runCatching { tts?.shutdown() }
+    }
+}

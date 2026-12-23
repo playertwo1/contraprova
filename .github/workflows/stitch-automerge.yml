@@ -15,6 +15,7 @@ jobs:
   wait-for-checks:
     name: Wait for CI checks
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       checks: read
       statuses: read
@@ -98,6 +99,7 @@ jobs:
   merge:
     name: Merge Stitch PR
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: wait-for-checks
     permissions:
       contents: write

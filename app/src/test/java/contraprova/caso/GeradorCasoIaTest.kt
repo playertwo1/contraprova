@@ -286,4 +286,36 @@ class GeradorCasoIaTest {
             assertTrue(prompt.contains("fundadaEm"))
             assertTrue(prompt.contains("ids únicos"))
         }
+
+    @Test fun opcoesGuiadasFixamSetorSituacaoEFocoNoPrompt() =
+        runBlocking {
+            val respostaFragil =
+                valido
+                    .replace("\"setor\":\"agro\"", "\"setor\":\"logística fria\"")
+                    .replace("\"geracaoOperacional\":180000", "\"geracaoOperacional\":72000")
+            val falso = Falso(respostaFragil)
+            val caso =
+                GeradorCasoIa(falso, Random(42)).gerar(
+                    nivel = Nivel.INICIANTE,
+                    parametros =
+                        ParametrosGeracaoCaso(
+                            setorPersonalizado = "logística fria",
+                            situacaoCredito = SituacaoCredito.FRAGIL,
+                            focoConversa = "negociar garantias reais",
+                        ),
+                )
+            val prompt = falso.prompts.single()
+            assertEquals("logística fria", caso.empresa.setor)
+            assertTrue(prompt.contains("Setor sugerido pelo app: logística fria"))
+            assertTrue(prompt.contains("FRAGIL"))
+            assertTrue(prompt.contains(">= 0.7 e < 1.0"))
+            assertTrue(prompt.contains("negociar garantias reais"))
+        }
+
+    @Test fun incluirSetoresIncomunsFalsoSorteiaApenasSetoresComuns() {
+        val random = Random(77)
+        repeat(1_000) {
+            assertFalse(sortearPerfil(random, incluirSetoresIncomuns = false).incomum)
+        }
+    }
 }

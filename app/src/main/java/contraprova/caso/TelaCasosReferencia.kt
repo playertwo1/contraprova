@@ -14,12 +14,19 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
+import contraprova.ui.executarEstadoTela
 
 /**
  * Lista dos casos de referência embutidos. Mostra só nome, setor e nível: situação, tema e
@@ -28,20 +35,24 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TelaCasosReferencia(
     onVoltar: () -> Unit,
+    carregar: (suspend () -> List<Caso>)? = null,
     onAbrir: (Caso) -> Unit,
 ) {
     val contexto = LocalContext.current
-    val casos =
-        remember {
-            runCatching {
-                carregarCasosReferencia { caminho ->
-                    contexto.assets
-                        .open(caminho)
-                        .bufferedReader(Charsets.UTF_8)
-                        .use { it.readText() }
-                }.map { it.caso }
-            }
+    val carregador =
+        carregar ?: remember(contexto) {
+            suspend { carregarDossiesReferenciaAssets(contexto.assets) }
         }
+    var estado by remember(carregador) { mutableStateOf<EstadoTela<List<Caso>>>(EstadoTela.Carregando) }
+    LaunchedEffect(carregador) {
+        estado = EstadoTela.Carregando
+        estado =
+            executarEstadoTela(
+                mensagemPadrao = "Não foi possível carregar os casos de referência.",
+            ) {
+                carregador()
+            }
+    }
     BackHandler(onBack = onVoltar)
     Column(
         Modifier
@@ -65,9 +76,15 @@ fun TelaCasosReferencia(
             "Casos fictícios prontos para treinar, sem precisar de internet. Abra um para analisar o dossiê.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        casos.fold(
-            onSuccess = { lista ->
-                lista.forEach { caso ->
+        when (val atual = estado) {
+            EstadoTela.Carregando -> {
+                EstadoCarregamento(
+                    mensagem = "Carregando casos de referência…",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            is EstadoTela.Sucesso -> {
+                atual.dados.forEach { caso ->
                     OutlinedButton(onClick = {
                         onAbrir(caso)
                     }, modifier = Modifier.fillMaxWidth()) {
@@ -83,13 +100,13 @@ fun TelaCasosReferencia(
                         }
                     }
                 }
-            },
-            onFailure = {
+            }
+            is EstadoTela.Erro -> {
                 Text(
                     "Não foi possível carregar os casos de referência.",
                     color = MaterialTheme.colorScheme.error,
                 )
-            },
-        )
+            }
+        }
     }
 }

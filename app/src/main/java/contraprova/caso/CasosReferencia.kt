@@ -1,5 +1,11 @@
 package contraprova.caso
 
+import android.content.res.AssetManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -97,6 +103,68 @@ fun carregarCasosReferencia(ler: (String) -> String): List<CasoReferencia> {
         CasoReferencia(caso, referencia)
     }
 }
+
+/**
+ * Carrega apenas os dossiês ([Caso]) da biblioteca de referência, sem ler nem decodificar
+ * os arquivos `*.referencia.json`.
+ */
+fun carregarDossiesReferencia(ler: (String) -> String): List<Caso> {
+    val json = Json // estrito: propriedade desconhecida num asset é erro de digitação
+    val ids =
+        json.decodeFromString(
+            ListSerializer(String.serializer()),
+            ler("$PASTA_CASOS_REFERENCIA/indice.json"),
+        )
+    return ids.map { id ->
+        val caso =
+            json.decodeFromString(
+                Caso.serializer(),
+                ler("$PASTA_CASOS_REFERENCIA/$id.caso.json"),
+            )
+        require(caso.id == id) {
+            "Ids divergentes no caso de referência $id"
+        }
+        caso
+    }
+}
+
+internal object CacheDossiesReferencia {
+    private val trava = Mutex()
+
+    @Volatile
+    private var cache: List<Caso>? = null
+
+    suspend fun carregar(
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        ler: (String) -> String,
+    ): List<Caso> {
+        cache?.let { return it }
+        return trava.withLock {
+            cache?.let { return@withLock it }
+            withContext(dispatcher) {
+                carregarDossiesReferencia(ler)
+            }.also { lista ->
+                cache = lista
+            }
+        }
+    }
+
+    internal fun limparParaTeste() {
+        cache = null
+    }
+}
+
+/** Carrega os dossiês de referência a partir dos assets fora da thread principal, com cache em memória. */
+suspend fun carregarDossiesReferenciaAssets(
+    assets: AssetManager,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+): List<Caso> =
+    CacheDossiesReferencia.carregar(dispatcher = dispatcher) { caminho ->
+        assets
+            .open(caminho)
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+    }
 
 /**
  * Garante que o caso de referência exista no arquivo do aparelho e devolve a cópia guardada.

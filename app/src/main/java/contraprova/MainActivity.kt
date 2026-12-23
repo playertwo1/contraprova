@@ -3,6 +3,7 @@ package contraprova
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import contraprova.analise.ArquivoSessoes
 import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.Avaliador
@@ -122,6 +123,7 @@ object Dependencias {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
         setContent { App() }
     }

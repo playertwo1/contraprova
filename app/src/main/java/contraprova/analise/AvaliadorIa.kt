@@ -1,15 +1,17 @@
 package contraprova.analise
 
+import contraprova.REGEX_ESPACOS
+import contraprova.REGEX_NAO_LETRA_DIGITO
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 
 class AvaliadorIa(
     private val provedor: ProvedorIa,
@@ -219,26 +221,22 @@ internal fun textosDoAutor(s: SessaoAnalise): List<String> =
 
 private val frasesProibidas = listOf("decisao certa", "resposta correta")
 private val negacoes = setOf("nao", "jamais", "nunca", "nem", "sem")
+private val REGEX_CORTE_ORACAO = Regex("[.!?;]+")
+private val REGEX_NAO_LETRA_DIGITO_OU_CORTE = Regex("[^\\p{L}\\p{Nd}\\s|]")
 
 /** Aspas e pontuação saem para a evidência continuar sendo o mesmo trecho. */
 private fun normalizarAvaliacao(s: String): String =
-    Normalizer
-        .normalize(s, Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("[^\\p{L}\\p{Nd}\\s]".toRegex(), " ")
-        .replace("\\s+".toRegex(), " ")
+    normalizarSemAcentos(s)
+        .replace(REGEX_NAO_LETRA_DIGITO, " ")
+        .replace(REGEX_ESPACOS, " ")
         .trim()
 
 /** Igual à normalização da evidência, mas conserva corte de frase para a negação não vazar de outra oração. */
 private fun normalizarParaProibicao(s: String): String =
-    Normalizer
-        .normalize(s, Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("[.!?;]+".toRegex(), " | ")
-        .replace("[^\\p{L}\\p{Nd}\\s|]".toRegex(), " ")
-        .replace("\\s+".toRegex(), " ")
+    normalizarSemAcentos(s)
+        .replace(REGEX_CORTE_ORACAO, " | ")
+        .replace(REGEX_NAO_LETRA_DIGITO_OU_CORTE, " ")
+        .replace(REGEX_ESPACOS, " ")
         .trim()
 
 private fun afirmaFraseProibida(texto: String): Boolean {
@@ -269,6 +267,6 @@ private fun temNegacaoAntes(
     indice: Int,
 ): Boolean {
     val clausula = texto.substring(0, indice).substringAfterLast('|')
-    val palavras = clausula.trim().split(Regex("\\s+")).filter { it.isNotEmpty() && it != "|" }
+    val palavras = clausula.trim().split(REGEX_ESPACOS).filter { it.isNotEmpty() && it != "|" }
     return palavras.takeLast(6).any { it in negacoes }
 }
