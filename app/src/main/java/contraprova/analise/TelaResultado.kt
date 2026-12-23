@@ -85,11 +85,6 @@ internal fun citacoesDaAnalise(sessao: SessaoAnalise): List<ParCriterioAlvo> {
     }
 }
 
-internal fun alvosDoCriterio(
-    citacoes: List<ParCriterioAlvo>,
-    criterio: Criterio,
-): List<String> = citacoes.filter { it.criterio == criterio }.map { it.alvo.id }.distinct()
-
 internal fun criteriosDoAlvo(
     citacoes: List<ParCriterioAlvo>,
     alvoId: String,
