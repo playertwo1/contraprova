@@ -105,6 +105,9 @@ class AvaliadorConversaIa(
             |- Comentários do replay devem referenciar apenas mensagemId existentes na sessão.
             |- Quando o comentário for PONTO_FRACO em fala do gerente, preencha reescrita com uma alternativa concreta, mais clara, empática e objetiva (sem jargão desnecessário e sem prometer aprovação); quando não houver reescrita útil, use reescrita="".
             |- Escreva justificativas e resumo concisos, claros e acionáveis, baseados apenas no que ocorreu na conversa e no dossiê.
+            |- Não invente elogio sem evidência em fala do gerente. Falas do cliente são só contexto e não recebem PONTO_FORTE nem PONTO_FRACO.
+            |- Todo PONTO_FRACO traz motivo no texto e, quando útil, reescrita concreta.
+            |- Recusa ou encerramento pelo cliente (campo "encerramento" da sessão) não é, por si, mau desempenho: avalie a conduta do gerente diante dele.
             |
             |[CONTEXTO]
             |Critérios: ${Json.encodeToString(criterios)}
@@ -180,15 +183,26 @@ class AvaliadorConversaIa(
                 it.nota
             },
             dados.resumo,
-            dados.comentarios,
+            comentariosParaGerente(dados.comentarios, sessao.mensagens),
             agora(),
         )
     }
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v3"
+        const val VERSAO_PROMPT = "avaliador-conversa-v4"
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","comentarios"],"additionalProperties":false}"""
+    }
+}
+
+/** Descarta PONTO_FORTE e PONTO_FRACO em fala do cliente. NEUTRO fica: a fala do cliente é contexto. */
+internal fun comentariosParaGerente(
+    comentarios: List<ComentarioReplay>,
+    mensagens: List<Mensagem>,
+): List<ComentarioReplay> {
+    val autores = mensagens.associate { it.id to it.autor }
+    return comentarios.filter {
+        it.tipo == TipoComentario.NEUTRO || autores[it.mensagemId] == Autor.GERENTE
     }
 }
 

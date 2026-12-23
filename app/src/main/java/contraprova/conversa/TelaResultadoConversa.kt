@@ -175,6 +175,22 @@ fun TelaResultadoConversa(
                 }
             }
             Text(a.resumo)
+            Text("Desfecho", style = MaterialTheme.typography.titleLarge)
+            Text(s.encerramento ?: "Encerrada por você")
+            val pontosFortes = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE)
+            if (pontosFortes.isNotEmpty()) {
+                Text("Ponto forte", style = MaterialTheme.typography.titleLarge)
+                pontosFortes.forEach { (fala, comentario) ->
+                    CartaoComentarioGerente(fala, comentario, comReescrita = false)
+                }
+            }
+            val melhorias = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO)
+            if (melhorias.isNotEmpty()) {
+                Text("O que melhorar", style = MaterialTheme.typography.titleLarge)
+                melhorias.forEach { (fala, comentario) ->
+                    CartaoComentarioGerente(fala, comentario, comReescrita = true)
+                }
+            }
             if (s.tentativaDe !=
                 null
             ) {
@@ -315,6 +331,40 @@ fun TelaResultadoConversa(
             Button(onClick = {
                 onReplay(s)
             }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
+        }
+    }
+}
+
+/** Comentários de um tipo que citam fala do gerente, com a fala citada. Falas do cliente ficam de fora. */
+private fun comentariosDoGerente(
+    avaliacao: AvaliacaoConversa,
+    mensagens: List<Mensagem>,
+    tipo: TipoComentario,
+): List<Pair<Mensagem, ComentarioReplay>> {
+    val gerente = mensagens.filter { it.autor == Autor.GERENTE }.associateBy { it.id }
+    return avaliacao.comentarios
+        .filter { it.tipo == tipo }
+        .mapNotNull { c -> gerente[c.mensagemId]?.let { it to c } }
+}
+
+@Composable
+private fun CartaoComentarioGerente(
+    fala: Mensagem,
+    comentario: ComentarioReplay,
+    comReescrita: Boolean,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "“${fala.texto}”",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(comentario.texto)
+            val reescrita = comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }
+            if (reescrita != null) {
+                Text("Reescrita", style = MaterialTheme.typography.labelLarge)
+                Text(reescrita)
+            }
         }
     }
 }
