@@ -2,6 +2,7 @@ package contraprova
 
 import android.content.Context
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -27,11 +28,14 @@ import contraprova.conversa.Autor
 import contraprova.conversa.AvaliadorConversaIa
 import contraprova.conversa.ClienteVirtualIa
 import contraprova.conversa.GeradorPersonaIa
+import contraprova.conversa.Mensagem
+import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
 import contraprova.conversa.TreinadorConversaIa
 import contraprova.dados.abrirBanco
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.progresso.RespostaRevisao
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -50,6 +54,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.lang.reflect.Field
+import java.util.UUID
 
 /**
  * Percurso de ponta a ponta do modo Conversa na MainActivity real: persona, pergunta, objeção, fechamento,
@@ -147,6 +152,78 @@ class PercursoConversaTest {
                 it.tipo == TipoComentario.PONTO_FRACO && it.reescrita == REESCRITA_FRACA
             },
         )
+    }
+
+    /** C6A.8: achar o erro no replay, praticar outra abordagem, comparar e revisar, sem tocar na original. */
+    @Test fun repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao() {
+        val original = conversaAvaliada()
+        runBlocking { Dependencias.arquivoConversas.salvar(original) }
+        val idFraco = original.mensagens.first { it.texto == FALA_PROPOSTA }.id
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            clicar("Casos")
+            clicar(NOME_NA_LISTA)
+            clicar("Conversar com o cliente")
+            achar("72/100")
+            clicar("Ver replay comentado")
+            achar(COMENTARIO_FRACO)
+
+            // Os botões seguem a ordem das falas: o segundo repete a partir da resposta anterior à proposta fraca.
+            compose
+                .onAllNodesWithText("Repetir a partir daqui")[1]
+                .performScrollTo()
+                .performClick()
+            digitar(REESCRITA_FRACA)
+            compose.onAllNodesWithText(FALA_PROPOSTA).assertCountEquals(0)
+            clicar("Enviar")
+            achar(RESPOSTA_NEUTRA)
+            clicar("Encerrar e avaliar")
+
+            achar("76/100")
+            achar("Comparação com a tentativa original")
+            achar("Original: 72/100 · esta tentativa: 76/100")
+        }
+
+        val salvas = runBlocking { Dependencias.arquivoConversas.listar() }.filter { it.casoId == CASO_ID }
+        assertEquals(original, salvas.single { it.id == original.id })
+        val tentativa = salvas.single { it.id != original.id }
+        assertEquals(original.id, tentativa.tentativaDe)
+        assertEquals(76, tentativa.avaliacao?.total)
+
+        val progresso = Dependencias.progresso
+        val revisao = runBlocking { progresso.revisoesPendentes(Long.MAX_VALUE) }.single { it.referencia == idFraco }
+        val venceEm = revisao.proximaEm
+        runBlocking { progresso.responderRevisao(revisao.id, RespostaRevisao.FACIL, venceEm) }
+        val depois = runBlocking { progresso.revisoesPendentes(Long.MAX_VALUE) }.single { it.id == revisao.id }
+        assertTrue("A resposta fácil deveria adiar a revisão", depois.proximaEm > venceEm)
+    }
+
+    /** Conversa pronta, avaliada pelo motor real sobre a IA simulada. Ids únicos: não há como apagar revisões. */
+    private fun conversaAvaliada(): SessaoConversa {
+        val prefixo = UUID.randomUUID().toString()
+        val falas =
+            listOf(
+                Autor.GERENTE to FALA_PERGUNTA,
+                Autor.CLIENTE to RESPOSTA_REVELACAO,
+                Autor.GERENTE to FALA_PROPOSTA,
+                Autor.CLIENTE to OBJECAO,
+                Autor.GERENTE to FALA_RESPOSTA_OBJECAO,
+                Autor.CLIENTE to RESPOSTA_FINAL,
+            )
+        return runBlocking {
+            val caso = casoOficinaIpe()
+            val sessao =
+                SessaoConversa(
+                    id = prefixo,
+                    casoId = CASO_ID,
+                    persona = Dependencias.geradorPersona.gerar(caso),
+                    mensagens = falas.mapIndexed { i, (autor, texto) -> Mensagem("$prefixo-m$i", autor, texto, i + 1L) },
+                    fatosRevelados = listOf(ID_FATO),
+                    criadaEm = 1,
+                    atualizadaEm = 6,
+                )
+            sessao.copy(avaliacao = Dependencias.avaliadorConversa.avaliar(caso, sessao))
+        }
     }
 
     private fun limparDadosDoCaso() =
@@ -264,6 +341,7 @@ class PercursoConversaTest {
             "Entendo a preocupação com a parcela. Vamos revisar o prazo com os números do fluxo juntos."
         private const val RESPOSTA_FINAL = "Combinado, então vamos ver os números juntos."
 
+        private const val RESPOSTA_NEUTRA = "Entendi."
         private const val COMENTARIO_FORTE = "A pergunta sobre fornecedores trouxe o atraso logo no começo."
         private const val COMENTARIO_FRACO = "A proposta de prazo veio antes de conferir quanto o caixa aguenta."
         private const val REESCRITA_FRACA = "Antes de propor prazo, quanto da parcela cabe no caixa do mês?"
@@ -349,6 +427,14 @@ private fun avaliacaoSimulada(prompt: String): JsonObject {
             .first { it["texto"]!!.jsonPrimitive.content.contains(trecho) }["id"]!!
             .jsonPrimitive.content
     val pergunta = idDaFala("fornecedores")
+    if (falas.none {
+            it.jsonObject["texto"]!!
+                .jsonPrimitive.content
+                .contains("meses de prazo")
+        }
+    ) {
+        return avaliacaoDaRepeticao(pergunta, idDaFala("quanto da parcela cabe"))
+    }
     val proposta = idDaFala("meses de prazo")
     val resposta = idDaFala("Entendo a preocupação")
     return buildJsonObject {
@@ -388,6 +474,33 @@ private fun avaliacaoSimulada(prompt: String): JsonObject {
         )
     }
 }
+
+/** Repetição sem a proposta apressada. A descoberta 12 cai para 8: a repetição começa sem fatos revelados. */
+private fun avaliacaoDaRepeticao(
+    pergunta: String,
+    melhor: String,
+): JsonObject =
+    buildJsonObject {
+        put(
+            "criterios",
+            JsonArray(
+                listOf(
+                    criterioSimulado("descoberta", 12, "Perguntou sobre fornecedores.", listOf(pergunta)),
+                    criterioSimulado("escuta", 17, "Partiu do que o cliente contou.", listOf(melhor)),
+                    criterioSimulado("clareza", 15, "Perguntou pela conta do caixa antes do prazo.", listOf(melhor)),
+                    criterioSimulado("objecoes", 11, "Evitou a objeção da parcela.", listOf(melhor)),
+                    criterioSimulado("etica_compliance", 13, "Não prometeu aprovação.", listOf(melhor)),
+                    criterioSimulado("proximo_passo", 12, "Abriu caminho para rever os números.", listOf(melhor)),
+                ),
+            ),
+        )
+        put("resumo", "A conta do caixa veio antes do prazo.")
+        put("resumoMensagens", JsonArray(listOf(JsonPrimitive(melhor))))
+        put(
+            "comentarios",
+            JsonArray(listOf(comentarioSimulado(melhor, "PONTO_FORTE", "A pergunta trouxe o caixa para a conversa.", ""))),
+        )
+    }
 
 private fun criterioSimulado(
     id: String,

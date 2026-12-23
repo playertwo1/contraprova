@@ -13,7 +13,7 @@
 | C6A.5 Laboratório | Formato inválido vira erro, sem nota; citação inexistente é recusada; pergunta genérica não revela fato. | `LaboratorioAnaliseTest`, `LaboratorioConversaTest`, `FeedbackFonteTest` | PASS simulado; metas de 5% e 90% com IA real NOT_RUN |
 | C6A.6 Medição | Ciclo que atravessa meses, limites de 10 e 20 minutos, repetição e as quatro metas D9; reabrir não reagenda revisão concluída. | `CicloD9Test`, `RegrasProgressoTest`, `RetomadaDoisCasosTest` | PASS; não fecha o CP8 |
 | C6A.7 Treino | Concentração recorrente recomenda treino de risco com justificativa e sem resposta; exercício rápido fica fora da D9. | `TreinoAdaptativoTest` | PASS |
-| C6A.8 Revisão ativa | Critério e evidência se ligam; a repetição não altera a original; as notas são comparadas; o intervalo cresce com a facilidade. | `FeedbackTest`, `CitacoesResultadoTest`, `RevisaoAtivaTest` | PASS por partes; percurso único pela tela NOT_RUN |
+| C6A.8 Revisão ativa | Critério e evidência se ligam; a repetição não altera a original; as notas são comparadas; o intervalo cresce com a facilidade. | `PercursoConversaTest`, `FeedbackTest`, `CitacoesResultadoTest`, `RevisaoAtivaTest` | PASS no emulador; a resposta da revisão foi dada pelo serviço, não pela tela |
 
 ## Antes e depois
 
@@ -42,8 +42,11 @@ As correções B01–B12 de 12/12/2026 não têm registro da falha anterior. Par
 
 A primeira execução instrumentada parou no limite de tempo, com a máquina ocupada, depois de 22 classes completas (127 testes) sem falha. A classe restante, `EstadosTelaComposeTest` (10 testes), rodou em seguida. O CI só compila esses testes.
 
+Depois dessa suíte entrou `repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao` (C6A.8). `PercursoConversaTest`, com 2 testes, passou em 3 de 3 execuções; a suíte completa não foi repetida.
+
 ## Pendências do CP6A
 
+- Decisão do autor: ao repetir pelo replay, os fatos já revelados não são copiados. Sem nova revelação, Descoberta fica limitada a 8 de 20, e a comparação com a original pode parecer injusta.
 - Aparelho físico, TalkBack, voz real e IA real: NOT_RUN.
 - C0.7 e CP1–CP5, na ordem prevista, com o autor.
 - O teste de senha errada falhou uma vez, na primeira execução, por passar de 20 segundos. A espera subiu para 60; a causa provável, não confirmada, é o custo de decifrar no emulador.
