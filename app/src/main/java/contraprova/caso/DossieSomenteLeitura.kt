@@ -35,8 +35,22 @@ import contraprova.ui.numero
 /** Conteúdo somente leitura do dossiê de um caso, reutilizado nas folhas de contexto da análise e da conversa. */
 @Composable
 fun ConteudoDossieSomenteLeitura(caso: Caso) {
-    val margemTexto = if (caso.dre.receitaLiquida > 0) formatarPercentual(margemEbitda(caso)) else "—"
-    val coberturaTexto = if (caso.fluxo.servicoDividaComPedido > 0) formatarVezes(coberturaDivida(caso)) else "—"
+    val margemTexto =
+        if (caso.dre.receitaLiquida >
+            0
+        ) {
+            formatarPercentual(margemEbitda(caso))
+        } else {
+            "—"
+        }
+    val coberturaTexto =
+        if (caso.fluxo.servicoDividaComPedido >
+            0
+        ) {
+            formatarVezes(coberturaDivida(caso))
+        } else {
+            "—"
+        }
 
     SecaoContexto("Pedido") {
         LinhaContexto("Linha", caso.pedido.linha)
@@ -78,14 +92,27 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
         LinhaContexto("Passivo total + PL", formatarReais(caso.balanco.passivoTotalMaisPl))
         LinhaContexto("Prazo de recebimento", "${caso.balanco.prazoMedioRecebimentoDias} dias")
         LinhaContexto("Prazo de pagamento", "${caso.balanco.prazoMedioPagamentoDias} dias")
-        LinhaContexto("Prazo de estoque", "${caso.balanco.prazoMedioEstoqueDias} dias", divisoria = false)
+        LinhaContexto(
+            "Prazo de estoque",
+            "${caso.balanco.prazoMedioEstoqueDias} dias",
+            divisoria = false,
+        )
     }
 
     SecaoContexto("Fluxo e cobertura · ${caso.fluxo.periodo}") {
         LinhaContexto("Geração operacional", formatarReais(caso.fluxo.geracaoOperacional))
         LinhaContexto("Serviço da dívida atual", formatarReais(caso.fluxo.servicoDividaAtual))
-        LinhaContexto("Serviço da dívida com pedido", formatarReais(caso.fluxo.servicoDividaComPedido))
-        LinhaContexto("Cobertura da dívida com pedido", coberturaTexto, divisoria = false, destaque = caso.fluxo.servicoDividaComPedido > 0)
+        LinhaContexto(
+            "Serviço da dívida com pedido",
+            formatarReais(caso.fluxo.servicoDividaComPedido),
+        )
+        LinhaContexto(
+            "Cobertura da dívida com pedido",
+            coberturaTexto,
+            divisoria = false,
+            destaque =
+                caso.fluxo.servicoDividaComPedido > 0,
+        )
     }
 
     SecaoContexto("Dívidas") {
@@ -100,7 +127,11 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
             caso.dividas.forEachIndexed { indice, divida ->
                 LinhaContexto(
                     rotulo = divida.credor,
-                    valor = "Saldo ${formatarReais(divida.saldo)} · parcela ${formatarReais(divida.parcelaMensal)} · venc. ${divida.vencimentoFinal}",
+                    valor = "Saldo ${formatarReais(
+                        divida.saldo,
+                    )} · parcela ${formatarReais(
+                        divida.parcelaMensal,
+                    )} · venc. ${divida.vencimentoFinal}",
                     divisoria = indice < caso.dividas.lastIndex,
                 )
             }
@@ -119,7 +150,9 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
             caso.garantias.forEachIndexed { indice, garantia ->
                 LinhaContexto(
                     rotulo = garantia.tipo,
-                    valor = "${garantia.descricao} · avaliação ${formatarReais(garantia.valorAvaliado)}",
+                    valor = "${garantia.descricao} · avaliação ${formatarReais(
+                        garantia.valorAvaliado,
+                    )}",
                     divisoria = indice < caso.garantias.lastIndex,
                 )
             }
@@ -163,10 +196,11 @@ fun FolhaDossieAnalise(
         shape = RoundedCornerShape(topStart = Raios.xl, topEnd = Raios.xl),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
         ) {
             Text(
@@ -179,9 +213,10 @@ fun FolhaDossieAnalise(
             if (onAbrirDossieCompleto != null) {
                 OutlinedButton(
                     onClick = onAbrirDossieCompleto,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(Raios.sm),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -212,7 +247,11 @@ fun SecaoContexto(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(Raios.padrao),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            border =
+                BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 conteudo()
@@ -231,11 +270,12 @@ fun LinhaContexto(
     val ehNumerico = valor.any(Char::isDigit)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .padding(horizontal = Espacamento.md, vertical = Espacamento.sm)
-                .semantics(mergeDescendants = true) { contentDescription = "$rotulo, $valor" },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = Espacamento.md, vertical = Espacamento.sm)
+                    .semantics(mergeDescendants = true) { contentDescription = "$rotulo, $valor" },
             horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {

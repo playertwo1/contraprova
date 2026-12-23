@@ -1,11 +1,11 @@
 package contraprova.dados
 
-import contraprova.caso.Caso
 import contraprova.analise.SessaoAnalise
+import contraprova.caso.Caso
 import contraprova.conversa.SessaoConversa
-import contraprova.progresso.MapaPontosCegos
-import contraprova.progresso.ItemRevisao
 import contraprova.progresso.EntradaDiario
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.MapaPontosCegos
 import contraprova.treino.RegistroExercicioRapido
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,16 +33,27 @@ private const val VERSAO_LEGADA = 1
 /** Maior arquivo de backup lido; a checagem acontece antes de carregar o conteúdo inteiro. */
 const val LIMITE_BACKUP_BYTES = 32 * 1024 * 1024
 
-private val SECOES_BASE = listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
+private val SECOES_BASE =
+    listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
 private val SECOES_CICLO = listOf("ciclos", "trechos")
 private const val SECAO_EXERCICIOS = "exerciciosRapidos"
 private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contraprova válido."
 
 /** Ciclo de quatro semanas, com o mesmo id gravado em `progresso_ciclo`. */
-@Serializable data class CicloBackup(val id: String, val inicioMs: Long, val fimMs: Long, val iniciadoPeloUsuario: Boolean = false)
+@Serializable data class CicloBackup(
+    val id: String,
+    val inicioMs: Long,
+    val fimMs: Long,
+    val iniciadoPeloUsuario: Boolean = false,
+)
 
 /** Trecho de tempo ativo de uma sessão, com o mesmo id gravado em `progresso_trecho`. */
-@Serializable data class TrechoBackup(val id: String, val sessaoId: String, val inicioMs: Long, val fimMs: Long)
+@Serializable data class TrechoBackup(
+    val id: String,
+    val sessaoId: String,
+    val inicioMs: Long,
+    val fimMs: Long,
+)
 
 @Serializable data class DadosBackup(
     val formato: String = FORMATO_BACKUP,
@@ -59,10 +70,18 @@ private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contrapro
     val configuracao: ConfigApp = ConfigApp(),
 )
 
-private val jsonBackup = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
+private val jsonBackup =
+    Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
 fun montarBackup(dados: DadosBackup): String =
-    jsonBackup.encodeToString(DadosBackup.serializer(), dados.copy(formato = FORMATO_BACKUP, versao = VERSAO_BACKUP))
+    jsonBackup.encodeToString(
+        DadosBackup.serializer(),
+        dados.copy(formato = FORMATO_BACKUP, versao = VERSAO_BACKUP),
+    )
 
 /**
  * Lê e valida o cabeçalho e a estrutura mínima antes de qualquer gravação.
@@ -70,18 +89,32 @@ fun montarBackup(dados: DadosBackup): String =
  * As mensagens nunca repetem trechos do conteúdo do arquivo.
  */
 fun lerBackup(texto: String): DadosBackup {
-    val raiz = try { Json.parseToJsonElement(texto) as? JsonObject } catch (e: Exception) { null }
-        ?: throw IllegalArgumentException(MENSAGEM_NAO_E_BACKUP)
-    val versao = (raiz["versao"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-        ?: throw IllegalArgumentException(MENSAGEM_NAO_E_BACKUP)
+    val raiz =
+        try {
+            Json.parseToJsonElement(texto) as? JsonObject
+        } catch (e: Exception) {
+            null
+        }
+            ?: throw IllegalArgumentException(MENSAGEM_NAO_E_BACKUP)
+    val versao =
+        (raiz["versao"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+            ?: throw IllegalArgumentException(MENSAGEM_NAO_E_BACKUP)
     val formato = (raiz["formato"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val base = SECOES_BASE.all { raiz.containsKey(it) }
     val comCiclos = SECOES_CICLO.all { raiz.containsKey(it) }
     when (versao) {
         VERSAO_LEGADA -> require(formato == null && base) { MENSAGEM_NAO_E_BACKUP }
         VERSAO_SEM_CICLO -> require(formato == FORMATO_BACKUP && base) { MENSAGEM_NAO_E_BACKUP }
-        VERSAO_SEM_EXERCICIOS -> require(formato == FORMATO_BACKUP && base && comCiclos) { MENSAGEM_NAO_E_BACKUP }
-        VERSAO_BACKUP -> require(formato == FORMATO_BACKUP && base && comCiclos && raiz.containsKey(SECAO_EXERCICIOS)) { MENSAGEM_NAO_E_BACKUP }
+        VERSAO_SEM_EXERCICIOS ->
+            require(formato == FORMATO_BACKUP && base && comCiclos) {
+                MENSAGEM_NAO_E_BACKUP
+            }
+        VERSAO_BACKUP ->
+            require(
+                formato == FORMATO_BACKUP && base && comCiclos && raiz.containsKey(SECAO_EXERCICIOS),
+            ) {
+                MENSAGEM_NAO_E_BACKUP
+            }
         else -> throw IllegalArgumentException("Versão de backup não suportada: $versao.")
     }
     return try {
@@ -92,7 +125,10 @@ fun lerBackup(texto: String): DadosBackup {
 }
 
 /** Lê o fluxo em UTF-8 e para assim que passar de [limite] bytes, sem carregar o arquivo inteiro. */
-fun lerTextoLimitado(entrada: InputStream, limite: Int = LIMITE_BACKUP_BYTES): String {
+fun lerTextoLimitado(
+    entrada: InputStream,
+    limite: Int = LIMITE_BACKUP_BYTES,
+): String {
     val saida = ByteArrayOutputStream()
     val bloco = ByteArray(8 * 1024)
     var total = 0L
@@ -100,7 +136,9 @@ fun lerTextoLimitado(entrada: InputStream, limite: Int = LIMITE_BACKUP_BYTES): S
         val lidos = entrada.read(bloco)
         if (lidos < 0) break
         total += lidos
-        require(total <= limite) { "O arquivo é grande demais para ser um backup (limite de ${limite / (1024 * 1024)} MB)." }
+        require(total <= limite) {
+            "O arquivo é grande demais para ser um backup (limite de ${limite / (1024 * 1024)} MB)."
+        }
         saida.write(bloco, 0, lidos)
     }
     return saida.toString(Charsets.UTF_8.name())

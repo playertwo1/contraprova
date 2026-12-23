@@ -5,14 +5,16 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-class GeradorPersonaIa(private val provedor: ProvedorIa) : GeradorPersona {
+class GeradorPersonaIa(
+    private val provedor: ProvedorIa,
+) : GeradorPersona {
     override suspend fun gerar(caso: Caso): PersonaCliente {
-        val prompt = """
+        val prompt =
+            """
             |[PAPEL E OBJETIVO]
             |Crie uma persona fictícia e realista de sócio(a) ou gestor(a) financeiro(a) desta empresa para uma conversa de crédito PJ com um gerente de relacionamento, em português do Brasil (pt-BR).
             |
@@ -28,23 +30,32 @@ class GeradorPersonaIa(private val provedor: ProvedorIa) : GeradorPersona {
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             |
             |Caso: ${Json.encodeToString(Caso.serializer(), caso)}
-        """.trimMargin()
+            """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
         val bruto = provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)
-        val dados = try {
-            Json.decodeFromString<PersonaCliente>(bruto)
-        } catch (erro: ErroIa) {
-            throw erro
-        } catch (cancelamento: CancellationException) {
-            throw cancelamento
-        } catch (_: SerializationException) {
-            throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
-        } catch (_: IllegalArgumentException) {
-            throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
-        }
-        if (dados.nome.isBlank() || dados.cargo.isBlank() || dados.temperamento.isBlank() || dados.estiloFala.isBlank() ||
-            dados.naoAceita.isBlank() || dados.prioridades.any(String::isBlank) || dados.irritaCom.any(String::isBlank) ||
-            dados.objecoes.isEmpty() || dados.objecoes.any(String::isBlank) || dados.idade !in 18..90) {
+        val dados =
+            try {
+                Json.decodeFromString<PersonaCliente>(bruto)
+            } catch (erro: ErroIa) {
+                throw erro
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (_: SerializationException) {
+                throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+            } catch (_: IllegalArgumentException) {
+                throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+            }
+        if (dados.nome.isBlank() ||
+            dados.cargo.isBlank() ||
+            dados.temperamento.isBlank() ||
+            dados.estiloFala.isBlank() ||
+            dados.naoAceita.isBlank() ||
+            dados.prioridades.any(String::isBlank) ||
+            dados.irritaCom.any(String::isBlank) ||
+            dados.objecoes.isEmpty() ||
+            dados.objecoes.any(String::isBlank) ||
+            dados.idade !in 18..90
+        ) {
             throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
         }
         return dados

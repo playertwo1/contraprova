@@ -38,7 +38,9 @@ internal data class EstadoLogin(
     val uriNavegadorPendente: Uri? = null,
 )
 
-internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
+internal class LoginContaViewModel(
+    private val conta: Conta,
+) : ViewModel() {
     var estado by mutableStateOf(EstadoLogin())
         private set
 
@@ -54,38 +56,39 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
         if (estado.ocupado) return
         val tentativa = ++tentativaAtual
         estado = EstadoLogin(ocupado = true)
-        trabalhoLogin = viewModelScope.launch {
-            try {
-                conta.entrarComChatGpt(
-                    aguardarRetorno = { emPrimeiroPlano.first { it } },
-                    abrirNavegador = { uri ->
-                        if (tentativa == tentativaAtual) {
-                            estado = estado.copy(uriNavegadorPendente = uri)
+        trabalhoLogin =
+            viewModelScope.launch {
+                try {
+                    conta.entrarComChatGpt(
+                        aguardarRetorno = { emPrimeiroPlano.first { it } },
+                        abrirNavegador = { uri ->
+                            if (tentativa == tentativaAtual) {
+                                estado = estado.copy(uriNavegadorPendente = uri)
+                            }
+                        },
+                    )
+                    if (tentativa == tentativaAtual) {
+                        estado = EstadoLogin(concluido = true)
+                    }
+                } catch (e: ErroIa) {
+                    if (tentativa == tentativaAtual) {
+                        estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (tentativa == tentativaAtual) {
+                        estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
+                    }
+                } finally {
+                    if (tentativa == tentativaAtual) {
+                        trabalhoLogin = null
+                        if (estado.ocupado) {
+                            estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
                         }
-                    },
-                )
-                if (tentativa == tentativaAtual) {
-                    estado = EstadoLogin(concluido = true)
-                }
-            } catch (e: ErroIa) {
-                if (tentativa == tentativaAtual) {
-                    estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (tentativa == tentativaAtual) {
-                    estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
-                }
-            } finally {
-                if (tentativa == tentativaAtual) {
-                    trabalhoLogin = null
-                    if (estado.ocupado) {
-                        estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
                     }
                 }
             }
-        }
     }
 
     fun registrarFalhaAoAbrirNavegador() {
@@ -120,24 +123,34 @@ internal class LoginContaViewModel(private val conta: Conta) : ViewModel() {
 }
 
 @Composable
-fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = null) {
+fun TelaConta(
+    conta: Conta,
+    onConcluido: () -> Unit,
+    onVoltar: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val loginVm: LoginContaViewModel = viewModel(key = "login-conta", factory = remember(conta) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
-        }
-    })
+    val loginVm: LoginContaViewModel =
+        viewModel(
+            key = "login-conta",
+            factory =
+                remember(conta) {
+                    object : ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
+                    }
+                },
+        )
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> loginVm.atualizarPrimeiroPlano(true)
-                Lifecycle.Event.ON_PAUSE -> loginVm.atualizarPrimeiroPlano(false)
-                else -> Unit
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> loginVm.atualizarPrimeiroPlano(true)
+                    Lifecycle.Event.ON_PAUSE -> loginVm.atualizarPrimeiroPlano(false)
+                    else -> Unit
+                }
             }
-        }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -174,11 +187,29 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
             .padding(Espacamento.xxl),
         verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
-        Text("Conta", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        if (conectada) Text(if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API")
-        else Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
-            loginVm.entrar()
-        }) { Text("Entrar com ChatGPT") }
+        Text(
+            "Conta",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
+        if (conectada) {
+            Text(
+                if (estado ==
+                    EstadoConta.CHATGPT
+                ) {
+                    "Conectado com ChatGPT"
+                } else {
+                    "Conectado com chave de API"
+                },
+            )
+        } else {
+            Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
+                loginVm.entrar()
+            }) { Text("Entrar com ChatGPT") }
+        }
         LaunchedEffect(estadoLogin.concluido) {
             if (loginVm.consumirConcluido()) {
                 revisao++
@@ -186,45 +217,102 @@ fun TelaConta(conta: Conta, onConcluido: () -> Unit, onVoltar: (() -> Unit)? = n
             }
         }
         val ocupado = estadoLogin.ocupado || operacaoChave
-        if (estadoLogin.ocupado) Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(Espacamento.xl),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-            ) {
-                CircularProgressIndicator()
-                Text("Aguardando login com ChatGPT…", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Conclua a autorização no navegador ou cancele para voltar.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = { loginVm.cancelarLogin() }) {
-                    Text("Cancelar login")
+        if (estadoLogin.ocupado) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(Espacamento.xl),
+                    verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+                ) {
+                    CircularProgressIndicator()
+                    Text(
+                        "Aguardando login com ChatGPT…",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "Conclua a autorização no navegador ou cancele para voltar.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { loginVm.cancelarLogin() }) {
+                        Text("Cancelar login")
+                    }
                 }
             }
         }
         estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (erro) Text("Não foi possível concluir a operação. Confira a conexão e tente novamente.", color = MaterialTheme.colorScheme.error)
+        if (erro) {
+            Text(
+                "Não foi possível concluir a operação. Confira a conexão e tente novamente.",
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!conectada) {
-            TextButton(enabled = !ocupado, onClick = { mostrarChave = !mostrarChave }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
+            TextButton(enabled = !ocupado, onClick = {
+                mostrarChave = !mostrarChave
+            }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
             if (mostrarChave) {
-                OutlinedTextField(value = chave, onValueChange = { chave = it; erro = false }, label = { Text("Chave de API") },
-                    visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = chave,
+                    onValueChange = {
+                        chave = it
+                        erro = false
+                    },
+                    label = { Text("Chave de API") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !ocupado,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Button(enabled = !ocupado && chave.isNotBlank(), onClick = {
                     operacaoChave = true
-                    scope.launch { try { conta.definirChaveApi(chave); chave = ""; revisao++; onConcluido() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { erro = true } finally { operacaoChave = false } }
+                    scope.launch {
+                        try {
+                            conta.definirChaveApi(chave)
+                            chave = ""
+                            revisao++
+                            onConcluido()
+                        } catch (
+                            e: kotlinx.coroutines.CancellationException,
+                        ) {
+                            throw e
+                        } catch (_: Exception) {
+                            erro =
+                                true
+                        } finally {
+                            operacaoChave = false
+                        }
+                    }
                 }) { Text("Salvar chave de API") }
             }
         }
-        if (conectada) OutlinedButton(enabled = !ocupado, onClick = {
-            scope.launch { operacaoChave = true; try {
-                val revogada = conta.sair(); aviso = if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
-                revisao++; onConcluido()
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { erro = true } finally { operacaoChave = false } }
-        }) { Text("Sair") }
-        if (onVoltar != null) TextButton(onClick = {
-            loginVm.cancelarLogin()
-            onVoltar()
-        }) { Text("Voltar") }
+        if (conectada) {
+            OutlinedButton(enabled = !ocupado, onClick = {
+                scope.launch {
+                    operacaoChave = true
+                    try {
+                        val revogada = conta.sair()
+                        aviso =
+                            if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
+                        revisao++
+                        onConcluido()
+                    } catch (
+                        e: kotlinx.coroutines.CancellationException,
+                    ) {
+                        throw e
+                    } catch (_: Exception) {
+                        erro =
+                            true
+                    } finally {
+                        operacaoChave = false
+                    }
+                }
+            }) { Text("Sair") }
+        }
+        if (onVoltar != null) {
+            TextButton(onClick = {
+                loginVm.cancelarLogin()
+                onVoltar()
+            }) { Text("Voltar") }
+        }
     }
 }

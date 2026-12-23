@@ -26,22 +26,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavegacaoOfflineTest {
-
     @Test
     fun rotasOfflineContinuamAcessiveisQuandoDesconectada() {
-        val rotasOffline = listOf(
-            Rota.INICIO,
-            Rota.CASOS_REFERENCIA,
-            Rota.EXERCICIOS_RAPIDOS,
-            Rota.DOSSIÊ,
-            Rota.CASOS,
-            Rota.PROGRESSO,
-            Rota.DIARIO,
-            Rota.REVISOES,
-            Rota.AJUSTES,
-            Rota.TREINO,
-            Rota.CONTA,
-        )
+        val rotasOffline =
+            listOf(
+                Rota.INICIO,
+                Rota.CASOS_REFERENCIA,
+                Rota.EXERCICIOS_RAPIDOS,
+                Rota.DOSSIÊ,
+                Rota.CASOS,
+                Rota.PROGRESSO,
+                Rota.DIARIO,
+                Rota.REVISOES,
+                Rota.AJUSTES,
+                Rota.TREINO,
+                Rota.CONTA,
+            )
 
         rotasOffline.forEach { rota ->
             assertEquals(rota, resolverRotaParaEstadoConta(rota, conectada = false))
@@ -51,16 +51,17 @@ class NavegacaoOfflineTest {
 
     @Test
     fun rotasQueExigemIaVoltamParaInicioQuandoDesconectada() {
-        val rotasIa = listOf(
-            Rota.NOVO_CASO,
-            Rota.TESTE_IA,
-            Rota.ANALISE,
-            Rota.MAPA,
-            Rota.PERSONA,
-            Rota.CONVERSA,
-            Rota.RESULTADO_CONVERSA,
-            Rota.REPLAY,
-        )
+        val rotasIa =
+            listOf(
+                Rota.NOVO_CASO,
+                Rota.TESTE_IA,
+                Rota.ANALISE,
+                Rota.MAPA,
+                Rota.PERSONA,
+                Rota.CONVERSA,
+                Rota.RESULTADO_CONVERSA,
+                Rota.REPLAY,
+            )
 
         rotasIa.forEach { rota ->
             assertEquals(Rota.INICIO, resolverRotaParaEstadoConta(rota, conectada = false))
@@ -69,92 +70,105 @@ class NavegacaoOfflineTest {
     }
 
     @Test
-    fun restaurarRotaOfflineDesconectadaMantemDossieECaso() = runTest {
-        val caso = casoFicticio("ref-01")
-        val vm = NavegacaoViewModel(
-            SavedStateHandle(
-                mapOf(
-                    "navegacao.rota" to Rota.DOSSIÊ.name,
-                    "navegacao.caso" to caso.id,
-                ),
-            ),
-        )
-        var rotaEfetiva: Rota? = null
-        var casoRestaurado: Caso? = null
+    fun restaurarRotaOfflineDesconectadaMantemDossieECaso() =
+        runTest {
+            val caso = casoFicticio("ref-01")
+            val vm =
+                NavegacaoViewModel(
+                    SavedStateHandle(
+                        mapOf(
+                            "navegacao.rota" to Rota.DOSSIÊ.name,
+                            "navegacao.caso" to caso.id,
+                        ),
+                    ),
+                )
+            var rotaEfetiva: Rota? = null
+            var casoRestaurado: Caso? = null
 
-        vm.restaurar(this, CasosFalsos(caso), SessoesFalsas(), ConversasFalsas()) { rota, c, _, _ ->
-            rotaEfetiva = resolverRotaParaEstadoConta(rota, conectada = false)
-            casoRestaurado = if (rotaEfetiva == rota) c else null
+            vm.restaurar(this, CasosFalsos(caso), SessoesFalsas(), ConversasFalsas()) { rota, c, _, _ ->
+                rotaEfetiva = resolverRotaParaEstadoConta(rota, conectada = false)
+                casoRestaurado = if (rotaEfetiva == rota) c else null
+            }
+            advanceUntilIdle()
+
+            assertEquals(Rota.DOSSIÊ, rotaEfetiva)
+            assertEquals(caso, casoRestaurado)
+            assertFalse(vm.estado.value.carregando)
         }
-        advanceUntilIdle()
-
-        assertEquals(Rota.DOSSIÊ, rotaEfetiva)
-        assertEquals(caso, casoRestaurado)
-        assertFalse(vm.estado.value.carregando)
-    }
 
     @Test
-    fun restaurarRotaDeIaDesconectadaCaiParaInicio() = runTest {
-        val caso = casoFicticio("caso-ia")
-        val sessao = SessaoAnalise("analise-1", caso.id, Etapa.INVESTIGACAO, criadaEm = 1, atualizadaEm = 1)
-        val vm = NavegacaoViewModel(
-            SavedStateHandle(
-                mapOf(
-                    "navegacao.rota" to Rota.ANALISE.name,
-                    "navegacao.caso" to caso.id,
-                    "navegacao.analise" to sessao.id,
-                ),
-            ),
-        )
-        var rotaEfetiva: Rota? = null
-        var casoRestaurado: Caso? = null
+    fun restaurarRotaDeIaDesconectadaCaiParaInicio() =
+        runTest {
+            val caso = casoFicticio("caso-ia")
+            val sessao =
+                SessaoAnalise("analise-1", caso.id, Etapa.INVESTIGACAO, criadaEm = 1, atualizadaEm = 1)
+            val vm =
+                NavegacaoViewModel(
+                    SavedStateHandle(
+                        mapOf(
+                            "navegacao.rota" to Rota.ANALISE.name,
+                            "navegacao.caso" to caso.id,
+                            "navegacao.analise" to sessao.id,
+                        ),
+                    ),
+                )
+            var rotaEfetiva: Rota? = null
+            var casoRestaurado: Caso? = null
 
-        vm.restaurar(this, CasosFalsos(caso), SessoesFalsas(sessao), ConversasFalsas()) { rota, c, _, _ ->
-            rotaEfetiva = resolverRotaParaEstadoConta(rota, conectada = false)
-            casoRestaurado = if (rotaEfetiva == rota) c else null
+            vm.restaurar(this, CasosFalsos(caso), SessoesFalsas(sessao), ConversasFalsas()) {
+                rota,
+                c,
+                _,
+                _,
+                ->
+                rotaEfetiva = resolverRotaParaEstadoConta(rota, conectada = false)
+                casoRestaurado = if (rotaEfetiva == rota) c else null
+            }
+            advanceUntilIdle()
+
+            assertEquals(Rota.INICIO, rotaEfetiva)
+            assertEquals(null, casoRestaurado)
+            assertFalse(vm.estado.value.carregando)
         }
-        advanceUntilIdle()
-
-        assertEquals(Rota.INICIO, rotaEfetiva)
-        assertEquals(null, casoRestaurado)
-        assertFalse(vm.estado.value.carregando)
-    }
 
     @Test
     fun concluirLoginComAcaoPendenteRetomaFluxoDeIa() {
         val caso = casoFicticio("ref-02")
         val acao = AcaoIaPendente.IniciarAnalise(caso)
 
-        val retorno = resolverAposConclusaoConta(
-            estavaConectada = false,
-            agoraConectada = true,
-            rotaAnterior = Rota.DOSSIÊ,
-            acaoPendente = acao,
-        )
+        val retorno =
+            resolverAposConclusaoConta(
+                estavaConectada = false,
+                agoraConectada = true,
+                rotaAnterior = Rota.DOSSIÊ,
+                acaoPendente = acao,
+            )
 
         assertEquals(RetornoConta.RetomarAcao(acao), retorno)
     }
 
     @Test
     fun concluirLoginSemAcaoPendenteVoltaParaRotaAnterior() {
-        val retorno = resolverAposConclusaoConta(
-            estavaConectada = false,
-            agoraConectada = true,
-            rotaAnterior = Rota.AJUSTES,
-            acaoPendente = null,
-        )
+        val retorno =
+            resolverAposConclusaoConta(
+                estavaConectada = false,
+                agoraConectada = true,
+                rotaAnterior = Rota.AJUSTES,
+                acaoPendente = null,
+            )
 
         assertEquals(RetornoConta.Navegar(Rota.AJUSTES), retorno)
     }
 
     @Test
     fun sairDaContaRetornaParaInicioEmModoOffline() {
-        val retorno = resolverAposConclusaoConta(
-            estavaConectada = true,
-            agoraConectada = false,
-            rotaAnterior = Rota.AJUSTES,
-            acaoPendente = null,
-        )
+        val retorno =
+            resolverAposConclusaoConta(
+                estavaConectada = true,
+                agoraConectada = false,
+                rotaAnterior = Rota.AJUSTES,
+                acaoPendente = null,
+            )
 
         assertEquals(RetornoConta.Navegar(Rota.INICIO), retorno)
     }
@@ -171,13 +185,14 @@ class NavegacaoOfflineTest {
     @Test
     fun acoesPendentesDeIaFornecemTituloEDescricaoClaros() {
         val caso = casoFicticio("ref-03")
-        val acoes = listOf(
-            AcaoIaPendente.NovoCaso,
-            AcaoIaPendente.GerarCasoTreino(Nivel.INTERMEDIARIO),
-            AcaoIaPendente.IniciarAnalise(caso),
-            AcaoIaPendente.IniciarConversa(caso),
-            AcaoIaPendente.TestarIa,
-        )
+        val acoes =
+            listOf(
+                AcaoIaPendente.NovoCaso,
+                AcaoIaPendente.GerarCasoTreino(Nivel.INTERMEDIARIO),
+                AcaoIaPendente.IniciarAnalise(caso),
+                AcaoIaPendente.IniciarConversa(caso),
+                AcaoIaPendente.TestarIa,
+            )
 
         acoes.forEach { acao ->
             assertTrue(acao.titulo.isNotBlank())
@@ -225,43 +240,75 @@ class NavegacaoOfflineTest {
         )
     }
 
-    private class CasosFalsos(vararg casos: Caso) : ArquivoCasos {
+    private class CasosFalsos(
+        vararg casos: Caso,
+    ) : ArquivoCasos {
         private val dados = casos.associateBy { it.id }
+
         override suspend fun salvar(caso: Caso) = Unit
+
         override suspend fun buscar(id: String) = dados[id]
+
         override suspend fun listar() = dados.values.toList()
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ) = Unit
     }
 
-    private class SessoesFalsas(vararg sessoes: SessaoAnalise) : ArquivoSessoes {
+    private class SessoesFalsas(
+        vararg sessoes: SessaoAnalise,
+    ) : ArquivoSessoes {
         private val dados = sessoes.associateBy { it.id }
+
         override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
         override suspend fun buscar(id: String) = dados[id]
+
         override suspend fun listar() = dados.values.toList()
+
         override suspend fun doCaso(casoId: String) = dados.values.firstOrNull { it.casoId == casoId }
     }
 
-    private class ConversasFalsas(vararg sessoes: SessaoConversa) : ArquivoConversas {
+    private class ConversasFalsas(
+        vararg sessoes: SessaoConversa,
+    ) : ArquivoConversas {
         private val dados = sessoes.associateBy { it.id }
+
         override suspend fun salvar(sessao: SessaoConversa) = Unit
+
         override suspend fun buscar(id: String) = dados[id]
+
         override suspend fun listar() = dados.values.toList()
+
         override suspend fun doCaso(casoId: String) = dados.values.firstOrNull { it.casoId == casoId }
     }
 
-    private fun casoFicticio(id: String) = Caso(
-        id = id,
-        empresa = Empresa("Oficina Modelo", "Modelo Ltda.", "Serviços", "BH/MG", 2012, 8, "Empresa fictícia"),
-        nivel = Nivel.INICIANTE,
-        incomum = false,
-        pedido = Pedido("Capital de giro", 50_000, 12, "Reforço de caixa", 0),
-        dre = Dre("2025", 100_000, 0, 100_000, 50_000, 20_000, 30_000, 0, 0, 30_000),
-        balanco = Balanco("2025", 10, 10, 20, 10, 0, 10, 20, 30, 20, 0),
-        fluxo = FluxoCaixa("2025", 30_000, 0, 0),
-        dividas = emptyList(),
-        garantias = emptyList(),
-        documentosFaltantes = emptyList(),
-        fatosOcultos = emptyList(),
-        criadoEm = 1,
-    )
+    private fun casoFicticio(id: String) =
+        Caso(
+            id = id,
+            empresa =
+                Empresa(
+                    "Oficina Modelo",
+                    "Modelo Ltda.",
+                    "Serviços",
+                    "BH/MG",
+                    2012,
+                    8,
+                    "Empresa fictícia",
+                ),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Capital de giro", 50_000, 12, "Reforço de caixa", 0),
+            dre = Dre("2025", 100_000, 0, 100_000, 50_000, 20_000, 30_000, 0, 0, 30_000),
+            balanco = Balanco("2025", 10, 10, 20, 10, 0, 10, 20, 30, 20, 0),
+            fluxo = FluxoCaixa("2025", 30_000, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1,
+        )
 }

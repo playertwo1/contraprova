@@ -96,13 +96,13 @@ fun TelaConversa(
     onSecundaria: (() -> Unit)? = null,
     treinadorIa: TreinadorConversa? = null,
 ) {
-    val fabrica = remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa) as T
+    val fabrica =
+        remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa) as T
+            }
         }
-    }
     val modelo = viewModel<ConversaViewModel>(key = "conversa-${inicial.id}", factory = fabrica)
     // O ViewModel sobrevive à recriação; o callback da tela não: registra ao entrar e solta ao sair.
     DisposableEffect(modelo, onSessao) {
@@ -112,34 +112,41 @@ fun TelaConversa(
     val estado by modelo.estado.collectAsState()
     val estadoLista = rememberLazyListState()
     var mostrarContexto by rememberSaveable(inicial.id) { mutableStateOf(false) }
-    var abaContextoNome by rememberSaveable(inicial.id) { mutableStateOf(AbaContextoConversa.DOSSIE.name) }
+    var abaContextoNome by rememberSaveable(inicial.id) {
+        mutableStateOf(AbaContextoConversa.DOSSIE.name)
+    }
     var fatoSelecionadoId by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
 
-    val fatosRevelados = remember(caso.fatosOcultos, estado.sessao.fatosRevelados) {
-        resolverFatosRevelados(caso, estado.sessao.fatosRevelados)
-    }
-    val fatoSelecionado = remember(fatosRevelados, fatoSelecionadoId) {
-        fatosRevelados.find { it.id == fatoSelecionadoId }
-    }
+    val fatosRevelados =
+        remember(caso.fatosOcultos, estado.sessao.fatosRevelados) {
+            resolverFatosRevelados(caso, estado.sessao.fatosRevelados)
+        }
+    val fatoSelecionado =
+        remember(fatosRevelados, fatoSelecionadoId) {
+            fatosRevelados.find { it.id == fatoSelecionadoId }
+        }
     val voltarOuCancelar: () -> Unit = {
         if (estado.carregando) modelo.cancelar() else onVoltar()
     }
-    val fechado = estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
+    val fechado =
+        estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
 
     RegistrarTempoAtivo(inicial.id)
     BackHandler(onBack = voltarOuCancelar)
 
     LaunchedEffect(estado.sessao.mensagens.size, estado.carregando) {
-        val alvo = ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
+        val alvo =
+            ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
         estadoLista.animateScrollToItem(alvo)
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .imePadding(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .safeDrawingPadding()
+                .imePadding(),
     ) {
         CabecalhoConversa(
             nomePersona = estado.sessao.persona?.nome ?: "Cliente",
@@ -171,9 +178,10 @@ fun TelaConversa(
 
         LazyColumn(
             state = estadoLista,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -192,9 +200,10 @@ fun TelaConversa(
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             estado.erro?.let { falha ->
@@ -225,7 +234,13 @@ fun TelaConversa(
                 )
                 Button(
                     onClick = modelo::enviar,
-                    enabled = podeEnviar(estado.sessao, cliente.limiteFalas, estado.texto, estado.carregando),
+                    enabled =
+                        podeEnviar(
+                            estado.sessao,
+                            cliente.limiteFalas,
+                            estado.texto,
+                            estado.carregando,
+                        ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Enviar")
@@ -247,7 +262,9 @@ fun TelaConversa(
     }
 
     if (mostrarContexto) {
-        val abaAtual = AbaContextoConversa.entries.find { it.name == abaContextoNome } ?: AbaContextoConversa.DOSSIE
+        val abaAtual =
+            AbaContextoConversa.entries.find { it.name == abaContextoNome }
+                ?: AbaContextoConversa.DOSSIE
         FolhaContextoConversa(
             caso = caso,
             persona = estado.sessao.persona,
@@ -292,9 +309,10 @@ private fun CabecalhoConversa(
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -311,10 +329,11 @@ private fun CabecalhoConversa(
                         )
                     }
                     Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -344,13 +363,18 @@ private fun CabecalhoConversa(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.semantics {
-                        contentDescription = "$falas de $limiteFalas falas"
-                    },
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = "$falas de $limiteFalas falas"
+                        },
                 ) {
                     Text(
                         text = "$falas/$limiteFalas",
-                        style = MaterialTheme.typography.numero.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        style =
+                            MaterialTheme.typography.numero.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                            ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
@@ -417,10 +441,11 @@ private fun FaixaFatosRevelados(
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -434,18 +459,20 @@ private fun FaixaFatosRevelados(
                         selected = selecionadoId == fato.id,
                         onClick = { aoTocar(fato) },
                         shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selecionadoId == fato.id,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
+                        colors =
+                            FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        border =
+                            FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selecionadoId == fato.id,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                selectedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
                         label = {
                             Text(
                                 text = fato.descricao,
@@ -471,21 +498,24 @@ private fun CartaoFatoSelecionado(
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
         shape = RoundedCornerShape(Raios.padrao),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, top = 8.dp, bottom = 10.dp, end = 4.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, top = 8.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(top = 4.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
@@ -536,7 +566,9 @@ private fun CartaoAberturaConversa(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "${caso.pedido.linha} · ${formatarReais(caso.pedido.valor)} · ${caso.pedido.prazoMeses} meses",
+                text = "${caso.pedido.linha} · ${formatarReais(
+                    caso.pedido.valor,
+                )} · ${caso.pedido.prazoMeses} meses",
                 style = MaterialTheme.typography.numero,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -557,11 +589,12 @@ private fun CartaoAberturaConversa(
 @Composable
 private fun BolhaMensagem(mensagem: Mensagem) {
     val ehGerente = mensagem.autor == Autor.GERENTE
-    val forma = if (ehGerente) {
-        RoundedCornerShape(topStart = 16.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
-    } else {
-        RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
-    }
+    val forma =
+        if (ehGerente) {
+            RoundedCornerShape(topStart = 16.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+        } else {
+            RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+        }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val larguraMaxima = maxWidth * 0.85f
         Row(
@@ -572,12 +605,21 @@ private fun BolhaMensagem(mensagem: Mensagem) {
                 shape = forma,
                 color = if (ehGerente) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 contentColor = if (ehGerente) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border = if (ehGerente) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .widthIn(max = larguraMaxima)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = if (ehGerente) "Gerente" else "Cliente"
+                border =
+                    if (ehGerente) {
+                        null
+                    } else {
+                        BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                        )
                     },
+                modifier =
+                    Modifier
+                        .widthIn(max = larguraMaxima)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = if (ehGerente) "Gerente" else "Cliente"
+                        },
             ) {
                 Text(
                     text = mensagem.texto,
@@ -621,10 +663,11 @@ private fun FolhaContextoConversa(
             )
         }
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (abaAtual) {
@@ -702,7 +745,9 @@ private fun FolhaDicaTreinador(
     onDispensar: () -> Unit,
 ) {
     val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var rascunhoIa by remember(dicaIa?.sugestaoFala) { mutableStateOf(dicaIa?.sugestaoFala.orEmpty()) }
+    var rascunhoIa by remember(dicaIa?.sugestaoFala) {
+        mutableStateOf(dicaIa?.sugestaoFala.orEmpty())
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDispensar,
@@ -710,10 +755,11 @@ private fun FolhaDicaTreinador(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -793,10 +839,11 @@ private fun FolhaDicaTreinador(
                             )
                         },
                         shape = RoundedCornerShape(Raios.sm),
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            labelColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                        colors =
+                            SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
                     )

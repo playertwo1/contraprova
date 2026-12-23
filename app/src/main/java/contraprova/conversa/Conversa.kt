@@ -18,7 +18,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class Autor { GERENTE, CLIENTE }
 
-@Serializable data class Mensagem(val id: String, val autor: Autor, val texto: String, val enviadaEm: Long)
+@Serializable data class Mensagem(
+    val id: String,
+    val autor: Autor,
+    val texto: String,
+    val enviadaEm: Long,
+)
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */
 @Serializable data class TurnoCliente(
@@ -29,7 +34,12 @@ import kotlinx.serialization.Serializable
 )
 
 /** Critério da rubrica de conversa (6 critérios, D3). */
-@Serializable data class CriterioConversa(val id: String, val nome: String, val pergunta: String, val maximo: Int)
+@Serializable data class CriterioConversa(
+    val id: String,
+    val nome: String,
+    val pergunta: String,
+    val maximo: Int,
+)
 
 /**
  * [mensagens] são ids de [Mensagem] do gerente citadas como evidência.
@@ -93,8 +103,15 @@ import kotlinx.serialization.Serializable
 const val VERSAO_PROMPT_CONVERSA = "${ClienteVirtualIa.VERSAO_PROMPT}+${AvaliadorConversaIa.VERSAO_PROMPT}"
 
 /** Registra a procedência do exercício; [casoReferenciaId] só quando o caso é da biblioteca de referência. */
-fun SessaoConversa.comProcedencia(modelo: String?, casoReferenciaId: String? = null): SessaoConversa =
-    copy(modelo = modelo, versaoPrompt = VERSAO_PROMPT_CONVERSA, casoReferenciaId = casoReferenciaId)
+fun SessaoConversa.comProcedencia(
+    modelo: String?,
+    casoReferenciaId: String? = null,
+): SessaoConversa =
+    copy(
+        modelo = modelo,
+        versaoPrompt = VERSAO_PROMPT_CONVERSA,
+        casoReferenciaId = casoReferenciaId,
+    )
 
 interface GeradorPersona {
     suspend fun gerar(caso: Caso): PersonaCliente
@@ -103,18 +120,30 @@ interface GeradorPersona {
 interface ClienteVirtual {
     /** Falas do gerente permitidas por conversa. */
     val limiteFalas: Int
-    suspend fun responder(caso: Caso, sessao: SessaoConversa, texto: String): TurnoCliente
+
+    suspend fun responder(
+        caso: Caso,
+        sessao: SessaoConversa,
+        texto: String,
+    ): TurnoCliente
 }
 
 /** Lança [contraprova.ia.ErroIa] se a avaliação citar mensagem inexistente ou sair da faixa: erro, nunca nota. */
 interface AvaliadorConversa {
     val criterios: List<CriterioConversa>
-    suspend fun avaliar(caso: Caso, sessao: SessaoConversa): AvaliacaoConversa
+
+    suspend fun avaliar(
+        caso: Caso,
+        sessao: SessaoConversa,
+    ): AvaliacaoConversa
 }
 
 interface ArquivoConversas {
     suspend fun salvar(sessao: SessaoConversa)
+
     suspend fun buscar(id: String): SessaoConversa?
+
     suspend fun listar(): List<SessaoConversa>
+
     suspend fun doCaso(casoId: String): SessaoConversa?
 }

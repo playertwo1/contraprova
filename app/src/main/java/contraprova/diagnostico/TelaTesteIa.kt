@@ -23,17 +23,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RepositorioConfig
 import contraprova.ia.ErroIa
-import contraprova.ia.TipoErroIa
-import contraprova.ui.PainelErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
+import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val SCHEMA_EMPRESA = """{"type":"object","properties":{"empresa":{"type":"string"},"setor":{"type":"string"}},"required":["empresa","setor"],"additionalProperties":false}"""
 
 @Composable
-fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, onVoltar: () -> Unit, onSecundaria: (() -> Unit)? = null) {
+fun TelaTesteIa(
+    provedorIa: ProvedorIa,
+    repositorioConfig: RepositorioConfig,
+    onVoltar: () -> Unit,
+    onSecundaria: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     var ocupado by remember { mutableStateOf(false) }
     var modelo by remember { mutableStateOf<String?>(null) }
@@ -44,16 +49,36 @@ fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, on
 
     fun testar() {
         scope.launch {
-            ocupado = true; erro = null; json = null; modelo = null; tempoMs = null
+            ocupado = true
+            erro = null
+            json = null
+            modelo = null
+            tempoMs = null
             try {
                 val modeloConfigurado = repositorioConfig.carregar().modelos.getValue(Papel.GERADOR)
                 val inicio = System.nanoTime()
-                val resposta = provedorIa.gerarJson(Papel.GERADOR, "Invente uma empresa fictícia e indique seu setor econômico. Responda apenas no formato solicitado.", SCHEMA_EMPRESA)
-                tempoMs = (System.nanoTime() - inicio) / 1_000_000; modelo = modeloConfigurado; json = resposta
-            } catch (e: CancellationException) { throw e }
-            catch (e: ErroIa) { erro = e }
-            catch (_: Exception) { erro = ErroIa("Não foi possível preparar o teste.", TipoErroIa.OUTRO) }
-            finally { ocupado = false }
+                val resposta =
+                    provedorIa.gerarJson(
+                        Papel.GERADOR,
+                        "Invente uma empresa fictícia e indique seu setor econômico. Responda apenas no formato solicitado.",
+                        SCHEMA_EMPRESA,
+                    )
+                tempoMs = (System.nanoTime() - inicio) / 1_000_000
+                modelo = modeloConfigurado
+                json =
+                    resposta
+            } catch (
+                e: CancellationException,
+            ) {
+                throw e
+            } catch (e: ErroIa) {
+                erro = e
+            } catch (_: Exception) {
+                erro =
+                    ErroIa("Não foi possível preparar o teste.", TipoErroIa.OUTRO)
+            } finally {
+                ocupado = false
+            }
         }
     }
 
@@ -62,12 +87,21 @@ fun TelaTesteIa(provedorIa: ProvedorIa, repositorioConfig: RepositorioConfig, on
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         TextButton(onClick = onVoltar) { Text("Voltar") }
-        Text("Teste de IA", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Button(enabled = !ocupado, onClick = ::testar) { Text(if (ocupado) "Consultando…" else "Testar IA") }
+        Text(
+            "Teste de IA",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                },
+        )
+        Button(enabled = !ocupado, onClick = ::testar) {
+            Text(if (ocupado) "Consultando…" else "Testar IA")
+        }
 
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::testar, onSecundaria = onSecundaria) }
         modelo?.let { Text("Modelo usado: $it") }
-        tempoMs?.let { Text("Tempo: ${it} ms") }
+        tempoMs?.let { Text("Tempo: $it ms") }
         json?.let {
             Text("JSON recebido", style = MaterialTheme.typography.titleMedium)
             Text(it, style = MaterialTheme.typography.bodyMedium)

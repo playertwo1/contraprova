@@ -7,7 +7,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Pergunta-chave ou risco do catálogo fixo; ids estáveis para contar recorrência entre casos (D6, D12). */
-@Serializable data class PontoChave(val id: String, val tipo: TipoPonto, val texto: String)
+@Serializable data class PontoChave(
+    val id: String,
+    val tipo: TipoPonto,
+    val texto: String,
+)
 
 @Serializable enum class TipoPonto { PERGUNTA, RISCO }
 
@@ -28,7 +32,14 @@ import kotlinx.serialization.Serializable
 ) {
     /** Pontos que contam para recorrência: só os esquecidos aplicáveis. Mapas antigos usam [esquecidos] como estão. */
     fun esquecidosAplicaveis(): List<String> =
-        if (pontos.isEmpty()) esquecidos else pontos.filter { it.situacao == SituacaoPonto.ESQUECIDO }.map { it.id }
+        if (pontos.isEmpty()) {
+            esquecidos
+        } else {
+            pontos
+                .filter {
+                    it.situacao == SituacaoPonto.ESQUECIDO
+                }.map { it.id }
+        }
 }
 
 /**
@@ -46,10 +57,17 @@ import kotlinx.serialization.Serializable
 )
 
 @Serializable enum class SituacaoPonto {
-    @SerialName("investigado") INVESTIGADO,
-    @SerialName("esquecido") ESQUECIDO,
-    @SerialName("nao_aplicavel") NAO_APLICAVEL,
-    @SerialName("informacao_insuficiente") INFORMACAO_INSUFICIENTE,
+    @SerialName("investigado")
+    INVESTIGADO,
+
+    @SerialName("esquecido")
+    ESQUECIDO,
+
+    @SerialName("nao_aplicavel")
+    NAO_APLICAVEL,
+
+    @SerialName("informacao_insuficiente")
+    INFORMACAO_INSUFICIENTE,
 }
 
 /**
@@ -58,12 +76,13 @@ import kotlinx.serialization.Serializable
  */
 @Serializable enum class RespostaRevisao { NAO_LEMBREI, PARCIAL, ACERTEI, FACIL }
 
-fun rotuloResposta(resposta: RespostaRevisao): String = when (resposta) {
-    RespostaRevisao.NAO_LEMBREI -> "Não lembrei"
-    RespostaRevisao.PARCIAL -> "Lembrei parcialmente"
-    RespostaRevisao.ACERTEI -> "Acertei"
-    RespostaRevisao.FACIL -> "Foi fácil"
-}
+fun rotuloResposta(resposta: RespostaRevisao): String =
+    when (resposta) {
+        RespostaRevisao.NAO_LEMBREI -> "Não lembrei"
+        RespostaRevisao.PARCIAL -> "Lembrei parcialmente"
+        RespostaRevisao.ACERTEI -> "Acertei"
+        RespostaRevisao.FACIL -> "Foi fácil"
+    }
 
 /** Contagem das respostas já dadas. Calculada na hora; revisões antigas, sem resposta, não entram. */
 data class RetencaoRevisao(
@@ -73,14 +92,22 @@ data class RetencaoRevisao(
     val acertei: Int = 0,
     val facil: Int = 0,
 ) {
-    fun contagem(resposta: RespostaRevisao): Int = when (resposta) {
-        RespostaRevisao.NAO_LEMBREI -> naoLembrei
-        RespostaRevisao.PARCIAL -> parcial
-        RespostaRevisao.ACERTEI -> acertei
-        RespostaRevisao.FACIL -> facil
-    }
+    fun contagem(resposta: RespostaRevisao): Int =
+        when (resposta) {
+            RespostaRevisao.NAO_LEMBREI -> naoLembrei
+            RespostaRevisao.PARCIAL -> parcial
+            RespostaRevisao.ACERTEI -> acertei
+            RespostaRevisao.FACIL -> facil
+        }
 
-    fun taxa(resposta: RespostaRevisao): Double? = if (total == 0) null else contagem(resposta).toDouble() / total
+    fun taxa(resposta: RespostaRevisao): Double? =
+        if (total ==
+            0
+        ) {
+            null
+        } else {
+            contagem(resposta).toDouble() / total
+        }
 }
 
 /**
@@ -103,17 +130,29 @@ data class RetencaoRevisao(
 @Serializable enum class OrigemRevisao { PONTO_CEGO, CONVERSA }
 
 /** Registro "levei para o trabalho" (C5.5, D9). */
-@Serializable data class EntradaDiario(val id: String, val texto: String, val pontoId: String? = null, val criadaEm: Long)
+@Serializable data class EntradaDiario(
+    val id: String,
+    val texto: String,
+    val pontoId: String? = null,
+    val criadaEm: Long,
+)
 
 /** Trecho em primeiro plano de uma sessão, em epoch ms (B07). Fim sempre maior que início. */
-data class TrechoAtivo(val inicioMs: Long, val fimMs: Long)
+data class TrechoAtivo(
+    val inicioMs: Long,
+    val fimMs: Long,
+)
 
 /**
  * Ciclo de quatro semanas da D9. [inicioMs] é o início do dia local em que começou e [fimMs] o início
  * do dia 29 (exclusivo). As semanas são derivadas: semana n vai de inicio + 7·(n−1) dias até inicio + 7·n dias.
  * Só o ciclo [iniciadoPeloUsuario] é o ciclo real; os demais foram criados sozinhos por versões antigas.
  */
-data class CicloProgresso(val inicioMs: Long, val fimMs: Long, val iniciadoPeloUsuario: Boolean = false)
+data class CicloProgresso(
+    val inicioMs: Long,
+    val fimMs: Long,
+    val iniciadoPeloUsuario: Boolean = false,
+)
 
 /** Resultado de uma semana do ciclo. Denominadores explícitos: sessões avaliadas e análises com mapa. */
 data class SemanaCiclo(
@@ -144,10 +183,13 @@ data class SemanaCiclo(
 enum class SituacaoRecorrencia {
     /** Faltam casos novos com mapa para comparar (menos de 1 na semana 1 ou menos de 10 na semana 4). */
     AMOSTRA_INSUFICIENTE,
+
     /** Amostra suficiente e nenhum ponto recorrente na semana 4: zero esquecimentos recorrentes. */
     SEM_RECORRENCIA,
+
     /** Amostra suficiente, há pontos recorrentes na semana 4 e menos do que na semana 1. */
     CAINDO,
+
     /** Amostra suficiente, há pontos recorrentes na semana 4 e igual ou mais que na semana 1. */
     ESTAVEL,
 }
@@ -167,7 +209,14 @@ data class ContraprovaCiclo(
     val casosComContraprova: Int,
     val casosComNaoTinhaPensado: Int,
 ) {
-    val proporcao: Double? get() = if (casosComContraprova == 0) null else casosComNaoTinhaPensado.toDouble() / casosComContraprova
+    val proporcao: Double? get() =
+        if (casosComContraprova ==
+            0
+        ) {
+            null
+        } else {
+            casosComNaoTinhaPensado.toDouble() / casosComContraprova
+        }
 }
 
 /** Métricas D9 do ciclo, com totais, denominadores e resultados por semana. */
@@ -196,45 +245,90 @@ data class MetricasD9(
 /** Gera o mapa de pontos cegos depois da avaliação da análise. */
 interface MapeadorPontosCegos {
     val catalogo: List<PontoChave>
-    suspend fun mapear(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos
+
+    suspend fun mapear(
+        caso: Caso,
+        sessao: SessaoAnalise,
+    ): MapaPontosCegos
 }
 
 /** Dados do progresso guardados no aparelho. */
 interface ArquivoProgresso {
     suspend fun salvarMapa(mapa: MapaPontosCegos)
+
     suspend fun mapas(): List<MapaPontosCegos>
-    suspend fun mapaPorSessao(sessaoId: String): MapaPontosCegos? = mapas().firstOrNull { it.sessaoId == sessaoId }
+
+    suspend fun mapaPorSessao(sessaoId: String): MapaPontosCegos? =
+        mapas().firstOrNull {
+            it.sessaoId ==
+                sessaoId
+        }
+
     suspend fun revisoes(): List<ItemRevisao>
+
     suspend fun revisaoPorId(id: String): ItemRevisao? = revisoes().firstOrNull { it.id == id }
+
     suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
-    suspend fun salvarRevisao(item: ItemRevisao) = salvarRevisoes(revisoes().filterNot { it.id == item.id } + item)
+
+    suspend fun salvarRevisao(item: ItemRevisao) =
+        salvarRevisoes(
+            revisoes().filterNot { it.id == item.id } + item,
+        )
+
     suspend fun salvarRevisoes(itens: List<ItemRevisao>)
-    suspend fun temRevisao(referencia: String): Boolean = revisoes().any { it.referencia == referencia }
+
+    suspend fun temRevisao(referencia: String): Boolean =
+        revisoes().any {
+            it.referencia ==
+                referencia
+        }
+
     /**
      * Lê, transforma e grava um item; [transformar] devolve nulo para não gravar. O banco faz isso numa transação;
      * esta implementação padrão serve só a arquivos em memória.
      */
-    suspend fun atualizarRevisao(id: String, transformar: (ItemRevisao) -> ItemRevisao?) {
+    suspend fun atualizarRevisao(
+        id: String,
+        transformar: (ItemRevisao) -> ItemRevisao?,
+    ) {
         revisaoPorId(id)?.let(transformar)?.let { salvarRevisao(it) }
     }
+
     /**
      * Grava [mapa], se houver, e as revisões que [novas] calcula a partir das existentes. O banco faz tudo numa única
      * transação; esta implementação padrão serve só a arquivos em memória.
      */
-    suspend fun salvarMapaERevisoes(mapa: MapaPontosCegos?, novas: (List<ItemRevisao>) -> List<ItemRevisao>) {
+    suspend fun salvarMapaERevisoes(
+        mapa: MapaPontosCegos?,
+        novas: (List<ItemRevisao>) -> List<ItemRevisao>,
+    ) {
         mapa?.let { salvarMapa(it) }
         val itens = novas(revisoes())
         if (itens.isNotEmpty()) salvarRevisoes(itens)
     }
+
     suspend fun diario(): List<EntradaDiario>
+
     suspend fun diarioOrdenado(): List<EntradaDiario> = diario().sortedByDescending { it.criadaEm }
-    suspend fun salvarEntradaDiario(entrada: EntradaDiario) = salvarDiario(diario().filterNot { it.id == entrada.id } + entrada)
+
+    suspend fun salvarEntradaDiario(entrada: EntradaDiario) =
+        salvarDiario(
+            diario().filterNot { it.id == entrada.id } + entrada,
+        )
+
     suspend fun salvarDiario(entradas: List<EntradaDiario>)
+
     suspend fun ciclos(): List<CicloProgresso>
+
     suspend fun salvarCiclos(itens: List<CicloProgresso>)
+
     /** Trechos de tempo ativo de todas as sessões, em uma consulta. */
     suspend fun trechos(): Map<String, List<TrechoAtivo>>
-    suspend fun salvarTrecho(sessaoId: String, trecho: TrechoAtivo)
+
+    suspend fun salvarTrecho(
+        sessaoId: String,
+        trecho: TrechoAtivo,
+    )
 }
 
 /** Retrato em lote da tela Início: carrega cada fonte uma vez, sem consultas por caso (M05). */
@@ -252,35 +346,73 @@ data class ResumoInicio(
 /** Junta casos, sessões e progresso para Início, Progresso e Histórico. */
 interface ServicoProgresso {
     suspend fun exportarMapas(): List<MapaPontosCegos> = emptyList()
+
     suspend fun exportarRevisoes(): List<ItemRevisao> = emptyList()
+
     suspend fun importarMapa(mapa: MapaPontosCegos) = Unit
+
     suspend fun importarRevisoes(itens: List<ItemRevisao>) = Unit
+
     suspend fun importarDiario(entradas: List<EntradaDiario>) = Unit
+
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
+
     /** Começa o ciclo de quatro semanas por ação explícita; devolve o que já estiver em andamento. */
-    suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso =
-        throw UnsupportedOperationException("Este serviço não inicia ciclos.")
+    suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso = throw UnsupportedOperationException("Este serviço não inicia ciclos.")
+
     /** Ciclos guardados que não são o de [metricas], do mais recente ao mais antigo. */
     suspend fun ciclosAnteriores(agora: Long = System.currentTimeMillis()): List<MetricasCiclo> = emptyList()
-    suspend fun resumoInicio(agora: Long = System.currentTimeMillis()): ResumoInicio = ResumoInicio(
-        mapas = exportarMapas(),
-        revisoes = exportarRevisoes(),
-        metricas = metricas(agora),
-        revisoesPendentes = revisoesPendentes(agora).size,
-    )
+
+    suspend fun resumoInicio(agora: Long = System.currentTimeMillis()): ResumoInicio =
+        ResumoInicio(
+            mapas = exportarMapas(),
+            revisoes = exportarRevisoes(),
+            metricas = metricas(agora),
+            revisoesPendentes = revisoesPendentes(agora).size,
+        )
+
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
-    suspend fun concluirRevisao(id: String, agora: Long = System.currentTimeMillis())
+
+    suspend fun concluirRevisao(
+        id: String,
+        agora: Long = System.currentTimeMillis(),
+    )
+
     /** Registra a resposta da revisão ativa e reagenda pelo intervalo da dificuldade (M15). */
-    suspend fun responderRevisao(id: String, resposta: RespostaRevisao, agora: Long = System.currentTimeMillis()) {}
+    suspend fun responderRevisao(
+        id: String,
+        resposta: RespostaRevisao,
+        agora: Long = System.currentTimeMillis(),
+    ) {}
+
     /** Taxa de cada resposta sobre o histórico guardado. Revisões antigas, sem resposta, não entram. */
     suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
-    suspend fun registrarDiario(texto: String, pontoId: String? = null, agora: Long = System.currentTimeMillis())
+
+    suspend fun registrarDiario(
+        texto: String,
+        pontoId: String? = null,
+        agora: Long = System.currentTimeMillis(),
+    )
+
     suspend fun diario(): List<EntradaDiario>
+
     /** Depois da avaliação da análise: mapeia pontos cegos, salva e agenda revisões. */
-    suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos
+    suspend fun aposAnalise(
+        caso: Caso,
+        sessao: SessaoAnalise,
+    ): MapaPontosCegos
+
     /** Depois da avaliação da conversa: agenda revisões dos pontos fracos. */
     suspend fun aposConversa(sessao: SessaoConversa)
-    suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long? = null): MapaPontosCegos?
+
+    suspend fun mapaDaSessao(
+        sessaoId: String,
+        sessaoAtualizadaEm: Long? = null,
+    ): MapaPontosCegos?
+
     /** Guarda um trecho de tempo ativo de uma sessão (B07). Não começa ciclo. */
-    suspend fun registrarTrecho(sessaoId: String, trecho: TrechoAtivo) = Unit
+    suspend fun registrarTrecho(
+        sessaoId: String,
+        trecho: TrechoAtivo,
+    ) = Unit
 }

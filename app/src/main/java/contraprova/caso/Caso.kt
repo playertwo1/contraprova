@@ -17,7 +17,7 @@ data class Caso(
     val documentosFaltantes: List<String>,
     val fatosOcultos: List<FatoOculto>,
     val criadoEm: Long,
-    val fraco: MotivoFraco? = null
+    val fraco: MotivoFraco? = null,
 )
 
 @Serializable
@@ -28,7 +28,7 @@ data class Empresa(
     val cidadeUf: String,
     val fundadaEm: Int,
     val funcionarios: Int,
-    val historia: String
+    val historia: String,
 )
 
 @Serializable
@@ -40,7 +40,7 @@ data class Pedido(
     val valor: Long,
     val prazoMeses: Int,
     val finalidade: String,
-    val carenciaMeses: Int
+    val carenciaMeses: Int,
 )
 
 /** Valores monetários são reais inteiros, sem centavos; cada demonstrativo declara seu período. */
@@ -55,7 +55,7 @@ data class Dre(
     val ebitda: Long,
     val depreciacao: Long,
     val resultadoFinanceiro: Long,
-    val lucroLiquido: Long
+    val lucroLiquido: Long,
 )
 
 @Serializable
@@ -70,7 +70,7 @@ data class Balanco(
     val passivoTotalMaisPl: Long,
     val prazoMedioRecebimentoDias: Int,
     val prazoMedioPagamentoDias: Int,
-    val prazoMedioEstoqueDias: Int
+    val prazoMedioEstoqueDias: Int,
 )
 
 @Serializable
@@ -78,17 +78,34 @@ data class FluxoCaixa(
     val periodo: String,
     val geracaoOperacional: Long,
     val servicoDividaAtual: Long,
-    val servicoDividaComPedido: Long
+    val servicoDividaComPedido: Long,
 )
 
 @Serializable
-data class Divida(val credor: String, val saldo: Long, val parcelaMensal: Long, val vencimentoFinal: String)
+data class Divida(
+    val credor: String,
+    val saldo: Long,
+    val parcelaMensal: Long,
+    val vencimentoFinal: String,
+)
 
 @Serializable
-data class Garantia(val tipo: String, val descricao: String, val valorAvaliado: Long)
+data class Garantia(
+    val tipo: String,
+    val descricao: String,
+    val valorAvaliado: Long,
+)
 
 @Serializable
-data class FatoOculto(val id: String, val descricao: String, val gatilho: String, val impacto: String)
+data class FatoOculto(
+    val id: String,
+    val descricao: String,
+    val gatilho: String,
+    val impacto: String,
+)
 
 @Serializable
-data class MotivoFraco(val motivo: String, val registradoEm: Long)
+data class MotivoFraco(
+    val motivo: String,
+    val registradoEm: Long,
+)

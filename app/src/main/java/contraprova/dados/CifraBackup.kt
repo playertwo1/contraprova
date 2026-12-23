@@ -39,12 +39,20 @@ private data class EnvelopeCifrado(
     val dados: String,
 )
 
-private val jsonEnvelope = Json { prettyPrint = true; ignoreUnknownKeys = true }
+private val jsonEnvelope =
+    Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
 private val aleatorio = SecureRandom()
 
 private fun cabecalho(iteracoes: Int) = "$FORMATO_BACKUP_CIFRADO|$VERSAO_CIFRA|$KDF|$iteracoes".toByteArray(Charsets.UTF_8)
 
-private fun derivarChave(senha: String, sal: ByteArray, iteracoes: Int): SecretKeySpec {
+private fun derivarChave(
+    senha: String,
+    sal: ByteArray,
+    iteracoes: Int,
+): SecretKeySpec {
     val especificacao = PBEKeySpec(senha.toCharArray(), sal, iteracoes, BITS_CHAVE)
     try {
         val bytes = SecretKeyFactory.getInstance(KDF).generateSecret(especificacao).encoded
@@ -55,45 +63,83 @@ private fun derivarChave(senha: String, sal: ByteArray, iteracoes: Int): SecretK
 }
 
 /** Cifra [texto] com a [senha]. A senha não é guardada em lugar nenhum; só o sal e o IV vão no envelope. */
-fun cifrarBackup(texto: String, senha: String): String {
-    require(senha.length >= TAMANHO_MINIMO_SENHA) { "A senha precisa ter pelo menos $TAMANHO_MINIMO_SENHA caracteres." }
+fun cifrarBackup(
+    texto: String,
+    senha: String,
+): String {
+    require(senha.length >= TAMANHO_MINIMO_SENHA) {
+        "A senha precisa ter pelo menos $TAMANHO_MINIMO_SENHA caracteres."
+    }
     val sal = ByteArray(BYTES_SAL).also(aleatorio::nextBytes)
     val iv = ByteArray(BYTES_IV).also(aleatorio::nextBytes)
     val cifrador = Cipher.getInstance("AES/GCM/NoPadding")
-    cifrador.init(Cipher.ENCRYPT_MODE, derivarChave(senha, sal, ITERACOES_PBKDF2), GCMParameterSpec(BITS_TAG, iv))
+    cifrador.init(
+        Cipher.ENCRYPT_MODE,
+        derivarChave(senha, sal, ITERACOES_PBKDF2),
+        GCMParameterSpec(BITS_TAG, iv),
+    )
     cifrador.updateAAD(cabecalho(ITERACOES_PBKDF2))
     val cifrado = cifrador.doFinal(texto.toByteArray(Charsets.UTF_8))
     val base64 = Base64.getEncoder()
     return jsonEnvelope.encodeToString(
         EnvelopeCifrado.serializer(),
-        EnvelopeCifrado(FORMATO_BACKUP_CIFRADO, VERSAO_CIFRA, KDF, ITERACOES_PBKDF2, base64.encodeToString(sal), base64.encodeToString(iv), base64.encodeToString(cifrado)),
+        EnvelopeCifrado(
+            FORMATO_BACKUP_CIFRADO,
+            VERSAO_CIFRA,
+            KDF,
+            ITERACOES_PBKDF2,
+            base64.encodeToString(sal),
+            base64.encodeToString(iv),
+            base64.encodeToString(cifrado),
+        ),
     )
 }
 
 /** Indica se o texto é um envelope cifrado deste app, sem tentar decifrar. */
-fun ehBackupCifrado(texto: String): Boolean = try {
-    val raiz = Json.parseToJsonElement(texto) as? JsonObject
-    (raiz?.get("formato") as? JsonPrimitive)?.takeIf { it.isString }?.content == FORMATO_BACKUP_CIFRADO
-} catch (e: Exception) {
-    false
-}
+fun ehBackupCifrado(texto: String): Boolean =
+    try {
+        val raiz = Json.parseToJsonElement(texto) as? JsonObject
+        (raiz?.get("formato") as? JsonPrimitive)?.takeIf { it.isString }?.content ==
+            FORMATO_BACKUP_CIFRADO
+    } catch (e: Exception) {
+        false
+    }
 
 /** @throws SenhaBackupInvalida se a senha estiver errada ou o envelope tiver sido alterado. */
-fun decifrarBackup(envelope: String, senha: String): String {
-    val e = try { jsonEnvelope.decodeFromString(EnvelopeCifrado.serializer(), envelope) } catch (ex: Exception) {
-        throw IllegalArgumentException("O arquivo cifrado está corrompido.")
+fun decifrarBackup(
+    envelope: String,
+    senha: String,
+): String {
+    val e =
+        try {
+            jsonEnvelope.decodeFromString(EnvelopeCifrado.serializer(), envelope)
+        } catch (
+            ex: Exception,
+        ) {
+            throw IllegalArgumentException("O arquivo cifrado está corrompido.")
+        }
+    require(e.formato == FORMATO_BACKUP_CIFRADO && e.versao == VERSAO_CIFRA && e.kdf == KDF) {
+        "Formato de arquivo cifrado não suportado."
     }
-    require(e.formato == FORMATO_BACKUP_CIFRADO && e.versao == VERSAO_CIFRA && e.kdf == KDF) { "Formato de arquivo cifrado não suportado." }
     // Limita o custo do PBKDF2 contra arquivos montados para travar o aparelho.
     require(e.iteracoes in 1..1_000_000) { "O arquivo cifrado está corrompido." }
     val base64 = Base64.getDecoder()
-    val (sal, iv, cifrado) = try { Triple(base64.decode(e.sal), base64.decode(e.iv), base64.decode(e.dados)) } catch (ex: IllegalArgumentException) {
-        throw IllegalArgumentException("O arquivo cifrado está corrompido.")
-    }
+    val (sal, iv, cifrado) =
+        try {
+            Triple(base64.decode(e.sal), base64.decode(e.iv), base64.decode(e.dados))
+        } catch (
+            ex: IllegalArgumentException,
+        ) {
+            throw IllegalArgumentException("O arquivo cifrado está corrompido.")
+        }
     require(iv.size == BYTES_IV) { "O arquivo cifrado está corrompido." }
     return try {
         val cifrador = Cipher.getInstance("AES/GCM/NoPadding")
-        cifrador.init(Cipher.DECRYPT_MODE, derivarChave(senha, sal, e.iteracoes), GCMParameterSpec(BITS_TAG, iv))
+        cifrador.init(
+            Cipher.DECRYPT_MODE,
+            derivarChave(senha, sal, e.iteracoes),
+            GCMParameterSpec(BITS_TAG, iv),
+        )
         cifrador.updateAAD(cabecalho(e.iteracoes))
         String(cifrador.doFinal(cifrado), Charsets.UTF_8)
     } catch (ex: GeneralSecurityException) {
@@ -102,5 +148,7 @@ fun decifrarBackup(envelope: String, senha: String): String {
 }
 
 /** Texto final do arquivo exportado: puro quando [senha] é nula, envelope cifrado caso contrário. */
-fun exportarBackup(dados: DadosBackup, senha: String? = null): String =
-    montarBackup(dados).let { if (senha == null) it else cifrarBackup(it, senha) }
+fun exportarBackup(
+    dados: DadosBackup,
+    senha: String? = null,
+): String = montarBackup(dados).let { if (senha == null) it else cifrarBackup(it, senha) }

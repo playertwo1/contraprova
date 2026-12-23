@@ -58,23 +58,26 @@ class ConversaViewModel(
 
     fun abrirDica() {
         val atual = _estado.value
-        val fechado = atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
+        val fechado =
+            atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
         if (fechado || atual.carregando) return
         val local = treinadorLocal.gerar(caso, atual.sessao)
-        _estado.value = atual.copy(
-            folhaDicaAberta = true,
-            dicaLocal = local,
-            erroDicaIa = null,
-        )
+        _estado.value =
+            atual.copy(
+                folhaDicaAberta = true,
+                dicaLocal = local,
+                erroDicaIa = null,
+            )
     }
 
     fun fecharDica() {
         dicaIaPendente?.cancel()
         dicaIaPendente = null
-        _estado.value = _estado.value.copy(
-            folhaDicaAberta = false,
-            carregandoDicaIa = false,
-        )
+        _estado.value =
+            _estado.value.copy(
+                folhaDicaAberta = false,
+                carregandoDicaIa = false,
+            )
     }
 
     fun solicitarDicaIa() {
@@ -82,36 +85,41 @@ class ConversaViewModel(
         val atual = _estado.value
         val servicoIa = treinadorIa
         if (servicoIa == null) {
-            _estado.value = atual.copy(
-                erroDicaIa = "Sugestão da IA indisponível no momento. Continue com as sugestões rápidas offline acima.",
-            )
+            _estado.value =
+                atual.copy(
+                    erroDicaIa = "Sugestão da IA indisponível no momento. Continue com as sugestões rápidas offline acima.",
+                )
             return
         }
         _estado.value = atual.copy(carregandoDicaIa = true, erroDicaIa = null)
-        dicaIaPendente = viewModelScope.launch {
-            try {
-                val sugestao = servicoIa.sugerir(caso, _estado.value.sessao)
-                currentCoroutineContext().ensureActive()
-                _estado.value = _estado.value.copy(dicaIa = sugestao, erroDicaIa = null)
-            } catch (cancelamento: CancellationException) {
-                throw cancelamento
-            } catch (erro: ErroIa) {
-                val mensagem = when (erro.tipo) {
-                    TipoErroIa.SEM_INTERNET -> "Sem conexão no momento. Continue com as sugestões rápidas offline acima."
-                    TipoErroIa.COTA -> "Limite da IA atingido no momento. Continue com as sugestões rápidas offline acima."
-                    else -> erro.message?.takeIf(String::isNotBlank)
-                        ?: "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima."
+        dicaIaPendente =
+            viewModelScope.launch {
+                try {
+                    val sugestao = servicoIa.sugerir(caso, _estado.value.sessao)
+                    currentCoroutineContext().ensureActive()
+                    _estado.value = _estado.value.copy(dicaIa = sugestao, erroDicaIa = null)
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (erro: ErroIa) {
+                    val mensagem =
+                        when (erro.tipo) {
+                            TipoErroIa.SEM_INTERNET -> "Sem conexão no momento. Continue com as sugestões rápidas offline acima."
+                            TipoErroIa.COTA -> "Limite da IA atingido no momento. Continue com as sugestões rápidas offline acima."
+                            else ->
+                                erro.message?.takeIf(String::isNotBlank)
+                                    ?: "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima."
+                        }
+                    _estado.value = _estado.value.copy(erroDicaIa = mensagem)
+                } catch (_: Exception) {
+                    _estado.value =
+                        _estado.value.copy(
+                            erroDicaIa = "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima.",
+                        )
+                } finally {
+                    _estado.value = _estado.value.copy(carregandoDicaIa = false)
+                    dicaIaPendente = null
                 }
-                _estado.value = _estado.value.copy(erroDicaIa = mensagem)
-            } catch (_: Exception) {
-                _estado.value = _estado.value.copy(
-                    erroDicaIa = "Não foi possível gerar sugestão da IA agora. Continue com as sugestões rápidas offline acima.",
-                )
-            } finally {
-                _estado.value = _estado.value.copy(carregandoDicaIa = false)
-                dicaIaPendente = null
             }
-        }
     }
 
     fun cancelarDicaIa() {
@@ -127,16 +135,18 @@ class ConversaViewModel(
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val atual = _estado.value
-        val atualizada = atual.sessao.copy(
-            dicasUsadas = atual.sessao.dicasUsadas + 1,
-            atualizadaEm = System.currentTimeMillis(),
-        )
-        _estado.value = atual.copy(
-            sessao = atualizada,
-            texto = limpa,
-            folhaDicaAberta = false,
-            carregandoDicaIa = false,
-        )
+        val atualizada =
+            atual.sessao.copy(
+                dicasUsadas = atual.sessao.dicasUsadas + 1,
+                atualizadaEm = System.currentTimeMillis(),
+            )
+        _estado.value =
+            atual.copy(
+                sessao = atualizada,
+                texto = limpa,
+                folhaDicaAberta = false,
+                carregandoDicaIa = false,
+            )
         viewModelScope.launch {
             try {
                 withContext(NonCancellable) {
@@ -158,54 +168,76 @@ class ConversaViewModel(
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val fala = atual.texto.trim()
-        val base = atual.sessao.copy(
-            mensagens = atual.sessao.mensagens + Mensagem(UUID.randomUUID().toString(), Autor.GERENTE, fala, System.currentTimeMillis()),
-            atualizadaEm = System.currentTimeMillis(),
-        )
-        _estado.value = atual.copy(
-            sessao = base,
-            texto = "",
-            erro = null,
-            carregando = true,
-            folhaDicaAberta = false,
-            carregandoDicaIa = false,
-        )
-        respostaPendente = viewModelScope.launch {
-            try {
-                val turno = cliente.responder(caso, base, fala)
-                val final = base.copy(
-                    mensagens = base.mensagens + Mensagem(UUID.randomUUID().toString(), Autor.CLIENTE, turno.resposta, System.currentTimeMillis()),
-                    fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
-                    humor = turno.humor,
-                    encerramento = turno.encerrar,
-                    atualizadaEm = System.currentTimeMillis(),
-                )
-                // Cancelamento antes deste ponto não grava nada.
-                currentCoroutineContext().ensureActive()
-                // Depois que a escrita começa, ela e a publicação do estado terminam mesmo se a coroutine for cancelada.
-                withContext(NonCancellable) {
-                    arquivo.salvar(final)
-                    _estado.value = _estado.value.copy(
-                        sessao = final,
-                        erro = null,
-                        dicaLocal = null,
-                        dicaIa = null,
-                        erroDicaIa = null,
+        val base =
+            atual.sessao.copy(
+                mensagens =
+                    atual.sessao.mensagens +
+                        Mensagem(
+                            UUID.randomUUID().toString(),
+                            Autor.GERENTE,
+                            fala,
+                            System.currentTimeMillis(),
+                        ),
+                atualizadaEm = System.currentTimeMillis(),
+            )
+        _estado.value =
+            atual.copy(
+                sessao = base,
+                texto = "",
+                erro = null,
+                carregando = true,
+                folhaDicaAberta = false,
+                carregandoDicaIa = false,
+            )
+        respostaPendente =
+            viewModelScope.launch {
+                try {
+                    val turno = cliente.responder(caso, base, fala)
+                    val final =
+                        base.copy(
+                            mensagens =
+                                base.mensagens +
+                                    Mensagem(
+                                        UUID.randomUUID().toString(),
+                                        Autor.CLIENTE,
+                                        turno.resposta,
+                                        System.currentTimeMillis(),
+                                    ),
+                            fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
+                            humor = turno.humor,
+                            encerramento = turno.encerrar,
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    // Cancelamento antes deste ponto não grava nada.
+                    currentCoroutineContext().ensureActive()
+                    // Depois que a escrita começa, ela e a publicação do estado terminam mesmo se a coroutine for cancelada.
+                    withContext(NonCancellable) {
+                        arquivo.salvar(final)
+                        _estado.value =
+                            _estado.value.copy(
+                                sessao = final,
+                                erro = null,
+                                dicaLocal = null,
+                                dicaIa = null,
+                                erroDicaIa = null,
+                            )
+                        aoSessao?.invoke(final)
+                    }
+                } catch (cancelamento: CancellationException) {
+                    restaurar(atual, null)
+                    throw cancelamento
+                } catch (erro: ErroIa) {
+                    restaurar(atual, erro)
+                } catch (_: Exception) {
+                    restaurar(
+                        atual,
+                        ErroIa("Não foi possível obter a resposta. Tente novamente.", TipoErroIa.OUTRO),
                     )
-                    aoSessao?.invoke(final)
+                } finally {
+                    _estado.value = _estado.value.copy(carregando = false)
+                    respostaPendente = null
                 }
-            } catch (cancelamento: CancellationException) {
-                restaurar(atual, null)
-                throw cancelamento
-            } catch (erro: ErroIa) {
-                restaurar(atual, erro)
-            } catch (_: Exception) {
-                restaurar(atual, ErroIa("Não foi possível obter a resposta. Tente novamente.", TipoErroIa.OUTRO))
-            } finally {
-                _estado.value = _estado.value.copy(carregando = false)
-                respostaPendente = null
             }
-        }
     }
 
     fun cancelar() {
@@ -216,7 +248,11 @@ class ConversaViewModel(
      * Volta à sessão e ao texto de antes do envio, somente em memória: a fala do gerente
      * nunca foi gravada, então não há rollback no arquivo.
      */
-    private fun restaurar(anterior: EstadoTelaConversa, erro: ErroIa?) {
-        _estado.value = _estado.value.copy(sessao = anterior.sessao, texto = anterior.texto, erro = erro)
+    private fun restaurar(
+        anterior: EstadoTelaConversa,
+        erro: ErroIa?,
+    ) {
+        _estado.value =
+            _estado.value.copy(sessao = anterior.sessao, texto = anterior.texto, erro = erro)
     }
 }

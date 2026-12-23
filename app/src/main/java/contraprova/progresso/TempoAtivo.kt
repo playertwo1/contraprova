@@ -2,9 +2,9 @@ package contraprova.progresso
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 /** Trechos menores que isto são ruído de rotação ou troca de tela e não são gravados. */
 internal const val TRECHO_MINIMO_MS = 1_000L
+
 /** Intervalo em que o trecho aberto é gravado, para não perder a sessão se o processo for encerrado. */
 internal const val INTERVALO_DESCARGA_MS = 60_000L
 
@@ -31,7 +32,9 @@ class MedidorTempoAtivo(
 ) {
     private var abertoDesde: Long? = null
 
-    @Synchronized fun entrarEmPrimeiroPlano() { if (abertoDesde == null) abertoDesde = agora() }
+    @Synchronized fun entrarEmPrimeiroPlano() {
+        if (abertoDesde == null) abertoDesde = agora()
+    }
 
     @Synchronized fun sairDoPrimeiroPlano() = fechar(reabrir = false)
 
@@ -53,16 +56,38 @@ class MedidorTempoAtivo(
 internal object EscritaTempo {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun gravar(sessaoId: String, trecho: TrechoAtivo) {
+    fun gravar(
+        sessaoId: String,
+        trecho: TrechoAtivo,
+    ) {
         escopo.launch {
-            try { servicoGlobal()?.registrarTrecho(sessaoId, trecho) } catch (e: Exception) { RegistroFalhas.registrar("gravar tempo ativo", e) }
+            try {
+                servicoGlobal()?.registrarTrecho(sessaoId, trecho)
+            } catch (
+                e: Exception,
+            ) {
+                RegistroFalhas.registrar("gravar tempo ativo", e)
+            }
         }
     }
 
-    fun periodicamente(acao: () -> Unit): Job = escopo.launch { while (isActive) { delay(INTERVALO_DESCARGA_MS); acao() } }
+    fun periodicamente(acao: () -> Unit): Job =
+        escopo.launch {
+            while (isActive) {
+                delay(INTERVALO_DESCARGA_MS)
+                acao()
+            }
+        }
 
     /** O serviço vem do `Dependencias` do app; sem ele (testes de tela) a medição fica desligada. */
-    private fun servicoGlobal(): ServicoProgresso? = try { contraprova.Dependencias.progresso } catch (_: UninitializedPropertyAccessException) { null }
+    private fun servicoGlobal(): ServicoProgresso? =
+        try {
+            contraprova.Dependencias.progresso
+        } catch (
+            _: UninitializedPropertyAccessException,
+        ) {
+            null
+        }
 }
 
 /**
@@ -74,15 +99,21 @@ fun RegistrarTempoAtivo(sessaoId: String) {
     val dono = LocalLifecycleOwner.current
     DisposableEffect(sessaoId, dono) {
         val medidor = MedidorTempoAtivo { trecho -> EscritaTempo.gravar(sessaoId, trecho) }
-        val observador = LifecycleEventObserver { _, evento ->
-            when (evento) {
-                Lifecycle.Event.ON_RESUME -> medidor.entrarEmPrimeiroPlano()
-                Lifecycle.Event.ON_PAUSE -> medidor.sairDoPrimeiroPlano()
-                else -> Unit
+        val observador =
+            LifecycleEventObserver { _, evento ->
+                when (evento) {
+                    Lifecycle.Event.ON_RESUME -> medidor.entrarEmPrimeiroPlano()
+                    Lifecycle.Event.ON_PAUSE -> medidor.sairDoPrimeiroPlano()
+                    else -> Unit
+                }
             }
-        }
         dono.lifecycle.addObserver(observador)
-        if (dono.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) medidor.entrarEmPrimeiroPlano()
+        if (dono.lifecycle.currentState.isAtLeast(
+                Lifecycle.State.RESUMED,
+            )
+        ) {
+            medidor.entrarEmPrimeiroPlano()
+        }
         val descarga = EscritaTempo.periodicamente { medidor.descarregar() }
         onDispose {
             dono.lifecycle.removeObserver(observador)

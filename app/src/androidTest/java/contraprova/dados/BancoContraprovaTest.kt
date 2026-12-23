@@ -29,66 +29,78 @@ class BancoContraprovaTest {
     }
 
     @Test
-    fun configSemLinhaDevolvePadrao() = runTest {
-        assertEquals(ConfigApp(), RepositorioConfigRoom(banco.documentoDao()).carregar())
-    }
+    fun configSemLinhaDevolvePadrao() =
+        runTest {
+            assertEquals(ConfigApp(), RepositorioConfigRoom(banco.documentoDao()).carregar())
+        }
 
     @Test
-    fun configIdaEVolta() = runTest {
-        val repo = RepositorioConfigRoom(banco.documentoDao())
-        val config = ConfigApp(modelos = MODELOS_PADRAO + (Papel.CONTRAPROVA to "gpt-6-luna"))
-        repo.salvar(config)
-        assertEquals(config, repo.carregar())
-    }
+    fun configIdaEVolta() =
+        runTest {
+            val repo = RepositorioConfigRoom(banco.documentoDao())
+            val config = ConfigApp(modelos = MODELOS_PADRAO + (Papel.CONTRAPROVA to "gpt-6-luna"))
+            repo.salvar(config)
+            assertEquals(config, repo.carregar())
+        }
 
     @Test
-    fun configCorrompidaDevolvePadraoSemSobrescrever() = runTest {
-        val dao = banco.documentoDao()
-        dao.salvar(DocumentoEntidade(CHAVE_CONFIG, "{corrompido"))
-        assertEquals(ConfigApp(), RepositorioConfigRoom(dao).carregar())
-        assertEquals("{corrompido", dao.buscar(CHAVE_CONFIG)?.dados)
-    }
+    fun configCorrompidaDevolvePadraoSemSobrescrever() =
+        runTest {
+            val dao = banco.documentoDao()
+            dao.salvar(DocumentoEntidade(CHAVE_CONFIG, "{corrompido"))
+            assertEquals(ConfigApp(), RepositorioConfigRoom(dao).carregar())
+            assertEquals("{corrompido", dao.buscar(CHAVE_CONFIG)?.dados)
+        }
 
     @Test
-    fun configComPapelAusenteRecebePadrao() = runTest {
-        val dao = banco.documentoDao()
-        dao.salvar(DocumentoEntidade(CHAVE_CONFIG, """{"modelos":{"GERADOR":"x"}}"""))
-        val lida = RepositorioConfigRoom(dao).carregar()
-        assertEquals("x", lida.modelos[Papel.GERADOR])
-        assertEquals(MODELOS_PADRAO[Papel.AVALIADOR], lida.modelos[Papel.AVALIADOR])
-    }
+    fun configComPapelAusenteRecebePadrao() =
+        runTest {
+            val dao = banco.documentoDao()
+            dao.salvar(DocumentoEntidade(CHAVE_CONFIG, """{"modelos":{"GERADOR":"x"}}"""))
+            val lida = RepositorioConfigRoom(dao).carregar()
+            assertEquals("x", lida.modelos[Papel.GERADOR])
+            assertEquals(MODELOS_PADRAO[Papel.AVALIADOR], lida.modelos[Papel.AVALIADOR])
+        }
 
     @Test
-    fun casosSalvarListarOrdemExcluir() = runTest {
-        val repo = RepositorioCasos(banco.casoDao())
-        repo.salvar(CasoEntidade("a", criadoEm = 1, dados = "{\"n\":1}"))
-        repo.salvar(CasoEntidade("b", criadoEm = 3, dados = "{\"n\":3}"))
-        repo.salvar(CasoEntidade("c", criadoEm = 2, dados = "{\"n\":2}"))
+    fun casosSalvarListarOrdemExcluir() =
+        runTest {
+            val repo = RepositorioCasos(banco.casoDao())
+            repo.salvar(CasoEntidade("a", criadoEm = 1, dados = "{\"n\":1}"))
+            repo.salvar(CasoEntidade("b", criadoEm = 3, dados = "{\"n\":3}"))
+            repo.salvar(CasoEntidade("c", criadoEm = 2, dados = "{\"n\":2}"))
 
-        assertEquals(listOf("b", "c", "a"), repo.listar().map { it.id })
-        assertEquals("{\"n\":2}", repo.buscar("c")?.dados)
+            assertEquals(listOf("b", "c", "a"), repo.listar().map { it.id })
+            assertEquals("{\"n\":2}", repo.buscar("c")?.dados)
 
-        repo.salvar(CasoEntidade("c", criadoEm = 2, dados = "{\"n\":22}"))
-        assertEquals("{\"n\":22}", repo.buscar("c")?.dados)
-        assertEquals(3, repo.listar().size)
+            repo.salvar(CasoEntidade("c", criadoEm = 2, dados = "{\"n\":22}"))
+            assertEquals("{\"n\":22}", repo.buscar("c")?.dados)
+            assertEquals(3, repo.listar().size)
 
-        repo.excluir("b")
-        assertNull(repo.buscar("b"))
-        assertEquals(listOf("c", "a"), repo.listar().map { it.id })
-    }
+            repo.excluir("b")
+            assertNull(repo.buscar("b"))
+            assertEquals(listOf("c", "a"), repo.listar().map { it.id })
+        }
 
     @Test
-    fun sessoesSalvarListarOrdemExcluir() = runTest {
-        val repo = RepositorioSessoes(banco.sessaoDao())
-        repo.salvar(SessaoEntidade("s1", casoId = "a", modo = "ANALISE", criadaEm = 10, dados = "{}"))
-        repo.salvar(SessaoEntidade("s2", casoId = "a", modo = "CONVERSA", criadaEm = 30, dados = "{}"))
-        repo.salvar(SessaoEntidade("s3", casoId = "b", modo = "ANALISE", criadaEm = 20, dados = "{}"))
+    fun sessoesSalvarListarOrdemExcluir() =
+        runTest {
+            val repo = RepositorioSessoes(banco.sessaoDao())
+            repo.salvar(
+                SessaoEntidade("s1", casoId = "a", modo = "ANALISE", criadaEm = 10, dados = "{}"),
+            )
+            repo.salvar(
+                SessaoEntidade("s2", casoId = "a", modo = "CONVERSA", criadaEm = 30, dados = "{}"),
+            )
+            repo.salvar(
+                SessaoEntidade("s3", casoId = "b", modo = "ANALISE", criadaEm = 20, dados = "{}"),
+            )
 
-        assertEquals(listOf("s2", "s3", "s1"), repo.listar().map { it.id })
-        assertEquals("CONVERSA", repo.buscar("s2")?.modo)
+            assertEquals(listOf("s2", "s3", "s1"), repo.listar().map { it.id })
+            assertEquals("CONVERSA", repo.buscar("s2")?.modo)
 
-        repo.excluir("s2")
-        assertNull(repo.buscar("s2"))
-        assertEquals(listOf("s3", "s1"), repo.listar().map { it.id })
-    }
+            repo.excluir("s2")
+            assertNull(repo.buscar("s2"))
+            assertEquals(listOf("s3", "s1"), repo.listar().map { it.id })
+        }
 }

@@ -26,12 +26,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.ui.LocalCoresContraprova
 
-private val OPCOES_DECISAO = listOf(
-    OpcaoDecisao.APROVAR to "Aprovar",
-    OpcaoDecisao.APROVAR_COM_CONDICOES to "Aprovar com condições",
-    OpcaoDecisao.NEGAR to "Negar",
-    OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações",
-)
+private val OPCOES_DECISAO =
+    listOf(
+        OpcaoDecisao.APROVAR to "Aprovar",
+        OpcaoDecisao.APROVAR_COM_CONDICOES to "Aprovar com condições",
+        OpcaoDecisao.NEGAR to "Negar",
+        OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações",
+    )
 
 @Composable
 fun FormularioDecisao(
@@ -54,14 +55,15 @@ fun FormularioDecisao(
             OPCOES_DECISAO.forEach { (op, rotulo) ->
                 val selecionada = decisao.opcao == op
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .selectable(
-                            selected = selecionada,
-                            onClick = { onDecisao(decisao.copy(opcao = op)) },
-                            role = Role.RadioButton,
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(
+                                selected = selecionada,
+                                onClick = { onDecisao(decisao.copy(opcao = op)) },
+                                role = Role.RadioButton,
+                            ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -95,7 +97,18 @@ fun FormularioDecisao(
                     Text("• $item", modifier = Modifier.weight(1f))
                     TextButton(
                         onClick = {
-                            onDecisao(decisao.copy(condicoes = decisao.condicoes.filterIndexed { i, _ -> i != indice }))
+                            onDecisao(
+                                decisao.copy(
+                                    condicoes =
+                                        decisao.condicoes.filterIndexed {
+                                            i,
+                                            _,
+                                            ->
+                                            i !=
+                                                indice
+                                        },
+                                ),
+                            )
                         },
                     ) {
                         Text("Remover")
@@ -115,7 +128,11 @@ fun FormularioDecisao(
             value = decisao.confianca.toFloat(),
             onValueChange = { onDecisao(decisao.copy(confianca = it.toInt())) },
             valueRange = 0f..100f,
-            modifier = Modifier.semantics { contentDescription = descricaoConfianca(decisao.confianca) },
+            modifier =
+                Modifier.semantics {
+                    contentDescription =
+                        descricaoConfianca(decisao.confianca)
+                },
         )
         avisoConfianca?.let { aviso ->
             Text(aviso, color = LocalCoresContraprova.current.warning)
