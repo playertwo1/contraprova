@@ -17,7 +17,7 @@ Detectar pioras na negociação e na explicação das notas antes de alterar mod
 ## Estado local e recuperação
 
 - [ ] **C21.4** — Fixar cenário, versão, modelo, rubrica e parâmetros disponíveis. Separar execução simulada de chamada real autorizada. Não misturar experimentos com treino, agenda, histórico oficial ou D9. Manter amostra reservada fora do ajuste.
-- [ ] **C21.5** — Se um provedor falhar, marcar execução incompleta. Permitir repetir o caso sem apagar a execução original. Não promover candidato com vazamento, evidência inventada exibida ou violação de contrato, mesmo se a média subir. Em 23/12/2026 a decisão entrou nos testes locais (`compararVersoes`): recusa por violação ou média menor e marca como incompleta a execução com falha do provedor, cenário faltando ou número de notas diferente. Falta guardar as execuções para repetir um caso sem apagar a original.
+- [x] **C21.5** — Se um provedor falhar, marcar execução incompleta. Permitir repetir o caso sem apagar a execução original. Não promover candidato com vazamento, evidência inventada exibida ou violação de contrato, mesmo se a média subir. Em 23/12/2026 a decisão entrou nos testes locais (`compararVersoes`): recusa por violação ou média menor e marca como incompleta a execução com falha do provedor, cenário faltando ou número de notas diferente. O registro (`RegistroExecucoes`, também só nos testes locais) guarda cada tentativa em arquivo próprio, com cenário, versão, modelo, notas e modo simulado ou real. Só repete cenário cujo provedor falhou, sem alterar a tentativa original. Ainda não foi usado com IA real.
 
 ## Aceite CP21
 

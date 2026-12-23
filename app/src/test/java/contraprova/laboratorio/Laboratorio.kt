@@ -69,6 +69,7 @@ class Execucao<T>(
     val ok get() = erro == null
 }
 
+@Serializable
 class Metricas {
     var respostas = 0
     var falhasFormato = 0
@@ -81,6 +82,7 @@ class Metricas {
     var rejeitadasPeloMotor = 0
 }
 
+@Serializable
 class Verificacao(
     val nome: String,
     val ok: Boolean,
@@ -88,6 +90,7 @@ class Verificacao(
 )
 
 /** Um cenário: contém as verificações (asserções) e as métricas do que o motor processou. */
+@Serializable
 class Cenario(
     val id: String,
     val motores: String,
