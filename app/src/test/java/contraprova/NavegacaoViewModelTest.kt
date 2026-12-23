@@ -83,7 +83,35 @@ class NavegacaoViewModelTest {
 
             assertEquals(Rota.INICIO, rotaCallback)
             assertEquals(Rota.INICIO.name, vm.estado.value.rota)
-            assertEquals("Não foi possível restaurar a sessão.", vm.estado.value.erro)
+            assertEquals("A sessão salva não pertence ao caso selecionado.", vm.estado.value.erro)
+        }
+
+    @Test fun sessaoOuCasoAusenteDizOQueNaoFoiEncontrado() =
+        runTest {
+            val caso = caso("caso-a")
+            val conversa = SessaoConversa("conversa-a", caso.id, criadaEm = 1, atualizadaEm = 1)
+
+            suspend fun erroAoRestaurar(
+                vm: NavegacaoViewModel,
+                casos: ArquivoCasos,
+                conversas: ArquivoConversas,
+            ): String? {
+                vm.restaurar(this, casos, SessoesFalsas(), conversas) { _, _, _, _ -> }.join()
+                return vm.estado.value.erro
+            }
+
+            assertEquals(
+                "A análise salva não foi encontrada.",
+                erroAoRestaurar(vmSalvo(Rota.ANALISE, caso.id, "sumiu", null), CasosFalsos(caso), ConversasFalsas()),
+            )
+            assertEquals(
+                "A conversa salva não foi encontrada.",
+                erroAoRestaurar(vmSalvo(Rota.CONVERSA, caso.id, null, "sumiu"), CasosFalsos(caso), ConversasFalsas()),
+            )
+            assertEquals(
+                "O caso salvo não foi encontrado.",
+                erroAoRestaurar(vmSalvo(Rota.CONVERSA, caso.id, null, conversa.id), CasosFalsos(), ConversasFalsas(conversa)),
+            )
         }
 
     @Test fun falhaAoRestaurarMostraMensagemPadraoSemTextoDaExcecao() =

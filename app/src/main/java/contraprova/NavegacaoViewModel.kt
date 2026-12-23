@@ -120,28 +120,28 @@ class NavegacaoViewModel(
                 runCatching {
                     val analise = idAnalise?.let { arquivoSessoes.buscar(it) }
                     val conversa = idConversa?.let { arquivoConversas.buscar(it) }
-                    require(rotaSalva !in ROTAS_ANALISE || analise != null) {
+                    exigir(rotaSalva !in ROTAS_ANALISE || analise != null) {
                         "A análise salva não foi encontrada."
                     }
-                    require(rotaSalva !in ROTAS_CONVERSA || conversa != null) {
+                    exigir(rotaSalva !in ROTAS_CONVERSA || conversa != null) {
                         "A conversa salva não foi encontrada."
                     }
                     val sessaoCasoId = analise?.casoId ?: conversa?.casoId
                     val casoId = casoIdSalvo ?: sessaoCasoId
-                    require(sessaoCasoId == null || casoId == sessaoCasoId) {
+                    exigir(sessaoCasoId == null || casoId == sessaoCasoId) {
                         "A sessão salva não pertence ao caso selecionado."
                     }
-                    require(
+                    exigir(
                         (idAnalise == null || analise != null) &&
                             (idConversa == null || conversa != null),
                     ) {
                         "A sessão salva não foi encontrada."
                     }
-                    require(rotaSalva !in ROTAS_COM_CASO || casoId != null) {
+                    exigir(rotaSalva !in ROTAS_COM_CASO || casoId != null) {
                         "O caso salvo não foi encontrado."
                     }
                     val caso = casoId?.let { arquivoCasos.buscar(it) }
-                    require(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
+                    exigir(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
                     Triple(caso, analise, conversa)
                 }
 
@@ -175,12 +175,19 @@ class NavegacaoViewModel(
                             sessaoAnaliseId = null,
                             sessaoConversaId = null,
                             carregando = false,
-                            erro = "Não foi possível restaurar a sessão.",
+                            erro = (falha as? SessaoNaoRestaurada)?.message ?: "Não foi possível restaurar a sessão.",
                         )
                     atualizar(estadoAtual)
                     aoRestaurar(Rota.INICIO, null, null, null)
                 }
         }
+    }
+
+    private inline fun exigir(
+        condicao: Boolean,
+        mensagem: () -> String,
+    ) {
+        if (!condicao) throw SessaoNaoRestaurada(mensagem())
     }
 
     private fun mesmoContextoDeRestauracao(
@@ -235,3 +242,8 @@ class NavegacaoViewModel(
             }
     }
 }
+
+/** A mensagem é texto do app e pode ir para a tela; a de qualquer outra exceção, não. */
+private class SessaoNaoRestaurada(
+    mensagem: String,
+) : Exception(mensagem)
