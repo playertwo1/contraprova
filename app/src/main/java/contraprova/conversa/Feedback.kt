@@ -100,9 +100,9 @@ fun compararNotas(
 
 /**
  * Nova sessão com as mensagens até [mensagemId] (inclusive) e [SessaoConversa.tentativaDe] apontando para a original.
- * Não altera [original]. A avaliação, o encerramento e os fatos revelados depois do corte não são copiados:
- * os fatos não têm marca por mensagem, e copiá-los inteiros anteciparia o que o cliente só contou mais tarde.
- * As falas copiadas recebem ids novos para a repetição agendar as próprias revisões.
+ * Não altera [original]. Os fatos da tentativa são os contados pelo cliente nas falas copiadas (até o corte, inclusive);
+ * os contados depois do corte não entram. Conversas antigas, sem marca por fala, começam sem fatos.
+ * A avaliação e o encerramento não são copiados. As falas copiadas recebem ids novos para a repetição agendar as próprias revisões.
  */
 fun repetirAPartirDe(
     original: SessaoConversa,
@@ -121,7 +121,7 @@ fun repetirAPartirDe(
         casoId = original.casoId,
         persona = original.persona,
         mensagens = copiadas,
-        fatosRevelados = emptyList(),
+        fatosRevelados = copiadas.flatMap { it.fatosRevelados }.distinct(),
         humor = "neutro",
         encerramento = null,
         avaliacao = null,

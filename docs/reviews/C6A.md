@@ -44,9 +44,12 @@ A primeira execução instrumentada parou no limite de tempo, com a máquina ocu
 
 Depois dessa suíte entrou `repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao` (C6A.8). `PercursoConversaTest`, com 2 testes, passou em 3 de 3 execuções. A suíte completa, repetida depois com a correção das mensagens de erro da C7, passou de uma vez: 138 testes, 0 falhas, e a semente ignorada.
 
+## Decisão do autor em 23/12/2026
+
+A repetição pelo replay leva os fatos que o cliente contou até a fala escolhida, inclusive, e nenhum dos posteriores. Cada fala do cliente passou a guardar os fatos que contou. Conversas antigas não têm essa marca e continuam começando sem fatos. PASS em 467 testes unitários e em 47 instrumentados de conversa, retomada e backup; a suíte instrumentada completa não foi repetida.
+
 ## Pendências do CP6A
 
-- Decisão do autor: ao repetir pelo replay, os fatos já revelados não são copiados. Sem nova revelação, Descoberta fica limitada a 8 de 20, e a comparação com a original pode parecer injusta.
 - Aparelho físico, TalkBack, voz real e IA real: NOT_RUN.
 - C0.7 e CP1–CP5, na ordem prevista, com o autor.
 - O teste de senha errada falhou uma vez, na primeira execução, por passar de 20 segundos. A espera subiu para 60; a causa provável, não confirmada, é o custo de decifrar no emulador.

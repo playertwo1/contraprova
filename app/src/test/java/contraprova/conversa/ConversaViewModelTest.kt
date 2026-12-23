@@ -142,6 +142,25 @@ class ConversaViewModelTest {
             assertEquals(modelo.estado.value.sessao, arquivo.salvas.last())
         }
 
+    @Test fun falaDoClienteGuardaOsFatosDoTurno() =
+        runTest(dispatcher) {
+            val cliente =
+                ClienteFalso(CompletableDeferred(TurnoCliente("Tenho um galpão.", listOf("f1"), "neutro")))
+            val arquivo = ArquivoFalso()
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+            modelo.editar("Tem algum imóvel?")
+            modelo.enviar()
+            advanceUntilIdle()
+            val mensagens = modelo.estado.value.sessao.mensagens
+            val falaGerente = mensagens.first { it.autor == Autor.GERENTE }
+            val falaCliente = mensagens.first { it.autor == Autor.CLIENTE }
+            assertEquals(emptyList<String>(), falaGerente.fatosRevelados)
+            assertEquals(listOf("f1"), falaCliente.fatosRevelados)
+            val salva = arquivo.salvas.last()
+            val mensagemSalva = salva.mensagens.last()
+            assertEquals(listOf("f1"), mensagemSalva.fatosRevelados)
+        }
+
     @Test fun soOCallbackMaisRecenteRecebeAConclusao() =
         runTest(dispatcher) {
             val cliente =

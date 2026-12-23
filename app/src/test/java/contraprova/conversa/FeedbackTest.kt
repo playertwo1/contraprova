@@ -123,6 +123,69 @@ class FeedbackTest {
         assertEquals(foto, original)
     }
 
+    @Test fun repetirAPartirDeLevaSoOsFatosContadosAteOCorte() {
+        val original =
+            SessaoConversa(
+                id = "orig",
+                casoId = "caso",
+                mensagens =
+                    listOf(
+                        Mensagem("m0", Autor.GERENTE, "Qual o prazo?", 10),
+                        Mensagem("m1", Autor.CLIENTE, "Uns 40 dias.", 11, listOf("f1")),
+                        Mensagem("m2", Autor.GERENTE, "E a margem?", 12),
+                        Mensagem("m3", Autor.CLIENTE, "Tenho um galpão.", 13, listOf("f2")),
+                    ),
+                fatosRevelados = listOf("f1", "f2"),
+                criadaEm = 1,
+                atualizadaEm = 2,
+            )
+        val foto = original.copy(mensagens = original.mensagens.toList())
+
+        assertEquals(emptyList<String>(), repetirAPartirDe(original, "m0", "n0", 50)!!.fatosRevelados)
+        assertEquals(listOf("f1"), repetirAPartirDe(original, "m1", "n1", 50)!!.fatosRevelados)
+        assertEquals(listOf("f1"), repetirAPartirDe(original, "m2", "n2", 50)!!.fatosRevelados)
+        assertEquals(listOf("f1", "f2"), repetirAPartirDe(original, "m3", "n3", 50)!!.fatosRevelados)
+        assertEquals(foto, original)
+    }
+
+    @Test fun repetirUmaRepeticaoMantemOsFatos() {
+        val original =
+            SessaoConversa(
+                id = "orig",
+                casoId = "caso",
+                mensagens =
+                    listOf(
+                        Mensagem("m0", Autor.GERENTE, "Qual o prazo?", 10),
+                        Mensagem("m1", Autor.CLIENTE, "Uns 40 dias.", 11, listOf("f1")),
+                        Mensagem("m2", Autor.GERENTE, "E a margem?", 12),
+                        Mensagem("m3", Autor.CLIENTE, "Tenho um galpão.", 13, listOf("f2")),
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 2,
+            )
+        val primeira = repetirAPartirDe(original, "m3", "n1", 50)!!
+        val segunda = repetirAPartirDe(primeira, primeira.mensagens.last().id, "n2", 60)!!
+        assertEquals(listOf("f1", "f2"), segunda.fatosRevelados)
+    }
+
+    @Test fun conversaSemMarcaPorFalaComecaSemFatos() {
+        val original =
+            SessaoConversa(
+                id = "orig",
+                casoId = "caso",
+                mensagens =
+                    listOf(
+                        Mensagem("m0", Autor.GERENTE, "Qual o prazo?", 10),
+                        Mensagem("m1", Autor.CLIENTE, "Uns 40 dias.", 11),
+                    ),
+                fatosRevelados = listOf("f1"),
+                criadaEm = 1,
+                atualizadaEm = 2,
+            )
+        assertEquals(emptyList<String>(), repetirAPartirDe(original, "m1", "n1", 50)!!.fatosRevelados)
+        assertEquals(listOf("f1"), original.fatosRevelados)
+    }
+
     @Test fun compararNotasMostraOriginalETentativa() {
         val cmp =
             compararNotas(

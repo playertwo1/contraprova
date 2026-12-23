@@ -23,6 +23,8 @@ import kotlinx.serialization.Serializable
     val autor: Autor,
     val texto: String,
     val enviadaEm: Long,
+    /** Ids de fatos contados pelo cliente nesta fala; vazio em falas do gerente e em conversas antigas. */
+    val fatosRevelados: List<String> = emptyList(),
 )
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */

@@ -222,6 +222,7 @@ class ConversaViewModel(
                                         Autor.CLIENTE,
                                         turno.resposta,
                                         System.currentTimeMillis(),
+                                        fatosRevelados = turno.fatosRevelados.distinct(),
                                     ),
                             fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
                             humor = turno.humor,

@@ -138,6 +138,7 @@ class PercursoConversaTest {
         val salva = sessao!!
         assertEquals("Rosana Teixeira", salva.persona?.nome)
         assertEquals(listOf(ID_FATO), salva.fatosRevelados)
+        assertEquals(listOf(ID_FATO), salva.mensagens.first { it.texto == RESPOSTA_REVELACAO }.fatosRevelados)
         assertEquals(null, salva.encerramento)
         assertEquals(3, salva.mensagens.count { it.autor == Autor.GERENTE })
         assertEquals(3, salva.mensagens.count { it.autor == Autor.CLIENTE })
@@ -179,16 +180,17 @@ class PercursoConversaTest {
             achar(RESPOSTA_NEUTRA)
             clicar("Encerrar e avaliar")
 
-            achar("76/100")
+            achar("80/100")
             achar("Comparação com a tentativa original")
-            achar("Original: 72/100 · esta tentativa: 76/100")
+            achar("Original: 72/100 · esta tentativa: 80/100")
         }
 
         val salvas = runBlocking { Dependencias.arquivoConversas.listar() }.filter { it.casoId == CASO_ID }
         assertEquals(original, salvas.single { it.id == original.id })
         val tentativa = salvas.single { it.id != original.id }
         assertEquals(original.id, tentativa.tentativaDe)
-        assertEquals(76, tentativa.avaliacao?.total)
+        assertEquals(listOf(ID_FATO), tentativa.fatosRevelados)
+        assertEquals(80, tentativa.avaliacao?.total)
 
         val progresso = Dependencias.progresso
         val revisao = runBlocking { progresso.revisoesPendentes(Long.MAX_VALUE) }.single { it.referencia == idFraco }
@@ -217,7 +219,16 @@ class PercursoConversaTest {
                     id = prefixo,
                     casoId = CASO_ID,
                     persona = Dependencias.geradorPersona.gerar(caso),
-                    mensagens = falas.mapIndexed { i, (autor, texto) -> Mensagem("$prefixo-m$i", autor, texto, i + 1L) },
+                    mensagens =
+                        falas.mapIndexed { i, (autor, texto) ->
+                            Mensagem(
+                                "$prefixo-m$i",
+                                autor,
+                                texto,
+                                i + 1L,
+                                fatosRevelados = if (texto == RESPOSTA_REVELACAO) listOf(ID_FATO) else emptyList(),
+                            )
+                        },
                     fatosRevelados = listOf(ID_FATO),
                     criadaEm = 1,
                     atualizadaEm = 6,
@@ -475,7 +486,7 @@ private fun avaliacaoSimulada(prompt: String): JsonObject {
     }
 }
 
-/** Repetição sem a proposta apressada. A descoberta 12 cai para 8: a repetição começa sem fatos revelados. */
+/** Repetição sem a proposta apressada. A descoberta fica em 12: a repetição herda o fato contado antes do corte. */
 private fun avaliacaoDaRepeticao(
     pergunta: String,
     melhor: String,

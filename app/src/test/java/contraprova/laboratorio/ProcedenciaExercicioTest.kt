@@ -28,6 +28,14 @@ class ProcedenciaExercicioTest {
         assertNull(s.casoReferenciaId)
     }
 
+    @Test fun falaAntigaSemFatosReveladosSeguePodendoSerLida() {
+        val s =
+            Json.decodeFromString<SessaoConversa>(
+                """{"id":"c1","casoId":"ref-01","mensagens":[{"id":"m1","autor":"CLIENTE","texto":"Oi.","enviadaEm":1}],"criadaEm":1,"atualizadaEm":2}""",
+            )
+        assertEquals(emptyList<String>(), s.mensagens.single().fatosRevelados)
+    }
+
     @Test fun procedenciaDaAnaliseViajaNoJson() {
         val s =
             Json

@@ -1,5 +1,7 @@
 package contraprova.dados
 
+import contraprova.conversa.Autor
+import contraprova.conversa.Mensagem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -150,6 +152,17 @@ class BackupTest {
                 json.contains("\"trechos\""),
         )
         assertEquals(dados, lerBackup(json))
+    }
+
+    @Test fun fatosDaFalaDoClienteVaoEVoltamNoBackup() {
+        val conversa =
+            conversaFicticia("v1", "c1").copy(
+                mensagens = listOf(Mensagem("v1-m1", Autor.CLIENTE, "Tenho um galpão.", 2, listOf("f2"))),
+            )
+        val volta = lerBackup(montarBackup(DadosBackup(conversas = listOf(conversa))))
+        val sessaoVoltou = volta.conversas.single()
+        val mensagemVoltou = sessaoVoltou.mensagens.single()
+        assertEquals(listOf("f2"), mensagemVoltou.fatosRevelados)
     }
 
     @Test fun exportacaoLevaOsExerciciosRapidos() {
