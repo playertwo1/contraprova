@@ -2,7 +2,7 @@
 
 [Índice](../APP.md) · [Auditoria do Arena](../../reviews/AUDITORIA-NEGOTIATION-ARENA.md) · [Guia visual](../../../design/jornada/README.md)
 
-**Planejada · CP17 aberto** — CP4 e C6B. Independente de C10 e do segundo provedor.
+**Em andamento · CP17 aberto** — CP4 e C6B. C17.1 e C17.2 estão em código ([evidências](../../reviews/C17.md)); a marcação não inclui aceite no aparelho. Independente de C10 e do segundo provedor.
 
 Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio. A mesma transcrição alimenta o replay.
 
@@ -10,8 +10,8 @@ Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio.
 
 ## Percurso e entregas
 
-- [ ] **C17.1 · Entrada** — Conversa → microfone → explicação de uso → consentimento → permissão do sistema. Informar se o reconhecimento disponível é local ou remoto e permitir continuar por texto.
-- [ ] **C17.2 · Primeira entrega** — Começar com ditado por toque, transcrição editável, cancelar, enviar uma única vez e ouvir a resposta. Ao interromper o cliente, parar a síntese antes de abrir o microfone. Acrescentar modo contínuo só depois de validar esse ciclo.
+- [x] **C17.1 · Entrada** — Conversa → microfone → explicação de uso → consentimento → permissão do sistema. Informar se o reconhecimento disponível é local ou remoto e permitir continuar por texto.
+- [x] **C17.2 · Primeira entrega** — Começar com ditado por toque, transcrição editável, cancelar, enviar uma única vez e ouvir a resposta. Ao interromper o cliente, parar a síntese antes de abrir o microfone. Acrescentar modo contínuo só depois de validar esse ciclo.
 - [ ] **C17.3 · Ampliação** — Usar recursos Android, avaliar disponibilidade de pt-BR, suporte offline e custo antes de escolher motor. Não portar executáveis Whisper, processos ou downloads Windows. Medir tempo até a transcrição, consumo e custo por sessão comparável.
 
 ## Estado local e recuperação

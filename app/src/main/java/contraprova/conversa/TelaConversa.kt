@@ -60,6 +60,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,8 +79,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.caso.ConteudoDossieSomenteLeitura
@@ -120,7 +125,18 @@ fun TelaConversa(
         remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa) as T
+                override fun <T : ViewModel> create(
+                    modelClass: Class<T>,
+                    extras: CreationExtras,
+                ): T =
+                    ConversaViewModel(
+                        caso,
+                        inicial,
+                        cliente,
+                        arquivo,
+                        treinadorIa = treinadorIa,
+                        salvo = extras.createSavedStateHandle(),
+                    ) as T
             }
         }
     val modelo = viewModel<ConversaViewModel>(key = "conversa-${inicial.id}", factory = fabrica)
@@ -153,6 +169,8 @@ fun TelaConversa(
     }
     var fatoSelecionadoId by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var gravandoVoz by remember(inicial.id) { mutableStateOf(false) }
+    // Cada interrupção do ditado muda a geração; resultado de uma geração antiga é descartado.
+    var geracaoDitado by remember(inicial.id) { mutableIntStateOf(0) }
     var rascunhoAntesDitado by remember(inicial.id) { mutableStateOf("") }
     var mostrarConsentimentoVoz by remember(inicial.id) { mutableStateOf(false) }
     var consentimentoVozDado by remember(inicial.id, consentimentoVozInicial) {
@@ -212,12 +230,13 @@ fun TelaConversa(
         avisoVoz = null
         rascunhoAntesDitado = estado.texto
         gravandoVoz = true
+        val geracao = geracaoDitado
         reconhecedor.iniciar(
             aoParcial = { parcial ->
-                modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
+                if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
             },
             aoFinal = { textoFinal ->
-                modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
+                if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
             },
             aoErro = { erro ->
                 avisoVoz = erro
@@ -234,9 +253,16 @@ fun TelaConversa(
         gravandoVoz = false
     }
 
-    fun cancelarDitado() {
+    // Digitar, enviar ou sair da tela interrompe o ditado; o texto já ditado fica no campo.
+    fun interromperDitado() {
+        // Cancela mesmo após "Parar": o resultado tardio do ditado recolocaria no campo a fala já enviada.
         reconhecedor.cancelar()
         gravandoVoz = false
+        geracaoDitado++
+    }
+
+    fun cancelarDitado() {
+        interromperDitado()
         modelo.editar(rascunhoAntesDitado)
     }
 
@@ -282,9 +308,7 @@ fun TelaConversa(
     }
 
     fun enviarMensagem() {
-        // Cancela mesmo após "Parar": o resultado tardio do ditado recolocaria no campo a fala já enviada.
-        reconhecedor.cancelar()
-        gravandoVoz = false
+        interromperDitado()
         pararLeitura()
         modelo.enviar()
     }
@@ -302,6 +326,11 @@ fun TelaConversa(
 
     RegistrarTempoAtivo(inicial.id)
     BackHandler(onBack = voltarOuCancelar)
+    // Em segundo plano, microfone e leitura param; o texto já ditado continua no campo.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        interromperDitado()
+        pararLeitura()
+    }
 
     LaunchedEffect(estado.sessao.mensagens.size, estado.carregando) {
         val alvo =
@@ -496,7 +525,10 @@ fun TelaConversa(
                 ) {
                     OutlinedTextField(
                         value = estado.texto,
-                        onValueChange = modelo::editar,
+                        onValueChange = { novo ->
+                            interromperDitado()
+                            modelo.editar(novo)
+                        },
                         modifier = Modifier.weight(1f),
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
@@ -624,7 +656,10 @@ fun TelaConversa(
                 dicaIa = estado.dicaIa,
                 carregandoDicaIa = estado.carregandoDicaIa,
                 erroDicaIa = estado.erroDicaIa,
-                onAplicarDica = modelo::aplicarDica,
+                onAplicarDica = { sugestao ->
+                    interromperDitado()
+                    modelo.aplicarDica(sugestao)
+                },
                 onSolicitarDicaIa = modelo::solicitarDicaIa,
                 onCancelarDicaIa = modelo::cancelarDicaIa,
                 onSecundaria = onSecundaria,

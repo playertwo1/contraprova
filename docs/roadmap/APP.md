@@ -56,7 +56,7 @@ A inclusão das sete fases foi aprovada para planejamento em 16/12/2026. Os resp
 
 | Fase | Resultado | Checkpoint | Estado | Documento |
 |---|---|---|---|---|
-| C17 | Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio. A mesma transcrição alimenta o replay. | CP17 | Planejada | [Atendimento por voz](app/C17-VOZ.md) |
+| C17 | Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio. A mesma transcrição alimenta o replay. | CP17 | Em andamento | [Atendimento por voz](app/C17-VOZ.md) |
 | C18 | Entender onde o gerente e dois avaliadores discordam sem substituir a avaliação oficial. | CP18 | Planejada | [Autoavaliação e duas avaliações independentes](app/C18-AVALIADORES.md) |
 | C19 | Treinar a mesma competência com personagens, interesses e níveis de resistência distintos. | CP19 | Planejada | [Biblioteca de cenários e modo treinador](app/C19-CENARIOS.md) |
 | C20 | Guardar uma avaliação ou um resumo de desenvolvimento em arquivo legível, sob controle do usuário. | CP20 | Planejada | [Relatórios individuais em PDF](app/C20-RELATORIOS.md) |

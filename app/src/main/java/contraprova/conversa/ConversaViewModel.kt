@@ -1,5 +1,6 @@
 package contraprova.conversa
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import contraprova.caso.Caso
@@ -39,8 +40,9 @@ class ConversaViewModel(
     private val arquivo: ArquivoConversas,
     private val treinadorLocal: TreinadorConversaLocal = TreinadorConversaLocal(),
     private val treinadorIa: TreinadorConversa? = null,
+    private val salvo: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(EstadoTelaConversa(inicial))
+    private val _estado = MutableStateFlow(EstadoTelaConversa(inicial, texto = salvo.get<String>(CHAVE_RASCUNHO) ?: ""))
     val estado: StateFlow<EstadoTelaConversa> = _estado.asStateFlow()
     private var respostaPendente: Job? = null
     private var dicaIaPendente: Job? = null
@@ -57,6 +59,7 @@ class ConversaViewModel(
     }
 
     fun editar(texto: String) {
+        salvo[CHAVE_RASCUNHO] = texto
         _estado.value = _estado.value.copy(texto = texto)
     }
 
@@ -147,6 +150,7 @@ class ConversaViewModel(
     fun aplicarDica(sugestao: String) {
         val limpa = sugestao.trim()
         if (limpa.isEmpty()) return
+        salvo[CHAVE_RASCUNHO] = limpa
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val atual = _estado.value
@@ -236,6 +240,8 @@ class ConversaViewModel(
                         travaSalvar.withLock {
                             versaoSessao++
                             arquivo.salvar(final)
+                            // Só com a resposta gravada a fala deixa de ser rascunho; antes disso ela volta se o processo cair.
+                            salvo.remove<String>(CHAVE_RASCUNHO)
                             _estado.value =
                                 _estado.value.copy(
                                     sessao = final,
@@ -278,5 +284,9 @@ class ConversaViewModel(
     ) {
         _estado.value =
             _estado.value.copy(sessao = anterior.sessao, texto = anterior.texto, erro = erro)
+    }
+
+    private companion object {
+        const val CHAVE_RASCUNHO = "conversa.rascunho"
     }
 }

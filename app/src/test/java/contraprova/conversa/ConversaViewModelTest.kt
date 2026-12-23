@@ -1,5 +1,6 @@
 package contraprova.conversa
 
+import androidx.lifecycle.SavedStateHandle
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -412,6 +413,51 @@ class ConversaViewModelTest {
                 finalPersistida.mensagens.map { it.autor },
             )
             assertEquals(finalPersistida, modelo.estado.value.sessao)
+        }
+
+    @Test fun rascunhoEditadoVoltaEmNovoViewModelComOMesmoHandle() =
+        runTest(dispatcher) {
+            val salvo = SavedStateHandle()
+            val modelo =
+                ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), ArquivoFalso(), salvo = salvo)
+            modelo.editar("Rascunho antes do processo cair")
+
+            val recriado =
+                ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), ArquivoFalso(), salvo = salvo)
+            assertEquals("Rascunho antes do processo cair", recriado.estado.value.texto)
+        }
+
+    @Test fun falaEnviadaSemRespostaVoltaComoRascunhoNaRecriacao() =
+        runTest(dispatcher) {
+            val salvo = SavedStateHandle()
+            val arquivo = ArquivoFalso()
+            val modelo =
+                ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), arquivo, salvo = salvo)
+            modelo.editar("Como está o caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertTrue(modelo.estado.value.carregando)
+
+            val recriado =
+                ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), arquivo, salvo = salvo)
+            assertEquals("Como está o caixa?", recriado.estado.value.texto)
+            assertEquals(sessao(), recriado.estado.value.sessao)
+            assertTrue(arquivo.salvas.isEmpty())
+        }
+
+    @Test fun respostaGravadaNaoDeixaRascunhoParaARecriacao() =
+        runTest(dispatcher) {
+            val salvo = SavedStateHandle()
+            val cliente = ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, ArquivoFalso(), salvo = salvo)
+            modelo.editar("Como está o caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertEquals(2, modelo.estado.value.sessao.mensagens.size)
+
+            val recriado =
+                ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), ArquivoFalso(), salvo = salvo)
+            assertEquals("", recriado.estado.value.texto)
         }
 
     private class ClienteFalso(

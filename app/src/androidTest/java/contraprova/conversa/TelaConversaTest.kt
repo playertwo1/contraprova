@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +30,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.caso.*
 import contraprova.ia.ErroIa
@@ -351,6 +356,80 @@ class TelaConversaTest {
         compose.onAllNodesWithText("Como está o caixa?").assertCountEquals(1)
     }
 
+    @Test fun digitarDuranteDitadoEncerraAGravacaoEResultadoTardioNaoApagaOTexto() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Bom") }
+        compose.onNodeWithText("Gravando · pt-BR").assertIsDisplayed()
+        // Guarda o callback antes de digitar: depois da interrupção ele é chamado como um resultado tardio.
+        val finalTardio = reconhecedor.ultimoAoFinal()
+
+        compose.onNode(hasSetTextAction()).performTextInput(" certo")
+        compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+
+        compose.runOnIdle { finalTardio?.invoke("Bom dia") }
+        compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+        val campo =
+            compose
+                .onNode(hasSetTextAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.EditableText]
+                .text
+        assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo") && !campo.contains("dia"))
+    }
+
+    @Test fun ditadoEAudioSaemEmSegundoPlanoEAoVoltarNaoRetomamAGravacao() {
+        val reconhecedor = ReconhecedorFalso()
+        val leitor = LeitorFalso()
+        val dono = DonoCicloFalso()
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides dono) {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = ArquivoEmMemoria(),
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = reconhecedor,
+                    leitorVoz = leitor,
+                    consentimentoVozInicial = true,
+                    permissaoAudioInicial = true,
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Bom dia") }
+        compose.onNodeWithText("Gravando · pt-BR").assertIsDisplayed()
+
+        var paradasAntes = 0
+        compose.runOnIdle {
+            paradasAntes = leitor.paradas
+            dono.registro.currentState = Lifecycle.State.CREATED
+        }
+        compose.runOnIdle { dono.registro.currentState = Lifecycle.State.RESUMED }
+
+        compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+        compose.onNodeWithText("Bom dia").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(leitor.paradas > paradasAntes) }
+    }
+
     @Test fun leituraEmVozAltaNaBolhaDoClienteAlternaOuvirEPararAudio() {
         val leitor = LeitorFalso()
         val sessaoComResposta =
@@ -464,6 +543,8 @@ class TelaConversaTest {
             aoFinal?.invoke(texto)
         }
 
+        fun ultimoAoFinal(): ((String) -> Unit)? = aoFinal
+
         override fun parar() {
             aoEncerrar?.invoke()
         }
@@ -477,6 +558,15 @@ class TelaConversaTest {
         }
 
         override fun liberar() = Unit
+    }
+
+    private class DonoCicloFalso : LifecycleOwner {
+        // createUnsafe: o dono é criado na thread de teste; os estados são trocados na main thread.
+        val registro: LifecycleRegistry =
+            LifecycleRegistry.createUnsafe(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+        override val lifecycle: Lifecycle get() = registro
     }
 
     private class LeitorFalso(
