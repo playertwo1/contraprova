@@ -334,7 +334,7 @@ internal fun TelaConfiguracoesInterna(
                 throw e
             } catch (e: Exception) {
                 RegistroFalhas.registrar("salvar configurações", e)
-                erroSalvar = e.message?.takeIf(String::isNotBlank) ?: "Não foi possível salvar as configurações."
+                erroSalvar = "Não foi possível salvar as configurações."
             }
         }
     }
@@ -427,7 +427,7 @@ internal fun TelaConfiguracoesInterna(
             is EstadoTela.Erro -> {
                 PainelErroLocal(
                     titulo = atual.titulo,
-                    mensagem = atual.mensagem,
+                    mensagem = "Não foi possível carregar as configurações.",
                     onTentarDeNovo = { chaveRecarga++ },
                 )
             }

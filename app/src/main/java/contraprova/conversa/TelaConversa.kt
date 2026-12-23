@@ -278,7 +278,9 @@ fun TelaConversa(
     }
 
     fun enviarMensagem() {
-        if (gravandoVoz) pararDitado()
+        // Cancela mesmo após "Parar": o resultado tardio do ditado recolocaria no campo a fala já enviada.
+        reconhecedor.cancelar()
+        gravandoVoz = false
         pararLeitura()
         modelo.enviar()
     }

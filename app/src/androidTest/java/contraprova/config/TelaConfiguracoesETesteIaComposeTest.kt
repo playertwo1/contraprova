@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -281,9 +282,10 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Não foi possível carregar as configurações.").assertIsDisplayed()
-        compose.onNodeWithText("Tentar de novo").performClick()
-        compose.onNodeWithText("Aparência").assertIsDisplayed()
+        compose.onNodeWithText("Não foi possível carregar as configurações.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("disco ocupado").assertDoesNotExist()
+        compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
+        compose.onNodeWithText("Aparência").performScrollTo().assertIsDisplayed()
         assertEquals(2, tentativas)
     }
 
@@ -306,7 +308,8 @@ class TelaConfiguracoesETesteIaComposeTest {
         }
 
         compose.onNodeWithText("Escuro").performClick()
-        compose.onNodeWithText("Não foi possível salvar a configuração.").assertIsDisplayed()
+        compose.onNodeWithText("Não foi possível salvar as configurações.").assertIsDisplayed()
+        compose.onNodeWithText("falha ao salvar tema").assertDoesNotExist()
     }
 
     @Test
@@ -322,7 +325,8 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Senha (mínimo 8 caracteres)").performTextInput("curta")
+        compose.onNodeWithText("Com senha (recomendado)").performClick()
+        compose.onNodeWithText("Senha (mín. 8 caracteres)").performTextInput("curta")
         compose.onNodeWithText("Use pelo menos 8 caracteres.").assertIsDisplayed()
         compose.onNodeWithText("Exportar").assertIsNotEnabled()
         assertEquals(0, confirmacoes)

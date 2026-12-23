@@ -3,6 +3,7 @@ package contraprova.conversa
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -306,6 +307,34 @@ class TelaConversaTest {
         compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
     }
 
+    @Test fun resultadoTardioDoDitadoNaoRecolocaFalaJaEnviadaNoCampo() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Como está o caixa?") }
+        compose.onNodeWithText("Parar").performClick()
+        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
+        compose.runOnIdle { reconhecedor.emitirFinal("Como está o caixa?") }
+
+        // Só a bolha enviada: o campo continua vazio.
+        compose.onAllNodesWithText("Como está o caixa?").assertCountEquals(1)
+    }
+
     @Test fun leituraEmVozAltaNaBolhaDoClienteAlternaOuvirEPararAudio() {
         val leitor = LeitorFalso()
         val sessaoComResposta =
@@ -361,12 +390,20 @@ class TelaConversaTest {
             aoParcial?.invoke(texto)
         }
 
+        fun emitirFinal(texto: String) {
+            aoFinal?.invoke(texto)
+        }
+
         override fun parar() {
             aoEncerrar?.invoke()
         }
 
+        // Como no Android, depois de cancelar nenhum resultado chega.
         override fun cancelar() {
             aoEncerrar?.invoke()
+            aoParcial = null
+            aoFinal = null
+            aoEncerrar = null
         }
 
         override fun liberar() = Unit

@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.PainelErroLocal
 import contraprova.ui.executarEstadoTela
 
 /**
@@ -44,7 +46,8 @@ fun TelaCasosReferencia(
             suspend { carregarDossiesReferenciaAssets(contexto.assets) }
         }
     var estado by remember(carregador) { mutableStateOf<EstadoTela<List<Caso>>>(EstadoTela.Carregando) }
-    LaunchedEffect(carregador) {
+    var recarga by remember { mutableIntStateOf(0) }
+    LaunchedEffect(carregador, recarga) {
         estado = EstadoTela.Carregando
         estado =
             executarEstadoTela(
@@ -102,9 +105,10 @@ fun TelaCasosReferencia(
                 }
             }
             is EstadoTela.Erro -> {
-                Text(
-                    "Não foi possível carregar os casos de referência.",
-                    color = MaterialTheme.colorScheme.error,
+                PainelErroLocal(
+                    titulo = atual.titulo,
+                    mensagem = "Não foi possível carregar os casos de referência.",
+                    onTentarDeNovo = { recarga++ },
                 )
             }
         }
