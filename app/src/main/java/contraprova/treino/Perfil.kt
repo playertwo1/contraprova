@@ -10,7 +10,9 @@ import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
 
 /** Competências do treino adaptativo (M09). Os nomes cobrem rubrica de análise, rubrica de conversa e pontos cegos. */
-enum class Competencia(val rotulo: String) {
+enum class Competencia(
+    val rotulo: String,
+) {
     CAPACIDADE_PAGAMENTO("Capacidade de pagamento"),
     EVIDENCIAS("Evidências"),
     INVESTIGACAO("Investigação"),
@@ -37,12 +39,16 @@ data class LeituraCompetencia(
     val motivo: String,
 )
 
-data class PerfilCompetencias(val leituras: List<LeituraCompetencia>)
+data class PerfilCompetencias(
+    val leituras: List<LeituraCompetencia>,
+)
 
 private const val DIA_MS = 24L * 60 * 60 * 1000
 private const val JANELA = 10
+
 /** Abaixo disto o sinal conta como fraco (nota ou esquecimento). */
 private const val DESEMPENHO_FRACO = 0.6
+
 /** Recência sobe até 21 dias sem praticar e para de crescer depois. */
 private const val DIAS_RECORRENCIA_TEMPO = 21.0
 private const val RECENCIA_SEM_PRATICA = 0.5
@@ -57,40 +63,43 @@ private data class Observacao(
     val chave: String,
 )
 
-private val PONTO_COMPETENCIA: Map<String, Competencia> = mapOf(
-    "concentracao_clientes" to Competencia.RISCO,
-    "destino_recurso" to Competencia.CAPACIDADE_PAGAMENTO,
-    "endividamento_bancario" to Competencia.RISCO,
-    "ciclo_caixa" to Competencia.CAPACIDADE_PAGAMENTO,
-    "garantias_liquidez" to Competencia.RISCO,
-    "sazonalidade" to Competencia.RISCO,
-    "dependencia_socio" to Competencia.RISCO,
-    "informalidade_receita" to Competencia.EVIDENCIAS,
-    "capacidade_com_pedido" to Competencia.CAPACIDADE_PAGAMENTO,
-    "historico_pagamento" to Competencia.CAPACIDADE_PAGAMENTO,
-    "riscos_setor" to Competencia.RISCO,
-    "documentos_faltantes" to Competencia.EVIDENCIAS,
-    "partes_relacionadas" to Competencia.RISCO,
-    "tributos_trabalhistas" to Competencia.RISCO,
-)
+private val PONTO_COMPETENCIA: Map<String, Competencia> =
+    mapOf(
+        "concentracao_clientes" to Competencia.RISCO,
+        "destino_recurso" to Competencia.CAPACIDADE_PAGAMENTO,
+        "endividamento_bancario" to Competencia.RISCO,
+        "ciclo_caixa" to Competencia.CAPACIDADE_PAGAMENTO,
+        "garantias_liquidez" to Competencia.RISCO,
+        "sazonalidade" to Competencia.RISCO,
+        "dependencia_socio" to Competencia.RISCO,
+        "informalidade_receita" to Competencia.EVIDENCIAS,
+        "capacidade_com_pedido" to Competencia.CAPACIDADE_PAGAMENTO,
+        "historico_pagamento" to Competencia.CAPACIDADE_PAGAMENTO,
+        "riscos_setor" to Competencia.RISCO,
+        "documentos_faltantes" to Competencia.EVIDENCIAS,
+        "partes_relacionadas" to Competencia.RISCO,
+        "tributos_trabalhistas" to Competencia.RISCO,
+    )
 
-private val CRITERIO_ANALISE: Map<Criterio, Competencia> = mapOf(
-    Criterio.CAPACIDADE_PAGAMENTO to Competencia.CAPACIDADE_PAGAMENTO,
-    Criterio.EVIDENCIAS to Competencia.EVIDENCIAS,
-    Criterio.RISCO to Competencia.RISCO,
-    Criterio.JUSTIFICATIVA to Competencia.JULGAMENTO,
-    Criterio.INCERTEZA to Competencia.INCERTEZA,
-)
+private val CRITERIO_ANALISE: Map<Criterio, Competencia> =
+    mapOf(
+        Criterio.CAPACIDADE_PAGAMENTO to Competencia.CAPACIDADE_PAGAMENTO,
+        Criterio.EVIDENCIAS to Competencia.EVIDENCIAS,
+        Criterio.RISCO to Competencia.RISCO,
+        Criterio.JUSTIFICATIVA to Competencia.JULGAMENTO,
+        Criterio.INCERTEZA to Competencia.INCERTEZA,
+    )
 
 /** Máximos da rubrica de conversa (AvaliadorConversaIa). Critério desconhecido é ignorado. */
-private val CONVERSA: Map<String, Pair<Competencia, Int>> = mapOf(
-    "descoberta" to (Competencia.INVESTIGACAO to 20),
-    "escuta" to (Competencia.COMUNICACAO to 20),
-    "clareza" to (Competencia.COMUNICACAO to 15),
-    "objecoes" to (Competencia.NEGOCIACAO to 15),
-    "etica_compliance" to (Competencia.JULGAMENTO to 15),
-    "proximo_passo" to (Competencia.NEGOCIACAO to 15),
-)
+private val CONVERSA: Map<String, Pair<Competencia, Int>> =
+    mapOf(
+        "descoberta" to (Competencia.INVESTIGACAO to 20),
+        "escuta" to (Competencia.COMUNICACAO to 20),
+        "clareza" to (Competencia.COMUNICACAO to 15),
+        "objecoes" to (Competencia.NEGOCIACAO to 15),
+        "etica_compliance" to (Competencia.JULGAMENTO to 15),
+        "proximo_passo" to (Competencia.NEGOCIACAO to 15),
+    )
 
 /**
  * Monta o perfil com o que já está salvo: notas por critério (análise e conversa), pontos cegos
@@ -112,21 +121,55 @@ fun calcularPerfil(
     agora: Long = System.currentTimeMillis(),
 ): PerfilCompetencias {
     val observacoes = observacoes(analises, conversas, mapas, revisoes, agora)
-    val leituras = Competencia.entries.map { competencia ->
-        val todas = observacoes.filter { it.competencia == competencia }.sortedBy { it.em }
-        val janela = todas.takeLast(JANELA)
-        val frequencia = if (janela.isEmpty()) 0.0 else janela.count { it.desempenho < DESEMPENHO_FRACO }.toDouble() / janela.size
-        val gravidade = if (janela.isEmpty()) 0.0 else janela.map { it.gravidade }.average()
-        val dias = todas.lastOrNull()?.let { ((agora - it.em).coerceAtLeast(0L) / DIA_MS).toInt() }
-        val recencia = if (dias == null) RECENCIA_SEM_PRATICA else (dias / DIAS_RECORRENCIA_TEMPO).coerceIn(0.0, 1.0)
-        val desempenho = if (janela.isEmpty()) null else janela.map { it.desempenho }.average()
-        val fracas = janela.filter { it.desempenho < DESEMPENHO_FRACO }
-        val recorrente = fracas.groupingBy { it.chave }.eachCount().any { it.value >= MINIMO_RECORRENCIA }
-        val dificuldade = if (recorrente) 1.0 else 0.0
-        val termoDificuldade = if (recorrente) 0.45 else 0.0
-        val prioridade = 0.30 * frequencia + 0.25 * gravidade + 0.20 * recencia + 0.15 * (1.0 - (desempenho ?: 0.5)) + termoDificuldade
-        LeituraCompetencia(competencia, prioridade, frequencia, gravidade, dias, desempenho, dificuldade, motivo(competencia, janela))
-    }
+    val leituras =
+        Competencia.entries.map { competencia ->
+            val todas = observacoes.filter { it.competencia == competencia }.sortedBy { it.em }
+            val janela = todas.takeLast(JANELA)
+            val frequencia =
+                if (janela.isEmpty()) {
+                    0.0
+                } else {
+                    janela
+                        .count {
+                            it.desempenho <
+                                DESEMPENHO_FRACO
+                        }.toDouble() /
+                        janela.size
+                }
+            val gravidade = if (janela.isEmpty()) 0.0 else janela.map { it.gravidade }.average()
+            val dias = todas.lastOrNull()?.let { ((agora - it.em).coerceAtLeast(0L) / DIA_MS).toInt() }
+            val recencia =
+                if (dias ==
+                    null
+                ) {
+                    RECENCIA_SEM_PRATICA
+                } else {
+                    (dias / DIAS_RECORRENCIA_TEMPO).coerceIn(0.0, 1.0)
+                }
+            val desempenho = if (janela.isEmpty()) null else janela.map { it.desempenho }.average()
+            val fracas = janela.filter { it.desempenho < DESEMPENHO_FRACO }
+            val recorrente =
+                fracas.groupingBy { it.chave }.eachCount().any {
+                    it.value >=
+                        MINIMO_RECORRENCIA
+                }
+            val dificuldade = if (recorrente) 1.0 else 0.0
+            val termoDificuldade = if (recorrente) 0.45 else 0.0
+            val prioridade =
+                0.30 * frequencia + 0.25 * gravidade + 0.20 * recencia +
+                    0.15 * (1.0 - (desempenho ?: 0.5)) +
+                    termoDificuldade
+            LeituraCompetencia(
+                competencia,
+                prioridade,
+                frequencia,
+                gravidade,
+                dias,
+                desempenho,
+                dificuldade,
+                motivo(competencia, janela),
+            )
+        }
     return PerfilCompetencias(leituras)
 }
 
@@ -136,48 +179,112 @@ private fun observacoes(
     mapas: List<MapaPontosCegos>,
     revisoes: List<ItemRevisao>,
     agora: Long,
-): List<Observacao> = buildList {
-    analises.forEach { sessao ->
-        val avaliacao = sessao.avaliacao ?: return@forEach
-        avaliacao.criterios.forEach nota@{ nota ->
-            val competencia = CRITERIO_ANALISE[nota.criterio] ?: return@nota
-            add(porNota(competencia, nota.pontos, nota.criterio.maximo, avaliacao.avaliadaEm, "analise:${nota.criterio.name}"))
-        }
-    }
-    conversas.forEach { sessao ->
-        val avaliacao = sessao.avaliacao ?: return@forEach
-        avaliacao.criterios.forEach nota@{ nota ->
-            val (competencia, maximo) = CONVERSA[nota.criterioId] ?: return@nota
-            add(porNota(competencia, nota.nota, maximo, avaliacao.avaliadaEm, "conversa:${nota.criterioId}"))
-        }
-    }
-    mapas.forEach { mapa ->
-        mapa.esquecidosAplicaveis().forEach ponto@{ id ->
-            val competencia = PONTO_COMPETENCIA[id] ?: return@ponto
-            add(Observacao(competencia, mapa.geradoEm, desempenho = 0.0, gravidade = 0.9, chave = id))
-        }
-    }
-    revisoes.forEach { item ->
-        val em = if (item.proximaEm <= agora) item.proximaEm else agora
-        when (item.origem) {
-            OrigemRevisao.PONTO_CEGO -> {
-                val id = item.referencia.substringAfter(':', "").takeIf { item.referencia.contains(':') && it.isNotEmpty() } ?: return@forEach
-                val competencia = PONTO_COMPETENCIA[id] ?: return@forEach
-                if (item.concluido) add(Observacao(competencia, em, 0.85, 0.15, id))
-                else add(Observacao(competencia, em, 0.3, 0.75, id))
-            }
-            OrigemRevisao.CONVERSA -> {
-                val competencia = competenciaDaRevisaoConversa(item.texto)
-                if (item.concluido) add(Observacao(competencia, em, 0.8, 0.2, "revisao-conversa:${competencia.name}"))
-                else add(Observacao(competencia, em, 0.35, 0.7, "revisao-conversa:${competencia.name}"))
+): List<Observacao> =
+    buildList {
+        analises.forEach { sessao ->
+            val avaliacao = sessao.avaliacao ?: return@forEach
+            avaliacao.criterios.forEach nota@{ nota ->
+                val competencia = CRITERIO_ANALISE[nota.criterio] ?: return@nota
+                add(
+                    porNota(
+                        competencia,
+                        nota.pontos,
+                        nota.criterio.maximo,
+                        avaliacao.avaliadaEm,
+                        "analise:${nota.criterio.name}",
+                    ),
+                )
             }
         }
+        conversas.forEach { sessao ->
+            val avaliacao = sessao.avaliacao ?: return@forEach
+            avaliacao.criterios.forEach nota@{ nota ->
+                val (competencia, maximo) = CONVERSA[nota.criterioId] ?: return@nota
+                add(
+                    porNota(
+                        competencia,
+                        nota.nota,
+                        maximo,
+                        avaliacao.avaliadaEm,
+                        "conversa:${nota.criterioId}",
+                    ),
+                )
+            }
+        }
+        mapas.forEach { mapa ->
+            mapa.esquecidosAplicaveis().forEach ponto@{ id ->
+                val competencia = PONTO_COMPETENCIA[id] ?: return@ponto
+                add(
+                    Observacao(
+                        competencia,
+                        mapa.geradoEm,
+                        desempenho = 0.0,
+                        gravidade = 0.9,
+                        chave = id,
+                    ),
+                )
+            }
+        }
+        revisoes.forEach { item ->
+            val em = if (item.proximaEm <= agora) item.proximaEm else agora
+            when (item.origem) {
+                OrigemRevisao.PONTO_CEGO -> {
+                    val id =
+                        item.referencia.substringAfter(':', "").takeIf {
+                            item.referencia.contains(':') &&
+                                it.isNotEmpty()
+                        }
+                            ?: return@forEach
+                    val competencia = PONTO_COMPETENCIA[id] ?: return@forEach
+                    if (item.concluido) {
+                        add(Observacao(competencia, em, 0.85, 0.15, id))
+                    } else {
+                        add(Observacao(competencia, em, 0.3, 0.75, id))
+                    }
+                }
+                OrigemRevisao.CONVERSA -> {
+                    val competencia = competenciaDaRevisaoConversa(item.texto)
+                    if (item.concluido) {
+                        add(
+                            Observacao(
+                                competencia,
+                                em,
+                                0.8,
+                                0.2,
+                                "revisao-conversa:${competencia.name}",
+                            ),
+                        )
+                    } else {
+                        add(
+                            Observacao(
+                                competencia,
+                                em,
+                                0.35,
+                                0.7,
+                                "revisao-conversa:${competencia.name}",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
     }
-}
 
-private fun porNota(competencia: Competencia, pontos: Int, maximo: Int, em: Long, chave: String): Observacao {
+private fun porNota(
+    competencia: Competencia,
+    pontos: Int,
+    maximo: Int,
+    em: Long,
+    chave: String,
+): Observacao {
     val desempenho = if (maximo <= 0) 0.0 else (pontos.toDouble() / maximo).coerceIn(0.0, 1.0)
-    return Observacao(competencia, em, desempenho, gravidade = (1.0 - desempenho).coerceIn(0.0, 1.0), chave = chave)
+    return Observacao(
+        competencia,
+        em,
+        desempenho,
+        gravidade = (1.0 - desempenho).coerceIn(0.0, 1.0),
+        chave = chave,
+    )
 }
 
 internal fun competenciaDaRevisaoConversa(texto: String): Competencia {
@@ -188,13 +295,18 @@ internal fun competenciaDaRevisaoConversa(texto: String): Competencia {
         listOf("incerte", "confian").any { t.contains(it) } -> Competencia.INCERTEZA
         listOf("risco", "concentra").any { t.contains(it) } -> Competencia.RISCO
         listOf("evid", "document", "fato").any { t.contains(it) } -> Competencia.EVIDENCIAS
-        listOf("pagament", "caixa", "cobertura").any { t.contains(it) } -> Competencia.CAPACIDADE_PAGAMENTO
+        listOf("pagament", "caixa", "cobertura").any {
+            t.contains(it)
+        } -> Competencia.CAPACIDADE_PAGAMENTO
         listOf("julg", "etic", "étic", "decis").any { t.contains(it) } -> Competencia.JULGAMENTO
         else -> Competencia.COMUNICACAO
     }
 }
 
-private fun motivo(competencia: Competencia, todas: List<Observacao>): String {
+private fun motivo(
+    competencia: Competencia,
+    todas: List<Observacao>,
+): String {
     if (todas.isEmpty()) return "Ainda não há prática registrada nesta competência."
     val fracas = todas.filter { it.desempenho < DESEMPENHO_FRACO }
     val base = if (fracas.isEmpty()) todas else fracas

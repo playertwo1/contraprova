@@ -21,16 +21,27 @@ fun papelDaAnalise(): Papel = Papel.AVALIADOR
 /** Papel que conduz o exercício de conversa. */
 fun papelDaConversa(): Papel = Papel.PERSONA
 
-fun modeloDoPapel(config: ConfigApp, papel: Papel): String =
-    config.modelos[papel] ?: MODELOS_PADRAO.getValue(papel)
+fun modeloDoPapel(
+    config: ConfigApp,
+    papel: Papel,
+): String = config.modelos[papel] ?: MODELOS_PADRAO.getValue(papel)
 
-fun idCasoReferencia(casoId: String): String? =
-    casoId.takeIf { it.startsWith(PREFIXO_CASO_REFERENCIA) }
+fun idCasoReferencia(casoId: String): String? = casoId.takeIf { it.startsWith(PREFIXO_CASO_REFERENCIA) }
 
-fun novaSessaoAnalise(casoId: String, config: ConfigApp, agora: Long, novoId: () -> String): SessaoAnalise =
+fun novaSessaoAnalise(
+    casoId: String,
+    config: ConfigApp,
+    agora: Long,
+    novoId: () -> String,
+): SessaoAnalise =
     SessaoAnalise(novoId(), casoId, Etapa.INVESTIGACAO, criadaEm = agora, atualizadaEm = agora)
         .comProcedencia(modeloDoPapel(config, papelDaAnalise()), idCasoReferencia(casoId))
 
-fun novaSessaoConversa(casoId: String, config: ConfigApp, agora: Long, novoId: () -> String): SessaoConversa =
+fun novaSessaoConversa(
+    casoId: String,
+    config: ConfigApp,
+    agora: Long,
+    novoId: () -> String,
+): SessaoConversa =
     SessaoConversa(novoId(), casoId, criadaEm = agora, atualizadaEm = agora)
         .comProcedencia(modeloDoPapel(config, papelDaConversa()), idCasoReferencia(casoId))

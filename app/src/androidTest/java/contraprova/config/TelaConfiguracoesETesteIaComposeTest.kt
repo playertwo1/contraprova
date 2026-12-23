@@ -36,15 +36,25 @@ import org.junit.Test
 class TelaConfiguracoesETesteIaComposeTest {
     @get:Rule val compose = createComposeRule()
 
-    private class RepoConfigFalso(inicial: ConfigApp = ConfigApp()) : RepositorioConfig {
+    private class RepoConfigFalso(
+        inicial: ConfigApp = ConfigApp(),
+    ) : RepositorioConfig {
         private var atual = inicial
+
         override suspend fun carregar(): ConfigApp = atual
-        override suspend fun salvar(c: ConfigApp) { atual = c }
+
+        override suspend fun salvar(c: ConfigApp) {
+            atual = c
+        }
     }
 
     private class ProvedorIaFalso : ProvedorIa {
-        override suspend fun gerarJson(papel: Papel, prompt: String, schema: String, timeoutSegundos: Long): String =
-            """{"empresa":"Aurora","setor":"Comércio"}"""
+        override suspend fun gerarJson(
+            papel: Papel,
+            prompt: String,
+            schema: String,
+            timeoutSegundos: Long,
+        ): String = """{"empresa":"Aurora","setor":"Comércio"}"""
     }
 
     @Test
@@ -105,7 +115,12 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        val sistema = compose.onNodeWithText("✓ Sistema").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val sistema =
+            compose
+                .onNodeWithText(
+                    "✓ Sistema",
+                ).assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
         val claro = compose.onNodeWithText("Claro").assertIsDisplayed().getUnclippedBoundsInRoot()
         val escuro = compose.onNodeWithText("Escuro").assertIsDisplayed().getUnclippedBoundsInRoot()
 
@@ -170,21 +185,23 @@ class TelaConfiguracoesETesteIaComposeTest {
     @Test
     fun dialogoPreviaDesabilitaImportarEnquantoOcupado() {
         var confirmacoesPrevia = 0
-        val planoVazio = PlanoImportacao(
-            pacote = DadosBackup(
-                casos = emptyList(),
-                analises = emptyList(),
-                conversas = emptyList(),
-                mapas = emptyList(),
-                revisoes = emptyList(),
-                diario = emptyList(),
-                ciclos = emptyList(),
-                trechos = emptyList(),
-                configuracao = ConfigApp(),
-            ),
-            resumos = emptyList(),
-            conflitos = emptyList(),
-        )
+        val planoVazio =
+            PlanoImportacao(
+                pacote =
+                    DadosBackup(
+                        casos = emptyList(),
+                        analises = emptyList(),
+                        conversas = emptyList(),
+                        mapas = emptyList(),
+                        revisoes = emptyList(),
+                        diario = emptyList(),
+                        ciclos = emptyList(),
+                        trechos = emptyList(),
+                        configuracao = ConfigApp(),
+                    ),
+                resumos = emptyList(),
+                conflitos = emptyList(),
+            )
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
                 DialogoPrevia(

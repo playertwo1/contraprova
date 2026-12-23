@@ -10,15 +10,32 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 enum class Rota {
-    INICIO, CASOS, PROGRESSO, AJUSTES, REVISOES, DIARIO, MAPA, CONTA, TESTE_IA,
-    NOVO_CASO, CASO_GERADO, DOSSIÊ, ANALISE, PERSONA, CONVERSA,
-    RESULTADO_CONVERSA, REPLAY, CASOS_REFERENCIA, TREINO, EXERCICIOS_RAPIDOS,
+    INICIO,
+    CASOS,
+    PROGRESSO,
+    AJUSTES,
+    REVISOES,
+    DIARIO,
+    MAPA,
+    CONTA,
+    TESTE_IA,
+    NOVO_CASO,
+    CASO_GERADO,
+    DOSSIÊ,
+    ANALISE,
+    PERSONA,
+    CONVERSA,
+    RESULTADO_CONVERSA,
+    REPLAY,
+    CASOS_REFERENCIA,
+    TREINO,
+    EXERCICIOS_RAPIDOS,
 }
 
 data class EstadoNavegacao(
@@ -34,21 +51,29 @@ data class EstadoNavegacao(
 class NavegacaoViewModel(
     private val salvo: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(
-        EstadoNavegacao(
-            rota = normalizarRota(salvo[CHAVE_ROTA]),
-            casoId = salvo[CHAVE_CASO],
-            sessaoAnaliseId = salvo[CHAVE_ANALISE],
-            sessaoConversaId = salvo[CHAVE_CONVERSA],
-        ),
-    )
+    private val _estado =
+        MutableStateFlow(
+            EstadoNavegacao(
+                rota = normalizarRota(salvo[CHAVE_ROTA]),
+                casoId = salvo[CHAVE_CASO],
+                sessaoAnaliseId = salvo[CHAVE_ANALISE],
+                sessaoConversaId = salvo[CHAVE_CONVERSA],
+            ),
+        )
     val estado: StateFlow<EstadoNavegacao> = _estado.asStateFlow()
     private var sequenciaRestauracao = 0L
 
-    fun limparErro() { atualizar(_estado.value.copy(erro = null)) }
+    fun limparErro() {
+        atualizar(_estado.value.copy(erro = null))
+    }
 
     /** Atualiza rota e seleção como uma única operação, guardando IDs só do fluxo ativo. */
-    fun atualizarContexto(rota: String, casoId: String?, analiseId: String?, conversaId: String?) {
+    fun atualizarContexto(
+        rota: String,
+        casoId: String?,
+        analiseId: String?,
+        conversaId: String?,
+    ) {
         sequenciaRestauracao++
         val novaRota = normalizarRota(rota)
         val casoAtivo = novaRota in ROTAS_COM_CASO
@@ -90,57 +115,76 @@ class NavegacaoViewModel(
         )
 
         return escopo.launch {
-            val resultado = runCatching {
-                val analise = idAnalise?.let { arquivoSessoes.buscar(it) }
-                val conversa = idConversa?.let { arquivoConversas.buscar(it) }
-                require(rotaSalva !in ROTAS_ANALISE || analise != null) { "A análise salva não foi encontrada." }
-                require(rotaSalva !in ROTAS_CONVERSA || conversa != null) { "A conversa salva não foi encontrada." }
-                val sessaoCasoId = analise?.casoId ?: conversa?.casoId
-                val casoId = casoIdSalvo ?: sessaoCasoId
-                require(sessaoCasoId == null || casoId == sessaoCasoId) {
-                    "A sessão salva não pertence ao caso selecionado."
+            val resultado =
+                runCatching {
+                    val analise = idAnalise?.let { arquivoSessoes.buscar(it) }
+                    val conversa = idConversa?.let { arquivoConversas.buscar(it) }
+                    require(rotaSalva !in ROTAS_ANALISE || analise != null) {
+                        "A análise salva não foi encontrada."
+                    }
+                    require(rotaSalva !in ROTAS_CONVERSA || conversa != null) {
+                        "A conversa salva não foi encontrada."
+                    }
+                    val sessaoCasoId = analise?.casoId ?: conversa?.casoId
+                    val casoId = casoIdSalvo ?: sessaoCasoId
+                    require(sessaoCasoId == null || casoId == sessaoCasoId) {
+                        "A sessão salva não pertence ao caso selecionado."
+                    }
+                    require(
+                        (idAnalise == null || analise != null) &&
+                            (idConversa == null || conversa != null),
+                    ) {
+                        "A sessão salva não foi encontrada."
+                    }
+                    require(rotaSalva !in ROTAS_COM_CASO || casoId != null) {
+                        "O caso salvo não foi encontrado."
+                    }
+                    val caso = casoId?.let { arquivoCasos.buscar(it) }
+                    require(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
+                    Triple(caso, analise, conversa)
                 }
-                require((idAnalise == null || analise != null) && (idConversa == null || conversa != null)) {
-                    "A sessão salva não foi encontrada."
-                }
-                require(rotaSalva !in ROTAS_COM_CASO || casoId != null) { "O caso salvo não foi encontrado." }
-                val caso = casoId?.let { arquivoCasos.buscar(it) }
-                require(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
-                Triple(caso, analise, conversa)
-            }
 
             // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
-            if (sequencia != sequenciaRestauracao || !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)) return@launch
-
-            resultado.onSuccess { (caso, analise, conversa) ->
-                val rotaRestaurada = Rota.valueOf(rotaSalva)
-                atualizar(
-                    _estado.value.copy(
-                        rota = rotaRestaurada.name,
-                        casoId = caso?.id ?: salvoNoInicio.casoId,
-                        sessaoAnaliseId = analise?.id,
-                        sessaoConversaId = conversa?.id,
-                        carregando = false,
-                        erro = null,
-                    ),
-                )
-                aoRestaurar(rotaRestaurada, caso, analise, conversa)
-            }.onFailure { falha ->
-                val estadoAtual = _estado.value.copy(
-                    rota = Rota.INICIO.name,
-                    casoId = null,
-                    sessaoAnaliseId = null,
-                    sessaoConversaId = null,
-                    carregando = false,
-                    erro = falha.message ?: "Não foi possível restaurar a sessão.",
-                )
-                atualizar(estadoAtual)
-                aoRestaurar(Rota.INICIO, null, null, null)
+            if (sequencia != sequenciaRestauracao ||
+                !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
+            ) {
+                return@launch
             }
+
+            resultado
+                .onSuccess { (caso, analise, conversa) ->
+                    val rotaRestaurada = Rota.valueOf(rotaSalva)
+                    atualizar(
+                        _estado.value.copy(
+                            rota = rotaRestaurada.name,
+                            casoId = caso?.id ?: salvoNoInicio.casoId,
+                            sessaoAnaliseId = analise?.id,
+                            sessaoConversaId = conversa?.id,
+                            carregando = false,
+                            erro = null,
+                        ),
+                    )
+                    aoRestaurar(rotaRestaurada, caso, analise, conversa)
+                }.onFailure { falha ->
+                    val estadoAtual =
+                        _estado.value.copy(
+                            rota = Rota.INICIO.name,
+                            casoId = null,
+                            sessaoAnaliseId = null,
+                            sessaoConversaId = null,
+                            carregando = false,
+                            erro = falha.message ?: "Não foi possível restaurar a sessão.",
+                        )
+                    atualizar(estadoAtual)
+                    aoRestaurar(Rota.INICIO, null, null, null)
+                }
         }
     }
 
-    private fun mesmoContextoDeRestauracao(inicial: EstadoNavegacao, atual: EstadoNavegacao): Boolean =
+    private fun mesmoContextoDeRestauracao(
+        inicial: EstadoNavegacao,
+        atual: EstadoNavegacao,
+    ): Boolean =
         normalizarRota(atual.rota) == normalizarRota(inicial.rota) &&
             atual.casoId == inicial.casoId &&
             (atual.sessaoAnaliseId == inicial.sessaoAnaliseId || atual.sessaoAnaliseId == null) &&
@@ -159,19 +203,33 @@ class NavegacaoViewModel(
         const val CHAVE_CASO = "navegacao.caso"
         const val CHAVE_ANALISE = "navegacao.analise"
         const val CHAVE_CONVERSA = "navegacao.conversa"
-        val ROTAS_COM_CASO = setOf(
-            Rota.CASO_GERADO.name, Rota.DOSSIÊ.name, Rota.ANALISE.name, Rota.MAPA.name,
-            Rota.PERSONA.name, Rota.CONVERSA.name, Rota.RESULTADO_CONVERSA.name, Rota.REPLAY.name,
-        )
+        val ROTAS_COM_CASO =
+            setOf(
+                Rota.CASO_GERADO.name,
+                Rota.DOSSIÊ.name,
+                Rota.ANALISE.name,
+                Rota.MAPA.name,
+                Rota.PERSONA.name,
+                Rota.CONVERSA.name,
+                Rota.RESULTADO_CONVERSA.name,
+                Rota.REPLAY.name,
+            )
         val ROTAS_ANALISE = setOf(Rota.ANALISE.name, Rota.MAPA.name)
-        val ROTAS_CONVERSA = setOf(
-            Rota.PERSONA.name, Rota.CONVERSA.name, Rota.RESULTADO_CONVERSA.name, Rota.REPLAY.name,
-        )
+        val ROTAS_CONVERSA =
+            setOf(
+                Rota.PERSONA.name,
+                Rota.CONVERSA.name,
+                Rota.RESULTADO_CONVERSA.name,
+                Rota.REPLAY.name,
+            )
 
-        fun normalizarRota(valor: String?): String = when (valor) {
-            "HISTORICO" -> Rota.CASOS.name
-            "CONFIGURACOES" -> Rota.AJUSTES.name
-            else -> valor?.takeIf { nome -> Rota.values().any { it.name == nome } } ?: Rota.INICIO.name
-        }
+        fun normalizarRota(valor: String?): String =
+            when (valor) {
+                "HISTORICO" -> Rota.CASOS.name
+                "CONFIGURACOES" -> Rota.AJUSTES.name
+                else ->
+                    valor?.takeIf { nome -> Rota.values().any { it.name == nome } }
+                        ?: Rota.INICIO.name
+            }
     }
 }

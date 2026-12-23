@@ -19,95 +19,177 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Toque duplo na mesma revisão não pode gravar duas respostas; um toque depois da gravação pode. */
 class GravacaoRevisaoTest {
-    @Test fun segundoToqueNoMesmoIdEnquantoGravaNaoDuplicaAResposta() = runBlocking {
-        val item = ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0)
-        val arquivo = ArquivoRevisao(item)
-        val servico = ServicoProgressoPadrao(arquivo, CasosVazio, SessoesVazias, ConversasVazias, MapeadorParado)
-        coroutineScope {
-            launch { servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10) }
-            while (arquivo.entrou.get() == 0) yield()
-            launch { servico.responderRevisao("r", RespostaRevisao.FACIL, 11) }
-            yield()
-            arquivo.seguir.complete(Unit)
+    @Test fun segundoToqueNoMesmoIdEnquantoGravaNaoDuplicaAResposta() =
+        runBlocking {
+            val item =
+                ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0)
+            val arquivo = ArquivoRevisao(item)
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo,
+                    CasosVazio,
+                    SessoesVazias,
+                    ConversasVazias,
+                    MapeadorParado,
+                )
+            coroutineScope {
+                launch { servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10) }
+                while (arquivo.entrou.get() == 0) yield()
+                launch { servico.responderRevisao("r", RespostaRevisao.FACIL, 11) }
+                yield()
+                arquivo.seguir.complete(Unit)
+            }
+            assertEquals(1, arquivo.escritas)
+            assertEquals(
+                1,
+                arquivo.salvas
+                    .single()
+                    .respostas.size,
+            )
+            // Um toque depois só vale quando o item vence de novo.
+            servico.responderRevisao("r", RespostaRevisao.PARCIAL, 30L * 24 * 60 * 60 * 1000)
+            assertEquals(2, arquivo.escritas)
+            assertEquals(
+                2,
+                arquivo.salvas
+                    .single()
+                    .respostas.size,
+            )
         }
-        assertEquals(1, arquivo.escritas)
-        assertEquals(1, arquivo.salvas.single().respostas.size)
-        // Um toque depois só vale quando o item vence de novo.
-        servico.responderRevisao("r", RespostaRevisao.PARCIAL, 30L * 24 * 60 * 60 * 1000)
-        assertEquals(2, arquivo.escritas)
-        assertEquals(2, arquivo.salvas.single().respostas.size)
-    }
 
-    @Test fun segundoToqueDepoisDeGravadaARespostaNaoAvancaDeNovo() = runBlocking {
-        val arquivo = ArquivoRevisao(ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0))
-        arquivo.seguir.complete(Unit)
-        val servico = ServicoProgressoPadrao(arquivo, CasosVazio, SessoesVazias, ConversasVazias, MapeadorParado)
-        servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10)
-        servico.responderRevisao("r", RespostaRevisao.ACERTEI, 11)
-        assertEquals(1, arquivo.salvas.single().etapa)
-        assertEquals(1, arquivo.escritas)
-    }
+    @Test fun segundoToqueDepoisDeGravadaARespostaNaoAvancaDeNovo() =
+        runBlocking {
+            val arquivo =
+                ArquivoRevisao(
+                    ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0),
+                )
+            arquivo.seguir.complete(Unit)
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo,
+                    CasosVazio,
+                    SessoesVazias,
+                    ConversasVazias,
+                    MapeadorParado,
+                )
+            servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10)
+            servico.responderRevisao("r", RespostaRevisao.ACERTEI, 11)
+            assertEquals(1, arquivo.salvas.single().etapa)
+            assertEquals(1, arquivo.escritas)
+        }
 
-    @Test fun concluirDuasVezesAvancaUmaVez() = runBlocking {
-        val arquivo = ArquivoRevisao(ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0))
-        arquivo.seguir.complete(Unit)
-        val servico = ServicoProgressoPadrao(arquivo, CasosVazio, SessoesVazias, ConversasVazias, MapeadorParado)
-        servico.concluirRevisao("r", 10)
-        servico.concluirRevisao("r", 11)
-        assertEquals(1, arquivo.salvas.single().etapa)
-        assertEquals(1, arquivo.escritas)
-    }
+    @Test fun concluirDuasVezesAvancaUmaVez() =
+        runBlocking {
+            val arquivo =
+                ArquivoRevisao(
+                    ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0),
+                )
+            arquivo.seguir.complete(Unit)
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo,
+                    CasosVazio,
+                    SessoesVazias,
+                    ConversasVazias,
+                    MapeadorParado,
+                )
+            servico.concluirRevisao("r", 10)
+            servico.concluirRevisao("r", 11)
+            assertEquals(1, arquivo.salvas.single().etapa)
+            assertEquals(1, arquivo.escritas)
+        }
 
-    private class ArquivoRevisao(inicial: ItemRevisao) : ArquivoProgresso {
+    private class ArquivoRevisao(
+        inicial: ItemRevisao,
+    ) : ArquivoProgresso {
         var salvas = listOf(inicial)
         var escritas = 0
         val entrou = AtomicInteger(0)
         val seguir = CompletableDeferred<Unit>()
         private val transacao = Mutex()
+
         // Imita a transação do banco: um item é lido e gravado por uma chamada de cada vez.
-        override suspend fun atualizarRevisao(id: String, transformar: (ItemRevisao) -> ItemRevisao?) =
-            transacao.withLock { super.atualizarRevisao(id, transformar) }
+        override suspend fun atualizarRevisao(
+            id: String,
+            transformar: (ItemRevisao) -> ItemRevisao?,
+        ) = transacao.withLock { super.atualizarRevisao(id, transformar) }
+
         override suspend fun revisoes(): List<ItemRevisao> {
             if (entrou.incrementAndGet() == 1) seguir.await()
             return salvas
         }
-        override suspend fun salvarRevisoes(itens: List<ItemRevisao>) { escritas++; salvas = itens }
+
+        override suspend fun salvarRevisoes(itens: List<ItemRevisao>) {
+            escritas++
+            salvas = itens
+        }
+
         override suspend fun salvarMapa(mapa: MapaPontosCegos) = Unit
+
         override suspend fun mapas() = emptyList<MapaPontosCegos>()
+
         override suspend fun diario() = emptyList<EntradaDiario>()
+
         override suspend fun salvarDiario(entradas: List<EntradaDiario>) = Unit
+
         override suspend fun ciclos() = emptyList<CicloProgresso>()
+
         override suspend fun salvarCiclos(itens: List<CicloProgresso>) = Unit
+
         override suspend fun trechos() = emptyMap<String, List<TrechoAtivo>>()
-        override suspend fun salvarTrecho(sessaoId: String, trecho: TrechoAtivo) = Unit
+
+        override suspend fun salvarTrecho(
+            sessaoId: String,
+            trecho: TrechoAtivo,
+        ) = Unit
     }
 
     private object CasosVazio : ArquivoCasos {
         override suspend fun salvar(caso: Caso): Unit = erro()
+
         override suspend fun buscar(id: String): Caso? = erro()
+
         override suspend fun listar(): List<Caso> = erro()
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long): Unit = erro()
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ): Unit = erro()
+
         private fun erro(): Nothing = error("não usado")
     }
 
     private object SessoesVazias : ArquivoSessoes {
         override suspend fun salvar(sessao: SessaoAnalise): Unit = erro()
+
         override suspend fun buscar(id: String): SessaoAnalise? = erro()
+
         override suspend fun listar(): List<SessaoAnalise> = erro()
+
         override suspend fun doCaso(casoId: String): SessaoAnalise? = erro()
+
         private fun erro(): Nothing = error("não usado")
     }
 
     private object ConversasVazias : ArquivoConversas {
         override suspend fun salvar(sessao: SessaoConversa): Unit = erro()
+
         override suspend fun buscar(id: String): SessaoConversa? = erro()
+
         override suspend fun listar(): List<SessaoConversa> = erro()
+
         override suspend fun doCaso(casoId: String): SessaoConversa? = erro()
+
         private fun erro(): Nothing = error("não usado")
     }
 
     private object MapeadorParado : MapeadorPontosCegos {
         override val catalogo = emptyList<PontoChave>()
-        override suspend fun mapear(caso: Caso, sessao: SessaoAnalise) = error("não usado")
+
+        override suspend fun mapear(
+            caso: Caso,
+            sessao: SessaoAnalise,
+        ) = error("não usado")
     }
 }

@@ -98,7 +98,11 @@ class OfflineOnboardingComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Pratique offline antes de conectar").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText(
+                    "Pratique offline antes de conectar",
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
         compose.onNodeWithText("Modo offline").assertIsDisplayed()
         compose.onAllNodesWithText("Conectar conta de IA").assertCountEquals(1)
@@ -126,11 +130,12 @@ class OfflineOnboardingComposeTest {
         var abriuConta = 0
         var casoAberto: Caso? = null
         var acaoDialogo: AcaoIaPendente? = null
-        val progressoComCaso = progressoCom(
-            casos = listOf(casoSalvo),
-            casoDoDia = casoSalvo,
-            revisoesPendentes = 0,
-        )
+        val progressoComCaso =
+            progressoCom(
+                casos = listOf(casoSalvo),
+                casoDoDia = casoSalvo,
+                revisoesPendentes = 0,
+            )
 
         compose.setContent {
             var dialogoPendente by remember { mutableStateOf<AcaoIaPendente?>(null) }
@@ -155,7 +160,11 @@ class OfflineOnboardingComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Padaria Central · Varejo alimentício").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText(
+                    "Padaria Central · Varejo alimentício",
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
         compose.onNodeWithText("Modo offline").assertIsDisplayed()
         compose.onAllNodesWithText("Conectar conta de IA").assertCountEquals(1)
@@ -209,7 +218,11 @@ class OfflineOnboardingComposeTest {
         compose.onNodeWithText("Revisões pendentes (0)").assertDoesNotExist()
         compose.onNodeWithText("Analisar").assertDoesNotExist()
         compose.onNodeWithText("Histórico de casos").assertDoesNotExist()
-        compose.onNodeWithText("Seus casos gerados aparecerão aqui.").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Seus casos gerados aparecerão aqui.",
+            ).performScrollTo()
+            .assertIsDisplayed()
 
         compose.onNodeWithText("Novo caso").performScrollTo().performClick()
         compose.onNodeWithText("Casos de referência").performScrollTo().performClick()
@@ -221,11 +234,12 @@ class OfflineOnboardingComposeTest {
     @Test
     fun telaInicioExibeRevisoesPendentesApenasQuandoMaiorQueZero() {
         var abriuRevisoes = 0
-        val progressoComRevisoes = progressoCom(
-            casos = emptyList(),
-            casoDoDia = null,
-            revisoesPendentes = 2,
-        )
+        val progressoComRevisoes =
+            progressoCom(
+                casos = emptyList(),
+                casoDoDia = null,
+                revisoesPendentes = 2,
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -248,14 +262,16 @@ class OfflineOnboardingComposeTest {
     fun telaInicioNaoInterceptaBotaoVoltarDoSistema() {
         var voltouParaSistema = false
         val dispatcher = OnBackPressedDispatcher { voltouParaSistema = true }
-        val owner = object : OnBackPressedDispatcherOwner, LifecycleOwner {
-            // createUnsafe: o owner é montado na thread de teste, fora da main thread.
-            private val registry = LifecycleRegistry.createUnsafe(this).apply {
-                currentState = Lifecycle.State.RESUMED
+        val owner =
+            object : OnBackPressedDispatcherOwner, LifecycleOwner {
+                // createUnsafe: o owner é montado na thread de teste, fora da main thread.
+                private val registry =
+                    LifecycleRegistry.createUnsafe(this).apply {
+                        currentState = Lifecycle.State.RESUMED
+                    }
+                override val lifecycle: Lifecycle get() = registry
+                override val onBackPressedDispatcher: OnBackPressedDispatcher get() = dispatcher
             }
-            override val lifecycle: Lifecycle get() = registry
-            override val onBackPressedDispatcher: OnBackPressedDispatcher get() = dispatcher
-        }
 
         compose.setContent {
             CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides owner) {
@@ -281,18 +297,20 @@ class OfflineOnboardingComposeTest {
     fun telaTreinoInterceptaGeracaoQuandoDesconectadaSemChamarGerador() {
         var chamadasGerador = 0
         val niveisInterceptados = mutableListOf<Nivel>()
-        val gerador = object : GeradorCaso {
-            override suspend fun gerar(nivel: Nivel): Caso {
-                chamadasGerador++
-                error("Nao deveria chamar gerador enquanto desconectada")
+        val gerador =
+            object : GeradorCaso {
+                override suspend fun gerar(nivel: Nivel): Caso {
+                    chamadasGerador++
+                    error("Nao deveria chamar gerador enquanto desconectada")
+                }
             }
-        }
-        val recomendacao = RecomendacaoDia(
-            competencia = Competencia.entries.first(),
-            justificativa = "Justificativa fictícia",
-            focoGeracao = "caixa",
-            tipoRapido = TipoExercicioRapido.entries.first(),
-        )
+        val recomendacao =
+            RecomendacaoDia(
+                competencia = Competencia.entries.first(),
+                justificativa = "Justificativa fictícia",
+                focoGeracao = "caixa",
+                tipoRapido = TipoExercicioRapido.entries.first(),
+            )
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -321,52 +339,110 @@ class OfflineOnboardingComposeTest {
 
     private object CasosVazios : ArquivoCasos {
         override suspend fun salvar(caso: Caso) = Unit
+
         override suspend fun buscar(id: String): Caso? = null
+
         override suspend fun listar(): List<Caso> = emptyList()
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ) = Unit
     }
 
     private object ProgressoVazio : ServicoProgresso {
         override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
+
         override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
-        override suspend fun concluirRevisao(id: String, agora: Long) = Unit
+
+        override suspend fun concluirRevisao(
+            id: String,
+            agora: Long,
+        ) = Unit
+
         override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
-        override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) = Unit
+
+        override suspend fun registrarDiario(
+            texto: String,
+            pontoId: String?,
+            agora: Long,
+        ) = Unit
+
         override suspend fun diario(): List<EntradaDiario> = emptyList()
-        override suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos = error("Não esperado")
+
+        override suspend fun aposAnalise(
+            caso: Caso,
+            sessao: SessaoAnalise,
+        ): MapaPontosCegos = error("Não esperado")
+
         override suspend fun aposConversa(sessao: SessaoConversa) = Unit
-        override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? = null
-        override suspend fun resumoInicio(agora: Long): ResumoInicio = ResumoInicio(
-            casos = emptyList(),
-            metricas = MetricasD9(0, 3),
-            revisoesPendentes = 0,
-            casoDoDia = null,
-        )
+
+        override suspend fun mapaDaSessao(
+            sessaoId: String,
+            sessaoAtualizadaEm: Long?,
+        ): MapaPontosCegos? = null
+
+        override suspend fun resumoInicio(agora: Long): ResumoInicio =
+            ResumoInicio(
+                casos = emptyList(),
+                metricas = MetricasD9(0, 3),
+                revisoesPendentes = 0,
+                casoDoDia = null,
+            )
     }
 
     private fun progressoCom(
         casos: List<Caso>,
         casoDoDia: Caso?,
         revisoesPendentes: Int,
-    ): ServicoProgresso = object : ServicoProgresso {
-        override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
-        override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
-        override suspend fun concluirRevisao(id: String, agora: Long) = Unit
-        override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
-        override suspend fun registrarDiario(texto: String, pontoId: String?, agora: Long) = Unit
-        override suspend fun diario(): List<EntradaDiario> = emptyList()
-        override suspend fun aposAnalise(caso: Caso, sessao: SessaoAnalise): MapaPontosCegos = error("Não esperado")
-        override suspend fun aposConversa(sessao: SessaoConversa) = Unit
-        override suspend fun mapaDaSessao(sessaoId: String, sessaoAtualizadaEm: Long?): MapaPontosCegos? = null
-        override suspend fun resumoInicio(agora: Long): ResumoInicio = ResumoInicio(
-            casos = casos,
-            metricas = MetricasD9(0, 3),
-            revisoesPendentes = revisoesPendentes,
-            casoDoDia = casoDoDia,
-        )
-    }
+    ): ServicoProgresso =
+        object : ServicoProgresso {
+            override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
 
-    private fun casoFicticio(id: String, nome: String, setor: String) = Caso(
+            override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
+
+            override suspend fun concluirRevisao(
+                id: String,
+                agora: Long,
+            ) = Unit
+
+            override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
+
+            override suspend fun registrarDiario(
+                texto: String,
+                pontoId: String?,
+                agora: Long,
+            ) = Unit
+
+            override suspend fun diario(): List<EntradaDiario> = emptyList()
+
+            override suspend fun aposAnalise(
+                caso: Caso,
+                sessao: SessaoAnalise,
+            ): MapaPontosCegos = error("Não esperado")
+
+            override suspend fun aposConversa(sessao: SessaoConversa) = Unit
+
+            override suspend fun mapaDaSessao(
+                sessaoId: String,
+                sessaoAtualizadaEm: Long?,
+            ): MapaPontosCegos? = null
+
+            override suspend fun resumoInicio(agora: Long): ResumoInicio =
+                ResumoInicio(
+                    casos = casos,
+                    metricas = MetricasD9(0, 3),
+                    revisoesPendentes = revisoesPendentes,
+                    casoDoDia = casoDoDia,
+                )
+        }
+
+    private fun casoFicticio(
+        id: String,
+        nome: String,
+        setor: String,
+    ) = Caso(
         id = id,
         empresa = Empresa(nome, "$nome Ltda.", setor, "SP", 2012, 8, "Empresa totalmente fictícia"),
         nivel = Nivel.INICIANTE,

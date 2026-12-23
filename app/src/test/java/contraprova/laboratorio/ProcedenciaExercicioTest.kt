@@ -15,19 +15,28 @@ class ProcedenciaExercicioTest {
 
     @Test fun sessaoAntigaDeAnaliseSeguePodendoSerLida() {
         val s = Json.decodeFromString<SessaoAnalise>(analiseAntiga)
-        assertNull(s.modelo); assertNull(s.versaoPrompt); assertNull(s.casoReferenciaId)
+        assertNull(s.modelo)
+        assertNull(s.versaoPrompt)
+        assertNull(s.casoReferenciaId)
         assertEquals("s1", s.id)
     }
 
     @Test fun sessaoAntigaDeConversaSeguePodendoSerLida() {
         val s = Json.decodeFromString<SessaoConversa>(conversaAntiga)
-        assertNull(s.modelo); assertNull(s.versaoPrompt); assertNull(s.casoReferenciaId)
+        assertNull(s.modelo)
+        assertNull(s.versaoPrompt)
+        assertNull(s.casoReferenciaId)
     }
 
     @Test fun procedenciaDaAnaliseViajaNoJson() {
-        val s = Json.decodeFromString<SessaoAnalise>(analiseAntiga).comProcedencia("gpt-6-luna", "ref-05")
+        val s =
+            Json
+                .decodeFromString<SessaoAnalise>(
+                    analiseAntiga,
+                ).comProcedencia("gpt-6-luna", "ref-05")
         val volta = Json.decodeFromString<SessaoAnalise>(Json.encodeToString(s))
-        assertEquals("gpt-6-luna", volta.modelo); assertEquals("ref-05", volta.casoReferenciaId)
+        assertEquals("gpt-6-luna", volta.modelo)
+        assertEquals("ref-05", volta.casoReferenciaId)
         assertEquals(VERSAO_PROMPT_ANALISE, volta.versaoPrompt)
         assertTrue(VERSAO_PROMPT_ANALISE.contains(InvestigadorIa.VERSAO_PROMPT))
         assertTrue(VERSAO_PROMPT_ANALISE.contains(ContraditorIa.VERSAO_PROMPT))
@@ -37,7 +46,8 @@ class ProcedenciaExercicioTest {
     @Test fun procedenciaDaConversaViajaNoJson() {
         val s = Json.decodeFromString<SessaoConversa>(conversaAntiga).comProcedencia("gpt-6-luna")
         val volta = Json.decodeFromString<SessaoConversa>(Json.encodeToString(s))
-        assertEquals("gpt-6-luna", volta.modelo); assertNull(volta.casoReferenciaId)
+        assertEquals("gpt-6-luna", volta.modelo)
+        assertNull(volta.casoReferenciaId)
         assertEquals(VERSAO_PROMPT_CONVERSA, volta.versaoPrompt)
         assertTrue(VERSAO_PROMPT_CONVERSA.contains(ClienteVirtualIa.VERSAO_PROMPT))
         assertTrue(VERSAO_PROMPT_CONVERSA.contains(AvaliadorConversaIa.VERSAO_PROMPT))
@@ -45,7 +55,9 @@ class ProcedenciaExercicioTest {
 
     @Test fun semProcedenciaOJsonNaoGanhaCampos() {
         val json = Json.encodeToString(Json.decodeFromString<SessaoAnalise>(analiseAntiga))
-        assertFalse(json.contains("modelo")); assertFalse(json.contains("versaoPrompt")); assertFalse(json.contains("casoReferenciaId"))
+        assertFalse(json.contains("modelo"))
+        assertFalse(json.contains("versaoPrompt"))
+        assertFalse(json.contains("casoReferenciaId"))
     }
 
     @Test fun cadaMotorTemVersaoDePromptPropria() {

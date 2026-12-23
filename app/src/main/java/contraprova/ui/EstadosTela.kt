@@ -37,7 +37,11 @@ import kotlinx.coroutines.CancellationException
 /** Estado compartilhado de carregamento local para telas apoiadas por Room. */
 sealed interface EstadoTela<out T> {
     data object Carregando : EstadoTela<Nothing>
-    data class Sucesso<T>(val dados: T) : EstadoTela<T>
+
+    data class Sucesso<T>(
+        val dados: T,
+    ) : EstadoTela<T>
+
     data class Erro(
         val mensagem: String,
         val titulo: String = "Não foi possível carregar",
@@ -49,16 +53,17 @@ suspend inline fun <T> executarEstadoTela(
     mensagemPadrao: String,
     titulo: String = "Não foi possível carregar",
     bloco: suspend () -> T,
-): EstadoTela<T> = try {
-    EstadoTela.Sucesso(bloco())
-} catch (cancelamento: CancellationException) {
-    throw cancelamento
-} catch (erro: Exception) {
-    EstadoTela.Erro(
-        mensagem = erro.message?.takeIf(String::isNotBlank) ?: mensagemPadrao,
-        titulo = titulo,
-    )
-}
+): EstadoTela<T> =
+    try {
+        EstadoTela.Sucesso(bloco())
+    } catch (cancelamento: CancellationException) {
+        throw cancelamento
+    } catch (erro: Exception) {
+        EstadoTela.Erro(
+            mensagem = erro.message?.takeIf(String::isNotBlank) ?: mensagemPadrao,
+            titulo = titulo,
+        )
+    }
 
 @Composable
 fun EstadoCarregamento(
@@ -66,9 +71,10 @@ fun EstadoCarregamento(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .padding(Espacamento.xxl)
-            .semantics(mergeDescendants = true) { contentDescription = mensagem },
+        modifier =
+            modifier
+                .padding(Espacamento.xxl)
+                .semantics(mergeDescendants = true) { contentDescription = mensagem },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Espacamento.md, Alignment.CenterVertically),
     ) {
@@ -96,24 +102,27 @@ fun EstadoVazio(
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Raios.padrao),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors =
+            CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Espacamento.xxl),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(Espacamento.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Espacamento.md),
         ) {
             if (icone != null) {
                 Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -137,19 +146,23 @@ fun EstadoVazio(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if ((acaoPrincipal != null && onAcaoPrincipal != null) || (acaoSecundaria != null && onAcaoSecundaria != null)) {
+            if ((acaoPrincipal != null && onAcaoPrincipal != null) ||
+                (acaoSecundaria != null && onAcaoSecundaria != null)
+            ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Espacamento.xs),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = Espacamento.xs),
                     verticalArrangement = Arrangement.spacedBy(Espacamento.md),
                 ) {
                     if (acaoPrincipal != null && onAcaoPrincipal != null) {
                         Button(
                             onClick = onAcaoPrincipal,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
                         ) {
                             Text(acaoPrincipal, textAlign = TextAlign.Center)
                         }
@@ -157,9 +170,10 @@ fun EstadoVazio(
                     if (acaoSecundaria != null && onAcaoSecundaria != null) {
                         OutlinedButton(
                             onClick = onAcaoSecundaria,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
                         ) {
                             Text(acaoSecundaria, textAlign = TextAlign.Center)
                         }
