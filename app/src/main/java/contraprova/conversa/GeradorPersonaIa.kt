@@ -22,6 +22,7 @@ class GeradorPersonaIa(
             |- Baseie-se exclusivamente no caso fictício abaixo; não invente fatos empresariais ou números incompatíveis com o dossiê.
             |- Defina idade plausível (entre 18 e 90 anos) e cargo coerente com o porte e o tempo de fundação da empresa.
             |- Construa temperamento e estiloFala naturais de um empreendedor ou gestor brasileiro do interior, evitando caricaturas ou linguagem robótica.
+            |- Em estiloFala, descreva ritmo, vocabulário e uma mania de fala, e termine com uma frase curta de exemplo entre aspas, dita por essa pessoa sobre a rotina, sem número, pedido de crédito nem pista de fato oculto.
             |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
             |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona.
             |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.

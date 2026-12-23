@@ -226,6 +226,9 @@ class TreinadorConversaIa(
             |- Nunca sugira promessa de aprovação, venda casada ou pressão indevida.
             |- Produza uma justificativa tática breve (1 a 2 frases) explicando o objetivo do próximo passo e uma sugestão de fala natural, respeitosa e direta (1 a 3 frases) que o gerente possa editar antes de enviar.
             |
+            |[JEITO DE FALAR DA SUGESTÃO]
+            |$REGRAS_FALA_HUMANA
+            |
             |[CONTEXTO VISÍVEL DA SESSÃO]
             |${Json.encodeToString(contextoVisivel)}
             |
@@ -265,7 +268,7 @@ class TreinadorConversaIa(
     }
 
     companion object {
-        const val VERSAO_PROMPT = "treinador-conversa-v1"
+        const val VERSAO_PROMPT = "treinador-conversa-v2"
         const val SCHEMA = """{"type":"object","properties":{"justificativa":{"type":"string"},"sugestaoFala":{"type":"string"}},"required":["justificativa","sugestaoFala"],"additionalProperties":false}"""
     }
 }

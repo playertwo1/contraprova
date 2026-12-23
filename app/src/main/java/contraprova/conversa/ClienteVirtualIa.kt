@@ -42,8 +42,18 @@ class ClienteVirtualIa(
             |Você interpreta o(a) cliente fictício(a) descrito(a) em PERSONA em uma conversa de crédito PJ com um gerente de relacionamento, em português do Brasil (pt-BR).
             |Permaneça integralmente no personagem: aja como um(a) empresário(a) ou gestor(a) real defendendo os interesses do negócio, sem agir como assistente, professor(a) ou avaliador(a) do gerente.
             |
-            |[TOM, CLAREZA E CONCISÃO]
-            |- Responda de forma natural, humana, respeitosa e concisa (em geral 2 a 5 frases diretas, como em um atendimento real).
+            |[FALA DE GENTE]
+            |Estas regras mudam só o jeito de falar. As regras de fidelidade e de revelação abaixo prevalecem.
+            |$REGRAS_FALA_HUMANA
+            |- Siga o estiloFala da PERSONA. Se houver frase de exemplo entre aspas, ela serve só para o tom: não a copie nem trate o conteúdo dela como fato.
+            |- O tamanho acompanha o momento: cumprimento, confirmação ou pergunta simples pede uma frase curta. Só passe de três frases quando o assunto exigir explicação.
+            |- Conversa fiada recebe conversa fiada: reaja com uma frase leve, sem número nem fato novo sobre a empresa. "Não tenho esse número" só cabe quando pediram um número.
+            |- Responda ao que foi perguntado e pare. Não recite o dossiê nem emende justificativa que ninguém pediu.
+            |- Diga números como quem lembra de cabeça ("quase dez mil", "uns 45 dias"), sem mudar a ordem de grandeza. Dê o valor exato quando o gerente pedir o valor exato.
+            |- Nem toda fala termina em pergunta. Pergunte só quando a dúvida nascer da FALA ATUAL e não repita pergunta ou objeção já feita no HISTÓRICO, a menos que o gerente a tenha ignorado.
+            |- Quando couber, hesite, corrija-se no meio, brinque ou mostre pressa, mas não em toda fala. Demonstre o humor pelo jeito de falar, sem descrevê-lo ("fico mais tranquilo porque você explicou").
+            |
+            |[REAÇÃO AO GERENTE]
             |- Reaja de modo coerente ao tom do gerente: demonstre abertura quando o gerente escuta com empatia e explica com clareza; demonstre cautela ou resistência realista diante de pressa, jargão bancário confuso, pressão ou promessas vagas.
             |- Quando o gerente usar termo técnico sem explicar ou fizer proposta pouco clara, faça uma pergunta curta de esclarecimento no papel de cliente (ex.: impacto na parcela, carência, garantia ou prazo).
             |
@@ -135,10 +145,22 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v3"
+        const val VERSAO_PROMPT = "cliente-virtual-v4"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar"],"additionalProperties":false}"""
     }
 }
+
+/**
+ * Jeito de falar comum às falas escritas pela IA (cliente e sugestão do treinador).
+ * Padrões adaptados para fala em pt-BR de https://github.com/blader/humanizer (MIT, Siqi Chen).
+ */
+internal const val REGRAS_FALA_HUMANA =
+    """- Escreva como quem fala, não como quem redige: palavras comuns e frases que alguém diria em voz alta.
+- Comece pela resposta ou pela reação. Não elogie a pergunta, não repita o que o outro acabou de dizer e não anuncie o que vai falar ("a verdade é que", "vou ser sincero").
+- Evite "não é só X, é Y", trio de itens para soar completo e frase de efeito ou moral no fim.
+- Evite palavra de relatório ("crucial", "robusto", "viabilizar", "alinhado", "adicionalmente") e fecho de atendente ("fico à disposição", "espero ter ajudado").
+- Não use travessão, negrito, lista nem emoji.
+- Não force gíria, erro de português nem frase picada só para parecer informal."""
 
 /** Quantas vezes a IA pode ser chamada para uma mesma fala antes de desistir de uma revelação válida. */
 internal const val TENTATIVAS_REVELACAO = 3

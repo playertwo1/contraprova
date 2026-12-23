@@ -398,6 +398,29 @@ class ConversaIaTest {
         assertEquals(original, Json.decodeFromString<SessaoConversa>(Json.encodeToString(original)))
     }
 
+    @Test fun promptsPedemFalaDePessoaEPreservamAsRegrasDeRevelacao() =
+        runBlocking {
+            val personaFalso =
+                Falso(
+                    """{"nome":"Ana","idade":42,"cargo":"Sócia","temperamento":"prudente","estiloFala":"direta","prioridades":["caixa"],"irritaCom":["pressa"],"objecoes":["garantia","prazo"],"naoAceita":"promessa vaga"}""",
+                )
+            GeradorPersonaIa(personaFalso).gerar(caso())
+            assertTrue(personaFalso.prompt.contains("frase curta de exemplo"))
+
+            val clienteFalso =
+                Falso("""{"resposta":"Oi.","fatosRevelados":[],"humor":"neutro","encerrar":""}""")
+            ClienteVirtualIa(clienteFalso).responder(caso(), sessao(), "Bom dia")
+            assertTrue(clienteFalso.prompt.contains(REGRAS_FALA_HUMANA))
+            assertTrue(clienteFalso.prompt.contains("[FALA DE GENTE]"))
+            assertTrue(clienteFalso.prompt.contains("Nunca revele mais de um fato por fala"))
+            assertEquals("cliente-virtual-v4", ClienteVirtualIa.VERSAO_PROMPT)
+
+            val treinadorFalso =
+                Falso("""{"justificativa":"Entender o prazo.","sugestaoFala":"Quando vence?"}""")
+            TreinadorConversaIa(treinadorFalso).sugerir(caso(), sessao())
+            assertTrue(treinadorFalso.prompt.contains(REGRAS_FALA_HUMANA))
+        }
+
     @Test fun promptsDeConversaIncluemGuardrailsDeFidelidadeClarezaEProximoPasso() =
         runBlocking {
             val personaFalso =
