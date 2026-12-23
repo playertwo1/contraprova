@@ -88,7 +88,7 @@ class AnaliseViewModelTest {
             val modelo = AnaliseViewModel(arquivo, sessao(5, "inicial"), dispatcher)
             modelo.restaurar("s", sessao(5, "inicial"))
             advanceUntilIdle()
-            assertEquals("disco cheio", modelo.estado.value.erroRecuperacao)
+            assertEquals("Não foi possível recuperar a análise.", modelo.estado.value.erroRecuperacao)
             assertEquals("inicial", modelo.estado.value.sessao.decisao.justificativa)
         }
 
@@ -130,7 +130,18 @@ class AnaliseViewModelTest {
             arquivo.aoSalvar = { throw IllegalStateException("disco cheio") }
             val modelo = AnaliseViewModel(arquivo, sessao(1, "atual"), dispatcher)
             assertNull(modelo.salvarAntesDeSair())
-            assertEquals("disco cheio", modelo.estado.value.erro)
+            assertEquals("Não foi possível salvar a análise.", modelo.estado.value.erro)
+        }
+
+    @Test fun atualizarFalhaAoSalvarMostraMensagemPadraoSemTextoDaExcecao() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            arquivo.aoSalvar = { throw IllegalStateException("SQLiteException: disk I/O error") }
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "antiga"), dispatcher)
+            modelo.atualizar(sessao(2, "texto novo"))
+            advanceUntilIdle()
+            assertEquals("Não foi possível salvar a análise.", modelo.estado.value.erro)
+            assertFalse(modelo.estado.value.salvando)
         }
 
     private fun sessao(

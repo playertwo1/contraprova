@@ -8,6 +8,7 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,6 +167,7 @@ class NavegacaoViewModel(
                     )
                     aoRestaurar(rotaRestaurada, caso, analise, conversa)
                 }.onFailure { falha ->
+                    RegistroFalhas.registrar("restaurar sessão", falha)
                     val estadoAtual =
                         _estado.value.copy(
                             rota = Rota.INICIO.name,
@@ -173,7 +175,7 @@ class NavegacaoViewModel(
                             sessaoAnaliseId = null,
                             sessaoConversaId = null,
                             carregando = false,
-                            erro = falha.message ?: "Não foi possível restaurar a sessão.",
+                            erro = "Não foi possível restaurar a sessão.",
                         )
                     atualizar(estadoAtual)
                     aoRestaurar(Rota.INICIO, null, null, null)

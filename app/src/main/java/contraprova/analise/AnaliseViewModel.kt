@@ -3,6 +3,7 @@ package contraprova.analise
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,7 @@ class AnaliseViewModel(
                 _estado.value = _estado.value.copy(restaurando = false)
                 throw e
             } catch (e: Exception) {
+                RegistroFalhas.registrar("recuperar análise", e)
                 val mudou = _estado.value.sessao != antesDaLeitura
                 _estado.value =
                     _estado.value.copy(
@@ -70,8 +72,7 @@ class AnaliseViewModel(
                             if (mudou) {
                                 null
                             } else {
-                                e.message
-                                    ?: "Não foi possível recuperar a análise."
+                                "Não foi possível recuperar a análise."
                             },
                     )
             }
@@ -106,14 +107,14 @@ class AnaliseViewModel(
                 }
                 throw e
             } catch (e: Exception) {
+                RegistroFalhas.registrar("salvar análise", e)
                 if (_estado.value.sessao ==
                     atualizada
                 ) {
                     _estado.value =
                         _estado.value.copy(
                             salvando = false,
-                            erro =
-                                e.message ?: "Não foi possível salvar a análise.",
+                            erro = "Não foi possível salvar a análise.",
                         )
                 }
             }
@@ -130,11 +131,11 @@ class AnaliseViewModel(
             _estado.value = _estado.value.copy(salvando = false)
             throw e
         } catch (e: Exception) {
+            RegistroFalhas.registrar("salvar análise", e)
             _estado.value =
                 _estado.value.copy(
                     salvando = false,
-                    erro =
-                        e.message ?: "Não foi possível salvar a análise.",
+                    erro = "Não foi possível salvar a análise.",
                 )
             null
         }

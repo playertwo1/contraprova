@@ -83,11 +83,29 @@ class NavegacaoViewModelTest {
 
             assertEquals(Rota.INICIO, rotaCallback)
             assertEquals(Rota.INICIO.name, vm.estado.value.rota)
-            assertTrue(
-                vm.estado.value.erro
-                    .orEmpty()
-                    .contains("não pertence"),
-            )
+            assertEquals("Não foi possível restaurar a sessão.", vm.estado.value.erro)
+        }
+
+    @Test fun falhaAoRestaurarMostraMensagemPadraoSemTextoDaExcecao() =
+        runTest {
+            val casoA = caso("caso-a")
+            val conversa = SessaoConversa("conversa-a", casoA.id, criadaEm = 1, atualizadaEm = 1)
+            val vm = vmSalvo(Rota.CONVERSA, casoA.id, null, conversa.id)
+            var rotaCallback: Rota? = null
+
+            vm.restaurar(this, CasosQueFalham(), SessoesFalsas(), ConversasFalsas(conversa)) {
+                rota,
+                _,
+                _,
+                _,
+                ->
+                rotaCallback = rota
+            }
+            advanceUntilIdle()
+
+            assertEquals(Rota.INICIO, rotaCallback)
+            assertEquals(Rota.INICIO.name, vm.estado.value.rota)
+            assertEquals("Não foi possível restaurar a sessão.", vm.estado.value.erro)
         }
 
     @Test fun consultaAtrasadaNaoSobrescreveTrocaDeCasoOuRota() =
@@ -159,6 +177,20 @@ class NavegacaoViewModelTest {
         override suspend fun buscar(id: String) = dados[id]
 
         override suspend fun listar() = dados.values.toList()
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ) = Unit
+    }
+
+    private class CasosQueFalham : ArquivoCasos {
+        override suspend fun salvar(caso: Caso) = Unit
+
+        override suspend fun buscar(id: String): Caso = throw IllegalStateException("SQLiteException: no such table: casos")
+
+        override suspend fun listar() = emptyList<Caso>()
 
         override suspend fun marcarFraco(
             id: String,

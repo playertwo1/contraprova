@@ -307,12 +307,13 @@ class FormularioDecisaoComposeTest {
                 criadaEm = 1,
                 atualizadaEm = 10,
             )
-        val mensagemErro = "Falha ao recuperar a análise salva no dispositivo."
+        val textoTecnico = "Falha ao recuperar a análise salva no dispositivo."
+        val mensagemErro = "Não foi possível recuperar a análise."
         val arquivoComErroNaLeitura =
             object : ArquivoSessoes {
                 override suspend fun salvar(sessao: SessaoAnalise) = Unit
 
-                override suspend fun buscar(id: String): SessaoAnalise? = throw IllegalStateException(mensagemErro)
+                override suspend fun buscar(id: String): SessaoAnalise? = throw IllegalStateException(textoTecnico)
 
                 override suspend fun listar(): List<SessaoAnalise> = emptyList()
 
@@ -339,6 +340,10 @@ class FormularioDecisaoComposeTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText(mensagemErro).fetchSemanticsNodes().isNotEmpty()
         }
+        assertTrue(
+            "O texto técnico da exceção não pode aparecer para o usuário",
+            compose.onAllNodesWithText(textoTecnico).fetchSemanticsNodes().isEmpty(),
+        )
 
         val erroBounds =
             compose
@@ -375,10 +380,11 @@ class FormularioDecisaoComposeTest {
                 criadaEm = 1,
                 atualizadaEm = 10,
             )
-        val mensagemErroLonga = "Não foi possível salvar a sessão de análise porque o armazenamento local recusou a gravação."
+        val textoTecnico = "Não foi possível salvar a sessão de análise porque o armazenamento local recusou a gravação."
+        val mensagemErroLonga = "Não foi possível salvar a análise."
         val arquivoComErroAoSalvar =
             object : ArquivoSessoes {
-                override suspend fun salvar(sessao: SessaoAnalise): Unit = throw IllegalStateException(mensagemErroLonga)
+                override suspend fun salvar(sessao: SessaoAnalise): Unit = throw IllegalStateException(textoTecnico)
 
                 override suspend fun buscar(id: String): SessaoAnalise? = salva
 
@@ -413,6 +419,10 @@ class FormularioDecisaoComposeTest {
         }
 
         compose.onNodeWithText(mensagemErroLonga).assertIsDisplayed()
+        assertTrue(
+            "O texto técnico da exceção não pode aparecer para o usuário",
+            compose.onAllNodesWithText(textoTecnico).fetchSemanticsNodes().isEmpty(),
+        )
         val conteinerBounds = compose.onNodeWithTag("conteiner-estreito").getUnclippedBoundsInRoot()
         val tentarSalvarBounds =
             compose

@@ -42,7 +42,7 @@ As correções B01–B12 de 12/12/2026 não têm registro da falha anterior. Par
 
 A primeira execução instrumentada parou no limite de tempo, com a máquina ocupada, depois de 22 classes completas (127 testes) sem falha. A classe restante, `EstadosTelaComposeTest` (10 testes), rodou em seguida. O CI só compila esses testes.
 
-Depois dessa suíte entrou `repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao` (C6A.8). `PercursoConversaTest`, com 2 testes, passou em 3 de 3 execuções; a suíte completa não foi repetida.
+Depois dessa suíte entrou `repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao` (C6A.8). `PercursoConversaTest`, com 2 testes, passou em 3 de 3 execuções. A suíte completa, repetida depois com a correção das mensagens de erro da C7, passou de uma vez: 138 testes, 0 falhas, e a semente ignorada.
 
 ## Pendências do CP6A
 

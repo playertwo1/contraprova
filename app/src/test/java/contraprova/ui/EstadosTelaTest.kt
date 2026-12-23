@@ -1,5 +1,6 @@
 package contraprova.ui
 
+import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -16,7 +17,7 @@ class EstadosTelaTest {
         }
 
     @Test
-    fun `executarEstadoTela converte excecao generica em Erro com mensagem da excecao`() =
+    fun `executarEstadoTela converte excecao generica em Erro com mensagem padrao`() =
         runTest {
             val resultado =
                 executarEstadoTela("Falha padrão") {
@@ -24,11 +25,27 @@ class EstadosTelaTest {
                 }
             assertEquals(
                 EstadoTela.Erro(
-                    mensagem = "Banco local indisponível",
+                    mensagem = "Falha padrão",
                     titulo = "Não foi possível carregar",
                 ),
                 resultado,
             )
+        }
+
+    @Test
+    fun `executarEstadoTela registra so operacao e tipo da excecao sem o texto dela`() =
+        runTest {
+            val linhas = mutableListOf<String>()
+            val anterior = RegistroFalhas.escritor
+            RegistroFalhas.escritor = { linhas += it }
+            try {
+                executarEstadoTela("Falha padrão") {
+                    throw IllegalStateException("SQLiteException: no such table")
+                }
+            } finally {
+                RegistroFalhas.escritor = anterior
+            }
+            assertEquals(listOf("Falha padrão falhou: IllegalStateException"), linhas)
         }
 
     @Test

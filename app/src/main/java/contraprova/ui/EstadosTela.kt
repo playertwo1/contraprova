@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CancellationException
 
 /** Estado compartilhado de carregamento local para telas apoiadas por Room. */
@@ -59,10 +60,8 @@ suspend inline fun <T> executarEstadoTela(
     } catch (cancelamento: CancellationException) {
         throw cancelamento
     } catch (erro: Exception) {
-        EstadoTela.Erro(
-            mensagem = erro.message?.takeIf(String::isNotBlank) ?: mensagemPadrao,
-            titulo = titulo,
-        )
+        RegistroFalhas.registrar(mensagemPadrao, erro)
+        EstadoTela.Erro(mensagem = mensagemPadrao, titulo = titulo)
     }
 
 @Composable

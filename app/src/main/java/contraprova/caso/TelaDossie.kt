@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.dados.RegistroFalhas
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
@@ -76,8 +77,8 @@ fun TelaDossie(
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
             } catch (erro: Exception) {
-                erroMarcarFraco = erro.message?.takeIf(String::isNotBlank)
-                    ?: "Não foi possível marcar o caso como fraco. Tente novamente."
+                RegistroFalhas.registrar("marcar caso como fraco", erro)
+                erroMarcarFraco = "Não foi possível marcar o caso como fraco. Tente novamente."
                 dialogo = false
             } finally {
                 salvando = false

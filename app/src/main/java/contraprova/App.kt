@@ -54,6 +54,7 @@ import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
 import contraprova.conversa.*
 import contraprova.dados.ConfigApp
+import contraprova.dados.RegistroFalhas
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
 import contraprova.progresso.*
@@ -356,8 +357,8 @@ fun App() {
                     } catch (cancelamento: CancellationException) {
                         throw cancelamento
                     } catch (erro: Exception) {
-                        erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
-                            ?: "Não foi possível iniciar a análise. Tente novamente."
+                        RegistroFalhas.registrar("iniciar análise", erro)
+                        erroAcaoCaso = "Não foi possível iniciar a análise. Tente novamente."
                     } finally {
                         iniciandoAcaoDossie = false
                     }
@@ -411,8 +412,8 @@ fun App() {
                     } catch (cancelamento: CancellationException) {
                         throw cancelamento
                     } catch (erro: Exception) {
-                        erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
-                            ?: "Não foi possível abrir a conversa. Tente novamente."
+                        RegistroFalhas.registrar("abrir conversa", erro)
+                        erroAcaoCaso = "Não foi possível abrir a conversa. Tente novamente."
                     } finally {
                         iniciandoAcaoDossie = false
                     }
@@ -859,8 +860,8 @@ fun App() {
                             } catch (cancelamento: CancellationException) {
                                 throw cancelamento
                             } catch (erro: Exception) {
-                                erroAcaoCaso = erro.message?.takeIf(String::isNotBlank)
-                                    ?: "Não foi possível iniciar a sessão. Tente novamente."
+                                RegistroFalhas.registrar("iniciar sessão do dossiê", erro)
+                                erroAcaoCaso = "Não foi possível iniciar a sessão. Tente novamente."
                             } finally {
                                 iniciandoAcaoDossie = false
                             }

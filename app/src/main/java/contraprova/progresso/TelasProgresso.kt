@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.EstadoCarregamento
@@ -229,9 +230,8 @@ private data class DadosRevisoes(
                                         } catch (cancelamento: CancellationException) {
                                             throw cancelamento
                                         } catch (erro: Exception) {
-                                            erroAcao =
-                                                erro.message?.takeIf(String::isNotBlank)
-                                                    ?: "Não foi possível atualizar as revisões pendentes."
+                                            RegistroFalhas.registrar("atualizar revisões pendentes", erro)
+                                            erroAcao = "Não foi possível atualizar as revisões pendentes."
                                         }
                                     }
                                 },
@@ -291,8 +291,8 @@ private data class DadosRevisoes(
                                             } catch (cancelamento: CancellationException) {
                                                 throw cancelamento
                                             } catch (erro: Exception) {
-                                                erroAcao = erro.message?.takeIf(String::isNotBlank)
-                                                    ?: "Não foi possível salvar sua resposta. Tente novamente."
+                                                RegistroFalhas.registrar("salvar resposta da revisão", erro)
+                                                erroAcao = "Não foi possível salvar sua resposta. Tente novamente."
                                             } finally {
                                                 gravando = gravando - item.id
                                             }
@@ -671,8 +671,8 @@ private data class DadosRevisoes(
                             } catch (cancelamento: CancellationException) {
                                 throw cancelamento
                             } catch (erro: Exception) {
-                                erroAcao = erro.message?.takeIf(String::isNotBlank)
-                                    ?: "Não foi possível salvar o registro no diário. Tente novamente."
+                                RegistroFalhas.registrar("salvar registro no diário", erro)
+                                erroAcao = "Não foi possível salvar o registro no diário. Tente novamente."
                             } finally {
                                 registrando = false
                             }

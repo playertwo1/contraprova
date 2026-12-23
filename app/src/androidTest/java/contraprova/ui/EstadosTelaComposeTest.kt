@@ -52,6 +52,7 @@ class EstadosTelaComposeTest {
     fun telaInicioMostraCarregamentoSemFlashDeZerosEDepoisRecuperaDeErro() {
         val primeiraCarga = CompletableDeferred<ResumoInicio>()
         val tentativas = AtomicInteger(0)
+        val mensagemErroResumo = "Não foi possível carregar o resumo inicial."
         val caso = casoFicticio("c1", "Metalúrgica Norte", "Indústria")
         val progresso =
             object : ProgressoBase() {
@@ -87,19 +88,18 @@ class EstadosTelaComposeTest {
         compose.onNodeWithText("Sessão anterior indisponível").assertIsDisplayed()
         compose.onNodeWithText("Dispensar").performClick()
 
-        // Completa com erro na primeira carga falhando o Deferred.
+        // Completa com erro na primeira carga falhando o Deferred: a tela mostra só a mensagem fixa.
         primeiraCarga.completeExceptionally(IllegalStateException("Erro ao abrir banco"))
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Erro ao abrir banco").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(mensagemErroResumo).fetchSemanticsNodes().isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Erro ao abrir banco").fetchSemanticsNodes().size)
         compose.onNodeWithText("Tentar de novo").performClick()
+        compose.waitUntil(5_000) { tentativas.get() == 2 }
         compose.waitUntil(5_000) {
-            compose
-                .onAllNodesWithText(
-                    "Falha simulada no resumo",
-                ).fetchSemanticsNodes()
-                .isNotEmpty()
+            compose.onAllNodesWithText(mensagemErroResumo).fetchSemanticsNodes().isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Falha simulada no resumo").fetchSemanticsNodes().size)
         compose.onNodeWithText("Tentar de novo").performClick()
         compose.waitUntil(5_000) {
             compose
@@ -275,10 +275,14 @@ class EstadosTelaComposeTest {
         }
         compose.onNodeWithText("Acertei").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Erro ao gravar revisão").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText("Não foi possível salvar sua resposta. Tente novamente.")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Erro ao gravar revisão").fetchSemanticsNodes().size)
         compose.onNodeWithText("Dispensar").performClick()
-        compose.onNodeWithText("Erro ao gravar revisão").assertDoesNotExist()
+        compose.onNodeWithText("Não foi possível salvar sua resposta. Tente novamente.").assertDoesNotExist()
     }
 
     @Test
@@ -368,8 +372,9 @@ class EstadosTelaComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Erro nas métricas").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Não foi possível carregar seu progresso.").fetchSemanticsNodes().isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Erro nas métricas").fetchSemanticsNodes().size)
         compose.onNodeWithText("Tentar de novo").performClick()
         compose.waitUntil(5_000) {
             compose
@@ -411,10 +416,11 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
-                    "Falha ao gravar no diário",
+                    "Não foi possível salvar o registro no diário. Tente novamente.",
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Falha ao gravar no diário").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -495,8 +501,12 @@ class EstadosTelaComposeTest {
         compose.onNodeWithText("Pouco realista").performClick()
         compose.onNodeWithText("Confirmar").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Falha ao marcar fraco").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText("Não foi possível marcar o caso como fraco. Tente novamente.")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
+        assertEquals(0, compose.onAllNodesWithText("Falha ao marcar fraco").fetchSemanticsNodes().size)
         compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose
