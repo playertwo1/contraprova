@@ -215,6 +215,67 @@ class CasosReferenciaTest {
             assertEquals(1, arquivo.listar().size)
         }
 
+    @Test fun carregarDossiesReferenciaLeApenasIndiceEDossiesSemReferencias() {
+        val caminhosLidos = mutableListOf<String>()
+        val dossies =
+            carregarDossiesReferencia { caminho ->
+                caminhosLidos += caminho
+                lerAsset(caminho)
+            }
+        assertEquals(12, dossies.size)
+        assertEquals(13, caminhosLidos.size)
+        assertTrue(caminhosLidos.none { it.endsWith(".referencia.json") })
+        assertEquals(12, dossies.map { it.id }.toSet().size)
+    }
+
+    @Test fun carregarDossiesReferenciaFalhaQuandoIdDivergeDoIndice() {
+        val trocado: (String) -> String = { caminho ->
+            when (caminho) {
+                "$PASTA_CASOS_REFERENCIA/indice.json" -> """["ref-01"]"""
+                "$PASTA_CASOS_REFERENCIA/ref-01.caso.json" ->
+                    lerAsset("$PASTA_CASOS_REFERENCIA/ref-02.caso.json")
+                else -> lerAsset(caminho)
+            }
+        }
+        try {
+            carregarDossiesReferencia(trocado)
+            fail("esperava IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test fun cacheDossiesReferenciaReaproveitaListaENaoCacheiaFalha() =
+        runBlocking {
+            CacheDossiesReferencia.limparParaTeste()
+            var leituras = 0
+            try {
+                CacheDossiesReferencia.carregar {
+                    leituras++
+                    throw IllegalStateException("erro transitório")
+                }
+                fail("esperava falha na primeira tentativa")
+            } catch (_: IllegalStateException) {
+            }
+            assertEquals(1, leituras)
+
+            val primeira =
+                CacheDossiesReferencia.carregar { caminho ->
+                    leituras++
+                    lerAsset(caminho)
+                }
+            assertEquals(12, primeira.size)
+            assertEquals(14, leituras)
+
+            val segunda =
+                CacheDossiesReferencia.carregar { caminho ->
+                    leituras++
+                    lerAsset(caminho)
+                }
+            assertEquals(primeira, segunda)
+            assertEquals(14, leituras)
+            CacheDossiesReferencia.limparParaTeste()
+        }
+
     private class ArquivoEmMemoria : ArquivoCasos {
         private val casos = linkedMapOf<String, Caso>()
 

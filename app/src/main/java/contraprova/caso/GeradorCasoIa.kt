@@ -44,7 +44,7 @@ private fun textoFaixa(situacao: SituacaoCredito): String {
     return ">= ${situacao.coberturaMinima} e $teto ${situacao.coberturaMaxima}"
 }
 
-private val setoresDiaADia =
+val SETORES_DIA_A_DIA =
     listOf(
         "mercado de bairro",
         "oficina mecânica",
@@ -57,7 +57,7 @@ private val setoresDiaADia =
         "fábrica de móveis",
         "laticínio artesanal",
     )
-private val setoresIncomuns =
+val SETORES_INCOMUNS =
     listOf(
         "criação de abelhas sem ferrão",
         "cultivo de cogumelos exóticos",
@@ -72,9 +72,12 @@ private val setoresIncomuns =
     )
 
 /** Sorteio puro: a raridade é determinada pelo app, nunca pela resposta do modelo. */
-fun sortearPerfil(random: Random): PerfilCaso {
-    val incomum = random.nextInt(100) < 30
-    val lista = if (incomum) setoresIncomuns else setoresDiaADia
+fun sortearPerfil(
+    random: Random,
+    incluirSetoresIncomuns: Boolean = true,
+): PerfilCaso {
+    val incomum = incluirSetoresIncomuns && random.nextInt(100) < 30
+    val lista = if (incomum) SETORES_INCOMUNS else SETORES_DIA_A_DIA
     return PerfilCaso(lista[random.nextInt(lista.size)], incomum)
 }
 
@@ -85,14 +88,40 @@ class GeradorCasoIa(
 ) : GeradorCaso {
     override suspend fun gerar(nivel: Nivel): Caso = gerarComFoco(nivel, null)
 
+    override suspend fun gerar(
+        nivel: Nivel,
+        parametros: ParametrosGeracaoCaso,
+    ): Caso {
+        val setorEscolhido = parametros.setorPersonalizado?.trim()?.takeIf(String::isNotEmpty)
+        val perfil =
+            if (setorEscolhido != null) {
+                val incomum = SETORES_INCOMUNS.any { it.equals(setorEscolhido, ignoreCase = true) }
+                PerfilCaso(setorEscolhido, incomum)
+            } else {
+                sortearPerfil(sorteio, parametros.incluirSetoresIncomuns)
+            }
+        val situacao = parametros.situacaoCredito ?: sortearSituacaoCredito(sorteio)
+        val foco = parametros.focoConversa?.trim()?.takeIf(String::isNotEmpty)
+        return gerarInterno(nivel, perfil, situacao, foco)
+    }
+
     /** [focoCompetencia] é opcional. Nulo mantém o sorteio de setor de sempre (treino livre). */
     suspend fun gerarComFoco(
         nivel: Nivel,
         focoCompetencia: String?,
     ): Caso {
-        var feedback = ""
         val perfil = sortearPerfil(sorteio) // um sorteio por caso, mantido nas novas tentativas
         val situacao = sortearSituacaoCredito(sorteio)
+        return gerarInterno(nivel, perfil, situacao, focoCompetencia)
+    }
+
+    private suspend fun gerarInterno(
+        nivel: Nivel,
+        perfil: PerfilCaso,
+        situacao: SituacaoCredito,
+        focoCompetencia: String?,
+    ): Caso {
+        var feedback = ""
         repeat(3) {
             val resposta =
                 provedor.gerarJson(

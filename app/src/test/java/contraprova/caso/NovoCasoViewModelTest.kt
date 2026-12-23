@@ -150,14 +150,47 @@ class NovoCasoViewModelTest {
             advanceUntilIdle()
         }
 
+    @Test fun opcoesPersonalizadasSaoEncaminhadasAoGerador() =
+        runTest(dispatcher) {
+            val caso = caso()
+            val gerador = GeradorControlado(caso)
+            val modelo = NovoCasoViewModel(gerador, ArquivoMemoria())
+            modelo.escolherNivel(Nivel.INTERMEDIARIO)
+            modelo.ativarOutroSetor()
+            modelo.editarOutroSetor("  logística fria  ")
+            modelo.alternarSetoresIncomuns(false)
+            modelo.escolherSituacaoCredito(SituacaoCredito.FRAGIL)
+            modelo.editarFocoConversa("  negociar garantias  ")
+            modelo.gerar()
+            advanceUntilIdle()
+
+            assertEquals(Nivel.INTERMEDIARIO, gerador.nivelRecebido)
+            assertEquals(
+                ParametrosGeracaoCaso(
+                    setorPersonalizado = "logística fria",
+                    incluirSetoresIncomuns = false,
+                    situacaoCredito = SituacaoCredito.FRAGIL,
+                    focoConversa = "negociar garantias",
+                ),
+                gerador.parametrosRecebidos,
+            )
+        }
+
     private class GeradorControlado(
         private val caso: Caso,
         private val erro: Exception? = null,
     ) : GeradorCaso {
         var nivelRecebido: Nivel? = null
+        var parametrosRecebidos: ParametrosGeracaoCaso? = null
 
-        override suspend fun gerar(nivel: Nivel): Caso {
+        override suspend fun gerar(nivel: Nivel): Caso = gerar(nivel, ParametrosGeracaoCaso())
+
+        override suspend fun gerar(
+            nivel: Nivel,
+            parametros: ParametrosGeracaoCaso,
+        ): Caso {
             nivelRecebido = nivel
+            parametrosRecebidos = parametros
             erro?.let { throw it }
             return caso
         }

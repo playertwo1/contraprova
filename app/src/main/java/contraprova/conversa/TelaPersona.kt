@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaPersona(
     caso: Caso,
@@ -35,16 +36,29 @@ fun TelaPersona(
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var cancelada by remember(inicial.id) { mutableStateOf(false) }
+    var temperamentoEscolhido by remember(inicial.id) { mutableStateOf<String?>(null) }
+    var objecaoPersonalizada by remember(inicial.id) { mutableStateOf("") }
+    val podePersonalizar = sessao.mensagens.isEmpty()
 
     fun gerarPersona() {
         if (carregando || job?.isActive == true) return
+        val parametros =
+            ParametrosPersona(
+                temperamento = temperamentoEscolhido,
+                objecaoPersonalizada = objecaoPersonalizada.trim().takeIf(String::isNotEmpty),
+            )
         carregando = true
         erro = null
         cancelada = false
         job =
             scope.launch {
                 try {
-                    val p = gerador.gerar(caso)
+                    val p =
+                        if (parametros == ParametrosPersona()) {
+                            gerador.gerar(caso)
+                        } else {
+                            gerador.gerar(caso, parametros)
+                        }
                     val atual = sessao.copy(persona = p, atualizadaEm = System.currentTimeMillis())
                     arquivo.salvar(atual)
                     sessao = atual
@@ -102,6 +116,57 @@ fun TelaPersona(
                 gerarPersona()
             }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
         }
+        if (podePersonalizar) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Ajustar persona (opcional)",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Temperamento",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = temperamentoEscolhido == null,
+                            onClick = { temperamentoEscolhido = null },
+                            label = { Text("Aleatório") },
+                            enabled = !carregando,
+                        )
+                        TEMPERAMENTOS_PERSONA.forEach { opcao ->
+                            FilterChip(
+                                selected = temperamentoEscolhido == opcao,
+                                onClick = { temperamentoEscolhido = opcao },
+                                label = { Text(opcao) },
+                                enabled = !carregando,
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = objecaoPersonalizada,
+                        onValueChange = { objecaoPersonalizada = it },
+                        label = { Text("Objeção específica (opcional)") },
+                        placeholder = { Text("Ex.: resistência a oferecer garantia real") },
+                        singleLine = true,
+                        enabled = !carregando,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(
+                        onClick = ::gerarPersona,
+                        enabled = !carregando,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Gerar outra persona")
+                    }
+                }
+            }
+        }
         sessao.persona?.let { p ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -119,9 +184,11 @@ fun TelaPersona(
                     }
                 }
             }
-            Button(onClick = {
-                onComecar(sessao)
-            }, modifier = Modifier.fillMaxWidth()) { Text("Começar conversa") }
+            Button(
+                onClick = { onComecar(sessao) },
+                enabled = !carregando,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Começar conversa") }
         }
     }
 }

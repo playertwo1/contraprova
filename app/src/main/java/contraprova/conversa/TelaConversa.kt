@@ -1,6 +1,10 @@
 package contraprova.conversa
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -28,7 +32,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -60,12 +66,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,11 +85,15 @@ import contraprova.caso.FatoOculto
 import contraprova.caso.LinhaContexto
 import contraprova.caso.SecaoContexto
 import contraprova.caso.formatarReais
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalAbrirConta
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Raios
 import contraprova.ui.numero
+import contraprova.ui.textoErro
 
 private enum class AbaContextoConversa { DOSSIE, PERSONA }
 
@@ -95,6 +109,10 @@ fun TelaConversa(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
     treinadorIa: TreinadorConversa? = null,
+    reconhecedorVoz: ReconhecedorVoz? = null,
+    leitorVoz: LeitorVoz? = null,
+    consentimentoVozInicial: Boolean? = null,
+    permissaoAudioInicial: Boolean? = null,
 ) {
     val fabrica =
         remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
@@ -111,11 +129,39 @@ fun TelaConversa(
     }
     val estado by modelo.estado.collectAsState()
     val estadoLista = rememberLazyListState()
+    val contexto = LocalContext.current
+    val reconhecedor =
+        remember(reconhecedorVoz, contexto) {
+            reconhecedorVoz ?: ReconhecedorVozAndroid(contexto)
+        }
+    val leitor =
+        remember(leitorVoz, contexto) {
+            leitorVoz ?: LeitorVozAndroid(contexto)
+        }
+    DisposableEffect(reconhecedor, leitor) {
+        onDispose {
+            reconhecedor.liberar()
+            leitor.liberar()
+        }
+    }
+
     var mostrarContexto by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var abaContextoNome by rememberSaveable(inicial.id) {
         mutableStateOf(AbaContextoConversa.DOSSIE.name)
     }
     var fatoSelecionadoId by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
+    var gravandoVoz by remember(inicial.id) { mutableStateOf(false) }
+    var rascunhoAntesDitado by remember(inicial.id) { mutableStateOf("") }
+    var mostrarConsentimentoVoz by remember(inicial.id) { mutableStateOf(false) }
+    var consentimentoVozDado by remember(inicial.id, consentimentoVozInicial) {
+        mutableStateOf(consentimentoVozInicial ?: consentimentoDitadoRegistrado(contexto))
+    }
+    var avisoVoz by remember(inicial.id) { mutableStateOf<String?>(null) }
+    var mensagemLendoId by remember(inicial.id) { mutableStateOf<String?>(null) }
+    var leituraAutomatica by rememberSaveable(inicial.id) { mutableStateOf(false) }
+    var ultimaMensagemLidaAutoId by remember(inicial.id) {
+        mutableStateOf(inicial.mensagens.lastOrNull()?.id)
+    }
 
     val fatosRevelados =
         remember(caso.fatosOcultos, estado.sessao.fatosRevelados) {
@@ -125,11 +171,128 @@ fun TelaConversa(
         remember(fatosRevelados, fatoSelecionadoId) {
             fatosRevelados.find { it.id == fatoSelecionadoId }
         }
-    val voltarOuCancelar: () -> Unit = {
-        if (estado.carregando) modelo.cancelar() else onVoltar()
-    }
     val fechado =
         estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
+
+    fun pararLeitura() {
+        leitor.parar()
+        mensagemLendoId = null
+    }
+
+    fun lerMensagem(mensagem: Mensagem) {
+        if (mensagemLendoId == mensagem.id) {
+            pararLeitura()
+            return
+        }
+        avisoVoz = null
+        mensagemLendoId = mensagem.id
+        leitor.falar(
+            mensagemId = mensagem.id,
+            texto = mensagem.texto,
+            aoTerminar = {
+                if (mensagemLendoId == mensagem.id) {
+                    mensagemLendoId = null
+                }
+            },
+            aoErro = { erro ->
+                avisoVoz = erro
+                if (mensagemLendoId == mensagem.id) {
+                    mensagemLendoId = null
+                }
+            },
+        )
+    }
+
+    fun iniciarDitado() {
+        pararLeitura()
+        avisoVoz = null
+        rascunhoAntesDitado = estado.texto
+        gravandoVoz = true
+        reconhecedor.iniciar(
+            aoParcial = { parcial ->
+                modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
+            },
+            aoFinal = { textoFinal ->
+                modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
+            },
+            aoErro = { erro ->
+                avisoVoz = erro
+                gravandoVoz = false
+            },
+            aoEncerrar = {
+                gravandoVoz = false
+            },
+        )
+    }
+
+    fun pararDitado() {
+        reconhecedor.parar()
+        gravandoVoz = false
+    }
+
+    fun cancelarDitado() {
+        reconhecedor.cancelar()
+        gravandoVoz = false
+        modelo.editar(rascunhoAntesDitado)
+    }
+
+    val solicitarPermissaoAudio =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
+            if (concedida) {
+                iniciarDitado()
+            } else {
+                avisoVoz = "Permissão de microfone negada. Continue digitando."
+            }
+        }
+
+    fun iniciarComPermissao() {
+        val temPermissao =
+            permissaoAudioInicial
+                ?: (
+                    ContextCompat.checkSelfPermission(
+                        contexto,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                )
+        if (temPermissao) {
+            iniciarDitado()
+        } else {
+            solicitarPermissaoAudio.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun tocarMicrofone() {
+        if (gravandoVoz) {
+            pararDitado()
+            return
+        }
+        if (!reconhecedor.disponivel) {
+            avisoVoz = "Reconhecimento de voz indisponível neste aparelho. Continue digitando."
+            return
+        }
+        if (!consentimentoVozDado) {
+            mostrarConsentimentoVoz = true
+            return
+        }
+        iniciarComPermissao()
+    }
+
+    fun enviarMensagem() {
+        if (gravandoVoz) pararDitado()
+        pararLeitura()
+        modelo.enviar()
+    }
+
+    fun cancelarTurno() {
+        pararLeitura()
+        modelo.cancelar()
+    }
+
+    val voltarOuCancelar: () -> Unit = {
+        if (gravandoVoz) cancelarDitado()
+        pararLeitura()
+        if (estado.carregando) modelo.cancelar() else onVoltar()
+    }
 
     RegistrarTempoAtivo(inicial.id)
     BackHandler(onBack = voltarOuCancelar)
@@ -138,6 +301,21 @@ fun TelaConversa(
         val alvo =
             ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
         estadoLista.animateScrollToItem(alvo)
+    }
+
+    LaunchedEffect(
+        estado.sessao.mensagens
+            .lastOrNull()
+            ?.id,
+        leituraAutomatica,
+    ) {
+        val ultima = estado.sessao.mensagens.lastOrNull() ?: return@LaunchedEffect
+        if (ultima.id != ultimaMensagemLidaAutoId) {
+            ultimaMensagemLidaAutoId = ultima.id
+            if (leituraAutomatica && ultima.autor == Autor.CLIENTE && leitor.disponivel && !gravandoVoz) {
+                lerMensagem(ultima)
+            }
+        }
     }
 
     Column(
@@ -155,9 +333,16 @@ fun TelaConversa(
             falas = falasDoGerente(estado.sessao),
             limiteFalas = cliente.limiteFalas,
             mostrarDica = !fechado && !estado.carregando,
+            mostrarLeituraAutomatica = leitor.disponivel,
+            leituraAutomaticaAtiva = leituraAutomatica,
             onVoltar = voltarOuCancelar,
             onAbrirDica = modelo::abrirDica,
             onAbrirContexto = { mostrarContexto = true },
+            onAlternarLeituraAutomatica = {
+                val novoEstado = !leituraAutomatica
+                leituraAutomatica = novoEstado
+                if (!novoEstado) pararLeitura()
+            },
         )
 
         if (fatosRevelados.isNotEmpty()) {
@@ -194,7 +379,12 @@ fun TelaConversa(
                 }
             } else {
                 items(estado.sessao.mensagens, key = { it.id }) { mensagem ->
-                    BolhaMensagem(mensagem = mensagem)
+                    BolhaMensagem(
+                        mensagem = mensagem,
+                        mostrarLeitura = leitor.disponivel && mensagem.autor == Autor.CLIENTE,
+                        estaLendo = mensagemLendoId == mensagem.id,
+                        onAlternarLeitura = { lerMensagem(mensagem) },
+                    )
                 }
             }
         }
@@ -207,7 +397,74 @@ fun TelaConversa(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             estado.erro?.let { falha ->
-                PainelErroIa(falha, onTentarDeNovo = modelo::enviar, onSecundaria = onSecundaria)
+                PainelErroIa(falha, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria)
+            }
+            avisoVoz?.let { mensagemAviso ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(Raios.sm),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = mensagemAviso,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { avisoVoz = null }) {
+                            Icon(
+                                imageVector = IconesContraprova.Fechar,
+                                contentDescription = "Fechar aviso de voz",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            if (gravandoVoz) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(Raios.sm),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Microfone,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Gravando · pt-BR",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = ::pararDitado) {
+                            Text("Parar")
+                        }
+                        TextButton(onClick = ::cancelarDitado) {
+                            Text("Cancelar")
+                        }
+                    }
+                }
             }
             if (estado.carregando) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -221,19 +478,47 @@ fun TelaConversa(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
+                    TextButton(onClick = ::cancelarTurno) { Text("Cancelar") }
                 }
             }
             if (!fechado) {
-                OutlinedTextField(
-                    value = estado.texto,
-                    onValueChange = modelo::editar,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Sua fala") },
-                    enabled = !estado.carregando,
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = estado.texto,
+                        onValueChange = modelo::editar,
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Sua fala") },
+                        enabled = !estado.carregando,
+                    )
+                    if (reconhecedor.disponivel) {
+                        IconButton(
+                            onClick = ::tocarMicrofone,
+                            enabled = !estado.carregando,
+                        ) {
+                            Icon(
+                                imageVector =
+                                    if (gravandoVoz) {
+                                        IconesContraprova.Parar
+                                    } else {
+                                        IconesContraprova.Microfone
+                                    },
+                                contentDescription = if (gravandoVoz) "Parar ditado" else "Ditar fala",
+                                tint =
+                                    if (gravandoVoz) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
+                            )
+                        }
+                    }
+                }
                 Button(
-                    onClick = modelo::enviar,
+                    onClick = ::enviarMensagem,
                     enabled =
                         podeEnviar(
                             estado.sessao,
@@ -252,13 +537,48 @@ fun TelaConversa(
             // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
             if (podeAvaliar(estado.sessao) && !estado.carregando) {
                 OutlinedButton(
-                    onClick = { onAvaliar(estado.sessao) },
+                    onClick = {
+                        pararLeitura()
+                        onAvaliar(estado.sessao)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
                 }
             }
         }
+    }
+
+    if (mostrarConsentimentoVoz) {
+        AlertDialog(
+            onDismissRequest = { mostrarConsentimentoVoz = false },
+            title = { Text("Usar ditado por voz") },
+            text = {
+                Text(
+                    text = textoConsentimentoDitado(reconhecedor.reconhecimentoLocalDisponivel),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        mostrarConsentimentoVoz = false
+                        consentimentoVozDado = true
+                        if (consentimentoVozInicial == null) {
+                            registrarConsentimentoDitado(contexto)
+                        }
+                        iniciarComPermissao()
+                    },
+                ) {
+                    Text("Continuar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarConsentimentoVoz = false }) {
+                    Text("Agora não")
+                }
+            },
+        )
     }
 
     if (mostrarContexto) {
@@ -285,6 +605,7 @@ fun TelaConversa(
                 onAplicarDica = modelo::aplicarDica,
                 onSolicitarDicaIa = modelo::solicitarDicaIa,
                 onCancelarDicaIa = modelo::cancelarDicaIa,
+                onSecundaria = onSecundaria,
                 onDispensar = modelo::fecharDica,
             )
         }
@@ -299,9 +620,12 @@ private fun CabecalhoConversa(
     falas: Int,
     limiteFalas: Int,
     mostrarDica: Boolean,
+    mostrarLeituraAutomatica: Boolean,
+    leituraAutomaticaAtiva: Boolean,
     onVoltar: () -> Unit,
     onAbrirDica: () -> Unit,
     onAbrirContexto: () -> Unit,
+    onAlternarLeituraAutomatica: () -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -312,54 +636,47 @@ private fun CabecalhoConversa(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    IconButton(onClick = onVoltar) {
-                        Icon(
-                            imageVector = IconesContraprova.Voltar,
-                            contentDescription = "Voltar",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = iniciaisPersona(nomePersona),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = nomePersona,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "$nomeEmpresa · ${formatarHumor(humor)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                IconButton(onClick = onVoltar) {
+                    Icon(
+                        imageVector = IconesContraprova.Voltar,
+                        contentDescription = "Voltar",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-
+                Box(
+                    modifier =
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = iniciaisPersona(nomePersona),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = nomePersona,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "$nomeEmpresa · ${formatarHumor(humor)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -379,53 +696,101 @@ private fun CabecalhoConversa(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-
+            }
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (mostrarDica) {
-                    OutlinedButton(
+                    BotaoAcaoCabecalho(
+                        texto = "Dica",
+                        icone = IconesContraprova.Dica,
+                        destaque = true,
                         onClick = onAbrirDica,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 38.dp),
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Dica,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Dica",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onAbrirContexto,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 38.dp),
-                ) {
-                    Icon(
-                        imageVector = IconesContraprova.Documento,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Contexto",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                }
+                BotaoAcaoCabecalho(
+                    texto = "Contexto",
+                    icone = IconesContraprova.Documento,
+                    onClick = onAbrirContexto,
+                )
+                if (mostrarLeituraAutomatica) {
+                    BotaoAcaoCabecalho(
+                        texto = "Leitura automática",
+                        icone = IconesContraprova.AltoFalante,
+                        selecionado = leituraAutomaticaAtiva,
+                        onClick = onAlternarLeituraAutomatica,
                     )
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
+    }
+}
+
+@Composable
+private fun BotaoAcaoCabecalho(
+    texto: String,
+    icone: ImageVector,
+    destaque: Boolean = false,
+    selecionado: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val corFundo =
+        if (selecionado) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+    val corConteudo =
+        when {
+            selecionado -> MaterialTheme.colorScheme.onPrimaryContainer
+            destaque -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+    val corBorda =
+        if (selecionado) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+    OutlinedButton(
+        onClick = onClick,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, corBorda),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = corFundo,
+                contentColor = corConteudo,
+            ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        modifier =
+            Modifier
+                .heightIn(min = 48.dp)
+                .semantics {
+                    if (selecionado) {
+                        stateDescription = "Ativada"
+                    }
+                },
+    ) {
+        Icon(
+            imageVector = icone,
+            contentDescription = null,
+            tint = if (selecionado) corConteudo else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.labelLarge,
+            color = corConteudo,
+            maxLines = 1,
+        )
     }
 }
 
@@ -587,7 +952,12 @@ private fun CartaoAberturaConversa(
 }
 
 @Composable
-private fun BolhaMensagem(mensagem: Mensagem) {
+private fun BolhaMensagem(
+    mensagem: Mensagem,
+    mostrarLeitura: Boolean = false,
+    estaLendo: Boolean = false,
+    onAlternarLeitura: () -> Unit = {},
+) {
     val ehGerente = mensagem.autor == Autor.GERENTE
     val forma =
         if (ehGerente) {
@@ -601,31 +971,57 @@ private fun BolhaMensagem(mensagem: Mensagem) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = if (ehGerente) Arrangement.End else Arrangement.Start,
         ) {
-            Surface(
-                shape = forma,
-                color = if (ehGerente) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (ehGerente) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border =
-                    if (ehGerente) {
-                        null
-                    } else {
-                        BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    },
-                modifier =
-                    Modifier
-                        .widthIn(max = larguraMaxima)
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = if (ehGerente) "Gerente" else "Cliente"
-                        },
+            Column(
+                horizontalAlignment = if (ehGerente) Alignment.End else Alignment.Start,
             ) {
-                Text(
-                    text = mensagem.texto,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                Surface(
+                    shape = forma,
+                    color = if (ehGerente) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    contentColor = if (ehGerente) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    border =
+                        if (ehGerente) {
+                            null
+                        } else {
+                            BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        },
+                    modifier =
+                        Modifier
+                            .widthIn(max = larguraMaxima)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = if (ehGerente) "Gerente" else "Cliente"
+                            },
+                ) {
+                    Text(
+                        text = mensagem.texto,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+                if (mostrarLeitura) {
+                    TextButton(
+                        onClick = onAlternarLeitura,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector =
+                                if (estaLendo) {
+                                    IconesContraprova.Parar
+                                } else {
+                                    IconesContraprova.AltoFalante
+                                },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (estaLendo) "Parar áudio" else "Ouvir",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
             }
         }
     }
@@ -738,10 +1134,11 @@ private fun FolhaDicaTreinador(
     dicaLocal: DicaLocalConversa,
     dicaIa: DicaIaConversa?,
     carregandoDicaIa: Boolean,
-    erroDicaIa: String?,
+    erroDicaIa: ErroIa?,
     onAplicarDica: (String) -> Unit,
     onSolicitarDicaIa: () -> Unit,
     onCancelarDicaIa: () -> Unit,
+    onSecundaria: (() -> Unit)?,
     onDispensar: () -> Unit,
 ) {
     val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -758,6 +1155,7 @@ private fun FolhaDicaTreinador(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -870,19 +1268,60 @@ private fun FolhaDicaTreinador(
                     )
                 }
 
-                erroDicaIa?.let { mensagemErro ->
+                erroDicaIa?.let { falha ->
+                    val texto = textoErro(falha.tipo)
+                    val abrirConta = LocalAbrirConta.current
+                    val descricao =
+                        when (falha.tipo) {
+                            TipoErroIa.SEM_INTERNET ->
+                                "As sugestões rápidas acima continuam disponíveis offline."
+                            TipoErroIa.COTA ->
+                                "Aguarde um pouco ou troque o modelo do papel em Ajustes."
+                            TipoErroIa.AUTENTICACAO ->
+                                "Sua sessão expirou ou precisa ser renovada."
+                            else ->
+                                falha.message
+                                    ?: "Não foi possível gerar a sugestão da IA agora. Use as sugestões rápidas acima."
+                        }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         shape = RoundedCornerShape(Raios.sm),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = mensagemErro,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Column(
                             modifier = Modifier.padding(12.dp),
-                        )
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = texto.titulo,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = descricao,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onSolicitarDicaIa) {
+                                    Text(texto.acao)
+                                }
+                                when (falha.tipo) {
+                                    TipoErroIa.COTA ->
+                                        onSecundaria?.let { abrirAjustes ->
+                                            OutlinedButton(onClick = abrirAjustes) {
+                                                Text("Ajustes")
+                                            }
+                                        }
+                                    TipoErroIa.AUTENTICACAO ->
+                                        (abrirConta ?: onSecundaria)?.let { irConta ->
+                                            OutlinedButton(onClick = irConta) {
+                                                Text("Entrar na conta")
+                                            }
+                                        }
+                                    else -> Unit
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -913,6 +1352,7 @@ private fun FolhaDicaTreinador(
                         OutlinedTextField(
                             value = rascunhoIa,
                             onValueChange = { rascunhoIa = it },
+                            label = { Text("Sugestão editável") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2,
                         )

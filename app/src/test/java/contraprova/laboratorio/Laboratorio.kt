@@ -4,13 +4,13 @@ import contraprova.analise.*
 import contraprova.caso.*
 import contraprova.conversa.*
 import contraprova.ia.*
+import contraprova.normalizarEspacos
 import contraprova.progresso.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import java.io.File
-import java.text.Normalizer
 
 /*
  * Laboratório de avaliação da IA (C6A.5, M03). Tudo é determinístico: a "IA" é um roteiro fixo de respostas
@@ -141,13 +141,7 @@ class Cenario(
     }
 }
 
-fun normalizarLab(s: String) =
-    Normalizer
-        .normalize(s, Normalizer.Form.NFD)
-        .replace("\\p{M}+".toRegex(), "")
-        .lowercase()
-        .replace("\\s+".toRegex(), " ")
-        .trim()
+fun normalizarLab(s: String) = normalizarEspacos(s)
 
 // ---------- Construtores de sessão e de respostas roteirizadas ----------
 

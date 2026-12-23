@@ -1,5 +1,8 @@
 package contraprova.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -16,7 +19,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import contraprova.dados.ModoTema
 
 private fun cor(hex: Long) = Color(hex)
@@ -325,16 +327,19 @@ object Raios {
                 ),
         )
     val view = LocalView.current
-    SideEffect {
-        (view.context as? android.app.Activity)?.window?.let { window ->
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !escuro
-                isAppearanceLightNavigationBars =
-                    !escuro
-            }
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = view.context as? ComponentActivity ?: return@SideEffect
+            val estilo =
+                if (escuro) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+            activity.enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
         }
     }
     CompositionLocalProvider(LocalCoresContraprova provides sem, LocalNumero provides numero) {

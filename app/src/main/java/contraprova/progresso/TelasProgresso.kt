@@ -563,10 +563,7 @@ private data class DadosRevisoes(
     )
     resultadoDasMetas(m, agora).forEach { meta ->
         Card(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                contentDescription =
-                    "${meta.nome}: ${meta.status.rotulo}. ${meta.detalhe}"
-            },
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

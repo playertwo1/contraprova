@@ -315,6 +315,86 @@ class ConversaViewModelTest {
             )
         }
 
+    @Test fun dicaIaPreservaTipoErroIaParaRecuperacaoDeCotaEAutenticacao() =
+        runTest(dispatcher) {
+            listOf(TipoErroIa.COTA, TipoErroIa.AUTENTICACAO).forEach { tipo ->
+                val treinadorFalha =
+                    object : TreinadorConversa {
+                        override suspend fun sugerir(
+                            caso: Caso,
+                            sessao: SessaoConversa,
+                        ): DicaIaConversa = throw ErroIa("erro $tipo", tipo)
+                    }
+                val modelo =
+                    ConversaViewModel(
+                        caso(),
+                        sessao(),
+                        ClienteFalso(CompletableDeferred()),
+                        ArquivoFalso(),
+                        treinadorIa = treinadorFalha,
+                    )
+                modelo.abrirDica()
+                modelo.solicitarDicaIa()
+                advanceUntilIdle()
+
+                assertEquals(
+                    tipo,
+                    modelo.estado.value.erroDicaIa
+                        ?.tipo,
+                )
+                assertNotNull(modelo.estado.value.dicaLocal)
+            }
+        }
+
+    @Test fun aplicarDicaAtrasadaNaoSobrescreveTurnoEnviadoEmSeguida() =
+        runTest(dispatcher) {
+            val portaoDica = CompletableDeferred<Unit>()
+            val arquivo =
+                object : ArquivoConversas {
+                    val salvas = mutableListOf<SessaoConversa>()
+                    private var primeiro = true
+
+                    override suspend fun salvar(sessao: SessaoConversa) {
+                        if (primeiro) {
+                            primeiro = false
+                            portaoDica.await()
+                        }
+                        salvas += sessao
+                    }
+
+                    override suspend fun buscar(id: String): SessaoConversa? = salvas.lastOrNull { it.id == id }
+
+                    override suspend fun listar() = salvas.toList()
+
+                    override suspend fun doCaso(casoId: String): SessaoConversa? = salvas.lastOrNull { it.casoId == casoId }
+                }
+            val cliente =
+                ClienteFalso(
+                    CompletableDeferred(TurnoCliente("Resposta do cliente.", emptyList(), "neutro")),
+                )
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+
+            modelo.abrirDica()
+            val sugestao =
+                modelo.estado.value.dicaLocal!!
+                    .sugestoes
+                    .first()
+            modelo.aplicarDica(sugestao)
+            modelo.enviar()
+            advanceUntilIdle()
+
+            portaoDica.complete(Unit)
+            advanceUntilIdle()
+
+            val finalPersistida = arquivo.salvas.last()
+            assertEquals(1, finalPersistida.dicasUsadas)
+            assertEquals(
+                listOf(Autor.GERENTE, Autor.CLIENTE),
+                finalPersistida.mensagens.map { it.autor },
+            )
+            assertEquals(finalPersistida, modelo.estado.value.sessao)
+        }
+
     private class ClienteFalso(
         private val turno: CompletableDeferred<TurnoCliente>,
     ) : ClienteVirtual {

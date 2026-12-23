@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -28,9 +30,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Formatação, lint, testes e builds debug
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Publicar relatórios de teste e lint
         if: failure()
         uses: actions/upload-artifact@v4

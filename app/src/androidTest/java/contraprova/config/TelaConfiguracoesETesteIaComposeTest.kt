@@ -257,4 +257,74 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Exportar").performClick()
         assertEquals(0, confirmacoes)
     }
+
+    @Test
+    fun telaConfiguracoesExibeErroDeCarregamentoERecarregaAoTentarNovamente() {
+        var tentativas = 0
+        val repo =
+            object : RepositorioConfig {
+                override suspend fun carregar(): ConfigApp {
+                    tentativas++
+                    if (tentativas == 1) throw IllegalStateException("disco ocupado")
+                    return ConfigApp()
+                }
+
+                override suspend fun salvar(c: ConfigApp) = Unit
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Não foi possível carregar as configurações.").assertIsDisplayed()
+        compose.onNodeWithText("Tentar de novo").performClick()
+        compose.onNodeWithText("Aparência").assertIsDisplayed()
+        assertEquals(2, tentativas)
+    }
+
+    @Test
+    fun telaConfiguracoesExibeErroLocalQuandoSalvarTemaFalha() {
+        val repo =
+            object : RepositorioConfig {
+                override suspend fun carregar(): ConfigApp = ConfigApp()
+
+                override suspend fun salvar(c: ConfigApp): Unit = throw IllegalStateException("falha ao salvar tema")
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Escuro").performClick()
+        compose.onNodeWithText("Não foi possível salvar a configuração.").assertIsDisplayed()
+    }
+
+    @Test
+    fun dialogoExportarValidaSenhaInlineAntesDeConfirmar() {
+        var confirmacoes = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoExportar(
+                    ocupado = false,
+                    onConfirmar = { confirmacoes++ },
+                    onCancelar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Senha (mínimo 8 caracteres)").performTextInput("curta")
+        compose.onNodeWithText("Use pelo menos 8 caracteres.").assertIsDisplayed()
+        compose.onNodeWithText("Exportar").assertIsNotEnabled()
+        assertEquals(0, confirmacoes)
+    }
 }
