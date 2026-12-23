@@ -86,7 +86,7 @@ fun TelaTesteIa(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = onVoltar) { Text("Voltar") }
+        TextButton(onClick = onVoltar) { Text("← Voltar") }
         Text(
             "Teste de IA",
             style = MaterialTheme.typography.headlineMedium,

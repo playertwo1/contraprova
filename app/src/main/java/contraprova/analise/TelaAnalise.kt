@@ -182,6 +182,7 @@ fun TelaAnalise(
             estado.salvando -> "Salvando…"
             estado.erroRecuperacao != null -> "Falha ao recuperar"
             estado.erro != null -> "Falha ao salvar"
+            sessao.etapa == Etapa.HIPOTESES && textoNota.isNotBlank() -> "Anotação ainda não salva"
             else -> "Salvo"
         }
     val statusComErro = estado.erro != null || estado.erroRecuperacao != null

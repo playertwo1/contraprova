@@ -292,6 +292,32 @@ class TelaAnaliseComposeTest {
         compose.onNodeWithText("Rascunho preservado").assertExists()
     }
 
+    @Test fun cabecalhoSoDizSalvoDepoisDeAdicionarAAnotacao() {
+        val salva =
+            SessaoAnalise("sessao-nota", "caso-ficticio", etapa = Etapa.HIPOTESES, criadaEm = 1, atualizadaEm = 10)
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = ArquivoMemoria(salva),
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Salvo").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Estoque parado")
+        compose.onNodeWithText("Anotação ainda não salva").assertIsDisplayed()
+        compose.onNodeWithText("Salvo").assertDoesNotExist()
+
+        compose.onNodeWithText("Adicionar anotação").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Salvo").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun voltarDuranteInvestigacaoAtivaCancelaSemSairParaDossie() {
         val salva =
             SessaoAnalise(

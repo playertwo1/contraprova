@@ -82,7 +82,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Voltar").assertIsDisplayed()
+        compose.onNodeWithText("← Voltar").assertIsDisplayed()
         compose.onNode(isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Teste de IA").assertIsDisplayed()
         compose.onNodeWithText("Ajustes").assertDoesNotExist()

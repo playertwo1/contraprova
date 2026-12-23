@@ -312,7 +312,7 @@ fun TelaConta(
             TextButton(onClick = {
                 loginVm.cancelarLogin()
                 onVoltar()
-            }) { Text("Voltar") }
+            }) { Text("← Voltar") }
         }
     }
 }
