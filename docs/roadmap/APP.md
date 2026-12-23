@@ -24,7 +24,7 @@ Treinar o atendimento PJ do primeiro contato à defesa do parecer e acompanhar o
 | C4 | O mesmo caso pode ser treinado como conversa com o cliente virtual, avaliada por 6 critérios com citação das mensagens. | CP4 | Código pronto (aceite no aparelho pendente) | [C4 — Conversa](app/C4-CONVERSA.md) |
 | C5 | O autor vê o que esqueceu neste caso e ao longo do tempo, a meta da semana e o diário de uso real. | CP5 | Código pronto (aceite no aparelho pendente) | [C5 — Pontos cegos e progresso](app/C5-PONTOS-CEGOS-PROGRESSO.md) |
 | C6A | Sessões e backups preservados, avaliação verificável, métricas D9 e treino adaptativo. | CP6A | Código pronto, aceite pendente | [C6A — Confiabilidade e treinamento adaptativo](app/C6A-CONFIABILIDADE-TREINAMENTO.md) |
-| C6B | Preservar revisões e isolar o ciclo real. | Revalidar CP6A | Planejada | [C6B — Progresso](app/C6B-PROGRESSO.md) |
+| C6B | Preservar revisões e isolar o ciclo real. | Revalidar CP6A | Código pronto (aceite no aparelho pendente) | [C6B — Progresso](app/C6B-PROGRESSO.md) |
 | C6 | Personagens, casos e contraprova foram conferidos pelo autor e estão bons para virar hábito. (pré-mortem) | CP6 | Não iniciada | [C6 — Calibração](app/C6-CALIBRACAO.md) |
 | C7 | O app segue as telas de referência nos dois temas, trata os erros previstos, passa na revisão de acessibilidade e sai como v1.0.0. | CP7 | Em andamento | [C7 — Acabamento e release](app/C7-ACABAMENTO-RELEASE.md) |
 | C8 | 1 mês de uso medido contra as metas e triagem do que doeu. | CP8 | Não iniciada | [C8 — Uso real](app/C8-USO-REAL.md) |
