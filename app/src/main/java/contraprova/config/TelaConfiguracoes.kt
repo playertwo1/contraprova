@@ -49,6 +49,8 @@ import contraprova.analise.ArquivoSessoes
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.carregarCasosReferencia
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.consentimentoDitadoRegistrado
+import contraprova.conversa.retirarConsentimentoDitado
 import contraprova.dados.CicloBackup
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
@@ -181,6 +183,8 @@ internal fun TelaConfiguracoesInterna(
     var textoCifrado by remember { mutableStateOf<String?>(null) }
     var erroSenhaImportacao by remember { mutableStateOf<String?>(null) }
     var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
+    val ditadoAutorizado = remember { consentimentoDitadoRegistrado(context) }
+    var ditadoRetirado by remember { mutableStateOf(false) }
     val backupDisponivel =
         casos != null && sessoes != null && conversas != null && progresso != null
 
@@ -409,6 +413,29 @@ internal fun TelaConfiguracoesInterna(
             IndicadorBackupEmAndamento(status)
         }
         mensagemBackup?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (ditadoAutorizado) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Ditado por voz",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (ditadoRetirado) {
+                Text("Autorização retirada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(
+                    "Você autorizou o ditado nas conversas. Se retirar a autorização, o app pergunta de novo antes de usar o microfone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = {
+                        retirarConsentimentoDitado(context)
+                        ditadoRetirado = true
+                    },
+                ) { Text("Retirar autorização") }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             "Modelos por papel",

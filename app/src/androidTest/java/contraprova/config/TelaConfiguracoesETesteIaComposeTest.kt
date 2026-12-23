@@ -18,8 +18,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.ConteinerPrincipalApp
 import contraprova.Rota
+import contraprova.conversa.consentimentoDitadoRegistrado
+import contraprova.conversa.registrarConsentimentoDitado
+import contraprova.conversa.retirarConsentimentoDitado
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
 import contraprova.dados.ModoTema
@@ -30,12 +34,14 @@ import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ui.ContraprovaTema
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class TelaConfiguracoesETesteIaComposeTest {
     @get:Rule val compose = createComposeRule()
+    private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
 
     private class RepoConfigFalso(
         inicial: ConfigApp = ConfigApp(),
@@ -159,6 +165,50 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Exportar backup").assertIsEnabled()
         compose.onNodeWithText("Importar backup").assertIsEnabled()
         compose.onNodeWithText("Exportando backup…").assertDoesNotExist()
+    }
+
+    @Test
+    fun telaConfiguracoesRetiraAutorizacaoDoDitadoEMostraConfirmacao() {
+        retirarConsentimentoDitado(contexto)
+        registrarConsentimentoDitado(contexto)
+        try {
+            compose.setContent {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaConfiguracoesInterna(
+                        repo = RepoConfigFalso(),
+                        onVoltar = {},
+                    )
+                }
+            }
+
+            compose.onNodeWithText("Ditado por voz").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Retirar autorização").performScrollTo().performClick()
+
+            compose.onNodeWithText("Autorização retirada.").performScrollTo().assertIsDisplayed()
+            assertFalse(consentimentoDitadoRegistrado(contexto))
+        } finally {
+            retirarConsentimentoDitado(contexto)
+        }
+    }
+
+    @Test
+    fun telaConfiguracoesOcultaDitadoSemAutorizacaoRegistrada() {
+        retirarConsentimentoDitado(contexto)
+        try {
+            compose.setContent {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaConfiguracoesInterna(
+                        repo = RepoConfigFalso(),
+                        onVoltar = {},
+                    )
+                }
+            }
+
+            compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Ditado por voz").assertDoesNotExist()
+        } finally {
+            retirarConsentimentoDitado(contexto)
+        }
     }
 
     @Test

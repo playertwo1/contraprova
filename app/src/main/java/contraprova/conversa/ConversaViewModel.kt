@@ -42,6 +42,11 @@ class ConversaViewModel(
     private val treinadorIa: TreinadorConversa? = null,
     private val salvo: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
+    init {
+        // Resposta gravada em segundo plano: o estado salvo ainda traz como rascunho uma fala que já está na sessão.
+        if (inicial.mensagens.any { it.id == salvo.get<String>(CHAVE_FALA_ENVIADA) }) esquecerRascunho()
+    }
+
     private val _estado = MutableStateFlow(EstadoTelaConversa(inicial, texto = salvo.get<String>(CHAVE_RASCUNHO) ?: ""))
     val estado: StateFlow<EstadoTelaConversa> = _estado.asStateFlow()
     private var respostaPendente: Job? = null
@@ -192,12 +197,14 @@ class ConversaViewModel(
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val fala = atual.texto.trim()
+        val idFala = UUID.randomUUID().toString()
+        salvo[CHAVE_FALA_ENVIADA] = idFala
         val base =
             atual.sessao.copy(
                 mensagens =
                     atual.sessao.mensagens +
                         Mensagem(
-                            UUID.randomUUID().toString(),
+                            idFala,
                             Autor.GERENTE,
                             fala,
                             System.currentTimeMillis(),
@@ -241,7 +248,7 @@ class ConversaViewModel(
                             versaoSessao++
                             arquivo.salvar(final)
                             // Só com a resposta gravada a fala deixa de ser rascunho; antes disso ela volta se o processo cair.
-                            salvo.remove<String>(CHAVE_RASCUNHO)
+                            esquecerRascunho()
                             _estado.value =
                                 _estado.value.copy(
                                     sessao = final,
@@ -286,7 +293,13 @@ class ConversaViewModel(
             _estado.value.copy(sessao = anterior.sessao, texto = anterior.texto, erro = erro)
     }
 
+    private fun esquecerRascunho() {
+        salvo.remove<String>(CHAVE_RASCUNHO)
+        salvo.remove<String>(CHAVE_FALA_ENVIADA)
+    }
+
     private companion object {
         const val CHAVE_RASCUNHO = "conversa.rascunho"
+        const val CHAVE_FALA_ENVIADA = "conversa.falaEnviada"
     }
 }

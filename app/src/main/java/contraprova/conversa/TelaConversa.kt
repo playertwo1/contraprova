@@ -230,7 +230,8 @@ fun TelaConversa(
         avisoVoz = null
         rascunhoAntesDitado = estado.texto
         gravandoVoz = true
-        val geracao = geracaoDitado
+        // Cada ditado tem a sua geração: retorno atrasado do anterior não mexe no atual.
+        val geracao = ++geracaoDitado
         reconhecedor.iniciar(
             aoParcial = { parcial ->
                 if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, parcial))
@@ -239,11 +240,13 @@ fun TelaConversa(
                 if (geracao == geracaoDitado) modelo.editar(mesclarTextoDitado(rascunhoAntesDitado, textoFinal))
             },
             aoErro = { erro ->
-                avisoVoz = erro
-                gravandoVoz = false
+                if (geracao == geracaoDitado) {
+                    avisoVoz = erro
+                    gravandoVoz = false
+                }
             },
             aoEncerrar = {
-                gravandoVoz = false
+                if (geracao == geracaoDitado) gravandoVoz = false
             },
         )
     }

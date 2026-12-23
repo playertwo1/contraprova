@@ -328,6 +328,33 @@ class TelaConversaTest {
         compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
     }
 
+    @Test fun ditadoSemAutorizacaoRegistradaPedeConsentimentoAntesDeGravar() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        retirarConsentimentoDitado(contexto)
+        try {
+            compose.setContent {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = ArquivoEmMemoria(),
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = ReconhecedorFalso(),
+                    leitorVoz = LeitorFalso(),
+                    permissaoAudioInicial = true,
+                )
+            }
+            compose.onNodeWithContentDescription("Ditar fala").performClick()
+
+            compose.onNodeWithText("Usar ditado por voz").assertIsDisplayed()
+            compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+        } finally {
+            retirarConsentimentoDitado(contexto)
+        }
+    }
+
     @Test fun resultadoTardioDoDitadoNaoRecolocaFalaJaEnviadaNoCampo() {
         val reconhecedor = ReconhecedorFalso()
         compose.setContent {
@@ -391,6 +418,39 @@ class TelaConversaTest {
                 .config[SemanticsProperties.EditableText]
                 .text
         assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo") && !campo.contains("dia"))
+    }
+
+    @Test fun retornoAtrasadoDeUmDitadoNaoEncerraNemAlteraOSeguinte() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        val finalAntigo = reconhecedor.ultimoAoFinal()
+        val erroAntigo = reconhecedor.ultimoAoErro()
+        compose.onNodeWithContentDescription("Parar ditado").performClick()
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+
+        compose.runOnIdle {
+            finalAntigo?.invoke("texto antigo")
+            erroAntigo?.invoke("erro antigo")
+        }
+
+        compose.onNodeWithText("Gravando · pt-BR").assertIsDisplayed()
+        compose.onNodeWithText("erro antigo").assertDoesNotExist()
+        compose.onNodeWithText("texto antigo").assertDoesNotExist()
     }
 
     @Test fun ditadoEAudioSaemEmSegundoPlanoEAoVoltarNaoRetomamAGravacao() {
@@ -522,6 +582,7 @@ class TelaConversaTest {
     ) : ReconhecedorVoz {
         private var aoParcial: ((String) -> Unit)? = null
         private var aoFinal: ((String) -> Unit)? = null
+        private var aoErro: ((String) -> Unit)? = null
         private var aoEncerrar: (() -> Unit)? = null
 
         override fun iniciar(
@@ -532,6 +593,7 @@ class TelaConversaTest {
         ) {
             this.aoParcial = aoParcial
             this.aoFinal = aoFinal
+            this.aoErro = aoErro
             this.aoEncerrar = aoEncerrar
         }
 
@@ -544,6 +606,8 @@ class TelaConversaTest {
         }
 
         fun ultimoAoFinal(): ((String) -> Unit)? = aoFinal
+
+        fun ultimoAoErro(): ((String) -> Unit)? = aoErro
 
         override fun parar() {
             aoEncerrar?.invoke()

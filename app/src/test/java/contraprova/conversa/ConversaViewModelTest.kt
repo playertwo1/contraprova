@@ -460,6 +460,31 @@ class ConversaViewModelTest {
             assertEquals("", recriado.estado.value.texto)
         }
 
+    @Test fun falaJaGravadaNaoVoltaDoEstadoSalvoAntesDaResposta() =
+        runTest(dispatcher) {
+            val salvo = SavedStateHandle()
+            val arquivo = ArquivoFalso()
+            val turno = CompletableDeferred<TurnoCliente>()
+            val modelo = ConversaViewModel(caso(), sessao(), ClienteFalso(turno), arquivo, salvo = salvo)
+            modelo.editar("Como está o caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+            // O Android guarda o estado ao sair do app; a resposta chega depois e o processo é encerrado.
+            val guardado = SavedStateHandle(salvo.keys().associateWith { salvo.get<Any?>(it) })
+            turno.complete(TurnoCliente("Vou explicar.", emptyList(), "neutro"))
+            advanceUntilIdle()
+
+            val gravada = arquivo.salvas.last()
+            val recriado =
+                ConversaViewModel(caso(), gravada, ClienteFalso(CompletableDeferred()), arquivo, salvo = guardado)
+            assertEquals("", recriado.estado.value.texto)
+
+            recriado.editar("Próxima pergunta")
+            val outraVez =
+                ConversaViewModel(caso(), gravada, ClienteFalso(CompletableDeferred()), arquivo, salvo = guardado)
+            assertEquals("Próxima pergunta", outraVez.estado.value.texto)
+        }
+
     private class ClienteFalso(
         private val turno: CompletableDeferred<TurnoCliente>,
     ) : ClienteVirtual {

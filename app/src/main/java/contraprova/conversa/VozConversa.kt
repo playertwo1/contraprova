@@ -93,6 +93,14 @@ internal fun registrarConsentimentoDitado(context: Context) {
         .apply()
 }
 
+internal fun retirarConsentimentoDitado(context: Context) {
+    context
+        .getSharedPreferences(PREFS_VOZ, Context.MODE_PRIVATE)
+        .edit()
+        .remove(CHAVE_CONSENTIMENTO_DITADO)
+        .apply()
+}
+
 internal class ReconhecedorVozAndroid(
     context: Context,
 ) : ReconhecedorVoz {
