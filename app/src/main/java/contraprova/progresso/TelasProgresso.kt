@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
@@ -35,6 +36,7 @@ private data class DadosRevisoes(
 @Composable private fun Pagina(
     titulo: String,
     voltar: () -> Unit,
+    mostrarBotaoVoltar: Boolean = true,
     conteudo: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = voltar)
@@ -48,7 +50,9 @@ private data class DadosRevisoes(
             ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TextButton(onClick = voltar) { Text("← Voltar") }
+        if (mostrarBotaoVoltar) {
+            BotaoVoltarPadrao(onClick = voltar)
+        }
         Text(
             titulo,
             style = MaterialTheme.typography.headlineMedium,
@@ -357,7 +361,7 @@ private data class DadosRevisoes(
         })
     }
 
-    Pagina("Progresso", voltar) {
+    Pagina("Progresso", voltar, mostrarBotaoVoltar = false) {
         when (val atual = estadoTela) {
             is EstadoTela.Carregando -> {
                 EstadoCarregamento(

@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.PainelErroLocal
@@ -66,7 +66,7 @@ fun TelaCasosReferencia(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = onVoltar) { Text("←  Voltar") }
+        BotaoVoltarPadrao(onClick = onVoltar)
         Text(
             "Casos de referência",
             style = MaterialTheme.typography.headlineMedium,

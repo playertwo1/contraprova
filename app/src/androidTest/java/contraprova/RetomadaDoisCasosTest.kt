@@ -172,7 +172,7 @@ class RetomadaDoisCasosTest {
             val primeira = revisoesDaConversa(setOf(idPontoFraco))
             assertEquals(1, primeira.size)
 
-            clicar("← Voltar")
+            clicar("Voltar")
             abrirConversaDoCaso(NOME_CASO_C)
             achar("60/100")
             esperarAposConversa(progressoContado, 2)
@@ -188,7 +188,7 @@ class RetomadaDoisCasosTest {
             }
             assertTrue("A sequência deveria ter sido concluída", item.concluido)
 
-            clicar("← Voltar")
+            clicar("Voltar")
             abrirConversaDoCaso(NOME_CASO_C)
             achar("60/100")
             esperarAposConversa(progressoContado, 3)

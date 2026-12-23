@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -82,7 +83,12 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("← Voltar").assertIsDisplayed()
+        compose.onNodeWithText("Voltar").assertIsDisplayed()
+        val limitesVoltar = compose.onNodeWithText("Voltar").getUnclippedBoundsInRoot()
+        assertTrue(
+            "BotaoVoltarPadrao deve manter alvo de toque mínimo de 48dp",
+            (limitesVoltar.bottom - limitesVoltar.top) >= 48.dp,
+        )
         compose.onNode(isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Teste de IA").assertIsDisplayed()
         compose.onNodeWithText("Ajustes").assertDoesNotExist()
@@ -101,11 +107,12 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Configurações").assertIsDisplayed()
+        compose.onNode(hasText("Ajustes") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Ajustes") and !isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Início").assertIsDisplayed()
         compose.onNodeWithText("Casos").assertIsDisplayed()
         compose.onNodeWithText("Progresso").assertIsDisplayed()
-        compose.onNodeWithText("Ajustes").assertIsDisplayed()
     }
 
     @Test
