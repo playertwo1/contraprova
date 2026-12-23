@@ -20,6 +20,11 @@ import contraprova.conversa.derivarLacuna
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.normalizarEspacos
+import contraprova.progresso.MapaPontosCegos
+import contraprova.relatorio.FolhaExportarRelatorio
+import contraprova.relatorio.RelatorioCoaching
+import contraprova.relatorio.montarRelatorioAnalise
+import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -117,9 +122,11 @@ fun TelaResultado(
     somenteLeitura: Boolean = false,
     onMapaPontosCegos: () -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
+    carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var foco by remember(sessao.id) { mutableStateOf<String?>(null) }
+    var relatorioExportacao by remember(sessao.id) { mutableStateOf<RelatorioCoaching?>(null) }
     val ancoras = remember(sessao.id) { mutableMapOf<String, BringIntoViewRequester>() }
 
     fun irPara(id: String) {
@@ -238,7 +245,7 @@ fun TelaResultado(
             }
             if (avaliacao == null && somenteLeitura) {
                 Text(
-                    "Não há uma avaliação salva para esta sessão.",
+                    "Não há uma avaliação salva para esta sessão. Conclua a avaliação para exportar o relatório em PDF.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -403,6 +410,26 @@ fun TelaResultado(
                 BlocoResultado("Inferência", a.inferencia)
                 BlocoResultado("Desconhecido", a.desconhecido)
                 BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
+                OutlinedButton(
+                    onClick = {
+                        val sessaoAtual = sessao.copy(avaliacao = a)
+                        scope.launch {
+                            val mapa =
+                                runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }
+                                    .getOrNull()
+                            relatorioExportacao = montarRelatorioAnalise(caso, sessaoAtual, mapa)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = IconesContraprova.Exportar,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Exportar relatório")
+                }
                 if (!somenteLeitura) {
                     Button(
                         enabled = avaliacao != null && !carregando,
@@ -417,6 +444,12 @@ fun TelaResultado(
                 }
             }
         }
+    }
+    relatorioExportacao?.let { relatorio ->
+        FolhaExportarRelatorio(
+            relatorio = relatorio,
+            onDispensar = { relatorioExportacao = null },
+        )
     }
 }
 

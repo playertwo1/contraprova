@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.relatorio.FolhaExportarRelatorio
+import contraprova.relatorio.RelatorioCoaching
+import contraprova.relatorio.montarRelatorioConversa
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
@@ -47,6 +50,7 @@ fun TelaResultadoConversa(
     var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
     var foco by remember(inicial.id) { mutableStateOf<String?>(null) }
+    var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
     val ancoras = remember(inicial.id) { mutableMapOf<String, BringIntoViewRequester>() }
 
     fun avaliar() {
@@ -157,6 +161,11 @@ fun TelaResultadoConversa(
             erro == null
         ) {
             Text("A avaliação foi cancelada.")
+            Text(
+                "Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Button(onClick = {
                 avaliar()
             }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
@@ -372,10 +381,30 @@ fun TelaResultadoConversa(
                     }
                 }
             }
+            OutlinedButton(
+                onClick = {
+                    relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Icon(
+                    imageVector = IconesContraprova.Exportar,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Exportar relatório")
+            }
             Button(onClick = {
                 onReplay(s)
             }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
         }
+    }
+    relatorioExportacao?.let { relatorio ->
+        FolhaExportarRelatorio(
+            relatorio = relatorio,
+            onDispensar = { relatorioExportacao = null },
+        )
     }
 }
 

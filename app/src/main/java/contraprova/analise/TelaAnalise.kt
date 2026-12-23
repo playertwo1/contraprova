@@ -18,6 +18,7 @@ import contraprova.caso.FolhaDossieAnalise
 import contraprova.caso.TelaDossie
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.PainelErroIa
@@ -39,6 +40,7 @@ fun TelaAnalise(
     onInicio: () -> Unit,
     onMapaPontosCegos: (SessaoAnalise) -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
+    carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
 ) {
     val modelo =
         viewModel<AnaliseViewModel>(
@@ -172,6 +174,7 @@ fun TelaAnalise(
                         }
                     },
                     onSecundaria = onSecundaria,
+                    carregarMapaPontosCegos = carregarMapaPontosCegos,
                 )
             }
         }

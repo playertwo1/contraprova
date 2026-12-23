@@ -43,6 +43,10 @@ import contraprova.progresso.ArquivoProgressoRoom
 import contraprova.progresso.MapeadorPontosCegosIa
 import contraprova.progresso.ServicoProgresso
 import contraprova.progresso.ServicoProgressoPadrao
+import contraprova.relatorio.limparTemporariosRelatorio
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
@@ -125,6 +129,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
+        val pastaCache = applicationContext.cacheDir
+        CoroutineScope(Dispatchers.IO).launch {
+            limparTemporariosRelatorio(pastaCache)
+        }
         setContent { App() }
     }
 }

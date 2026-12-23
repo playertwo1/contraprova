@@ -565,4 +565,93 @@ object IconesContraprova {
                 }
             }.build()
     }
+
+    val Cadeado: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Cadeado",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(18f, 8f)
+                    horizontalLineTo(17f)
+                    verticalLineTo(6f)
+                    curveTo(17f, 3.24f, 14.76f, 1f, 12f, 1f)
+                    curveTo(9.24f, 1f, 7f, 3.24f, 7f, 6f)
+                    verticalLineTo(8f)
+                    horizontalLineTo(6f)
+                    curveTo(4.9f, 8f, 4f, 8.9f, 4f, 10f)
+                    verticalLineTo(20f)
+                    curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f)
+                    horizontalLineTo(18f)
+                    curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f)
+                    verticalLineTo(10f)
+                    curveTo(20f, 8.9f, 19.1f, 8f, 18f, 8f)
+                    close()
+                    moveTo(9f, 6f)
+                    curveTo(9f, 4.34f, 10.34f, 3f, 12f, 3f)
+                    curveTo(13.66f, 3f, 15f, 4.34f, 15f, 6f)
+                    verticalLineTo(8f)
+                    horizontalLineTo(9f)
+                    verticalLineTo(6f)
+                    close()
+                    moveTo(18f, 20f)
+                    horizontalLineTo(6f)
+                    verticalLineTo(10f)
+                    horizontalLineTo(18f)
+                    verticalLineTo(20f)
+                    close()
+                    moveTo(12f, 17f)
+                    curveTo(13.1f, 17f, 14f, 16.1f, 14f, 15f)
+                    curveTo(14f, 13.9f, 13.1f, 13f, 12f, 13f)
+                    curveTo(10.9f, 13f, 10f, 13.9f, 10f, 15f)
+                    curveTo(10f, 16.1f, 10.9f, 17f, 12f, 17f)
+                    close()
+                }
+            }.build()
+    }
+
+    val Exportar: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Exportar",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(19f, 12f)
+                    verticalLineTo(19f)
+                    horizontalLineTo(5f)
+                    verticalLineTo(12f)
+                    horizontalLineTo(3f)
+                    verticalLineTo(19f)
+                    curveTo(3f, 20.1f, 3.9f, 21f, 5f, 21f)
+                    horizontalLineTo(19f)
+                    curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f)
+                    verticalLineTo(12f)
+                    horizontalLineTo(19f)
+                    close()
+                    moveTo(13f, 12.67f)
+                    lineTo(15.59f, 10.09f)
+                    lineTo(17f, 11.5f)
+                    lineTo(12f, 16.5f)
+                    lineTo(7f, 11.5f)
+                    lineTo(8.41f, 10.09f)
+                    lineTo(11f, 12.67f)
+                    verticalLineTo(3f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(12.67f)
+                    close()
+                }
+            }.build()
+    }
 }
