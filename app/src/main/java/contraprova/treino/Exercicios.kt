@@ -51,26 +51,6 @@ fun concluirExercicioRapido(
     novoId: () -> String,
 ): RegistroExercicioRapido = RegistroExercicioRapido(novoId(), tipo, casoId, agora)
 
-/**
- * O que a D9 pode ver. Exercícios rápidos não entram nas listas de sessão nem no conjunto de casos novos.
- */
-data class FontesD9(
-    val analises: List<contraprova.analise.SessaoAnalise>,
-    val conversas: List<contraprova.conversa.SessaoConversa>,
-    /** Ids das sessões de análise e conversa. Exercício rápido não entra neste conjunto. */
-    val casosDasSessoes: Set<String>,
-)
-
-fun fontesDaD9(
-    analises: List<contraprova.analise.SessaoAnalise>,
-    conversas: List<contraprova.conversa.SessaoConversa>,
-    registrosRapidos: List<RegistroExercicioRapido>,
-): FontesD9 {
-    check(registrosRapidos.none { it.contaComoCasoNovo || it.entraNaMetaDeSessoes })
-    val casos = analises.map { it.casoId }.toSet() + conversas.map { it.casoId }.toSet()
-    return FontesD9(analises, conversas, casos)
-}
-
 fun montarExercicio(
     tipo: TipoExercicioRapido,
     biblioteca: List<CasoReferencia>,
