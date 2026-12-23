@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -92,10 +93,10 @@ fun TelaPersona(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TextButton(onClick = {
+        BotaoVoltarPadrao(onClick = {
             job?.cancel()
             onVoltar()
-        }) { Text("← Voltar") }
+        })
         Text(
             "Conheça o cliente",
             style = MaterialTheme.typography.headlineMedium,

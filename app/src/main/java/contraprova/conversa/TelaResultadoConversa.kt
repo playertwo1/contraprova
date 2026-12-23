@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
@@ -134,7 +135,7 @@ fun TelaResultadoConversa(
             ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TextButton(onClick = ::voltarOuCancelar) { Text("← Voltar") }
+        BotaoVoltarPadrao(onClick = ::voltarOuCancelar)
         Text(
             "Resultado da conversa",
             style = MaterialTheme.typography.headlineMedium,

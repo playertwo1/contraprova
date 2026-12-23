@@ -209,7 +209,7 @@ class TelaPersonaEReplayComposeTest {
         }
 
         compose.onNodeWithText("Criando uma persona para este caso…").assertIsDisplayed()
-        compose.onNodeWithText("← Voltar").performClick()
+        compose.onNodeWithText("Voltar").performClick()
         compose.waitForIdle()
 
         assertTrue(cancelada)

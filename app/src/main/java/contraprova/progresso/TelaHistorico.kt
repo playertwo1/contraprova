@@ -71,7 +71,6 @@ fun TelaHistorico(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = voltar) { Text("← Voltar") }
         Text(
             "Histórico de casos",
             style = MaterialTheme.typography.headlineMedium,

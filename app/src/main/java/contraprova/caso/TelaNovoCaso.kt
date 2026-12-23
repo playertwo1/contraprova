@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,18 +62,14 @@ fun TelaNovoCaso(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(
+        BotaoVoltarPadrao(
             onClick =
                 if (estado.gerando) {
-                    (
-                        {
-                            modelo.cancelar()
-                        }
-                    )
+                    { modelo.cancelar() }
                 } else {
                     onVoltar
                 },
-        ) { Text("←  Voltar") }
+        )
         Text(
             "Novo caso",
             style = MaterialTheme.typography.headlineMedium,
@@ -239,7 +235,7 @@ fun TelaCasoGerado(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = onVoltar) { Text("←  Voltar") }
+        BotaoVoltarPadrao(onClick = onVoltar)
         Text("Caso pronto", style = MaterialTheme.typography.headlineMedium)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
