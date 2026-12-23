@@ -106,9 +106,16 @@ class AvaliadorConversaIa(
             |- Comentários do replay devem referenciar apenas mensagemId existentes na sessão.
             |- Quando o comentário for PONTO_FRACO em fala do gerente, preencha reescrita com uma alternativa concreta, mais clara, empática e objetiva (sem jargão desnecessário e sem prometer aprovação); quando não houver reescrita útil, use reescrita="".
             |- Escreva justificativas e resumo concisos, claros e acionáveis, baseados apenas no que ocorreu na conversa e no dossiê.
+            |- Em resumoMensagens, liste de 1 a 3 ids de falas da sessão que sustentam o resumo. Não invente ids, e não afirme no resumo o que nenhuma fala sustenta.
             |- Não invente elogio sem evidência em fala do gerente. Falas do cliente são só contexto e não recebem PONTO_FORTE nem PONTO_FRACO.
             |- Todo PONTO_FRACO traz motivo no texto e, quando útil, reescrita concreta.
             |- Recusa ou encerramento pelo cliente (campo "encerramento" da sessão) não é, por si, mau desempenho: avalie a conduta do gerente diante dele.
+            |
+            |[JEITO DE ESCREVER]
+            |- Fale direto com o gerente, usando "você", como um colega experiente que leu a conversa. Diga o que aconteceu e que efeito teve no cliente, sem elogio genérico, lição de moral nem frase final que só repete a nota.
+            |- Em cada justificativa, a primeira frase diz o que faltou ou ficou incerto e a segunda, por que isso pesou nesta conversa. Se couber, termine com uma pergunta que o gerente poderia ter feito. Se nada faltou, diga o que funcionou, sem inventar falha.
+            |- A reescrita é uma fala do gerente e tem de soar natural em voz alta. Siga estas regras nela e, no que couber, no resumo e nas justificativas:
+            |$REGRAS_FALA_HUMANA
             |
             |[CONTEXTO]
             |Critérios: ${Json.encodeToString(criterios)}
@@ -186,13 +193,14 @@ class AvaliadorConversaIa(
             dados.resumo,
             comentariosParaGerente(dados.comentarios, sessao.mensagens),
             agora(),
+            idsResumoValidos(dados.resumoMensagens, sessao.mensagens),
         )
     }
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v4"
-        const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","comentarios"],"additionalProperties":false}"""
+        const val VERSAO_PROMPT = "avaliador-conversa-v6"
+        const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","resumoMensagens","comentarios"],"additionalProperties":false}"""
     }
 }
 
@@ -205,6 +213,15 @@ internal fun comentariosParaGerente(
     return comentarios.filter {
         it.tipo == TipoComentario.NEUTRO || autores[it.mensagemId] == Autor.GERENTE
     }
+}
+
+/** Fica só com ids de falas existentes na sessão, sem repetição e no máximo três. Id inválido é descartado, sem invalidar a avaliação. */
+internal fun idsResumoValidos(
+    citados: List<String>,
+    mensagens: List<Mensagem>,
+): List<String> {
+    val existentes = mensagens.map { it.id }.toSet()
+    return citados.filter { it in existentes }.distinct().take(3)
 }
 
 fun tetoDescoberta(
@@ -233,6 +250,7 @@ internal fun reduzirDescoberta(
     val criterios: List<NotaCriterioConversa>,
     val resumo: String,
     val comentarios: List<ComentarioReplay>,
+    val resumoMensagens: List<String> = emptyList(),
 )
 
 fun problemasAvaliacaoConversa(

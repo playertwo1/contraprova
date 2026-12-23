@@ -58,6 +58,12 @@ class TreinadorConversaTest {
         )
     }
 
+    @Test fun rotuloNoMeioDaFrasePerdeMaiusculaMasSiglaFica() {
+        assertEquals("capital de giro", emMeioDeFrase("Capital de giro"))
+        assertEquals("DRE assinada", emMeioDeFrase("DRE assinada"))
+        assertEquals("", emMeioDeFrase(""))
+    }
+
     @Test fun treinadorIaEnviaApenasContextoVisivelSemFatosOcultosNemGatilhos() =
         runTest {
             val caso = casoComFatosOcultos()

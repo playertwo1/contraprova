@@ -73,6 +73,8 @@ import kotlinx.serialization.Serializable
     val resumo: String,
     val comentarios: List<ComentarioReplay>,
     val avaliadaEm: Long,
+    /** Ids (até 3) das falas da sessão que sustentam o resumo. Vazio em avaliações antigas e quando nenhuma fala foi citada. */
+    val resumoMensagens: List<String> = emptyList(),
 )
 
 @Serializable data class SessaoConversa(

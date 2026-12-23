@@ -194,6 +194,23 @@ fun TelaResultadoConversa(
                 }
             }
             Text(a.resumo)
+            val falasBase = falasDoResumo(a, s.mensagens)
+            if (falasBase.isEmpty()) {
+                Text(
+                    "Este resumo não cita falas da conversa.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text("Baseado em", style = MaterialTheme.typography.labelLarge)
+                falasBase.forEach { fala ->
+                    Text(
+                        "${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Text("Desfecho", style = MaterialTheme.typography.titleLarge)
             Text(s.encerramento ?: "Encerrada por você")
             val pontosFortes = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE)
@@ -360,6 +377,15 @@ fun TelaResultadoConversa(
             }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
         }
     }
+}
+
+/** Falas que sustentam o resumo, na ordem da conversa. Ids que não existem na sessão ficam de fora. */
+private fun falasDoResumo(
+    avaliacao: AvaliacaoConversa,
+    mensagens: List<Mensagem>,
+): List<Mensagem> {
+    val citadas = avaliacao.resumoMensagens.toSet()
+    return mensagens.filter { it.id in citadas }
 }
 
 /** Comentários de um tipo que citam fala do gerente, com a fala citada. Falas do cliente ficam de fora. */

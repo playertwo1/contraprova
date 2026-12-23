@@ -4,6 +4,10 @@ import contraprova.caso.*
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,13 +41,17 @@ class AvaliadorConversaComentariosTest {
         )
 
     /** Descoberta pedida acima do teto (0 de 1 fato revelado = teto 8) para provar que o ajuste continua valendo. */
-    private fun brutoComentarios(comentarios: String): String {
+    private fun brutoComentarios(
+        comentarios: String,
+        resumoMensagens: String? = null,
+    ): String {
         val notas =
             criterios.joinToString(",") {
                 val nota = if (it.id == "descoberta") 15 else 1
                 """{"criterioId":"${it.id}","nota":$nota,"justificativa":"Justificativa","mensagens":["g1"]}"""
             }
-        return """{"criterios":[$notas],"resumo":"Conversa fictícia","comentarios":[$comentarios]}"""
+        val campoResumo = resumoMensagens?.let { ""","resumoMensagens":[$it]""" }.orEmpty()
+        return """{"criterios":[$notas],"resumo":"Conversa fictícia"$campoResumo,"comentarios":[$comentarios]}"""
     }
 
     @Test fun listaMistaMantemCriticasDoGerenteENeutroDoCliente() =
@@ -108,7 +116,7 @@ class AvaliadorConversaComentariosTest {
 
     @Test fun promptV4TemRegrasDeEvidenciaReescritaEEncerramento() =
         runBlocking {
-            assertEquals("avaliador-conversa-v4", AvaliadorConversaIa.VERSAO_PROMPT)
+            assertEquals("avaliador-conversa-v6", AvaliadorConversaIa.VERSAO_PROMPT)
             val falso = Falso(brutoComentarios(""))
             AvaliadorConversaIa(falso, { 1 }).avaliar(caso(), sessao())
 
@@ -116,7 +124,53 @@ class AvaliadorConversaComentariosTest {
             assertTrue(falso.prompt.contains("Todo PONTO_FRACO traz motivo"))
             assertTrue(falso.prompt.contains("Recusa ou encerramento pelo cliente"))
             assertTrue(falso.prompt.contains("não é, por si, mau desempenho"))
+            assertTrue(falso.prompt.contains("Em resumoMensagens, liste de 1 a 3 ids de falas da sessão"))
         }
+
+    @Test fun resumoMensagensGuardaSoIdsExistentesSemRepeticao() =
+        runBlocking {
+            val bruto =
+                brutoComentarios(
+                    "",
+                    resumoMensagens = "\"g2\",\"g1\",\"g1\",\"inexistente\",\"c1\",\"g2\"",
+                )
+            val avaliacao = AvaliadorConversaIa(Falso(bruto), { 1 }).avaliar(caso(), sessao())
+
+            // Repetido e inexistente são descartados; id inválido não invalida a avaliação.
+            assertEquals(listOf("g2", "g1", "c1"), avaliacao.resumoMensagens)
+        }
+
+    @Test fun resumoMensagensAceitaNoMaximoTresIds() =
+        runBlocking {
+            val bruto = brutoComentarios("", resumoMensagens = "\"c2\",\"g1\",\"c1\",\"g2\"")
+            val avaliacao = AvaliadorConversaIa(Falso(bruto), { 1 }).avaliar(caso(), sessao())
+
+            assertEquals(listOf("c2", "g1", "c1"), avaliacao.resumoMensagens)
+        }
+
+    @Test fun jsonSemCampoResumoMensagensResultaEmListaVazia() =
+        runBlocking {
+            val avaliacao = AvaliadorConversaIa(Falso(brutoComentarios("")), { 1 }).avaliar(caso(), sessao())
+
+            assertEquals(emptyList<String>(), avaliacao.resumoMensagens)
+        }
+
+    @Test fun avaliacaoAntigaSemCampoDecodificaComListaVazia() {
+        val antiga = """{"criterios":[],"total":0,"resumo":"Antigo","comentarios":[],"avaliadaEm":1}"""
+
+        val avaliacao = Json.decodeFromString<AvaliacaoConversa>(antiga)
+
+        assertEquals(emptyList<String>(), avaliacao.resumoMensagens)
+    }
+
+    @Test fun schemaExigeResumoMensagensComoArrayDeTexto() {
+        val raiz = Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA).jsonObject
+        val campo = raiz["properties"]!!.jsonObject["resumoMensagens"]!!.jsonObject
+
+        assertEquals("array", campo["type"]!!.jsonPrimitive.content)
+        assertEquals("string", campo["items"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertTrue(raiz["required"]!!.jsonArray.map { it.jsonPrimitive.content }.contains("resumoMensagens"))
+    }
 
     private fun sessao() =
         SessaoConversa(

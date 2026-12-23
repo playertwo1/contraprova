@@ -1,11 +1,13 @@
 package contraprova.conversa
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
@@ -16,7 +18,11 @@ import contraprova.caso.FluxoCaixa
 import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.dados.ModoTema
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -66,6 +72,89 @@ class TelaResultadoConversaComposeTest {
         compose.onNodeWithText("Desfecho").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ponto forte").assertDoesNotExist()
         compose.onNodeWithText("O que melhorar").assertDoesNotExist()
+    }
+
+    @Test
+    fun resumoComFalasMostraBaseadoEmNaOrdemDaConversa() {
+        // Ids citados fora de ordem: a tela deve mostrar as falas na ordem em que aconteceram.
+        exibir(sessaoComResumo(listOf("c1", "g1")))
+
+        exibido("Baseado em")
+        exibido("Você: “Qual o prazo que precisa?”")
+        exibido("Cliente: “Uns 40 dias.”")
+        assertTrue(topo("Você: “Qual o prazo que precisa?”") < topo("Cliente: “Uns 40 dias.”"))
+        compose.onNodeWithText("Este resumo não cita falas da conversa.").assertDoesNotExist()
+    }
+
+    @Test
+    fun resumoSemFalasMostraAvisoEOmiteORotulo() {
+        exibir(sessaoComResumo(emptyList()))
+
+        exibido("Este resumo não cita falas da conversa.")
+        compose.onNodeWithText("Baseado em").assertDoesNotExist()
+    }
+
+    @Test
+    fun resumoSoComIdsInexistentesMostraAvisoSemFalas() {
+        exibir(sessaoComResumo(listOf("nao-existe")))
+
+        exibido("Este resumo não cita falas da conversa.")
+        compose.onNodeWithText("Baseado em").assertDoesNotExist()
+    }
+
+    @Test
+    fun falhaDaPrimeiraAvaliacaoMostraErroSemNotaEBotaoTentarDeNovoSalvaUmaVez() {
+        val avaliador = AvaliadorQueFalhaNaPrimeira(avaliacaoComTotal(72))
+        val arquivo = ArquivoContando()
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaResultadoConversa(
+                    caso = caso(),
+                    inicial = sessao(mensagensFicticias(), encerramento = null),
+                    avaliador = avaliador,
+                    arquivo = arquivo,
+                    onSessao = {},
+                    onReplay = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.waitUntil("painel de erro da avaliação") {
+            compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Não foi possível concluir").assertIsDisplayed()
+        compose.onAllNodesWithText("72/100").assertCountEquals(0)
+        assertEquals(1, avaliador.chamadas)
+        assertEquals(0, arquivo.salvamentos)
+
+        compose.onNodeWithText("Tentar de novo").performClick()
+
+        compose.waitUntil("nota após tentar de novo") {
+            compose.onAllNodesWithText("72/100").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithText("Não foi possível concluir").assertCountEquals(0)
+        assertEquals(2, avaliador.chamadas)
+        assertEquals(1, arquivo.salvamentos)
+    }
+
+    private fun topo(texto: String): Float =
+        compose
+            .onNodeWithText(texto)
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+
+    private fun sessaoComResumo(resumoMensagens: List<String>): SessaoConversa {
+        val avaliacao =
+            AvaliacaoConversa(
+                criterios = listOf(NotaCriterioConversa("clareza", 10, "Justificativa fictícia", listOf("g1"))),
+                total = 10,
+                resumo = "Resumo fictício",
+                comentarios = emptyList(),
+                avaliadaEm = 1,
+                resumoMensagens = resumoMensagens,
+            )
+        return sessao(mensagensFicticias(), encerramento = null, avaliacao = avaliacao)
     }
 
     private fun exibido(texto: String) {
@@ -146,6 +235,51 @@ class TelaResultadoConversaComposeTest {
             caso: Caso,
             sessao: SessaoConversa,
         ): AvaliacaoConversa = avaliacao
+    }
+
+    private fun avaliacaoComTotal(total: Int) =
+        AvaliacaoConversa(
+            criterios = listOf(NotaCriterioConversa("clareza", 10, "Justificativa fictícia", listOf("g1"))),
+            total = total,
+            resumo = "Resumo fictício",
+            comentarios = emptyList(),
+            avaliadaEm = 1,
+        )
+
+    /** Falha na primeira chamada com [ErroIa]; a segunda devolve a avaliação. */
+    private class AvaliadorQueFalhaNaPrimeira(
+        private val avaliacao: AvaliacaoConversa,
+    ) : AvaliadorConversa {
+        var chamadas = 0
+            private set
+
+        override val criterios =
+            listOf(CriterioConversa("clareza", "Clareza", "Explicou condições com clareza?", 15))
+
+        override suspend fun avaliar(
+            caso: Caso,
+            sessao: SessaoConversa,
+        ): AvaliacaoConversa {
+            chamadas++
+            if (chamadas == 1) throw ErroIa("Falha simulada na primeira chamada.", TipoErroIa.OUTRO)
+            return avaliacao
+        }
+    }
+
+    /** Conta as gravações da avaliação; nenhuma sessão é lida. */
+    private class ArquivoContando : ArquivoConversas {
+        var salvamentos = 0
+            private set
+
+        override suspend fun salvar(sessao: SessaoConversa) {
+            salvamentos++
+        }
+
+        override suspend fun buscar(id: String): SessaoConversa? = null
+
+        override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+        override suspend fun doCaso(casoId: String): SessaoConversa? = null
     }
 
     private class ArquivoEmMemoria : ArquivoConversas {

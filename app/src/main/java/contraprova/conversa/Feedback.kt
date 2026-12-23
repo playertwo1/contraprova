@@ -23,11 +23,11 @@ fun derivarLacuna(
     val frases = limpo.split(Regex("(?<=[.!?])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
     val pergunta = frases.firstOrNull { it.endsWith("?") && it.length >= 12 }
     val resto = frases.filter { it != pergunta }
-    val incerto = resto.firstOrNull() ?: "A avaliação de $assunto não detalhou o que ficou incerto."
+    val incerto = resto.firstOrNull() ?: "A avaliação não explicou o que faltou em $assunto."
     val porque =
         resto.drop(1).firstOrNull()
-            ?: "Isso importa para $assunto porque muda o que ainda dá para sustentar."
-    val alternativa = pergunta ?: "Que pergunta você faria para esclarecer $assunto?"
+            ?: "Esse ponto conta na nota de $assunto."
+    val alternativa = pergunta ?: "O que você perguntaria ao cliente para ir melhor em $assunto?"
     return LacunaFeedback(incerto, porque, alternativa)
 }
 

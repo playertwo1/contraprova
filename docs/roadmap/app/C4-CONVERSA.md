@@ -30,10 +30,12 @@ Aplicar a revisão de interface do guia. Registrar versão, evidências e pendê
 
 ## Paridade com o Arena · feedback
 
-- [ ] Separar desfecho, resumo com fonte, ponto forte comprovado e oportunidade de melhoria. Não inventar elogio quando não houver evidência. Para cada crítica indicar fala do gerente, motivo e reescrita. Reservar falas do cliente para contexto.
+- [x] Separar desfecho, resumo com fonte, ponto forte comprovado e oportunidade de melhoria. Não inventar elogio quando não houver evidência. Para cada crítica indicar fala do gerente, motivo e reescrita. Reservar falas do cliente para contexto.
 - [x] Testar uma fala válida, lista mista filtrada, só cliente, ID ausente e comentário sem fonte. Manter as seis dimensões e o teto de descoberta. Distinguir recusa do cliente de mau desempenho.
-- [ ] Reproduzir em Android o percurso de preparação, pergunta, objeção, fechamento e replay do Maestro do Arena com dados fictícios e provedor simulado. Registrar separadamente o CP4 real.
+- [x] Reproduzir em Android o percurso de preparação, pergunta, objeção, fechamento e replay do Maestro do Arena com dados fictícios e provedor simulado. Registrar separadamente o CP4 real.
 
-**Progresso em 23/12/2026:** o resultado separa Desfecho, Ponto forte e O que melhorar, com a fala citada; comentários de mérito em fala do cliente são descartados; o avaliador (v4) não trata recusa como mau desempenho. Suíte instrumentada: 116 testes, 0 falhas. Falta a fonte do resumo.
+**Progresso em 23/12/2026:** o resultado separa Desfecho, Ponto forte e O que melhorar, com a fala citada; comentários de mérito em fala do cliente são descartados; o avaliador (v4) não trata recusa como mau desempenho. O resumo mostra em “Baseado em” até três falas da sessão indicadas pelo avaliador; ids inexistentes são descartados e avaliações antigas continuam abrindo sem fonte.
 
-**Fala mais humana:** cliente virtual v4 e treinador v2 usam padrões do [humanizer](https://github.com/blader/humanizer) (MIT) adaptados para fala em pt-BR. Comparação de falas feita só com modelo substituto; com a IA da OpenAI: NOT_RUN.
+**Percurso no Android (23/12/2026):** `PercursoConversaTest` vai do dossiê ao replay na MainActivity, com motores reais e provedor simulado: PASS no emulador API 36, na suíte instrumentada completa (130 testes, 0 falhas). CP4 com IA real: NOT_RUN.
+
+**Fala mais humana:** cliente virtual v5, treinador v3 e avaliador v6 usam padrões do [humanizer](https://github.com/blader/humanizer) (MIT) adaptados para fala em pt-BR; as sugestões rápidas offline foram reescritas no mesmo tom. Comparação de falas feita só com modelo substituto; com a IA da OpenAI: NOT_RUN.

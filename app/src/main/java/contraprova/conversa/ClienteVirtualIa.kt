@@ -146,7 +146,7 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v4"
+        const val VERSAO_PROMPT = "cliente-virtual-v5"
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar"],"additionalProperties":false}"""
     }
 }
@@ -160,6 +160,8 @@ internal const val REGRAS_FALA_HUMANA =
 - Comece pela resposta ou pela reação. Não elogie a pergunta, não repita o que o outro acabou de dizer e não anuncie o que vai falar ("a verdade é que", "vou ser sincero").
 - Evite "não é só X, é Y", trio de itens para soar completo e frase de efeito ou moral no fim.
 - Evite palavra de relatório ("crucial", "robusto", "viabilizar", "alinhado", "adicionalmente") e fecho de atendente ("fico à disposição", "espero ter ajudado").
+- Não comece falas seguidas do mesmo jeito nem repita a mesma estrutura.
+- Não explique o que o outro já sabe nem rebata objeção que ninguém fez. Um "acho" ou "talvez" basta: não empilhe ressalvas.
 - Não use travessão, negrito, lista nem emoji.
 - Não force gíria, erro de português nem frase picada só para parecer informal."""
 

@@ -69,9 +69,9 @@ class TreinadorConversaLocal {
             } else {
                 val extras =
                     listOf(
-                        "Qual ponto da proposta mais preocupa você hoje para avançarmos com segurança?",
-                        "Quais documentos ou números você consegue confirmar para fecharmos o próximo passo?",
-                        "Se ajustarmos prazo ou carência ao seu ciclo de caixa, o que faria sentido para o negócio?",
+                        "O que mais te preocupa nessa proposta hoje?",
+                        "Quais documentos ou números você já consegue me confirmar?",
+                        "Se der para ajustar prazo ou carência ao seu caixa, o que ajudaria mais?",
                     ).filterNot { normalizarTextoDica(it) in feitas }
                 (filtradas + extras).distinctBy { normalizarTextoDica(it) }.take(3)
             }
@@ -96,22 +96,22 @@ class TreinadorConversaLocal {
             ).any { it in humorNorm }
         return when {
             humorSensivel ->
-                "Valide a preocupação do cliente antes de defender taxa ou prazo; uma pergunta aberta reduz resistência."
+                "O cliente está na defensiva. Reconheça a preocupação dele e pergunte o que está pegando antes de falar de taxa ou prazo."
             turnos == 0 ->
-                "Abra confirmando a finalidade de ${caso.pedido.linha} e como o recurso entra na rotina da ${caso.empresa.nomeFantasia}."
+                "Comece pelo motivo do pedido (${emMeioDeFrase(caso.pedido.linha)}) e por onde esse dinheiro entra no dia a dia da ${caso.empresa.nomeFantasia}."
             caso.documentosFaltantes.isNotEmpty() && turnos >= 2 ->
-                "Explore prazos de recebimento e documentos pendentes (${caso.documentosFaltantes.first()}) antes de fechar condições."
+                "Antes de fechar condições, pergunte quando o dinheiro das vendas entra e como está o que falta entregar (${emMeioDeFrase(caso.documentosFaltantes.first())})."
             caso.fluxo.servicoDividaComPedido > caso.fluxo.geracaoOperacional &&
                 caso.fluxo.geracaoOperacional > 0 ->
-                "A parcela projetada pressiona o caixa operacional: investigue folga mensal, prazo e carência antes de propor taxa."
+                "Com o novo crédito, as parcelas passam do que a operação gera. Veja a folga do mês, o prazo e a carência antes de falar de taxa."
             revelados.isNotEmpty() && turnos < 6 ->
-                "Aprofunde o impacto do ponto já trazido pelo cliente no fluxo de caixa e no calendário de pagamentos."
+                "O cliente já abriu um ponto importante. Pergunte quanto isso pesa no caixa e em que meses."
             turnos >= 7 ->
-                "Conduza para um próximo passo concreto: confirme documentos, prazos de retorno e condições sem prometer aprovação."
+                "Hora de combinar o próximo passo: quais documentos, até quando e quem dá o retorno. Não prometa aprovação."
             persona?.objecoes?.isNotEmpty() == true ->
-                "Entenda a raiz da objeção principal do cliente e conecte condições de prazo, carência e garantia ao fluxo do negócio."
+                "Descubra de onde vem a principal objeção do cliente antes de responder com prazo, carência ou garantia."
             else ->
-                "Explore ciclo de caixa (recebimento x pagamento), dívidas atuais e garantias antes de negociar preço."
+                "Antes de discutir preço, entenda quando o dinheiro entra e sai, as dívidas atuais e as garantias."
         }
     }
 
@@ -124,54 +124,62 @@ class TreinadorConversaLocal {
         buildList {
             if (turnos == 0) {
                 add(
-                    "Como você pretende aplicar o recurso de ${caso.pedido.linha} nos próximos meses e qual resultado espera no caixa?",
+                    "Sobre o pedido de ${emMeioDeFrase(caso.pedido.linha)}: no que você vai usar primeiro, e o que espera que mude no caixa?",
                 )
             }
             if (caso.balanco.prazoMedioRecebimentoDias > caso.balanco.prazoMedioPagamentoDias) {
                 add(
-                    "Como o prazo médio de recebimento (${caso.balanco.prazoMedioRecebimentoDias} dias) pressiona o caixa frente aos pagamentos (${caso.balanco.prazoMedioPagamentoDias} dias)?",
+                    "Vocês recebem em ${caso.balanco.prazoMedioRecebimentoDias} dias e pagam em ${caso.balanco.prazoMedioPagamentoDias}. Como seguram o caixa nesse intervalo?",
                 )
             } else {
                 add(
-                    "Como o ciclo de recebimento e pagamento se comporta nos meses de menor faturamento?",
+                    "Nos meses de venda mais fraca, como ficam os recebimentos e os pagamentos?",
                 )
             }
             if (caso.documentosFaltantes.isNotEmpty()) {
                 add(
-                    "Como está a atualização de ${caso.documentosFaltantes.first()} e quais documentos já estão prontos para análise?",
+                    "Ainda falta entregar: ${emMeioDeFrase(caso.documentosFaltantes.first())}. Como está isso, e o que você já tem pronto?",
                 )
             }
             if (caso.garantias.isNotEmpty()) {
                 add(
-                    "Entre as garantias disponíveis (${caso.garantias.first().tipo}), quais já têm documentação pronta e livre de pendências?",
+                    "Das garantias que você tem, como ${emMeioDeFrase(caso.garantias.first().tipo)}, quais já estão com a documentação em dia?",
                 )
             } else {
                 add(
-                    "Quais garantias ou avalistas a empresa conseguiria estruturar para dar segurança à operação?",
+                    "Que garantia ou avalista a empresa conseguiria oferecer?",
                 )
             }
             if (caso.dividas.isNotEmpty()) {
                 add(
-                    "Como as parcelas das dívidas atuais convivem com a nova parcela nos meses mais apertados?",
+                    "Nos meses mais apertados, dá para pagar as parcelas que você já tem e mais esta?",
                 )
             }
             if (revelados.isNotEmpty()) {
                 add(
-                    "Considerando o que você já compartilhou, que ajuste de prazo ou carência deixaria a parcela confortável?",
+                    "Pelo que você me contou, que prazo ou carência deixaria a parcela confortável?",
                 )
             }
             if (persona?.prioridades?.isNotEmpty() == true) {
                 add(
-                    "Pensando na sua prioridade de ${persona.prioridades.first()}, o que precisa ficar claro antes de avançarmos?",
+                    "Sua prioridade é ${emMeioDeFrase(persona.prioridades.first())}, certo? O que falta ficar claro para a gente seguir?",
                 )
             }
             if (turnos >= 5) {
                 add(
-                    "Para encaminharmos a análise sem surpresas, podemos combinar quais documentos você envia e quando retomamos?",
+                    "Vamos combinar o próximo passo: quais documentos você me manda e quando a gente se fala de novo?",
                 )
             }
         }
 }
+
+/** Encaixa um rótulo do caso no meio da frase, preservando siglas ("DRE", "BNDES"). */
+internal fun emMeioDeFrase(rotulo: String): String =
+    if (rotulo.getOrNull(1)?.isLowerCase() == true) {
+        rotulo.replaceFirstChar { it.lowercase() }
+    } else {
+        rotulo
+    }
 
 /**
  * Solicita uma justificativa curta e uma sugestão de fala editável à IA usando exclusivamente
@@ -268,7 +276,7 @@ class TreinadorConversaIa(
     }
 
     companion object {
-        const val VERSAO_PROMPT = "treinador-conversa-v2"
+        const val VERSAO_PROMPT = "treinador-conversa-v3"
         const val SCHEMA = """{"type":"object","properties":{"justificativa":{"type":"string"},"sugestaoFala":{"type":"string"}},"required":["justificativa","sugestaoFala"],"additionalProperties":false}"""
     }
 }
