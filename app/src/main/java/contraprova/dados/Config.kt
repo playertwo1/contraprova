@@ -16,5 +16,6 @@ val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.2-
 
 interface RepositorioConfig {
     suspend fun carregar(): ConfigApp
+
     suspend fun salvar(c: ConfigApp)
 }

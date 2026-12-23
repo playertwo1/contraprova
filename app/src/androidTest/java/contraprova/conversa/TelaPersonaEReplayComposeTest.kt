@@ -36,20 +36,20 @@ class TelaPersonaEReplayComposeTest {
         var canceladaNaPrimeira = false
         val personaPronta = personaFicticia()
         val arquivo = ArquivoConversasEmMemoria()
-        val gerador = object : GeradorPersona {
-            override suspend fun gerar(caso: Caso): PersonaCliente {
-                return if (tentativas.incrementAndGet() == 1) {
-                    try {
-                        primeiraTentativa.await()
-                    } catch (e: CancellationException) {
-                        canceladaNaPrimeira = true
-                        throw e
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente =
+                    if (tentativas.incrementAndGet() == 1) {
+                        try {
+                            primeiraTentativa.await()
+                        } catch (e: CancellationException) {
+                            canceladaNaPrimeira = true
+                            throw e
+                        }
+                    } else {
+                        personaPronta
                     }
-                } else {
-                    personaPronta
-                }
             }
-        }
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -70,7 +70,11 @@ class TelaPersonaEReplayComposeTest {
 
         compose.onNodeWithText("Cancelar").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("A criação da persona foi cancelada.").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText(
+                    "A criação da persona foi cancelada.",
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
 
         assertTrue(canceladaNaPrimeira)
@@ -90,16 +94,17 @@ class TelaPersonaEReplayComposeTest {
         val gate = CompletableDeferred<PersonaCliente>()
         var cancelada = false
         var voltas = 0
-        val gerador = object : GeradorPersona {
-            override suspend fun gerar(caso: Caso): PersonaCliente {
-                try {
-                    return gate.await()
-                } catch (e: CancellationException) {
-                    cancelada = true
-                    throw e
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente {
+                    try {
+                        return gate.await()
+                    } catch (e: CancellationException) {
+                        cancelada = true
+                        throw e
+                    }
                 }
             }
-        }
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -121,7 +126,11 @@ class TelaPersonaEReplayComposeTest {
             compose.activity.onBackPressedDispatcher.onBackPressed()
         }
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("A criação da persona foi cancelada.").fetchSemanticsNodes().isNotEmpty()
+            compose
+                .onAllNodesWithText(
+                    "A criação da persona foi cancelada.",
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
         assertTrue(cancelada)
         assertEquals(0, voltas)
@@ -140,16 +149,17 @@ class TelaPersonaEReplayComposeTest {
         var cancelada = false
         var voltas = 0
         val arquivo = ArquivoConversasEmMemoria()
-        val gerador = object : GeradorPersona {
-            override suspend fun gerar(caso: Caso): PersonaCliente {
-                try {
-                    return gate.await()
-                } catch (e: CancellationException) {
-                    cancelada = true
-                    throw e
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente {
+                    try {
+                        return gate.await()
+                    } catch (e: CancellationException) {
+                        cancelada = true
+                        throw e
+                    }
                 }
             }
-        }
 
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -190,45 +200,67 @@ class TelaPersonaEReplayComposeTest {
 
     private class ArquivoConversasEmMemoria : ArquivoConversas {
         var salva: SessaoConversa? = null
-        override suspend fun salvar(sessao: SessaoConversa) { salva = sessao }
+
+        override suspend fun salvar(sessao: SessaoConversa) {
+            salva = sessao
+        }
+
         override suspend fun buscar(id: String): SessaoConversa? = salva?.takeIf { it.id == id }
+
         override suspend fun listar(): List<SessaoConversa> = listOfNotNull(salva)
-        override suspend fun doCaso(casoId: String): SessaoConversa? = salva?.takeIf { it.casoId == casoId }
+
+        override suspend fun doCaso(casoId: String): SessaoConversa? =
+            salva?.takeIf {
+                it.casoId ==
+                    casoId
+            }
     }
 
-    private fun sessaoSemPersona() = SessaoConversa(
-        id = "sessao-persona",
-        casoId = "caso-persona",
-        persona = null,
-        criadaEm = 1L,
-        atualizadaEm = 1L,
-    )
+    private fun sessaoSemPersona() =
+        SessaoConversa(
+            id = "sessao-persona",
+            casoId = "caso-persona",
+            persona = null,
+            criadaEm = 1L,
+            atualizadaEm = 1L,
+        )
 
-    private fun personaFicticia() = PersonaCliente(
-        nome = "Ana Fictícia",
-        idade = 42,
-        cargo = "Sócia-diretora",
-        temperamento = "prudente",
-        estiloFala = "direta",
-        prioridades = listOf("capital de giro"),
-        irritaCom = listOf("respostas vagas"),
-        objecoes = listOf("taxa de juros"),
-        naoAceita = "garantia real",
-    )
+    private fun personaFicticia() =
+        PersonaCliente(
+            nome = "Ana Fictícia",
+            idade = 42,
+            cargo = "Sócia-diretora",
+            temperamento = "prudente",
+            estiloFala = "direta",
+            prioridades = listOf("capital de giro"),
+            irritaCom = listOf("respostas vagas"),
+            objecoes = listOf("taxa de juros"),
+            naoAceita = "garantia real",
+        )
 
-    private fun casoFicticio() = Caso(
-        id = "caso-persona",
-        empresa = Empresa("Aurora Fictícia", "Aurora Fictícia Ltda.", "Comércio", "SP", 2010, 5, "Caso fictício"),
-        nivel = Nivel.INICIANTE,
-        incomum = false,
-        pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
-        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        fluxo = FluxoCaixa("2026", 0, 0, 0),
-        dividas = emptyList(),
-        garantias = emptyList(),
-        documentosFaltantes = emptyList(),
-        fatosOcultos = emptyList(),
-        criadoEm = 1L,
-    )
+    private fun casoFicticio() =
+        Caso(
+            id = "caso-persona",
+            empresa =
+                Empresa(
+                    "Aurora Fictícia",
+                    "Aurora Fictícia Ltda.",
+                    "Comércio",
+                    "SP",
+                    2010,
+                    5,
+                    "Caso fictício",
+                ),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+            dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            fluxo = FluxoCaixa("2026", 0, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1L,
+        )
 }

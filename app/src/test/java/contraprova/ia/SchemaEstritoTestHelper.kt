@@ -9,7 +9,14 @@ fun validarSchemaEstritoCompartilhado(element: JsonElement) {
             if (element["type"]?.jsonPrimitive?.contentOrNull == "object") {
                 val props = element["properties"]!!.jsonObject
                 assertEquals(false, element["additionalProperties"]!!.jsonPrimitive.boolean)
-                assertEquals(props.keys, element["required"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet())
+                assertEquals(
+                    props.keys,
+                    element["required"]!!
+                        .jsonArray
+                        .map {
+                            it.jsonPrimitive.content
+                        }.toSet(),
+                )
             }
             element.values.forEach(::validarSchemaEstritoCompartilhado)
         }

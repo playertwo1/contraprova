@@ -29,26 +29,61 @@ class TelaAnaliseComposeTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun sessaoConcluidaSemAvaliacaoSeRecuperaEAbreMapaComUltimaVersaoSalva() {
-        val salva = SessaoAnalise("sessao-ficticia", "caso-ficticio", etapa = Etapa.CONCLUIDA, criadaEm = 1, atualizadaEm = 10)
+        val salva =
+            SessaoAnalise(
+                "sessao-ficticia",
+                "caso-ficticio",
+                etapa = Etapa.CONCLUIDA,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
         val arquivo = ArquivoMemoria(salva)
         val recebidaNoMapa = AtomicReference<SessaoAnalise?>()
-        val avaliadorFalso = object : Avaliador {
-            override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise) =
-                Avaliacao(emptyList(), 76, listOf("Observação simulada"), listOf("Inferência simulada"), listOf("Dado desconhecido"), listOf("Desfecho alternativo"), 20)
-        }
+        val avaliadorFalso =
+            object : Avaliador {
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ) = Avaliacao(
+                    emptyList(),
+                    76,
+                    listOf("Observação simulada"),
+                    listOf("Inferência simulada"),
+                    listOf("Dado desconhecido"),
+                    listOf("Desfecho alternativo"),
+                    20,
+                )
+            }
 
         compose.setContent {
             TelaAnalise(
-                caso = casoFicticio(), inicial = salva,
-                investigador = object : Investigador {
-                    override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String) = error("Não esperado neste fluxo")
-                    override fun sugestoes(caso: Caso, sessao: SessaoAnalise) = emptyList<String>()
-                },
-                arquivo = arquivo, arquivoCasos = CasosVazios,
-                contraditor = object : Contraditor {
-                    override suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova = error("Não esperado neste fluxo")
-                },
-                avaliador = avaliadorFalso, onDossie = {}, onInicio = {},
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador =
+                    object : Investigador {
+                        override suspend fun perguntar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                            texto: String,
+                        ) = error("Não esperado neste fluxo")
+
+                        override fun sugestoes(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ) = emptyList<String>()
+                    },
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor =
+                    object : Contraditor {
+                        override suspend fun gerar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ): Contraprova = error("Não esperado neste fluxo")
+                    },
+                avaliador = avaliadorFalso,
+                onDossie = {},
+                onInicio = {},
                 onMapaPontosCegos = { recebidaNoMapa.set(it) },
             )
         }
@@ -66,31 +101,69 @@ class TelaAnaliseComposeTest {
     }
 
     @Test fun falhaDaAvaliacaoNaoHabilitaConcluirEReabrirTentaDeNovo() {
-        val salva = SessaoAnalise("sessao-ficticia", "caso-ficticio", etapa = Etapa.RESULTADO, criadaEm = 1, atualizadaEm = 10)
+        val salva =
+            SessaoAnalise(
+                "sessao-ficticia",
+                "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
         val arquivo = ArquivoMemoria(salva)
         val chamadas = AtomicInteger()
         val voltasAoDossie = AtomicInteger()
         val aberta = mutableStateOf(true)
-        val avaliadorComFalhaNaPrimeira = object : Avaliador {
-            override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao {
-                if (chamadas.incrementAndGet() == 1) throw ErroIa("Falha simulada da avaliação.", TipoErroIa.OUTRO)
-                return Avaliacao(emptyList(), 76, listOf("Observação simulada"), listOf("Inferência simulada"), listOf("Dado desconhecido"), listOf("Desfecho alternativo"), 20)
+        val avaliadorComFalhaNaPrimeira =
+            object : Avaliador {
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ): Avaliacao {
+                    if (chamadas.incrementAndGet() ==
+                        1
+                    ) {
+                        throw ErroIa("Falha simulada da avaliação.", TipoErroIa.OUTRO)
+                    }
+                    return Avaliacao(
+                        emptyList(),
+                        76,
+                        listOf("Observação simulada"),
+                        listOf("Inferência simulada"),
+                        listOf("Dado desconhecido"),
+                        listOf("Desfecho alternativo"),
+                        20,
+                    )
+                }
+            }
+
+        compose.setContent {
+            if (aberta.value) {
+                TelaAnalise(
+                    caso = casoFicticio(),
+                    inicial = salva,
+                    investigador = investigadorNaoEsperado(),
+                    arquivo = arquivo,
+                    arquivoCasos = CasosVazios,
+                    contraditor = contraditorNaoEsperado(),
+                    avaliador = avaliadorComFalhaNaPrimeira,
+                    onDossie = {
+                        voltasAoDossie.incrementAndGet()
+                        aberta.value = false
+                    },
+                    onInicio = {},
+                )
             }
         }
 
-        compose.setContent {
-            if (aberta.value) TelaAnalise(
-                caso = casoFicticio(), inicial = salva,
-                investigador = investigadorNaoEsperado(), arquivo = arquivo, arquivoCasos = CasosVazios,
-                contraditor = contraditorNaoEsperado(),
-                avaliador = avaliadorComFalhaNaPrimeira,
-                onDossie = { voltasAoDossie.incrementAndGet(); aberta.value = false },
-                onInicio = {},
-            )
-        }
-
         compose.waitUntil(10_000) { chamadas.get() == 1 }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Falha simulada da avaliação.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText(
+                    "Falha simulada da avaliação.",
+                    substring = true,
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         compose.onNodeWithText("Concluir").assertDoesNotExist()
         compose.onNodeWithText("Ver pontos cegos").assertDoesNotExist()
         assertEquals(null, arquivo.sessao?.avaliacao)
@@ -107,23 +180,45 @@ class TelaAnaliseComposeTest {
 
     @Test fun cancelarEdicaoPreservaNotaOriginalEEditarESalvarSubstituiMesmoId() {
         val original = Nota("nota-ficticia-1", TipoNota.HIPOTESE, "Texto original", emptyList(), 1)
-        val salva = SessaoAnalise("sessao-ficticia", "caso-ficticio", etapa = Etapa.HIPOTESES, notas = listOf(original), criadaEm = 1, atualizadaEm = 10)
+        val salva =
+            SessaoAnalise(
+                "sessao-ficticia",
+                "caso-ficticio",
+                etapa = Etapa.HIPOTESES,
+                notas = listOf(original),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
         val arquivo = ArquivoMemoria(salva)
 
         compose.setContent {
             TelaAnalise(
-                caso = casoFicticio(), inicial = salva,
-                investigador = investigadorNaoEsperado(), arquivo = arquivo, arquivoCasos = CasosVazios,
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
                 contraditor = contraditorNaoEsperado(),
-                avaliador = avaliadorNaoEsperado(), onDossie = {}, onInicio = {},
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
             )
         }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText(
+                    "Hipóteses e contradições",
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
         // Cancelar: o texto original permanece e nada é gravado.
         compose.onNodeWithText("Editar").performClick()
         compose.onNodeWithText("Salvar alteração").assertIsDisplayed()
-        compose.onNode(hasSetTextAction() and hasText("Texto original")).performTextReplacement("Texto descartado")
+        compose
+            .onNode(
+                hasSetTextAction() and hasText("Texto original"),
+            ).performTextReplacement("Texto descartado")
         compose.onNodeWithText("Cancelar edição").performClick()
 
         compose.onNodeWithText("Adicionar anotação").assertIsDisplayed()
@@ -133,9 +228,17 @@ class TelaAnaliseComposeTest {
 
         // Editar e salvar: substitui a nota mantendo o mesmo ID.
         compose.onNodeWithText("Editar").performClick()
-        compose.onNode(hasSetTextAction() and hasText("Texto original")).performTextReplacement("Texto alterado")
+        compose
+            .onNode(
+                hasSetTextAction() and hasText("Texto original"),
+            ).performTextReplacement("Texto alterado")
         compose.onNodeWithText("Salvar alteração").performClick()
-        compose.waitUntil(10_000) { arquivo.sessao?.notas?.firstOrNull()?.texto == "Texto alterado" }
+        compose.waitUntil(10_000) {
+            arquivo.sessao
+                ?.notas
+                ?.firstOrNull()
+                ?.texto == "Texto alterado"
+        }
 
         val notas = arquivo.sessao?.notas.orEmpty()
         assertEquals(1, notas.size)
@@ -147,21 +250,41 @@ class TelaAnaliseComposeTest {
     }
 
     @Test fun dossieNoCabecalhoAbreFolhaEPreservaRascunhoNaEtapaHipoteses() {
-        val salva = SessaoAnalise("sessao-folha", "caso-ficticio", etapa = Etapa.HIPOTESES, criadaEm = 1, atualizadaEm = 10)
+        val salva =
+            SessaoAnalise(
+                "sessao-folha",
+                "caso-ficticio",
+                etapa = Etapa.HIPOTESES,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
         val arquivo = ArquivoMemoria(salva)
 
         compose.setContent {
             TelaAnalise(
-                caso = casoFicticio(), inicial = salva,
-                investigador = investigadorNaoEsperado(), arquivo = arquivo, arquivoCasos = CasosVazios,
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
                 contraditor = contraditorNaoEsperado(),
-                avaliador = avaliadorNaoEsperado(), onDossie = {}, onInicio = {},
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
             )
         }
 
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasContentDescription("Progresso da análise: 40 por cento")).assertIsDisplayed()
-        compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Rascunho preservado")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(
+                hasContentDescription("Progresso da análise: 40 por cento"),
+            ).assertIsDisplayed()
+        compose
+            .onNode(
+                hasSetTextAction() and hasText("Anotação"),
+            ).performTextInput("Rascunho preservado")
         compose.onNodeWithText("Dossiê").performClick()
 
         compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
@@ -170,68 +293,153 @@ class TelaAnaliseComposeTest {
     }
 
     @Test fun voltarDuranteInvestigacaoAtivaCancelaSemSairParaDossie() {
-        val salva = SessaoAnalise("sessao-cancela", "caso-ficticio", etapa = Etapa.INVESTIGACAO, criadaEm = 1, atualizadaEm = 10)
+        val salva =
+            SessaoAnalise(
+                "sessao-cancela",
+                "caso-ficticio",
+                etapa = Etapa.INVESTIGACAO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
         val arquivo = ArquivoMemoria(salva)
         val voltasDossie = AtomicInteger()
         val suspenso = CompletableDeferred<Pergunta>()
-        val investigadorSuspenso = object : Investigador {
-            override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String): Pergunta = suspenso.await()
-            override fun sugestoes(caso: Caso, sessao: SessaoAnalise) = emptyList<String>()
-        }
+        val investigadorSuspenso =
+            object : Investigador {
+                override suspend fun perguntar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                    texto: String,
+                ): Pergunta = suspenso.await()
+
+                override fun sugestoes(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ) = emptyList<String>()
+            }
 
         compose.setContent {
             TelaAnalise(
-                caso = casoFicticio(), inicial = salva,
-                investigador = investigadorSuspenso, arquivo = arquivo, arquivoCasos = CasosVazios,
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorSuspenso,
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
                 contraditor = contraditorNaoEsperado(),
-                avaliador = avaliadorNaoEsperado(), onDossie = { voltasDossie.incrementAndGet() }, onInicio = {},
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {
+                    voltasDossie.incrementAndGet()
+                },
+                onInicio = {},
             )
         }
 
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso")).performTextInput("Como está o fluxo?")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(
+                hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"),
+            ).performTextInput("Como está o fluxo?")
         compose.onNodeWithText("Perguntar").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty()
+        }
 
         compose.onNodeWithContentDescription("Voltar").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Perguntar").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Perguntar").fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(0, voltasDossie.get())
     }
 
-    private class ArquivoMemoria(inicial: SessaoAnalise) : ArquivoSessoes {
+    private class ArquivoMemoria(
+        inicial: SessaoAnalise,
+    ) : ArquivoSessoes {
         @Volatile var sessao: SessaoAnalise? = inicial
-        override suspend fun salvar(sessao: SessaoAnalise) { this.sessao = sessao }
+
+        override suspend fun salvar(sessao: SessaoAnalise) {
+            this.sessao = sessao
+        }
+
         override suspend fun buscar(id: String): SessaoAnalise? = sessao?.takeIf { it.id == id }
+
         override suspend fun listar(): List<SessaoAnalise> = listOfNotNull(sessao)
-        override suspend fun doCaso(casoId: String): SessaoAnalise? = sessao?.takeIf { it.casoId == casoId }
+
+        override suspend fun doCaso(casoId: String): SessaoAnalise? =
+            sessao?.takeIf {
+                it.casoId ==
+                    casoId
+            }
     }
 
     private object CasosVazios : ArquivoCasos {
         override suspend fun salvar(caso: Caso) = Unit
+
         override suspend fun buscar(id: String): Caso? = null
+
         override suspend fun listar(): List<Caso> = emptyList()
-        override suspend fun marcarFraco(id: String, motivo: String, agora: Long) = Unit
+
+        override suspend fun marcarFraco(
+            id: String,
+            motivo: String,
+            agora: Long,
+        ) = Unit
     }
 
-    private fun investigadorNaoEsperado() = object : Investigador {
-        override suspend fun perguntar(caso: Caso, sessao: SessaoAnalise, texto: String) = error("Não esperado neste fluxo")
-        override fun sugestoes(caso: Caso, sessao: SessaoAnalise) = emptyList<String>()
-    }
+    private fun investigadorNaoEsperado() =
+        object : Investigador {
+            override suspend fun perguntar(
+                caso: Caso,
+                sessao: SessaoAnalise,
+                texto: String,
+            ) = error("Não esperado neste fluxo")
 
-    private fun contraditorNaoEsperado() = object : Contraditor {
-        override suspend fun gerar(caso: Caso, sessao: SessaoAnalise): Contraprova = error("Não esperado neste fluxo")
-    }
+            override fun sugestoes(
+                caso: Caso,
+                sessao: SessaoAnalise,
+            ) = emptyList<String>()
+        }
 
-    private fun avaliadorNaoEsperado() = object : Avaliador {
-        override suspend fun avaliar(caso: Caso, sessao: SessaoAnalise): Avaliacao = error("Não esperado neste fluxo")
-    }
+    private fun contraditorNaoEsperado() =
+        object : Contraditor {
+            override suspend fun gerar(
+                caso: Caso,
+                sessao: SessaoAnalise,
+            ): Contraprova = error("Não esperado neste fluxo")
+        }
 
-    private fun casoFicticio() = Caso(
-        id = "caso-ficticio", empresa = Empresa("Armazém Aurora", "Aurora Comércio Ltda.", "Comércio", "SP", 2010, 5, "Caso totalmente fictício"),
-        nivel = Nivel.INICIANTE, incomum = false, pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
-        dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        fluxo = FluxoCaixa("2026", 0, 0, 0), dividas = emptyList(), garantias = emptyList(),
-        documentosFaltantes = emptyList(), fatosOcultos = emptyList(), criadoEm = 1,
-    )
+    private fun avaliadorNaoEsperado() =
+        object : Avaliador {
+            override suspend fun avaliar(
+                caso: Caso,
+                sessao: SessaoAnalise,
+            ): Avaliacao = error("Não esperado neste fluxo")
+        }
+
+    private fun casoFicticio() =
+        Caso(
+            id = "caso-ficticio",
+            empresa =
+                Empresa(
+                    "Armazém Aurora",
+                    "Aurora Comércio Ltda.",
+                    "Comércio",
+                    "SP",
+                    2010,
+                    5,
+                    "Caso totalmente fictício",
+                ),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+            dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            fluxo = FluxoCaixa("2026", 0, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1,
+        )
 }

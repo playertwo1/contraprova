@@ -59,12 +59,19 @@ class ArquivoProgressoRoom(
     override suspend fun temRevisao(referencia: String) = dao.contarReferencia(referencia) > 0
 
     // As transformações abaixo rodam dentro da transação, já fora da thread principal.
-    override suspend fun atualizarRevisao(id: String, transformar: (ItemRevisao) -> ItemRevisao?) =
-        dao.atualizarRevisao(id) { atual -> decodificar(atual)?.let(transformar)?.let(::entidade) }
+    override suspend fun atualizarRevisao(
+        id: String,
+        transformar: (ItemRevisao) -> ItemRevisao?,
+    ) = dao.atualizarRevisao(id) { atual -> decodificar(atual)?.let(transformar)?.let(::entidade) }
 
-    override suspend fun salvarMapaERevisoes(mapa: MapaPontosCegos?, novas: (List<ItemRevisao>) -> List<ItemRevisao>) {
+    override suspend fun salvarMapaERevisoes(
+        mapa: MapaPontosCegos?,
+        novas: (List<ItemRevisao>) -> List<ItemRevisao>,
+    ) {
         val entidadeDoMapa = mapa?.let { withContext(dispatcher) { entidade(it) } }
-        dao.salvarMapaERevisoes(entidadeDoMapa, { atuais -> novas(atuais.mapNotNull(::decodificar)).map(::entidade) }, aposEtapa)
+        dao.salvarMapaERevisoes(entidadeDoMapa, { atuais ->
+            novas(atuais.mapNotNull(::decodificar)).map(::entidade)
+        }, aposEtapa)
     }
 
     override suspend fun revisoes(): List<ItemRevisao> {
@@ -89,17 +96,29 @@ class ArquivoProgressoRoom(
     }
 
     override suspend fun salvarEntradaDiario(entrada: EntradaDiario) {
-        val entidade = withContext(dispatcher) {
-            DiarioEntidade(entrada.id, entrada.criadaEm, json.encodeToString(EntradaDiario.serializer(), entrada))
-        }
+        val entidade =
+            withContext(dispatcher) {
+                DiarioEntidade(
+                    entrada.id,
+                    entrada.criadaEm,
+                    json.encodeToString(EntradaDiario.serializer(), entrada),
+                )
+            }
         dao.salvarEntradaDiario(entidade)
     }
 
     override suspend fun salvarDiario(entradas: List<EntradaDiario>) {
         if (entradas.isEmpty()) return
-        val entidades = withContext(dispatcher) {
-            entradas.map { DiarioEntidade(it.id, it.criadaEm, json.encodeToString(EntradaDiario.serializer(), it)) }
-        }
+        val entidades =
+            withContext(dispatcher) {
+                entradas.map {
+                    DiarioEntidade(
+                        it.id,
+                        it.criadaEm,
+                        json.encodeToString(EntradaDiario.serializer(), it),
+                    )
+                }
+            }
         dao.salvarDiario(entidades)
     }
 
@@ -117,25 +136,63 @@ class ArquivoProgressoRoom(
         }
     }
 
-    override suspend fun ciclos(): List<CicloProgresso> = dao.ciclos().map { CicloProgresso(it.inicioMs, it.fimMs, it.iniciadoPeloUsuario) }
+    override suspend fun ciclos(): List<CicloProgresso> =
+        dao.ciclos().map {
+            CicloProgresso(it.inicioMs, it.fimMs, it.iniciadoPeloUsuario)
+        }
 
     override suspend fun salvarCiclos(itens: List<CicloProgresso>) =
-        dao.salvarCiclos(itens.map { CicloEntidade(it.inicioMs.toString(), it.inicioMs, it.fimMs, it.iniciadoPeloUsuario) })
+        dao.salvarCiclos(
+            itens.map {
+                CicloEntidade(it.inicioMs.toString(), it.inicioMs, it.fimMs, it.iniciadoPeloUsuario)
+            },
+        )
 
-    override suspend fun trechos(): Map<String, List<TrechoAtivo>> =
-        dao.trechos().groupBy({ it.sessaoId }, { TrechoAtivo(it.inicioMs, it.fimMs) })
+    override suspend fun trechos(): Map<String, List<TrechoAtivo>> = dao.trechos().groupBy({ it.sessaoId }, { TrechoAtivo(it.inicioMs, it.fimMs) })
 
-    override suspend fun salvarTrecho(sessaoId: String, trecho: TrechoAtivo) =
-        dao.salvarTrechos(listOf(TrechoEntidade("$sessaoId@${trecho.inicioMs}", sessaoId, trecho.inicioMs, trecho.fimMs)))
+    override suspend fun salvarTrecho(
+        sessaoId: String,
+        trecho: TrechoAtivo,
+    ) = dao.salvarTrechos(
+        listOf(
+            TrechoEntidade(
+                "$sessaoId@${trecho.inicioMs}",
+                sessaoId,
+                trecho.inicioMs,
+                trecho.fimMs,
+            ),
+        ),
+    )
 
     private fun entidade(mapa: MapaPontosCegos) =
-        MapaEntidade(mapa.sessaoId, mapa.casoId, mapa.geradoEm, json.encodeToString(MapaPontosCegos.serializer(), mapa))
+        MapaEntidade(
+            mapa.sessaoId,
+            mapa.casoId,
+            mapa.geradoEm,
+            json.encodeToString(MapaPontosCegos.serializer(), mapa),
+        )
 
     private fun entidade(item: ItemRevisao) =
-        RevisaoEntidade(item.id, item.proximaEm, item.concluido, json.encodeToString(ItemRevisao.serializer(), item))
+        RevisaoEntidade(
+            item.id,
+            item.proximaEm,
+            item.concluido,
+            json.encodeToString(ItemRevisao.serializer(), item),
+        )
 
     private fun decodificar(entidade: RevisaoEntidade): ItemRevisao? = decodificar("revisão", ItemRevisao.serializer(), entidade.dados)
 
-    private fun <T> decodificar(tipo: String, serializador: KSerializer<T>, texto: String): T? =
-        try { json.decodeFromString(serializador, texto) } catch (e: Exception) { RegistroFalhas.registrar("ler registro de $tipo", e); null }
+    private fun <T> decodificar(
+        tipo: String,
+        serializador: KSerializer<T>,
+        texto: String,
+    ): T? =
+        try {
+            json.decodeFromString(serializador, texto)
+        } catch (
+            e: Exception,
+        ) {
+            RegistroFalhas.registrar("ler registro de $tipo", e)
+            null
+        }
 }

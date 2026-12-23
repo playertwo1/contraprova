@@ -6,7 +6,10 @@ import org.junit.Test
 
 class ErroChamadaOpenAiTest {
     @Test fun dnsEConexaoRecusadaSaoSemInternet() {
-        assertEquals(TipoErroIa.SEM_INTERNET, erroChamadaOpenAi(java.net.UnknownHostException()).tipo)
+        assertEquals(
+            TipoErroIa.SEM_INTERNET,
+            erroChamadaOpenAi(java.net.UnknownHostException()).tipo,
+        )
         assertEquals(TipoErroIa.SEM_INTERNET, erroChamadaOpenAi(java.net.ConnectException()).tipo)
     }
 

@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,10 +45,26 @@ fun TelaNovoCaso(
     BackHandler(onBack = { if (estado.gerando) modelo.cancelar() else onVoltar() })
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = if (estado.gerando) ({ modelo.cancelar() }) else onVoltar) { Text("←  Voltar") }
+        TextButton(
+            onClick =
+                if (estado.gerando) {
+                    (
+                        {
+                            modelo.cancelar()
+                        }
+                    )
+                } else {
+                    onVoltar
+                },
+        ) { Text("←  Voltar") }
         Text("Novo caso", style = MaterialTheme.typography.headlineMedium)
         Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -67,12 +82,16 @@ fun TelaNovoCaso(
             modifier = Modifier.fillMaxWidth(),
             onClick = { modelo.gerar() },
         ) { Text("Gerar caso") }
-        if (estado.gerando) Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text("Gerando empresa…", style = MaterialTheme.typography.titleMedium)
-                Text("Criando empresa fictícia, demonstrativos e fatos ocultos… validando se os números fecham.")
-                OutlinedButton(onClick = { modelo.cancelar() }) { Text("Cancelar") }
+        if (estado.gerando) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text("Gerando empresa…", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Criando empresa fictícia, demonstrativos e fatos ocultos… validando se os números fecham.",
+                    )
+                    OutlinedButton(onClick = { modelo.cancelar() }) { Text("Cancelar") }
+                }
             }
         }
         estado.erro?.let { falha ->
@@ -86,10 +105,20 @@ fun TelaNovoCaso(
 }
 
 @Composable
-fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit, onConversar: () -> Unit = {}) {
+fun TelaCasoGerado(
+    caso: Caso,
+    onAnalisar: () -> Unit,
+    onVoltar: () -> Unit,
+    onConversar: () -> Unit = {},
+) {
     BackHandler(onBack = onVoltar)
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(
+                rememberScrollState(),
+            ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         TextButton(onClick = onVoltar) { Text("←  Voltar") }
@@ -99,8 +128,14 @@ fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit, onC
                 Text("Empresa gerada", color = MaterialTheme.colorScheme.primary)
                 Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
                 Text("${caso.empresa.setor} · ${caso.empresa.cidadeUf}")
-                Text("${caso.empresa.funcionarios} funcionários · fundada em ${caso.empresa.fundadaEm}")
-                Text("Pede ${formatarReais(caso.pedido.valor)} para ${caso.pedido.finalidade.lowercase()} · prazo de ${caso.pedido.prazoMeses} meses")
+                Text(
+                    "${caso.empresa.funcionarios} funcionários · fundada em ${caso.empresa.fundadaEm}",
+                )
+                Text(
+                    "Pede ${formatarReais(
+                        caso.pedido.valor,
+                    )} para ${caso.pedido.finalidade.lowercase()} · prazo de ${caso.pedido.prazoMeses} meses",
+                )
                 if (caso.incomum) Text("Setor incomum", color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -108,21 +143,26 @@ fun TelaCasoGerado(caso: Caso, onAnalisar: () -> Unit, onVoltar: () -> Unit, onC
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Analisar", style = MaterialTheme.typography.titleLarge)
                 Text("Examine o dossiê e avalie a solicitação de crédito.")
-                Button(onClick = onAnalisar, modifier = Modifier.fillMaxWidth()) { Text("Analisar") }
+                Button(onClick = onAnalisar, modifier = Modifier.fillMaxWidth()) {
+                    Text("Analisar")
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Conversar com o cliente", style = MaterialTheme.typography.titleLarge)
                 Text("Treine a conversa com o cliente virtual deste caso.")
-                OutlinedButton(onClick = onConversar, modifier = Modifier.fillMaxWidth()) { Text("Conversar com o cliente") }
+                OutlinedButton(onClick = onConversar, modifier = Modifier.fillMaxWidth()) {
+                    Text("Conversar com o cliente")
+                }
             }
         }
     }
 }
 
-internal fun Nivel.rotulo(): String = when (this) {
-    Nivel.INICIANTE -> "Iniciante"
-    Nivel.INTERMEDIARIO -> "Intermediário"
-    Nivel.AVANCADO -> "Avançado"
-}
+internal fun Nivel.rotulo(): String =
+    when (this) {
+        Nivel.INICIANTE -> "Iniciante"
+        Nivel.INTERMEDIARIO -> "Intermediário"
+        Nivel.AVANCADO -> "Avançado"
+    }

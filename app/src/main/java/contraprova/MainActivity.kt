@@ -4,20 +4,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.Avaliador
 import contraprova.analise.AvaliadorIa
+import contraprova.analise.AvisoCota
 import contraprova.analise.Contraditor
 import contraprova.analise.ContraditorIa
-import contraprova.analise.ArquivoSessoesRoom
-import contraprova.analise.AvisoCota
 import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
-import contraprova.progresso.ServicoProgresso
-import contraprova.progresso.ArquivoProgressoRoom
-import contraprova.progresso.MapeadorPontosCegosIa
-import contraprova.progresso.ServicoProgressoPadrao
+import contraprova.caso.ArquivoCasosRoom
+import contraprova.caso.GeradorCaso
+import contraprova.caso.GeradorCasoIa
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.ArquivoConversasRoom
 import contraprova.conversa.AvaliadorConversa
 import contraprova.conversa.AvaliadorConversaIa
 import contraprova.conversa.ClienteVirtual
@@ -26,22 +26,22 @@ import contraprova.conversa.GeradorPersona
 import contraprova.conversa.GeradorPersonaIa
 import contraprova.conversa.TreinadorConversa
 import contraprova.conversa.TreinadorConversaIa
-import contraprova.conversa.ArquivoConversasRoom
-import contraprova.caso.ArquivoCasosRoom
-import contraprova.caso.GeradorCaso
-import contraprova.caso.GeradorCasoIa
 import contraprova.dados.RepositorioCasos
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.RepositorioConfigRoom
 import contraprova.dados.RepositorioSessoes
 import contraprova.dados.abrirBanco
-import contraprova.ia.ContaKeystore
-import contraprova.ia.ContaChatGpt
-import contraprova.ia.ContaUnificada
 import contraprova.ia.AvisoCotaRecente
+import contraprova.ia.ContaChatGpt
+import contraprova.ia.ContaKeystore
+import contraprova.ia.ContaUnificada
 import contraprova.ia.ProvedorIa
 import contraprova.ia.ProvedorOpenAi
 import contraprova.ia.RegistroCota
+import contraprova.progresso.ArquivoProgressoRoom
+import contraprova.progresso.MapeadorPontosCegosIa
+import contraprova.progresso.ServicoProgresso
+import contraprova.progresso.ServicoProgressoPadrao
 import java.util.UUID
 
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
@@ -88,15 +88,17 @@ object Dependencias {
         conta = contaUnificada
         repositorioConfig = repo
         val registroCota = RegistroCota(context.applicationContext)
-        provedorIa = ProvedorOpenAi(
-            contaUnificada,
-            registroCota::registrarFalhaCota,
-            { papel -> repo.carregar().modelos.getValue(papel) },
-            registroCota::limparFalhaCota,
-        )
+        provedorIa =
+            ProvedorOpenAi(
+                contaUnificada,
+                registroCota::registrarFalhaCota,
+                { papel -> repo.carregar().modelos.getValue(papel) },
+                registroCota::limparFalhaCota,
+            )
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
         geradorCaso = GeradorCasoIa(provedorIa)
-        investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+        investigador =
+            InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
         arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
         avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
         contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
@@ -106,10 +108,14 @@ object Dependencias {
         treinadorConversa = TreinadorConversaIa(provedorIa)
         avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
         arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
-        progresso = ServicoProgressoPadrao(
-            ArquivoProgressoRoom(banco.progressoDao()), arquivoCasos, arquivoSessoes, arquivoConversas,
-            MapeadorPontosCegosIa(provedorIa),
-        )
+        progresso =
+            ServicoProgressoPadrao(
+                ArquivoProgressoRoom(banco.progressoDao()),
+                arquivoCasos,
+                arquivoSessoes,
+                arquivoConversas,
+                MapeadorPontosCegosIa(provedorIa),
+            )
     }
 }
 

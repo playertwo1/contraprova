@@ -28,19 +28,38 @@ class MigracaoBancoTest {
     private val nome = "migracao-teste.db"
     private var banco: BancoContraprova? = null
 
-    private val mapa = MapaPontosCegos("c1", "s1", listOf("ciclo_caixa"), emptyList(), emptyList(), 5, 5)
-    private val revisao = ItemRevisao("r1", OrigemRevisao.PONTO_CEGO, "ciclo_caixa", "revisar", 1, 99)
+    private val mapa =
+        MapaPontosCegos("c1", "s1", listOf("ciclo_caixa"), emptyList(), emptyList(), 5, 5)
+    private val revisao =
+        ItemRevisao("r1", OrigemRevisao.PONTO_CEGO, "ciclo_caixa", "revisar", 1, 99)
     private val entrada = EntradaDiario("d1", "anotação fictícia", null, 7)
 
-    @Before fun limpar() { context.deleteDatabase(nome) }
-    @After fun fechar() { banco?.close(); context.deleteDatabase(nome) }
+    @Before fun limpar() {
+        context.deleteDatabase(nome)
+    }
+
+    @After fun fechar() {
+        banco?.close()
+        context.deleteDatabase(nome)
+    }
 
     private fun criarBancoV1(documentos: Map<String, String>) {
         val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
-        db.execSQL("CREATE TABLE IF NOT EXISTS `caso` (`id` TEXT NOT NULL, `criadoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `sessao` (`id` TEXT NOT NULL, `casoId` TEXT NOT NULL, `modo` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `documento` (`chave` TEXT NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`chave`))")
-        documentos.forEach { (chave, dados) -> db.execSQL("INSERT INTO documento (chave, dados) VALUES (?, ?)", arrayOf<Any?>(chave, dados)) }
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `caso` (`id` TEXT NOT NULL, `criadoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sessao` (`id` TEXT NOT NULL, `casoId` TEXT NOT NULL, `modo` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `documento` (`chave` TEXT NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`chave`))",
+        )
+        documentos.forEach { (chave, dados) ->
+            db.execSQL(
+                "INSERT INTO documento (chave, dados) VALUES (?, ?)",
+                arrayOf<Any?>(chave, dados),
+            )
+        }
         db.execSQL("PRAGMA user_version = 1")
         db.close()
     }
@@ -48,23 +67,49 @@ class MigracaoBancoTest {
     /** Versão 2: tabelas do progresso da C5, sem ciclo, trechos nem os índices da C6A.6. */
     private fun criarBancoV2() {
         val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
-        db.execSQL("CREATE TABLE IF NOT EXISTS `caso` (`id` TEXT NOT NULL, `criadoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `sessao` (`id` TEXT NOT NULL, `casoId` TEXT NOT NULL, `modo` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `documento` (`chave` TEXT NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`chave`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_mapa` (`sessaoId` TEXT NOT NULL, `casoId` TEXT NOT NULL, `geradoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`sessaoId`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_revisao` (`id` TEXT NOT NULL, `proximaEm` INTEGER NOT NULL, `concluido` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_diario` (`id` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `caso` (`id` TEXT NOT NULL, `criadoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sessao` (`id` TEXT NOT NULL, `casoId` TEXT NOT NULL, `modo` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `documento` (`chave` TEXT NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`chave`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progresso_mapa` (`sessaoId` TEXT NOT NULL, `casoId` TEXT NOT NULL, `geradoEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`sessaoId`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progresso_revisao` (`id` TEXT NOT NULL, `proximaEm` INTEGER NOT NULL, `concluido` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progresso_diario` (`id` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `dados` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
         db.execSQL(
             "INSERT INTO progresso_mapa (sessaoId, casoId, geradoEm, dados) VALUES (?, ?, ?, ?)",
-            arrayOf<Any?>(mapa.sessaoId, mapa.casoId, mapa.geradoEm, Json.encodeToString(MapaPontosCegos.serializer(), mapa)),
+            arrayOf<Any?>(
+                mapa.sessaoId,
+                mapa.casoId,
+                mapa.geradoEm,
+                Json.encodeToString(MapaPontosCegos.serializer(), mapa),
+            ),
         )
         db.execSQL(
             "INSERT INTO progresso_revisao (id, proximaEm, concluido, dados) VALUES (?, ?, ?, ?)",
-            arrayOf<Any?>(revisao.id, revisao.proximaEm, if (revisao.concluido) 1 else 0, Json.encodeToString(ItemRevisao.serializer(), revisao)),
+            arrayOf<Any?>(
+                revisao.id,
+                revisao.proximaEm,
+                if (revisao.concluido) 1 else 0,
+                Json.encodeToString(ItemRevisao.serializer(), revisao),
+            ),
         )
         db.execSQL(
             "INSERT INTO progresso_diario (id, criadaEm, dados) VALUES (?, ?, ?)",
-            arrayOf<Any?>(entrada.id, entrada.criadaEm, Json.encodeToString(EntradaDiario.serializer(), entrada)),
+            arrayOf<Any?>(
+                entrada.id,
+                entrada.criadaEm,
+                Json.encodeToString(EntradaDiario.serializer(), entrada),
+            ),
         )
         db.execSQL("PRAGMA user_version = 2")
         db.close()
@@ -74,106 +119,159 @@ class MigracaoBancoTest {
     private fun criarBancoV3() {
         criarBancoV2()
         val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progresso_ciclo` (`id` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progresso_trecho` (`id` TEXT NOT NULL, `sessaoId` TEXT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_trecho_sessaoId` ON `progresso_trecho` (`sessaoId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_mapa_casoId` ON `progresso_mapa` (`casoId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_proximaEm` ON `progresso_revisao` (`proximaEm`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_diario_criadaEm` ON `progresso_diario` (`criadaEm`)",
+        )
         db.execSQL("INSERT INTO caso (id, criadoEm, dados) VALUES ('c1', 1, '{}')")
-        db.execSQL("INSERT INTO sessao (id, casoId, modo, criadaEm, dados) VALUES ('s1', 'c1', 'analise', 1, '{}')")
+        db.execSQL(
+            "INSERT INTO sessao (id, casoId, modo, criadaEm, dados) VALUES ('s1', 'c1', 'analise', 1, '{}')",
+        )
         db.execSQL("INSERT INTO documento (chave, dados) VALUES ('$CHAVE_CONFIG', '{}')")
         db.execSQL("INSERT INTO progresso_ciclo (id, inicioMs, fimMs) VALUES ('1000', 1000, 2000)")
-        db.execSQL("INSERT INTO progresso_trecho (id, sessaoId, inicioMs, fimMs) VALUES ('s1@1', 's1', 1, 2)")
+        db.execSQL(
+            "INSERT INTO progresso_trecho (id, sessaoId, inicioMs, fimMs) VALUES ('s1@1', 's1', 1, 2)",
+        )
         db.execSQL("PRAGMA user_version = 3")
         db.close()
     }
 
-    private fun abrir() = Room.databaseBuilder(context, BancoContraprova::class.java, nome).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4).build().also { banco = it }
+    private fun abrir() =
+        Room
+            .databaseBuilder(
+                context,
+                BancoContraprova::class.java,
+                nome,
+            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+            .build()
+            .also {
+                banco =
+                    it
+            }
 
-    @Test fun migracaoPreservaMapasRevisoesEDiarioExistentes() = runTest {
-        criarBancoV1(mapOf(
-            CHAVE_LEGADA_MAPAS to Json.encodeToString(ListSerializer(MapaPontosCegos.serializer()), listOf(mapa)),
-            CHAVE_LEGADA_REVISOES to Json.encodeToString(ListSerializer(ItemRevisao.serializer()), listOf(revisao)),
-            CHAVE_LEGADA_DIARIO to Json.encodeToString(ListSerializer(EntradaDiario.serializer()), listOf(entrada)),
-            CHAVE_CONFIG to """{"modoTema":"ESCURO"}""",
-        ))
-        val db = abrir()
-        val arquivo = ArquivoProgressoRoom(db.progressoDao())
-        assertEquals(listOf(mapa), arquivo.mapas())
-        assertEquals(listOf(revisao), arquivo.revisoes())
-        assertEquals(listOf(entrada), arquivo.diario())
-        assertTrue(arquivo.ciclos().isEmpty() && arquivo.trechos().isEmpty())
-        assertEquals(ModoTema.ESCURO, RepositorioConfigRoom(db.documentoDao()).carregar().modoTema)
-        // Os documentos antigos continuam disponíveis para recuperação.
-        assertTrue(db.documentoDao().buscar(CHAVE_LEGADA_MAPAS) != null)
-    }
+    @Test fun migracaoPreservaMapasRevisoesEDiarioExistentes() =
+        runTest {
+            criarBancoV1(
+                mapOf(
+                    CHAVE_LEGADA_MAPAS to
+                        Json.encodeToString(ListSerializer(MapaPontosCegos.serializer()), listOf(mapa)),
+                    CHAVE_LEGADA_REVISOES to
+                        Json.encodeToString(ListSerializer(ItemRevisao.serializer()), listOf(revisao)),
+                    CHAVE_LEGADA_DIARIO to
+                        Json.encodeToString(
+                            ListSerializer(EntradaDiario.serializer()),
+                            listOf(entrada),
+                        ),
+                    CHAVE_CONFIG to """{"modoTema":"ESCURO"}""",
+                ),
+            )
+            val db = abrir()
+            val arquivo = ArquivoProgressoRoom(db.progressoDao())
+            assertEquals(listOf(mapa), arquivo.mapas())
+            assertEquals(listOf(revisao), arquivo.revisoes())
+            assertEquals(listOf(entrada), arquivo.diario())
+            assertTrue(arquivo.ciclos().isEmpty() && arquivo.trechos().isEmpty())
+            assertEquals(ModoTema.ESCURO, RepositorioConfigRoom(db.documentoDao()).carregar().modoTema)
+            // Os documentos antigos continuam disponíveis para recuperação.
+            assertTrue(db.documentoDao().buscar(CHAVE_LEGADA_MAPAS) != null)
+        }
 
-    @Test fun documentoLegadoIlegivelEhPreservadoENaoViraColecaoVazia() = runTest {
-        criarBancoV1(mapOf(
-            CHAVE_LEGADA_MAPAS to "{corrompido",
-            CHAVE_LEGADA_REVISOES to Json.encodeToString(ListSerializer(ItemRevisao.serializer()), listOf(revisao)),
-        ))
-        val db = abrir()
-        assertEquals("{corrompido", db.documentoDao().buscar(CHAVE_LEGADA_MAPAS)?.dados)
-        assertTrue(db.progressoDao().mapas().isEmpty())
-        // Gravar um mapa novo não toca no documento ilegível.
-        ArquivoProgressoRoom(db.progressoDao()).salvarMapa(mapa)
-        assertEquals("{corrompido", db.documentoDao().buscar(CHAVE_LEGADA_MAPAS)?.dados)
-        assertEquals(listOf(revisao), ArquivoProgressoRoom(db.progressoDao()).revisoes())
-    }
+    @Test fun documentoLegadoIlegivelEhPreservadoENaoViraColecaoVazia() =
+        runTest {
+            criarBancoV1(
+                mapOf(
+                    CHAVE_LEGADA_MAPAS to "{corrompido",
+                    CHAVE_LEGADA_REVISOES to
+                        Json.encodeToString(ListSerializer(ItemRevisao.serializer()), listOf(revisao)),
+                ),
+            )
+            val db = abrir()
+            assertEquals("{corrompido", db.documentoDao().buscar(CHAVE_LEGADA_MAPAS)?.dados)
+            assertTrue(db.progressoDao().mapas().isEmpty())
+            // Gravar um mapa novo não toca no documento ilegível.
+            ArquivoProgressoRoom(db.progressoDao()).salvarMapa(mapa)
+            assertEquals("{corrompido", db.documentoDao().buscar(CHAVE_LEGADA_MAPAS)?.dados)
+            assertEquals(listOf(revisao), ArquivoProgressoRoom(db.progressoDao()).revisoes())
+        }
 
-    @Test fun bancoSemProgressoAntigoMigraVazio() = runTest {
-        criarBancoV1(emptyMap())
-        val db = abrir()
-        assertTrue(db.progressoDao().mapas().isEmpty() && db.progressoDao().revisoes().isEmpty() && db.progressoDao().diario().isEmpty())
-        assertTrue(db.progressoDao().ciclos().isEmpty() && db.progressoDao().trechos().isEmpty())
-    }
+    @Test fun bancoSemProgressoAntigoMigraVazio() =
+        runTest {
+            criarBancoV1(emptyMap())
+            val db = abrir()
+            assertTrue(
+                db.progressoDao().mapas().isEmpty() &&
+                    db.progressoDao().revisoes().isEmpty() &&
+                    db.progressoDao().diario().isEmpty(),
+            )
+            assertTrue(db.progressoDao().ciclos().isEmpty() && db.progressoDao().trechos().isEmpty())
+        }
 
     /** Versão 3 → 4: nenhuma linha muda; o ciclo antigo vira automático e a tabela de exercícios começa vazia. */
-    @Test fun migracao3para4PreservaLinhasECriaExercicios() = runTest {
-        criarBancoV3()
-        val db = abrir()
-        val arquivo = ArquivoProgressoRoom(db.progressoDao())
-        assertEquals("{}", db.casoDao().buscar("c1")?.dados)
-        assertEquals("{}", db.sessaoDao().buscar("s1")?.dados)
-        assertEquals("{}", db.documentoDao().buscar(CHAVE_CONFIG)?.dados)
-        assertEquals(listOf(mapa), arquivo.mapas())
-        assertEquals(listOf(revisao), arquivo.revisoes())
-        assertEquals(listOf(entrada), arquivo.diario())
-        assertEquals(listOf(CicloEntidade("1000", 1000, 2000, false)), db.progressoDao().ciclos())
-        assertEquals(listOf(TrechoAtivo(1, 2)), arquivo.trechos()["s1"])
-        assertTrue(db.exercicioRapidoDao().listar().isEmpty())
-        val exercicio = ExercicioRapidoEntidade("e1", "REESCRITA", "ref-01", 5)
-        db.exercicioRapidoDao().inserirSeAusente(exercicio)
-        assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
-    }
+    @Test fun migracao3para4PreservaLinhasECriaExercicios() =
+        runTest {
+            criarBancoV3()
+            val db = abrir()
+            val arquivo = ArquivoProgressoRoom(db.progressoDao())
+            assertEquals("{}", db.casoDao().buscar("c1")?.dados)
+            assertEquals("{}", db.sessaoDao().buscar("s1")?.dados)
+            assertEquals("{}", db.documentoDao().buscar(CHAVE_CONFIG)?.dados)
+            assertEquals(listOf(mapa), arquivo.mapas())
+            assertEquals(listOf(revisao), arquivo.revisoes())
+            assertEquals(listOf(entrada), arquivo.diario())
+            assertEquals(listOf(CicloEntidade("1000", 1000, 2000, false)), db.progressoDao().ciclos())
+            assertEquals(listOf(TrechoAtivo(1, 2)), arquivo.trechos()["s1"])
+            assertTrue(db.exercicioRapidoDao().listar().isEmpty())
+            val exercicio = ExercicioRapidoEntidade("e1", "REESCRITA", "ref-01", 5)
+            db.exercicioRapidoDao().inserirSeAusente(exercicio)
+            assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
+        }
 
-    @Test fun bancoDaVersaoUmAbreNaVersaoQuatro() = runTest {
-        criarBancoV1(emptyMap())
-        val db = abrir()
-        assertTrue(db.progressoDao().ciclos().isEmpty())
-        assertTrue(db.exercicioRapidoDao().listar().isEmpty())
-        assertEquals(4, db.openHelper.readableDatabase.version)
-    }
+    @Test fun bancoDaVersaoUmAbreNaVersaoQuatro() =
+        runTest {
+            criarBancoV1(emptyMap())
+            val db = abrir()
+            assertTrue(db.progressoDao().ciclos().isEmpty())
+            assertTrue(db.exercicioRapidoDao().listar().isEmpty())
+            assertEquals(4, db.openHelper.readableDatabase.version)
+        }
 
     /**
      * Versão 2 → 3. Abrir o banco confere o esquema do Room, inclusive os índices novos.
      * Linhas antigas permanecem; ciclo e trecho começam vazios e aceitam gravação.
      */
-    @Test fun migracao2para3PreservaProgressoECriaCicloTrechosEIndices() = runTest {
-        criarBancoV2()
-        val db = abrir()
-        val arquivo = ArquivoProgressoRoom(db.progressoDao())
-        assertEquals(listOf(mapa), arquivo.mapas())
-        assertEquals(listOf(revisao), arquivo.revisoes())
-        assertEquals(listOf(entrada), arquivo.diario())
-        assertTrue(arquivo.ciclos().isEmpty() && arquivo.trechos().isEmpty())
-        val ciclo = CicloProgresso(1_700_000_000_000, 1_700_000_000_000 + 28L * 24 * 60 * 60 * 1000)
-        arquivo.salvarCiclos(listOf(ciclo))
-        arquivo.salvarTrecho("s1", TrechoAtivo(ciclo.inicioMs, ciclo.inicioMs + 60_000))
-        assertEquals(listOf(ciclo), arquivo.ciclos())
-        assertEquals(listOf(TrechoAtivo(ciclo.inicioMs, ciclo.inicioMs + 60_000)), arquivo.trechos()["s1"])
-    }
+    @Test fun migracao2para3PreservaProgressoECriaCicloTrechosEIndices() =
+        runTest {
+            criarBancoV2()
+            val db = abrir()
+            val arquivo = ArquivoProgressoRoom(db.progressoDao())
+            assertEquals(listOf(mapa), arquivo.mapas())
+            assertEquals(listOf(revisao), arquivo.revisoes())
+            assertEquals(listOf(entrada), arquivo.diario())
+            assertTrue(arquivo.ciclos().isEmpty() && arquivo.trechos().isEmpty())
+            val ciclo = CicloProgresso(1_700_000_000_000, 1_700_000_000_000 + 28L * 24 * 60 * 60 * 1000)
+            arquivo.salvarCiclos(listOf(ciclo))
+            arquivo.salvarTrecho("s1", TrechoAtivo(ciclo.inicioMs, ciclo.inicioMs + 60_000))
+            assertEquals(listOf(ciclo), arquivo.ciclos())
+            assertEquals(
+                listOf(TrechoAtivo(ciclo.inicioMs, ciclo.inicioMs + 60_000)),
+                arquivo.trechos()["s1"],
+            )
+        }
 }
