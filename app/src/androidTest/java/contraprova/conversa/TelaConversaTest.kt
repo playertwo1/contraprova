@@ -1,8 +1,20 @@
 package contraprova.conversa
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,10 +22,14 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -365,6 +381,60 @@ class TelaConversaTest {
         compose.onNodeWithText("Parar áudio").performClick()
         compose.onNodeWithText("Ouvir").assertIsDisplayed()
         compose.runOnIdle { assertTrue(leitor.paradas >= 1) }
+    }
+
+    @Test fun telaDeitadaDeixaMensagensComEspacoEBotoesDe48dp() {
+        // O emulador fica em pé: a densidade menor faz 800 dp caberem na largura real da tela.
+        val densidade =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext.resources.displayMetrics.widthPixels / 800f
+        compose.setContent {
+            val deitada =
+                Configuration(LocalConfiguration.current).apply {
+                    screenWidthDp = 800
+                    screenHeightDp = 411
+                }
+            CompositionLocalProvider(LocalConfiguration provides deitada, LocalDensity provides Density(densidade)) {
+                // Os 363 dp já são a altura sem as barras do sistema; consumi-las aqui evita descontá-las duas vezes.
+                Box(
+                    Modifier
+                        .size(width = 800.dp, height = 363.dp)
+                        .consumeWindowInsets(WindowInsets.safeDrawing)
+                        .testTag("area"),
+                ) {
+                    TelaConversa(
+                        caso = caso(),
+                        inicial = sessao().copy(mensagens = listOf(Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1))),
+                        cliente = ClienteSimulado(),
+                        arquivo = ArquivoEmMemoria(),
+                        onSessao = {},
+                        onAvaliar = {},
+                        onVoltar = {},
+                        reconhecedorVoz = ReconhecedorFalso(),
+                        leitorVoz = LeitorFalso(),
+                    )
+                }
+            }
+        }
+        val area = compose.onNodeWithTag("area").fetchSemanticsNode()
+        assertEquals("largura da área em dp", 800f, area.size.width / densidade, 2f)
+        val limites = Rect(area.positionInRoot, area.size.toSize()).inflate(1f)
+        val falhas = mutableListOf<String>()
+
+        val lista = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
+        val alturaLista = lista.size.height / densidade
+        if (alturaLista < 130f) falhas += "lista de mensagens com $alturaLista dp (mínimo 130)"
+
+        listOf("Dica", "Contexto", "Leitura automática", "Enviar", "Encerrar e avaliar").forEach { texto ->
+            val no = compose.onNodeWithText(texto).fetchSemanticsNode()
+            val b = Rect(no.positionInRoot, no.size.toSize())
+            if (b.top < limites.top || b.bottom > limites.bottom || b.left < limites.left || b.right > limites.right) falhas += "'$texto' fora da área: $b"
+            // O Material desenha o botão com 40 dp e completa 48 dp de toque; abaixo de 40 dp ele foi espremido.
+            val altura = no.size.height / densidade
+            if (altura < 39f) falhas += "'$texto' espremido em $altura dp"
+        }
+        assertTrue(falhas.joinToString("\n"), falhas.isEmpty())
     }
 
     private class ReconhecedorFalso(

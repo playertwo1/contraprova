@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -173,6 +175,8 @@ fun TelaConversa(
         }
     val fechado =
         estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
+    // Celular deitado tem pouca altura: cabeçalho e ações ficam em uma linha só para sobrar espaço para as mensagens.
+    val telaBaixa = LocalConfiguration.current.screenHeightDp < 480
 
     fun pararLeitura() {
         leitor.parar()
@@ -334,6 +338,7 @@ fun TelaConversa(
             humor = estado.sessao.humor,
             falas = falasDoGerente(estado.sessao),
             limiteFalas = cliente.limiteFalas,
+            emLinhaUnica = telaBaixa,
             mostrarDica = !fechado && !estado.carregando,
             mostrarLeituraAutomatica = leitor.disponivel,
             leituraAutomaticaAtiva = leituraAutomatica,
@@ -519,6 +524,8 @@ fun TelaConversa(
                         }
                     }
                 }
+            }
+            val botaoEnviar: @Composable (Modifier) -> Unit = { modificador ->
                 Button(
                     onClick = ::enviarMensagem,
                     enabled =
@@ -528,25 +535,38 @@ fun TelaConversa(
                             estado.texto,
                             estado.carregando,
                         ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modificador,
                 ) {
                     Text("Enviar")
                 }
             }
-            estado.sessao.encerramento?.let {
-                Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium)
-            }
             // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
-            if (podeAvaliar(estado.sessao) && !estado.carregando) {
+            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando
+            val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
                 OutlinedButton(
                     onClick = {
                         pararLeitura()
                         onAvaliar(estado.sessao)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modificador,
                 ) {
                     Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
                 }
+            }
+            if (telaBaixa && !fechado && mostrarAvaliar) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    botaoEnviar(Modifier.weight(1f))
+                    botaoAvaliar(Modifier.weight(1f))
+                }
+            } else {
+                if (!fechado) botaoEnviar(Modifier.fillMaxWidth())
+                estado.sessao.encerramento?.let {
+                    Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (mostrarAvaliar) botaoAvaliar(Modifier.fillMaxWidth())
             }
         }
     }
@@ -621,6 +641,7 @@ private fun CabecalhoConversa(
     humor: String,
     falas: Int,
     limiteFalas: Int,
+    emLinhaUnica: Boolean,
     mostrarDica: Boolean,
     mostrarLeituraAutomatica: Boolean,
     leituraAutomaticaAtiva: Boolean,
@@ -629,105 +650,131 @@ private fun CabecalhoConversa(
     onAbrirContexto: () -> Unit,
     onAlternarLeituraAutomatica: () -> Unit,
 ) {
+    // Os mesmos elementos aparecem em uma linha (celular deitado) ou em duas (em pé); só o contêiner muda.
+    val identidade: @Composable RowScope.() -> Unit = {
+        IconButton(onClick = onVoltar) {
+            Icon(
+                imageVector = IconesContraprova.Voltar,
+                contentDescription = "Voltar",
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Box(
+            modifier =
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = iniciaisPersona(nomePersona),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = nomePersona,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$nomeEmpresa · ${formatarHumor(humor)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier =
+                Modifier.semantics {
+                    contentDescription = "$falas de $limiteFalas falas"
+                },
+        ) {
+            Text(
+                text = "$falas/$limiteFalas",
+                style =
+                    MaterialTheme.typography.numero.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    }
+    val acoes: @Composable RowScope.() -> Unit = {
+        if (mostrarDica) {
+            BotaoAcaoCabecalho(
+                texto = "Dica",
+                icone = IconesContraprova.Dica,
+                destaque = true,
+                onClick = onAbrirDica,
+            )
+        }
+        BotaoAcaoCabecalho(
+            texto = "Contexto",
+            icone = IconesContraprova.Documento,
+            onClick = onAbrirContexto,
+        )
+        if (mostrarLeituraAutomatica) {
+            BotaoAcaoCabecalho(
+                texto = "Leitura automática",
+                icone = IconesContraprova.AltoFalante,
+                selecionado = leituraAutomaticaAtiva,
+                onClick = onAlternarLeituraAutomatica,
+            )
+        }
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(onClick = onVoltar) {
-                    Icon(
-                        imageVector = IconesContraprova.Voltar,
-                        contentDescription = "Voltar",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Box(
+            if (emLinhaUnica) {
+                Row(
                     modifier =
                         Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = iniciaisPersona(nomePersona),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    identidade()
+                    Row(
+                        modifier = Modifier.weight(2f, fill = false).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        acoes()
+                    }
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = nomePersona,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "$nomeEmpresa · ${formatarHumor(humor)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+            } else {
+                Row(
                     modifier =
-                        Modifier.semantics {
-                            contentDescription = "$falas de $limiteFalas falas"
-                        },
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = "$falas/$limiteFalas",
-                        style =
-                            MaterialTheme.typography.numero.copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                            ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    identidade()
                 }
-            }
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (mostrarDica) {
-                    BotaoAcaoCabecalho(
-                        texto = "Dica",
-                        icone = IconesContraprova.Dica,
-                        destaque = true,
-                        onClick = onAbrirDica,
-                    )
-                }
-                BotaoAcaoCabecalho(
-                    texto = "Contexto",
-                    icone = IconesContraprova.Documento,
-                    onClick = onAbrirContexto,
-                )
-                if (mostrarLeituraAutomatica) {
-                    BotaoAcaoCabecalho(
-                        texto = "Leitura automática",
-                        icone = IconesContraprova.AltoFalante,
-                        selecionado = leituraAutomaticaAtiva,
-                        onClick = onAlternarLeituraAutomatica,
-                    )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    acoes()
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
