@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -113,6 +115,7 @@ class PercursoConversaTest {
             achar(RESPOSTA_FINAL)
 
             clicar("Encerrar e avaliar")
+            confirmarAvaliacao()
             achar("72/100")
             achar("Baseado em")
             achar("Você: “$FALA_PERGUNTA”")
@@ -179,6 +182,7 @@ class PercursoConversaTest {
             clicar("Enviar")
             achar(RESPOSTA_NEUTRA)
             clicar("Encerrar e avaliar")
+            confirmarAvaliacao()
 
             achar("80/100")
             achar("Comparação com a tentativa original")
@@ -287,6 +291,12 @@ class PercursoConversaTest {
         val no = compose.onAllNodes(botao).onFirst()
         runCatching { no.performScrollTo() }
         no.performClick()
+    }
+
+    private fun confirmarAvaliacao() {
+        val botao = hasText("Encerrar e avaliar") and hasAnyAncestor(isDialog())
+        esperar(botao)
+        compose.onNode(botao).performClick()
     }
 
     private fun digitar(texto: String) {
