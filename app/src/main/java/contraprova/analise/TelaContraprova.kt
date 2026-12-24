@@ -188,6 +188,7 @@ fun TelaContraprova(
     var confiancaNova by rememberSaveable(sessao.id) { mutableIntStateOf(decisaoInicial.confianca) }
     var rascunhoCondicao by rememberSaveable(sessao.id) { mutableStateOf("") }
     var confirmarRascunhoCondicao by rememberSaveable(sessao.id) { mutableStateOf(false) }
+    var confirmarSaida by rememberSaveable(sessao.id) { mutableStateOf(false) }
     val decisao =
         Decisao(
             opcaoDecisaoNome.takeIf(String::isNotEmpty)?.let(OpcaoDecisao::valueOf),
@@ -195,6 +196,23 @@ fun TelaContraprova(
             condicoesNovas,
             confiancaNova,
         )
+    val temRascunho =
+        temRascunhoContraprova(
+            sessao = sessao,
+            escolha = escolha,
+            argumento = argumento,
+            naoTinhaPensado = naoTinhaPensado,
+            decisaoRevisada = decisao,
+            rascunhoCondicao = rascunhoCondicao,
+        )
+    val statusSalvamento =
+        statusSalvamentoContraprova(
+            salvando = estadoAnalise?.salvando == true,
+            erroRecuperacao = estadoAnalise?.erroRecuperacao,
+            erro = estadoAnalise?.erro,
+            temRascunho = temRascunho,
+        )
+    val statusComErro = estadoAnalise?.erro != null || estadoAnalise?.erroRecuperacao != null
 
     fun gerar() {
         if (modelo != null) {
@@ -247,7 +265,12 @@ fun TelaContraprova(
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
             AcaoVoltarAnalise.CANCELAR_IA -> cancelarGeracao()
-            else -> onInicio()
+            else ->
+                if (temRascunho) {
+                    confirmarSaida = true
+                } else {
+                    onInicio()
+                }
         }
     }
     BackHandler { voltarOuCancelar() }
@@ -256,6 +279,8 @@ fun TelaContraprova(
         CabecalhoEtapaAnalise(
             etapa = Etapa.CONTRAPROVA,
             onVoltar = ::voltarOuCancelar,
+            subtitulo = statusSalvamento,
+            subtituloErro = statusComErro,
             onAbrirDossie = { folhaDossie = true },
         )
         Column(
@@ -436,6 +461,19 @@ fun TelaContraprova(
                 enviarResposta(decisao)
             },
             onContinuarEditando = { confirmarRascunhoCondicao = false },
+        )
+    }
+    if (confirmarSaida) {
+        DialogoRascunhoPendente(
+            titulo = "Sair sem enviar a resposta?",
+            mensagem =
+                "Você começou a escrever sua resposta à contraprova. Se sair agora, o rascunho será perdido.",
+            onDescartarEContinuar = {
+                confirmarSaida = false
+                onInicio()
+            },
+            onContinuarEditando = { confirmarSaida = false },
+            rotuloDescartar = "Descartar e sair",
         )
     }
     if (folhaDossie) {

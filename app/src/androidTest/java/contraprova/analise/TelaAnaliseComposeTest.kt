@@ -528,6 +528,167 @@ class TelaAnaliseComposeTest {
         assertEquals(1, chamadas.get())
     }
 
+    @Test fun investigacaoComPerguntaNaoEnviadaAtualizaCabecalhoEProtegeSaidaEAvanco() {
+        val salva =
+            SessaoAnalise(
+                "sessao-pergunta-rascunho",
+                "caso-ficticio",
+                etapa = Etapa.INVESTIGACAO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+        val voltasDossie = AtomicInteger()
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = { voltasDossie.incrementAndGet() },
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Salvo").assertIsDisplayed()
+
+        // Sem pergunta digitada, voltar vai direto ao dossiê sem diálogo.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        assertEquals(1, voltasDossie.get())
+
+        // Ao digitar uma pergunta, o cabeçalho indica rascunho não enviado.
+        compose
+            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .performTextInput("Qual o prazo médio de recebimento?")
+        compose.onNodeWithText("Pergunta ainda não enviada").assertIsDisplayed()
+        compose.onNodeWithText("Salvo").assertDoesNotExist()
+
+        // Voltar com pergunta aberta pede confirmação; continuar editando permanece na etapa.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNode(hasText("Pergunta ainda não enviada") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Continuar editando").performClick()
+        assertEquals(1, voltasDossie.get())
+        compose.onNodeWithText("1/5 · Investigar").assertIsDisplayed()
+
+        // Seguir para hipóteses com pergunta não enviada pede confirmação; descartar limpa e avança.
+        compose.onNodeWithText("Seguir para hipóteses").performScrollTo().performClick()
+        compose.onNode(hasText("Pergunta ainda não enviada") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Descartar e continuar").performClick()
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(Etapa.HIPOTESES, arquivo.sessao?.etapa)
+    }
+
+    @Test fun investigacaoVoltarEDescartarLimpaPerguntaEVaiParaDossie() {
+        val salva =
+            SessaoAnalise(
+                "sessao-pergunta-descartar-voltar",
+                "caso-ficticio",
+                etapa = Etapa.INVESTIGACAO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val voltasDossie = AtomicInteger()
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = ArquivoMemoria(salva),
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = { voltasDossie.incrementAndGet() },
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .performTextInput("Os sócios oferecem aval?")
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Descartar e sair").performClick()
+
+        assertEquals(1, voltasDossie.get())
+        compose.onNodeWithText("Salvo").assertIsDisplayed()
+    }
+
+    @Test fun contraprovaLimpaSaiDiretoEMasComRascunhoPedeConfirmacaoEAtualizaCabecalho() {
+        val sessao =
+            SessaoAnalise(
+                id = "sessao-contraprova-guarda",
+                casoId = "caso-ficticio",
+                etapa = Etapa.CONTRAPROVA,
+                decisao =
+                    Decisao(
+                        opcao = OpcaoDecisao.APROVAR,
+                        justificativa = "Justificativa fictícia com mais de trinta caracteres.",
+                        confianca = 65,
+                    ),
+                contraprova =
+                    Contraprova(
+                        teseOposta = "A concentração de receita eleva o risco de fluxo de caixa.",
+                        argumentos = listOf("Dois contratos representam 42% da receita."),
+                        fatoNovo = "Renegociação prevista no próximo trimestre.",
+                        geradaEm = 20L,
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val saidas = AtomicInteger()
+
+        compose.setContent {
+            TelaContraprova(
+                caso = casoFicticio(),
+                sessao = sessao,
+                contraditor = contraditorNaoEsperado(),
+                onSessao = {},
+                onResposta = {},
+                onInicio = { saidas.incrementAndGet() },
+            )
+        }
+
+        compose.onNodeWithText("4/5 · Contraprova").assertIsDisplayed()
+        compose.onNodeWithText("Salvo").assertIsDisplayed()
+
+        // Sem edições, voltar chama onInicio diretamente sem diálogo.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        assertEquals(1, saidas.get())
+        compose.onNodeWithText("Sair sem enviar a resposta?").assertDoesNotExist()
+
+        // Ao digitar rascunho, cabeçalho muda para "Rascunho não enviado".
+        compose
+            .onNode(hasSetTextAction() and hasText("Seu argumento (mínimo 30 caracteres)"))
+            .performScrollTo()
+            .performTextInput("Os contratos principais possuem cláusula de reajuste.")
+        compose.onNodeWithText("Rascunho não enviado").assertIsDisplayed()
+
+        // Voltar com rascunho abre o diálogo de confirmação; "Continuar editando" mantém na tela.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNode(hasText("Sair sem enviar a resposta?") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Continuar editando").performClick()
+        assertEquals(1, saidas.get())
+        compose.onNodeWithText("Sair sem enviar a resposta?").assertDoesNotExist()
+
+        // Confirmar "Descartar e sair" aciona onInicio.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Descartar e sair").performClick()
+        assertEquals(2, saidas.get())
+    }
+
     private class ArquivoMemoria(
         inicial: SessaoAnalise,
     ) : ArquivoSessoes {
