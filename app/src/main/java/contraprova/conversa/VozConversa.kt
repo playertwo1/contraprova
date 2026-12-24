@@ -167,16 +167,49 @@ internal fun definirRitmoAutorizado(
         .apply()
 }
 
-internal class ReconhecedorVozAndroid(
-    context: Context,
+internal class ReconhecedorVozAndroid private constructor(
+    private val appContext: Context?,
+    private val checarLocal: () -> Boolean,
+    private val checarRemoto: () -> Boolean,
 ) : ReconhecedorVoz {
-    private val appContext = context.applicationContext
-    override val reconhecimentoLocalDisponivel: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
-    override val disponivel: Boolean =
-        reconhecimentoLocalDisponivel || SpeechRecognizer.isRecognitionAvailable(appContext)
+    constructor(context: Context) : this(
+        appContext = context.applicationContext,
+        checarLocal = {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context.applicationContext)
+        },
+        checarRemoto = { SpeechRecognizer.isRecognitionAvailable(context.applicationContext) },
+    )
+
+    internal constructor(
+        checarLocal: () -> Boolean,
+        checarRemoto: () -> Boolean,
+    ) : this(appContext = null, checarLocal = checarLocal, checarRemoto = checarRemoto)
+
+    @Volatile private var disponibilidadeVerificada = false
+
+    @Volatile private var localCache = false
+
+    @Volatile private var disponivelCache = false
+
+    override val reconhecimentoLocalDisponivel: Boolean
+        get() = verificarDisponibilidade().second
+
+    override val disponivel: Boolean
+        get() = verificarDisponibilidade().first
+
     private var recognizer: SpeechRecognizer? = null
+
+    fun verificarDisponibilidade(): Pair<Boolean, Boolean> {
+        if (!disponibilidadeVerificada) {
+            val local = checarLocal()
+            val disp = local || checarRemoto()
+            localCache = local
+            disponivelCache = disp
+            disponibilidadeVerificada = true
+        }
+        return disponivelCache to localCache
+    }
 
     override fun iniciar(
         aoParcial: (String) -> Unit,
@@ -184,7 +217,9 @@ internal class ReconhecedorVozAndroid(
         aoErro: (String) -> Unit,
         aoEncerrar: () -> Unit,
     ) {
-        if (!disponivel) {
+        val (podeUsar, usarLocal) = verificarDisponibilidade()
+        val ctx = appContext
+        if (!podeUsar || ctx == null) {
             aoErro("Reconhecimento de voz indisponível neste aparelho. Continue digitando.")
             aoEncerrar()
             return
@@ -192,10 +227,10 @@ internal class ReconhecedorVozAndroid(
         liberar()
         val instancia =
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && reconhecimentoLocalDisponivel) {
-                    SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && usarLocal) {
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
                 } else {
-                    SpeechRecognizer.createSpeechRecognizer(appContext)
+                    SpeechRecognizer.createSpeechRecognizer(ctx)
                 }
             }.getOrNull()
         if (instancia == null) {
@@ -217,6 +252,7 @@ internal class ReconhecedorVozAndroid(
                 override fun onEndOfSpeech() = Unit
 
                 override fun onError(error: Int) {
+                    destruirInstancia(instancia)
                     aoErro(mensagemErroReconhecimento(error))
                     aoEncerrar()
                 }
@@ -227,6 +263,7 @@ internal class ReconhecedorVozAndroid(
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull()
                             .orEmpty()
+                    destruirInstancia(instancia)
                     if (texto.isNotBlank()) aoFinal(texto)
                     aoEncerrar()
                 }
@@ -257,6 +294,7 @@ internal class ReconhecedorVozAndroid(
         runCatching {
             instancia.startListening(intent)
         }.onFailure {
+            destruirInstancia(instancia)
             aoErro("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
             aoEncerrar()
         }
@@ -267,15 +305,23 @@ internal class ReconhecedorVozAndroid(
     }
 
     override fun cancelar() {
-        runCatching { recognizer?.cancel() }
+        val atual = recognizer ?: return
+        recognizer = null
+        runCatching {
+            atual.cancel()
+            atual.destroy()
+        }
     }
 
     override fun liberar() {
-        runCatching {
-            recognizer?.cancel()
-            recognizer?.destroy()
+        cancelar()
+    }
+
+    private fun destruirInstancia(instancia: SpeechRecognizer) {
+        if (recognizer === instancia) {
+            recognizer = null
         }
-        recognizer = null
+        runCatching { instancia.destroy() }
     }
 }
 
@@ -370,13 +416,23 @@ internal class FocoLeitura(
     }
 }
 
-internal class LeitorVozAndroid(
-    context: Context,
+internal class LeitorVozAndroid internal constructor(
+    private val criarFoco: () -> FocoLeitura,
+    private val criarTts: (TextToSpeech.OnInitListener) -> TextToSpeech?,
 ) : LeitorVoz {
-    private val appContext = context.applicationContext
-    private val foco = FocoLeitura(appContext)
+    constructor(context: Context) : this(
+        criarFoco = { FocoLeitura(context.applicationContext) },
+        criarTts = { listener ->
+            runCatching { TextToSpeech(context.applicationContext, listener) }.getOrNull()
+        },
+    )
+
+    private var foco: FocoLeitura? = null
+    private var tts: TextToSpeech? = null
+    private var inicializacaoTentada = false
     private var pronto = false
     private var falhaInit = false
+    private var liberado = false
     private var pendente: Triple<String, String, Pair<() -> Unit, (String) -> Unit>>? = null
     private var aoTerminarAtual: (() -> Unit)? = null
     private var aoErroAtual: ((String) -> Unit)? = null
@@ -390,11 +446,25 @@ internal class LeitorVozAndroid(
             .setRegion("BR")
             .build()
 
-    private val tts: TextToSpeech? =
-        runCatching {
-            TextToSpeech(appContext) { status ->
+    override val disponivel: Boolean
+        get() = !falhaInit && !liberado
+
+    private fun garantirFoco(): FocoLeitura = foco ?: criarFoco().also { foco = it }
+
+    private fun iniciarTtsSeNecessario(): Boolean {
+        if (inicializacaoTentada) return tts != null && !falhaInit
+        inicializacaoTentada = true
+        val instancia =
+            criarTts { status ->
+                val atual = tts
+                if (liberado) {
+                    pendente = null
+                    runCatching { atual?.shutdown() }
+                    tts = null
+                    return@criarTts
+                }
                 if (status == TextToSpeech.SUCCESS) {
-                    val idioma = tts?.setLanguage(localePtBr)
+                    val idioma = atual?.setLanguage(localePtBr)
                     val suportado =
                         idioma != TextToSpeech.LANG_MISSING_DATA &&
                             idioma != TextToSpeech.LANG_NOT_SUPPORTED
@@ -407,18 +477,26 @@ internal class LeitorVozAndroid(
                             executarFala(pedido.first, pedido.second, pedido.third.first, pedido.third.second)
                         } else {
                             pedido.third.second("Voz em português (pt-BR) indisponível neste aparelho.")
+                            pedido.third.first()
                         }
                     }
                 } else {
                     falhaInit = true
-                    pendente?.third?.second?.invoke("Leitura em voz alta indisponível neste aparelho.")
+                    val pedido = pendente
                     pendente = null
+                    pedido?.third?.second?.invoke("Leitura em voz alta indisponível neste aparelho.")
+                    pedido?.third?.first?.invoke()
                 }
             }
-        }.getOrNull()
-
-    init {
-        tts?.setOnUtteranceProgressListener(
+        if (instancia == null) {
+            falhaInit = true
+            return false
+        }
+        if (liberado) {
+            runCatching { instancia.shutdown() }
+            return false
+        }
+        instancia.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
 
@@ -438,10 +516,9 @@ internal class LeitorVozAndroid(
                 ) = encerrarFala(utteranceId, ERRO_LEITURA)
             },
         )
+        tts = instancia
+        return true
     }
-
-    override val disponivel: Boolean
-        get() = tts != null && !falhaInit
 
     override fun falar(
         mensagemId: String,
@@ -449,6 +526,20 @@ internal class LeitorVozAndroid(
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
     ) {
+        if (liberado || falhaInit) {
+            aoErro("Leitura em voz alta em português (pt-BR) indisponível neste aparelho.")
+            aoTerminar()
+            return
+        }
+        if (!inicializacaoTentada) {
+            pendente = Triple(mensagemId, texto, aoTerminar to aoErro)
+            if (!iniciarTtsSeNecessario()) {
+                pendente = null
+                aoErro("Leitura em voz alta em português (pt-BR) indisponível neste aparelho.")
+                aoTerminar()
+            }
+            return
+        }
         if (tts == null || falhaInit) {
             aoErro("Leitura em voz alta em português (pt-BR) indisponível neste aparelho.")
             aoTerminar()
@@ -468,7 +559,7 @@ internal class LeitorVozAndroid(
     ) {
         if (utteranceId == null || utteranceId != utteranceAtual) return
         utteranceAtual = null
-        foco.soltar()
+        foco?.soltar()
         erro?.let { aoErroAtual?.invoke(it) }
         aoTerminarAtual?.invoke()
     }
@@ -479,7 +570,7 @@ internal class LeitorVozAndroid(
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
     ) {
-        if (!foco.assumir { motivo -> interromperPorPerdaDeFoco(motivo) }) {
+        if (!garantirFoco().assumir { motivo -> interromperPorPerdaDeFoco(motivo) }) {
             aoErro("Outro app está usando o áudio. Tente ouvir depois.")
             aoTerminar()
             return
@@ -507,14 +598,16 @@ internal class LeitorVozAndroid(
     override fun parar() {
         pendente = null
         utteranceAtual = null
-        runCatching { tts?.stop() }
+        tts?.let { runCatching { it.stop() } }
         aoTerminarAtual = null
         aoErroAtual = null
-        foco.soltar()
+        foco?.soltar()
     }
 
     override fun liberar() {
+        liberado = true
         parar()
-        runCatching { tts?.shutdown() }
+        tts?.let { runCatching { it.shutdown() } }
+        tts = null
     }
 }
