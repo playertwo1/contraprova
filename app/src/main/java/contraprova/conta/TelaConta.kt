@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.ia.Conta
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.Espacamento
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -309,10 +310,10 @@ fun TelaConta(
             }) { Text("Sair") }
         }
         if (onVoltar != null) {
-            TextButton(onClick = {
+            BotaoVoltarPadrao(onClick = {
                 loginVm.cancelarLogin()
                 onVoltar()
-            }) { Text("← Voltar") }
+            })
         }
     }
 }

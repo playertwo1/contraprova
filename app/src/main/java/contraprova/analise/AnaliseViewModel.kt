@@ -3,10 +3,14 @@ package contraprova.analise
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import contraprova.caso.Caso
 import contraprova.dados.RegistroFalhas
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +27,10 @@ data class EstadoAnalise(
     val carregando: Boolean = false,
     val erro: String? = null,
     val erroRecuperacao: String? = null,
+    val carregandoContraprova: Boolean = false,
+    val erroContraprova: ErroIa? = null,
+    val carregandoAvaliacao: Boolean = false,
+    val erroAvaliacao: ErroIa? = null,
 )
 
 /** Fica com quem foi gravado por último. Empate mantém a memória para não perder edição ainda não persistida. */
@@ -40,6 +48,10 @@ class AnaliseViewModel(
     private val _estado = MutableStateFlow(EstadoAnalise(inicial))
     val estado: StateFlow<EstadoAnalise> = _estado.asStateFlow()
     private val travaSalvamento = Mutex()
+    private var jobContraprova: Job? = null
+    private var geracaoContraprova = 0
+    private var jobAvaliacao: Job? = null
+    private var geracaoAvaliacao = 0
 
     fun restaurar(
         id: String,
@@ -159,6 +171,122 @@ class AnaliseViewModel(
         erro: String? = null,
     ) {
         _estado.value = _estado.value.copy(carregando = carregando, erro = erro)
+    }
+
+    fun gerarContraprova(
+        caso: Caso,
+        contraditor: Contraditor,
+    ) {
+        if (_estado.value.carregandoContraprova || jobContraprova?.isActive == true) return
+        val minha = ++geracaoContraprova
+        val sessaoAlvo = _estado.value.sessao
+        _estado.value = _estado.value.copy(carregandoContraprova = true, erroContraprova = null)
+        jobContraprova =
+            viewModelScope.launch {
+                try {
+                    val gerada = contraditor.gerar(caso, sessaoAlvo)
+                    if (minha != geracaoContraprova) return@launch
+                    val atualizada =
+                        _estado.value.sessao.copy(
+                            contraprova = gerada,
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    atualizar(atualizada)
+                } catch (e: CancellationException) {
+                    if (minha == geracaoContraprova && _estado.value.sessao.contraprova == null) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erroContraprova =
+                                    ErroIa("A contraprova foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
+                            )
+                    }
+                    throw e
+                } catch (e: ErroIa) {
+                    if (minha == geracaoContraprova) {
+                        _estado.value = _estado.value.copy(erroContraprova = e)
+                    }
+                } catch (_: Exception) {
+                    if (minha == geracaoContraprova) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erroContraprova =
+                                    ErroIa(
+                                        "Não foi possível preparar a contraprova. Tente novamente.",
+                                        TipoErroIa.OUTRO,
+                                    ),
+                            )
+                    }
+                } finally {
+                    if (minha == geracaoContraprova) {
+                        _estado.value = _estado.value.copy(carregandoContraprova = false)
+                        jobContraprova = null
+                    }
+                }
+            }
+    }
+
+    fun cancelarContraprova() {
+        jobContraprova?.cancel()
+    }
+
+    fun avaliarAnalise(
+        caso: Caso,
+        avaliador: Avaliador,
+    ) {
+        if (_estado.value.carregandoAvaliacao || jobAvaliacao?.isActive == true) return
+        val minha = ++geracaoAvaliacao
+        val sessaoAlvo = _estado.value.sessao
+        _estado.value = _estado.value.copy(carregandoAvaliacao = true, erroAvaliacao = null)
+        jobAvaliacao =
+            viewModelScope.launch {
+                try {
+                    val resultado = avaliador.avaliar(caso, sessaoAlvo)
+                    if (minha != geracaoAvaliacao) return@launch
+                    val atualizada =
+                        _estado.value.sessao.copy(
+                            avaliacao = resultado,
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    atualizar(atualizada)
+                } catch (e: CancellationException) {
+                    if (minha == geracaoAvaliacao && _estado.value.sessao.avaliacao == null) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erroAvaliacao =
+                                    ErroIa("A avaliação foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
+                            )
+                    }
+                    throw e
+                } catch (e: ErroIa) {
+                    if (minha == geracaoAvaliacao) {
+                        _estado.value = _estado.value.copy(erroAvaliacao = e)
+                    }
+                } catch (_: Exception) {
+                    if (minha == geracaoAvaliacao) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erroAvaliacao =
+                                    ErroIa(
+                                        "A avaliação não pôde ser concluída. Tente novamente.",
+                                        TipoErroIa.OUTRO,
+                                    ),
+                            )
+                    }
+                } finally {
+                    if (minha == geracaoAvaliacao) {
+                        _estado.value = _estado.value.copy(carregandoAvaliacao = false)
+                        jobAvaliacao = null
+                    }
+                }
+            }
+    }
+
+    fun cancelarAvaliacao() {
+        jobAvaliacao?.cancel()
+    }
+
+    fun limparErrosIa() {
+        _estado.value = _estado.value.copy(erroContraprova = null, erroAvaliacao = null)
     }
 
     class Factory(

@@ -1,12 +1,19 @@
 package contraprova.progresso
 
+import contraprova.analise.ArquivoSessoes
 import contraprova.analise.Avaliacao
 import contraprova.analise.SessaoAnalise
+import contraprova.caso.ArquivoCasos
+import contraprova.caso.Caso
+import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.Autor
 import contraprova.conversa.AvaliacaoConversa
+import contraprova.conversa.ComentarioReplay
 import contraprova.conversa.Mensagem
 import contraprova.conversa.SessaoConversa
+import contraprova.conversa.TipoComentario
 import contraprova.conversa.repetirAPartirDe
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -176,6 +183,175 @@ class RevisaoAtivaTest {
         assertTrue("A1" in ids)
         assertFalse("rep" in ids)
     }
+
+    @Test fun textoIntervaloMostraDiasOuConcluiPorEtapa() {
+        assertEquals("1 dia", textoIntervalo(RespostaRevisao.NAO_LEMBREI, 0))
+        assertEquals("2 dias", textoIntervalo(RespostaRevisao.PARCIAL, 0))
+        assertEquals("3 dias", textoIntervalo(RespostaRevisao.ACERTEI, 0))
+        assertEquals("4 dias", textoIntervalo(RespostaRevisao.FACIL, 0))
+
+        assertEquals("2 dias", textoIntervalo(RespostaRevisao.NAO_LEMBREI, 1))
+        assertEquals("4 dias", textoIntervalo(RespostaRevisao.PARCIAL, 1))
+        assertEquals("6 dias", textoIntervalo(RespostaRevisao.ACERTEI, 1))
+        assertEquals("Conclui", textoIntervalo(RespostaRevisao.FACIL, 1))
+
+        assertEquals("4 dias", textoIntervalo(RespostaRevisao.NAO_LEMBREI, 2))
+        assertEquals("8 dias", textoIntervalo(RespostaRevisao.PARCIAL, 2))
+        assertEquals("Conclui", textoIntervalo(RespostaRevisao.ACERTEI, 2))
+        assertEquals("Conclui", textoIntervalo(RespostaRevisao.FACIL, 2))
+    }
+
+    @Test fun perguntaDaRevisaoUsaRotuloLimpoDoCatalogoSemEntregarExplicacao() {
+        CATALOGO_PONTOS.forEach { ponto ->
+            val item =
+                ItemRevisao(
+                    id = "r-${ponto.id}",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s1:${ponto.id}",
+                    texto = "Explicação secreta única ${ponto.id}",
+                    proximaEm = 1L,
+                )
+            val pergunta = perguntaDaRevisao(item)
+            assertTrue(pergunta.startsWith("O que você investigaria sobre "))
+            assertFalse(pergunta.contains("_"))
+            assertFalse(pergunta.contains("Explicação secreta"))
+        }
+        val concentracao =
+            ItemRevisao(
+                id = "r-conc",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s1:concentracao_clientes",
+                texto = "Detalhe",
+                proximaEm = 1L,
+            )
+        assertEquals(
+            "O que você investigaria sobre concentração de clientes?",
+            perguntaDaRevisao(concentracao),
+        )
+    }
+
+    @Test fun aposConversaSalvaFalaNoContextoERestaurarRevisaoDesfazResposta() =
+        runBlocking {
+            val arquivo =
+                object : ArquivoProgresso {
+                    private var itens = listOf<ItemRevisao>()
+
+                    override suspend fun salvarMapa(mapa: MapaPontosCegos) = Unit
+
+                    override suspend fun mapas(): List<MapaPontosCegos> = emptyList()
+
+                    override suspend fun revisoes(): List<ItemRevisao> = itens
+
+                    override suspend fun salvarRevisoes(itens: List<ItemRevisao>) {
+                        this.itens = itens
+                    }
+
+                    override suspend fun diario(): List<EntradaDiario> = emptyList()
+
+                    override suspend fun salvarDiario(entradas: List<EntradaDiario>) = Unit
+
+                    override suspend fun ciclos(): List<CicloProgresso> = emptyList()
+
+                    override suspend fun salvarCiclos(itens: List<CicloProgresso>) = Unit
+
+                    override suspend fun trechos(): Map<String, List<TrechoAtivo>> = emptyMap()
+
+                    override suspend fun salvarTrecho(
+                        sessaoId: String,
+                        trecho: TrechoAtivo,
+                    ) = Unit
+                }
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo = arquivo,
+                    casos =
+                        object : ArquivoCasos {
+                            override suspend fun salvar(caso: Caso) = Unit
+
+                            override suspend fun buscar(id: String): Caso? = null
+
+                            override suspend fun listar(): List<Caso> = emptyList()
+
+                            override suspend fun marcarFraco(
+                                id: String,
+                                motivo: String,
+                                agora: Long,
+                            ) = Unit
+                        },
+                    sessoes =
+                        object : ArquivoSessoes {
+                            override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                            override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                            override suspend fun listar(): List<SessaoAnalise> = emptyList()
+
+                            override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+                        },
+                    conversas =
+                        object : ArquivoConversas {
+                            override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                            override suspend fun buscar(id: String): SessaoConversa? = null
+
+                            override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+                            override suspend fun doCaso(casoId: String): SessaoConversa? = null
+                        },
+                    mapeador =
+                        object : MapeadorPontosCegos {
+                            override val catalogo = CATALOGO_PONTOS
+
+                            override suspend fun mapear(
+                                caso: Caso,
+                                sessao: SessaoAnalise,
+                            ): MapaPontosCegos = throw UnsupportedOperationException()
+                        },
+                    agora = { 1_000L },
+                )
+            val sessao =
+                SessaoConversa(
+                    id = "conv-1",
+                    casoId = "caso-1",
+                    mensagens =
+                        listOf(
+                            Mensagem("m1", Autor.GERENTE, "Qual o faturamento mensal da empresa?", 10L),
+                        ),
+                    avaliacao =
+                        AvaliacaoConversa(
+                            criterios = emptyList(),
+                            total = 70,
+                            resumo = "Resumo",
+                            comentarios =
+                                listOf(
+                                    ComentarioReplay(
+                                        mensagemId = "m1",
+                                        tipo = TipoComentario.PONTO_FRACO,
+                                        texto = "Pergunta fechada demais.",
+                                        reescrita = "Como a receita se distribui ao longo do ano?",
+                                    ),
+                                ),
+                            avaliadaEm = 20L,
+                        ),
+                    criadaEm = 1L,
+                    atualizadaEm = 20L,
+                )
+
+            servico.aposConversa(sessao)
+            val criadas = arquivo.revisoes()
+            assertEquals(1, criadas.size)
+            val original = criadas.single()
+            assertEquals("Qual o faturamento mensal da empresa?", original.contexto)
+
+            val vencidaEm = original.proximaEm
+            servico.responderRevisao(original.id, RespostaRevisao.ACERTEI, agora = vencidaEm)
+            assertEquals(1, servico.retencaoRevisoes().total)
+            assertTrue(servico.revisoesPendentes(vencidaEm).isEmpty())
+
+            servico.restaurarRevisao(original)
+            assertEquals(0, servico.retencaoRevisoes().total)
+            assertEquals(listOf(original), servico.revisoesPendentes(vencidaEm))
+        }
 
     private fun em(data: String): Long =
         LocalDateTime

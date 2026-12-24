@@ -171,6 +171,65 @@ class NavegacaoViewModelTest {
             assertNull(vm.estado.value.sessaoConversaId)
         }
 
+    @Test fun cancelamentoAoRestaurarPreservaEstadoEPermiteNovaTentativa() =
+        runTest {
+            val caso = caso("caso-a")
+            val conversa = SessaoConversa("conversa-a", caso.id, criadaEm = 1, atualizadaEm = 1)
+            val salvo =
+                SavedStateHandle(
+                    mapOf(
+                        "navegacao.rota" to Rota.CONVERSA.name,
+                        "navegacao.caso" to caso.id,
+                        "navegacao.conversa" to conversa.id,
+                    ),
+                )
+            val vm = NavegacaoViewModel(salvo)
+            val buscaPendente = CompletableDeferred<SessaoConversa?>()
+            var callbackChamado = false
+
+            val job =
+                vm.restaurar(
+                    this,
+                    CasosFalsos(caso),
+                    SessoesFalsas(),
+                    ConversasFalsas(buscaLenta = buscaPendente),
+                ) { _, _, _, _ ->
+                    callbackChamado = true
+                }
+            advanceUntilIdle()
+
+            job.cancel()
+            job.join()
+            advanceUntilIdle()
+
+            assertFalse(callbackChamado)
+            assertEquals(Rota.CONVERSA.name, vm.estado.value.rota)
+            assertEquals(caso.id, vm.estado.value.casoId)
+            assertEquals(conversa.id, vm.estado.value.sessaoConversaId)
+            assertNull(vm.estado.value.erro)
+            assertEquals(Rota.CONVERSA.name, salvo.get<String>("navegacao.rota"))
+            assertEquals(caso.id, salvo.get<String>("navegacao.caso"))
+            assertEquals(conversa.id, salvo.get<String>("navegacao.conversa"))
+
+            var callback: List<Any?>? = null
+            vm.restaurar(this, CasosFalsos(caso), SessoesFalsas(), ConversasFalsas(conversa)) {
+                rota,
+                casoRestaurado,
+                analiseRestaurada,
+                conversaRestaurada,
+                ->
+                callback = listOf(rota, casoRestaurado, analiseRestaurada, conversaRestaurada)
+            }
+            advanceUntilIdle()
+
+            assertEquals(listOf(Rota.CONVERSA, caso, null, conversa), callback)
+            assertEquals(Rota.CONVERSA.name, vm.estado.value.rota)
+            assertEquals(caso.id, vm.estado.value.casoId)
+            assertEquals(conversa.id, vm.estado.value.sessaoConversaId)
+            assertNull(vm.estado.value.erro)
+            assertFalse(vm.estado.value.carregando)
+        }
+
     @Test fun rotasLegadasDeHistoricoEAjustesSaoCanonicalizadas() {
         val historico = NavegacaoViewModel(SavedStateHandle(mapOf("navegacao.rota" to "HISTORICO")))
         val ajustes =

@@ -1,9 +1,18 @@
 package contraprova.conversa
 
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class VozConversaTest {
     @Test fun mesclarTextoDitadoTrataRascunhoVazioExistenteEDitadoEmBranco() {
@@ -47,5 +56,541 @@ class VozConversaTest {
             mensagemErroReconhecimento(999)
                 .contains("Continue digitando"),
         )
+    }
+
+    @Test fun reconhecedorVozAndroidAdiaChecagemDeDisponibilidadeECacheiaResultado() {
+        var chamadasLocal = 0
+        var chamadasRemoto = 0
+        val reconhecedor =
+            ReconhecedorVozAndroid(
+                checarLocal = {
+                    chamadasLocal++
+                    false
+                },
+                checarRemoto = {
+                    chamadasRemoto++
+                    true
+                },
+            )
+        assertEquals(0, chamadasLocal)
+        assertEquals(0, chamadasRemoto)
+
+        // Cancelar e liberar sem iniciar nunca devem disparar checagem ou IPC.
+        reconhecedor.cancelar()
+        reconhecedor.liberar()
+        assertEquals(0, chamadasLocal)
+        assertEquals(0, chamadasRemoto)
+
+        val primeira = reconhecedor.verificarDisponibilidade()
+        val segunda = reconhecedor.verificarDisponibilidade()
+        assertEquals(true to false, primeira)
+        assertEquals(primeira, segunda)
+        assertTrue(reconhecedor.disponivel)
+        assertFalse(reconhecedor.reconhecimentoLocalDisponivel)
+        assertEquals(1, chamadasLocal)
+        assertEquals(1, chamadasRemoto)
+    }
+
+    @Test fun leitorVozAndroidAdiaFocoETtsAtePrimeiraFala() {
+        var focosCriados = 0
+        var ttsCriados = 0
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = {
+                    focosCriados++
+                    error("foco não deveria ser criado sem TTS")
+                },
+                despacharPrincipal = { it() },
+                criarMotor = { _ ->
+                    ttsCriados++
+                    null
+                },
+            )
+        assertTrue(leitor.disponivel)
+        assertEquals(0, focosCriados)
+        assertEquals(0, ttsCriados)
+
+        leitor.parar()
+        assertEquals(0, focosCriados)
+        assertEquals(0, ttsCriados)
+
+        var erroRecebido: String? = null
+        var terminou = false
+        leitor.falar("m1", "Olá", aoTerminar = { terminou = true }, aoErro = { erroRecebido = it })
+        assertEquals(1, ttsCriados)
+        assertEquals(0, focosCriados)
+        assertTrue(terminou)
+        assertTrue(erroRecebido != null)
+        assertFalse(leitor.disponivel)
+    }
+
+    @Test fun leitorVozAndroidLiberadoSemFalarNaoCriaTtsNemFoco() {
+        var focosCriados = 0
+        var ttsCriados = 0
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = {
+                    focosCriados++
+                    error("foco não deveria ser criado")
+                },
+                despacharPrincipal = { it() },
+                criarMotor = { _ ->
+                    ttsCriados++
+                    null
+                },
+            )
+        leitor.liberar()
+        assertFalse(leitor.disponivel)
+        assertEquals(0, focosCriados)
+        assertEquals(0, ttsCriados)
+    }
+
+    @Test fun initSincronoRegistraProgressoAntesDeDefinirIdiomaEFalaEmSeguida() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(resultadoIdioma = TextToSpeech.LANG_AVAILABLE)
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    // Simula TextToSpeech disparando OnInitListener sincronamente no construtor.
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        assertTrue(leitor.disponivel)
+        assertTrue(motor.eventos.isEmpty())
+
+        val terminou = AtomicBoolean(false)
+        leitor.falar("m1", "Olá", aoTerminar = { terminou.set(true) }, aoErro = {})
+        assertEquals(listOf("registrarProgresso", "definirIdioma:pt-BR"), motor.eventos)
+        assertEquals(1, motor.falas.size)
+
+        motor.concluirFala(motor.falas.single().second)
+        assertFalse(terminou.get())
+        filaPrincipal.forEach { it() }
+        assertTrue(terminou.get())
+    }
+
+    @Test fun definirIdiomaNuloFalhaInitEDisparaErroETerminoParaPendente() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(resultadoIdioma = null)
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar(
+            mensagemId = "m1",
+            texto = "Texto",
+            aoTerminar = { eventos.add("terminar") },
+            aoErro = { eventos.add("erro:$it") },
+        )
+
+        aoIniciarCapturado!!.invoke(TextToSpeech.SUCCESS)
+
+        assertFalse(leitor.disponivel)
+        assertTrue(motor.falas.isEmpty())
+        assertTrue(eventos.isEmpty())
+
+        filaPrincipal.forEach { it() }
+        assertEquals(
+            listOf(
+                "erro:Voz em português (pt-BR) indisponível neste aparelho.",
+                "terminar",
+            ),
+            eventos,
+        )
+    }
+
+    @Test fun falhaInitComStatusErroDisparaErroETerminoParaPendenteNoDespachante() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar(
+            mensagemId = "m1",
+            texto = "Texto",
+            aoTerminar = { eventos.add("terminar") },
+            aoErro = { eventos.add("erro:$it") },
+        )
+
+        aoIniciarCapturado!!.invoke(TextToSpeech.ERROR)
+
+        assertFalse(leitor.disponivel)
+        assertTrue(eventos.isEmpty())
+        filaPrincipal.forEach { it() }
+        assertEquals(
+            listOf(
+                "erro:Leitura em voz alta indisponível neste aparelho.",
+                "terminar",
+            ),
+            eventos,
+        )
+    }
+
+    @Test fun idiomaNaoSuportadoDisparaErroETerminoParaPendenteNoDespachante() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(resultadoIdioma = TextToSpeech.LANG_MISSING_DATA)
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar(
+            mensagemId = "m1",
+            texto = "Texto",
+            aoTerminar = { eventos.add("terminar") },
+            aoErro = { eventos.add("erro:$it") },
+        )
+
+        aoIniciarCapturado!!.invoke(TextToSpeech.SUCCESS)
+
+        assertFalse(leitor.disponivel)
+        filaPrincipal.forEach { it() }
+        assertEquals(
+            listOf(
+                "erro:Voz em português (pt-BR) indisponível neste aparelho.",
+                "terminar",
+            ),
+            eventos,
+        )
+    }
+
+    @Test fun falarSubstituiPendenteAnteriorSemDispararCallbacksAntigos() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { it() },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        val eventosPrimeira = mutableListOf<String>()
+        val eventosSegunda = mutableListOf<String>()
+        leitor.falar("m1", "Primeira", aoTerminar = { eventosPrimeira.add("t1") }, aoErro = { eventosPrimeira.add(it) })
+        leitor.falar("m2", "Segunda", aoTerminar = { eventosSegunda.add("t2") }, aoErro = { eventosSegunda.add(it) })
+
+        aoIniciarCapturado!!.invoke(TextToSpeech.SUCCESS)
+
+        assertEquals(1, motor.falas.size)
+        assertEquals("Segunda", motor.falas.single().first)
+        assertTrue(eventosPrimeira.isEmpty())
+
+        motor.concluirFala(motor.falas.single().second)
+        assertEquals(listOf("t2"), eventosSegunda)
+        assertTrue(eventosPrimeira.isEmpty())
+    }
+
+    @Test fun liberarAntesDoInitDescartaPendenteENaoChamaFalar() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { it() },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar("m1", "Primeira", aoTerminar = { eventos.add("t") }, aoErro = { eventos.add("e:$it") })
+        leitor.liberar()
+        aoIniciarCapturado!!.invoke(TextToSpeech.SUCCESS)
+
+        assertFalse(leitor.disponivel)
+        assertTrue(motor.falas.isEmpty())
+        assertTrue(eventos.isEmpty())
+        assertEquals(1, motor.encerramentos.get())
+        assertFalse(motor.eventos.any { it.startsWith("definirIdioma") })
+    }
+
+    @Test fun trocaRapidaDeMensagemIgnoraCallbackAntigoENaoSoltaFocoDaNova() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        val eventosM1 = mutableListOf<String>()
+        val eventosM2 = mutableListOf<String>()
+        leitor.falar("m1", "Primeira", aoTerminar = { eventosM1.add("t1") }, aoErro = { eventosM1.add(it) })
+        val utterance1 = motor.falas[0].second
+
+        leitor.falar("m2", "Segunda", aoTerminar = { eventosM2.add("t2") }, aoErro = { eventosM2.add(it) })
+        val utterance2 = motor.falas[1].second
+
+        val solturasAntes = foco.solturas.get()
+        // Callbacks atrasados da fala 1 não podem encerrar a fala 2 nem soltar o foco novo.
+        motor.concluirFala(utterance1)
+        motor.falharFala(utterance1)
+        filaPrincipal.forEach { it() }
+        filaPrincipal.clear()
+
+        assertEquals(solturasAntes, foco.solturas.get())
+        assertTrue(foco.ativo)
+        assertTrue(eventosM1.isEmpty())
+        assertTrue(eventosM2.isEmpty())
+
+        // Apenas a fala 2 encerra a leitura atual e solta o foco.
+        motor.concluirFala(utterance2)
+        assertEquals(solturasAntes + 1, foco.solturas.get())
+        assertFalse(foco.ativo)
+        assertTrue(eventosM2.isEmpty())
+
+        filaPrincipal.forEach { it() }
+        assertEquals(listOf("t2"), eventosM2)
+        assertTrue(eventosM1.isEmpty())
+    }
+
+    @Test fun erroAoFalarSoltaFocoEDisparaErroETerminoNoDespachante() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(resultadoFalar = TextToSpeech.ERROR)
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar("m1", "Texto", aoTerminar = { eventos.add("terminar") }, aoErro = { eventos.add("erro:$it") })
+
+        assertFalse(foco.ativo)
+        assertEquals(1, foco.solturas.get())
+        assertTrue(eventos.isEmpty())
+
+        filaPrincipal.forEach { it() }
+        assertEquals(
+            listOf(
+                "erro:Não foi possível ler a mensagem em voz alta.",
+                "terminar",
+            ),
+            eventos,
+        )
+    }
+
+    @Test fun perdaDeFocoParaMotorSoltaFocoEDisparaCallbacksUmaVez() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(notificarStopAoParar = true)
+        val filaPrincipal = mutableListOf<() -> Unit>()
+
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { filaPrincipal.add(it) },
+                criarMotor = { aoIniciar ->
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        val eventos = mutableListOf<String>()
+        leitor.falar("m1", "Texto", aoTerminar = { eventos.add("terminar") }, aoErro = { eventos.add("erro:$it") })
+
+        foco.simularPerda("Leitura interrompida por outro áudio.")
+        filaPrincipal.forEach { it() }
+
+        assertFalse(foco.ativo)
+        assertEquals(1, motor.paradas.get())
+        assertEquals(
+            listOf(
+                "erro:Leitura interrompida por outro áudio.",
+                "terminar",
+            ),
+            eventos,
+        )
+    }
+
+    @Test fun callbacksDeThreadDeBinderSempreExecutamNaThreadDoDespachante() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        val threadPrincipal = Executors.newSingleThreadExecutor()
+        val threadBinder = Executors.newSingleThreadExecutor()
+        try {
+            val nomeThreadPrincipal =
+                threadPrincipal.submit<String> { Thread.currentThread().name }.get(5, TimeUnit.SECONDS)
+            val threadsObservadas = CopyOnWriteArrayList<String>()
+            val concluido = CountDownLatch(1)
+
+            val leitor =
+                LeitorVozAndroid(
+                    criarFoco = { foco },
+                    despacharPrincipal = { acao -> threadPrincipal.execute(acao) },
+                    criarMotor = { aoIniciar ->
+                        aoIniciar(TextToSpeech.SUCCESS)
+                        motor
+                    },
+                )
+
+            leitor.falar(
+                mensagemId = "m1",
+                texto = "Texto",
+                aoTerminar = {
+                    threadsObservadas.add(Thread.currentThread().name)
+                    concluido.countDown()
+                },
+                aoErro = { threadsObservadas.add(Thread.currentThread().name) },
+            )
+
+            val idFala = motor.falas.single().second
+            threadBinder.execute { motor.concluirFala(idFala) }
+
+            assertTrue(concluido.await(5, TimeUnit.SECONDS))
+            assertEquals(listOf(nomeThreadPrincipal), threadsObservadas.toList())
+        } finally {
+            threadPrincipal.shutdownNow()
+            threadBinder.shutdownNow()
+        }
+    }
+
+    private class FocoFalso(
+        var conceder: Boolean = true,
+    ) : ControladorFocoLeitura {
+        var ativo = false
+            private set
+        val solturas = AtomicInteger(0)
+        private var aoPerderAtual: ((String) -> Unit)? = null
+
+        @Synchronized
+        override fun assumir(aoPerder: (String) -> Unit): Boolean {
+            if (!conceder) return false
+            ativo = true
+            aoPerderAtual = aoPerder
+            return true
+        }
+
+        @Synchronized
+        override fun soltar() {
+            ativo = false
+            aoPerderAtual = null
+            solturas.incrementAndGet()
+        }
+
+        fun simularPerda(motivo: String) {
+            val callback =
+                synchronized(this) {
+                    val atual = aoPerderAtual
+                    ativo = false
+                    aoPerderAtual = null
+                    atual
+                }
+            callback?.invoke(motivo)
+        }
+    }
+
+    private class MotorTtsFalso(
+        private val resultadoIdioma: Int? = TextToSpeech.LANG_AVAILABLE,
+        private val resultadoFalar: Int = TextToSpeech.SUCCESS,
+        private val notificarStopAoParar: Boolean = false,
+    ) : MotorTts {
+        val eventos = CopyOnWriteArrayList<String>()
+        val falas = CopyOnWriteArrayList<Pair<String, String>>()
+        val paradas = AtomicInteger(0)
+        val encerramentos = AtomicInteger(0)
+
+        @Volatile private var aoTerminar: ((String?) -> Unit)? = null
+
+        @Volatile private var aoErro: ((String?) -> Unit)? = null
+
+        @Volatile private var ultimaUtterance: String? = null
+
+        override fun definirIdioma(locale: Locale): Int? {
+            eventos.add("definirIdioma:${locale.toLanguageTag()}")
+            return resultadoIdioma
+        }
+
+        override fun registrarProgresso(
+            aoTerminar: (String?) -> Unit,
+            aoErro: (String?) -> Unit,
+        ) {
+            eventos.add("registrarProgresso")
+            this.aoTerminar = aoTerminar
+            this.aoErro = aoErro
+        }
+
+        override fun falar(
+            texto: String,
+            utteranceId: String,
+        ): Int {
+            ultimaUtterance = utteranceId
+            falas.add(texto to utteranceId)
+            return resultadoFalar
+        }
+
+        override fun parar() {
+            paradas.incrementAndGet()
+            if (notificarStopAoParar) {
+                aoTerminar?.invoke(ultimaUtterance)
+            }
+        }
+
+        override fun encerrar() {
+            encerramentos.incrementAndGet()
+        }
+
+        fun concluirFala(utteranceId: String) {
+            aoTerminar?.invoke(utteranceId)
+        }
+
+        fun falharFala(utteranceId: String) {
+            aoErro?.invoke(utteranceId)
+        }
     }
 }

@@ -74,8 +74,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +108,8 @@ import contraprova.ui.PainelErroIa
 import contraprova.ui.Raios
 import contraprova.ui.numero
 import contraprova.ui.textoErro
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class AbaContextoConversa { DOSSIE, PERSONA }
 
@@ -172,19 +178,49 @@ fun TelaConversa(
     }
     var fatoSelecionadoId by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var gravandoVoz by remember(inicial.id) { mutableStateOf(false) }
+    var ditadoPendente by remember(inicial.id) { mutableStateOf(false) }
     // Cada interrupção do ditado muda a geração; resultado de uma geração antiga é descartado.
     var geracaoDitado by remember(inicial.id) { mutableIntStateOf(0) }
     var rascunhoAntesDitado by remember(inicial.id) { mutableStateOf("") }
     var medidorRitmo by remember(inicial.id) { mutableStateOf<MedidorRitmo?>(null) }
     var mostrarConsentimentoVoz by remember(inicial.id) { mutableStateOf(false) }
-    var consentimentoVozDado by remember(inicial.id, consentimentoVozInicial) {
-        mutableStateOf(consentimentoVozInicial ?: consentimentoDitadoRegistrado(contexto))
+    var consentimentoCarregado by remember(inicial.id, consentimentoVozInicial) {
+        mutableStateOf(consentimentoVozInicial != null)
     }
+    var consentimentoVozDado by remember(inicial.id, consentimentoVozInicial) {
+        mutableStateOf(consentimentoVozInicial ?: false)
+    }
+    var disponibilidadeCarregada by remember(reconhecedor) {
+        mutableStateOf(reconhecedor !is ReconhecedorVozAndroid)
+    }
+    var ditadoDisponivel by remember(reconhecedor) {
+        mutableStateOf(if (reconhecedor is ReconhecedorVozAndroid) true else reconhecedor.disponivel)
+    }
+    var reconhecimentoLocalDisponivel by remember(reconhecedor) {
+        mutableStateOf(
+            if (reconhecedor is ReconhecedorVozAndroid) false else reconhecedor.reconhecimentoLocalDisponivel,
+        )
+    }
+    var confirmarAvaliacao by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var avisoVoz by remember(inicial.id) { mutableStateOf<String?>(null) }
     var mensagemLendoId by remember(inicial.id) { mutableStateOf<String?>(null) }
     var leituraAutomatica by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var ultimaMensagemLidaAutoId by remember(inicial.id) {
         mutableStateOf(inicial.mensagens.lastOrNull()?.id)
+    }
+
+    LaunchedEffect(inicial.id, contexto, consentimentoVozInicial, reconhecedor) {
+        if (consentimentoVozInicial == null) {
+            val registrado = withContext(Dispatchers.IO) { consentimentoDitadoRegistrado(contexto) }
+            consentimentoVozDado = registrado
+            consentimentoCarregado = true
+        }
+        if (reconhecedor is ReconhecedorVozAndroid) {
+            val (disponivel, local) = withContext(Dispatchers.IO) { reconhecedor.verificarDisponibilidade() }
+            ditadoDisponivel = disponivel
+            reconhecimentoLocalDisponivel = local
+            disponibilidadeCarregada = true
+        }
     }
 
     val fatosRevelados =
@@ -245,6 +281,7 @@ fun TelaConversa(
         avisoVoz = null
         rascunhoAntesDitado = estado.texto
         gravandoVoz = true
+        ditadoPendente = true
         // Cada ditado tem a sua geração: retorno atrasado do anterior não mexe no atual.
         val geracao = ++geracaoDitado
         medidorRitmo = if (ritmoAutorizado(contexto)) MedidorRitmo(SystemClock::elapsedRealtime) else null
@@ -265,11 +302,13 @@ fun TelaConversa(
                 if (geracao == geracaoDitado) {
                     avisoVoz = erro
                     gravandoVoz = false
+                    ditadoPendente = false
                 }
             },
             aoEncerrar = {
                 if (geracao == geracaoDitado) {
                     gravandoVoz = false
+                    ditadoPendente = false
                     entregarRitmo()
                 }
             },
@@ -283,9 +322,11 @@ fun TelaConversa(
 
     // Digitar, enviar ou sair da tela interrompe o ditado; o texto já ditado fica no campo.
     fun interromperDitado() {
+        if (!gravandoVoz && !ditadoPendente && medidorRitmo == null) return
         // Cancela mesmo após "Parar": o resultado tardio do ditado recolocaria no campo a fala já enviada.
         reconhecedor.cancelar()
         gravandoVoz = false
+        ditadoPendente = false
         geracaoDitado++
         // Entra antes do envio: o ritmo deste ditado tem de estar na fala que está sendo enviada.
         entregarRitmo()
@@ -328,9 +369,19 @@ fun TelaConversa(
             pararDitado()
             return
         }
-        if (!reconhecedor.disponivel) {
+        if (!disponibilidadeCarregada && reconhecedor is ReconhecedorVozAndroid) {
+            val (disponivel, local) = reconhecedor.verificarDisponibilidade()
+            ditadoDisponivel = disponivel
+            reconhecimentoLocalDisponivel = local
+            disponibilidadeCarregada = true
+        }
+        if (!ditadoDisponivel) {
             avisoVoz = "Reconhecimento de voz indisponível neste aparelho. Continue digitando."
             return
+        }
+        if (!consentimentoCarregado && consentimentoVozInicial == null) {
+            consentimentoVozDado = consentimentoDitadoRegistrado(contexto)
+            consentimentoCarregado = true
         }
         if (!consentimentoVozDado) {
             mostrarConsentimentoVoz = true
@@ -341,6 +392,7 @@ fun TelaConversa(
 
     fun enviarMensagem() {
         interromperDitado()
+        geracaoDitado++
         pararLeitura()
         modelo.enviar()
     }
@@ -351,9 +403,21 @@ fun TelaConversa(
     }
 
     val voltarOuCancelar: () -> Unit = {
-        if (gravandoVoz) cancelarDitado()
-        pararLeitura()
-        if (estado.carregando) modelo.cancelar() else onVoltar()
+        when {
+            gravandoVoz -> {
+                interromperDitado()
+                pararLeitura()
+            }
+            estado.carregando -> {
+                pararLeitura()
+                modelo.cancelar()
+            }
+            else -> {
+                interromperDitado()
+                pararLeitura()
+                onVoltar()
+            }
+        }
     }
 
     RegistrarTempoAtivo(inicial.id)
@@ -490,8 +554,13 @@ fun TelaConversa(
             val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
                 OutlinedButton(
                     onClick = {
-                        pararLeitura()
-                        onAvaliar(estado.sessao)
+                        interromperDitado()
+                        if (fechado) {
+                            pararLeitura()
+                            onAvaliar(estado.sessao)
+                        } else {
+                            confirmarAvaliacao = true
+                        }
                     },
                     modifier = modificador,
                 ) {
@@ -507,7 +576,10 @@ fun TelaConversa(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(Raios.sm),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Assertive },
                 ) {
                     Row(
                         modifier =
@@ -538,7 +610,10 @@ fun TelaConversa(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(Raios.sm),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Row(
                         modifier =
@@ -600,7 +675,7 @@ fun TelaConversa(
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
                     )
-                    if (reconhecedor.disponivel) {
+                    if (ditadoDisponivel) {
                         IconButton(
                             onClick = ::tocarMicrofone,
                             enabled = !estado.carregando,
@@ -644,13 +719,48 @@ fun TelaConversa(
         }
     }
 
+    if (confirmarAvaliacao) {
+        val temRascunho = estado.texto.isNotBlank()
+        AlertDialog(
+            onDismissRequest = { confirmarAvaliacao = false },
+            title = { Text("Encerrar e avaliar agora?") },
+            text = {
+                Text(
+                    text =
+                        if (temRascunho) {
+                            "A avaliação encerra esta conversa e impede novas falas. O rascunho ainda não enviado no campo será descartado."
+                        } else {
+                            "A avaliação encerra esta conversa e impede novas falas."
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmarAvaliacao = false
+                        pararLeitura()
+                        onAvaliar(estado.sessao)
+                    },
+                ) {
+                    Text("Encerrar e avaliar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarAvaliacao = false }) {
+                    Text("Continuar conversa")
+                }
+            },
+        )
+    }
+
     if (mostrarConsentimentoVoz) {
         AlertDialog(
             onDismissRequest = { mostrarConsentimentoVoz = false },
             title = { Text("Usar ditado por voz") },
             text = {
                 Text(
-                    text = textoConsentimentoDitado(reconhecedor.reconhecimentoLocalDisponivel),
+                    text = textoConsentimentoDitado(reconhecimentoLocalDisponivel),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -804,6 +914,7 @@ private fun CabecalhoConversa(
                 texto = "Leitura automática",
                 icone = IconesContraprova.AltoFalante,
                 selecionado = leituraAutomaticaAtiva,
+                alternavel = true,
                 onClick = onAlternarLeituraAutomatica,
             )
         }
@@ -864,6 +975,7 @@ private fun BotaoAcaoCabecalho(
     icone: ImageVector,
     destaque: Boolean = false,
     selecionado: Boolean = false,
+    alternavel: Boolean = false,
     onClick: () -> Unit,
 ) {
     val corFundo =
@@ -898,8 +1010,9 @@ private fun BotaoAcaoCabecalho(
             Modifier
                 .heightIn(min = 48.dp)
                 .semantics {
-                    if (selecionado) {
-                        stateDescription = "Ativada"
+                    if (alternavel) {
+                        role = Role.Switch
+                        stateDescription = if (selecionado) "Ativada" else "Desativada"
                     }
                 },
     ) {
@@ -1116,7 +1229,7 @@ private fun BolhaMensagem(
                         Modifier
                             .widthIn(max = larguraMaxima)
                             .semantics(mergeDescendants = true) {
-                                contentDescription = if (ehGerente) "Gerente" else "Cliente"
+                                contentDescription = "${if (ehGerente) "Gerente" else "Cliente"}: ${mensagem.texto}"
                             },
                 ) {
                     Text(
