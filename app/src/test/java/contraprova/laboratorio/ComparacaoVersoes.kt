@@ -6,6 +6,9 @@ class ExecucaoLab(
     val versao: String,
     val cenarios: List<Cenario>,
     val notas: List<Int>,
+    val simulada: Boolean,
+    val condicoes: CondicoesLab,
+    val impressoes: Map<String, String>,
     val falhaProvedor: String? = null,
 )
 
@@ -19,12 +22,40 @@ fun compararVersoes(
     referencia: ExecucaoLab,
     candidata: ExecucaoLab,
 ): ResultadoComparacao {
+    val condicoes = divergenciaDeCondicoes(referencia, candidata)
+    if (condicoes.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, condicoes)
     val incompletude =
         incompletudeDe(referencia) + incompletudeDe(candidata) + conjuntoDivergente(referencia, candidata)
     if (incompletude.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, incompletude)
     val motivos = violacoesDaCandidata(candidata) + regressaoDeMedia(referencia, candidata)
     val veredito = if (motivos.isEmpty()) Veredito.PROMOVER else Veredito.RECUSAR
     return ResultadoComparacao(veredito, motivos)
+}
+
+/** O modelo pode diferir (é o que se testa); simulada, rubrica, parâmetros, reserva e impressão de cenário comum não podem. */
+private fun divergenciaDeCondicoes(
+    referencia: ExecucaoLab,
+    candidata: ExecucaoLab,
+): List<String> {
+    val motivos = mutableListOf<String>()
+    if (referencia.simulada != candidata.simulada) {
+        motivos += "simulada diferente: ${referencia.versao}=${referencia.simulada}, ${candidata.versao}=${candidata.simulada}"
+    }
+    if (referencia.condicoes.rubrica != candidata.condicoes.rubrica) {
+        motivos += "rubrica diferente entre ${referencia.versao} e ${candidata.versao}"
+    }
+    if (referencia.condicoes.parametros != candidata.condicoes.parametros) {
+        motivos += "parâmetros diferentes entre ${referencia.versao} e ${candidata.versao}"
+    }
+    if (referencia.condicoes.reservada != candidata.condicoes.reservada) {
+        motivos += "reservada diferente: ${referencia.versao}=${referencia.condicoes.reservada}, ${candidata.versao}=${candidata.condicoes.reservada}"
+    }
+    referencia.impressoes.filterKeys { it in candidata.impressoes }.keys.sorted().forEach { id ->
+        if (referencia.impressoes[id] != candidata.impressoes[id]) {
+            motivos += "impressão do cenário $id diferente entre ${referencia.versao} e ${candidata.versao}"
+        }
+    }
+    return motivos
 }
 
 private fun incompletudeDe(execucao: ExecucaoLab): List<String> {

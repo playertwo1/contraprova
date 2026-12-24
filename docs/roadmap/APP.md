@@ -60,7 +60,7 @@ A inclusão das sete fases foi aprovada para planejamento em 16/12/2026. Os resp
 | C18 | Entender onde o gerente e dois avaliadores discordam sem substituir a avaliação oficial. | CP18 | Planejada | [Autoavaliação e duas avaliações independentes](app/C18-AVALIADORES.md) |
 | C19 | Treinar a mesma competência com personagens, interesses e níveis de resistência distintos. | CP19 | Planejada | [Biblioteca de cenários e modo treinador](app/C19-CENARIOS.md) |
 | C20 | Guardar uma avaliação ou um resumo de desenvolvimento em arquivo legível, sob controle do usuário. | CP20 | Planejada | [Relatórios individuais em PDF](app/C20-RELATORIOS.md) |
-| C21 | Detectar pioras na negociação e na explicação das notas antes de alterar modelos ou prompts. | CP21 | Planejada | [Laboratório de estratégias e regressões de IA](app/C21-LABORATORIO.md) |
+| C21 | Detectar pioras na negociação e na explicação das notas antes de alterar modelos ou prompts. | CP21 | Em andamento | [Laboratório de estratégias e regressões de IA](app/C21-LABORATORIO.md) |
 
 ## Regras da etapa
 - Até CP8, checkpoints em ordem (C4 pode andar junto com C2–C3). Depois, seguir as dependências acima, cada um com aprovação do autor.

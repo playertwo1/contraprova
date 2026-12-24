@@ -2,7 +2,7 @@
 
 [Índice](../APP.md) · [Auditoria do Arena](../../reviews/AUDITORIA-NEGOTIATION-ARENA.md) · [Guia visual](../../../design/jornada/README.md)
 
-**Planejada · CP21 aberto** — Ampliar o laboratório de C6A. Aplicar a base de regressões já em C6. Comparações avançadas usam C12, C18 e C19 quando disponíveis.
+**Em andamento · CP21 aberto** — Ampliar o laboratório de C6A. Aplicar a base de regressões já em C6. Comparações avançadas usam C12, C18 e C19 quando disponíveis.
 
 Detectar pioras na negociação e na explicação das notas antes de alterar modelos ou prompts.
 
@@ -16,7 +16,7 @@ Detectar pioras na negociação e na explicação das notas antes de alterar mod
 
 ## Estado local e recuperação
 
-- [ ] **C21.4** — Fixar cenário, versão, modelo, rubrica e parâmetros disponíveis. Separar execução simulada de chamada real autorizada. Não misturar experimentos com treino, agenda, histórico oficial ou D9. Manter amostra reservada fora do ajuste.
+- [x] **C21.4** — Fixar cenário, versão, modelo, rubrica e parâmetros disponíveis. Separar execução simulada de chamada real autorizada. Não misturar experimentos com treino, agenda, histórico oficial ou D9. Manter amostra reservada fora do ajuste. Em 24/12/2026 entrou nos testes locais: cada tentativa guarda rubrica, parâmetros, reserva e a impressão do cenário; chamada real exige autorização registrada; um cenário não pode estar no ajuste e na reserva, nem mudar de conteúdo mantendo o id; `compararVersoes` marca como incompleta a comparação entre condições diferentes. `IsolamentoLaboratorioTest` impede o laboratório de usar a gravação do app. Ainda não foi usado com IA real, e a escolha dos cenários reservados está aberta.
 - [x] **C21.5** — Se um provedor falhar, marcar execução incompleta. Permitir repetir o caso sem apagar a execução original. Não promover candidato com vazamento, evidência inventada exibida ou violação de contrato, mesmo se a média subir. Em 23/12/2026 a decisão entrou nos testes locais (`compararVersoes`): recusa por violação ou média menor e marca como incompleta a execução com falha do provedor, cenário faltando ou número de notas diferente. O registro (`RegistroExecucoes`, também só nos testes locais) guarda cada tentativa em arquivo próprio, com cenário, versão, modelo, notas e modo simulado ou real. Só repete cenário cujo provedor falhou, sem alterar a tentativa original. Ainda não foi usado com IA real.
 
 ## Aceite CP21
