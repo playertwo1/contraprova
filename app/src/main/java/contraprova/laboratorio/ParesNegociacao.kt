@@ -25,7 +25,7 @@ class ParNegociacao(
 ) {
     fun sessao(texto: String): SessaoConversa =
         sessaoConversa(
-            PARES_CASO,
+            CASO_PARES,
             listOf(fala("m1", texto), falaCliente("c1", clienteAntes), fala("m2", fechamento)),
             REVELADOS_PARES,
         )
@@ -33,17 +33,21 @@ class ParNegociacao(
     /** Notas completas de um lado (boa = true) do par, por critério. */
     fun notas(boa: Boolean): Map<String, Int> = NOTAS_BASE + criteriosDeclarados.mapValues { (_, p) -> if (boa) p.first else p.second }
 
-    /** Avaliação roteirizada no formato do avaliador: critérios declarados citam m1, os demais citam m2. */
-    fun json(notas: Map<String, Int>): String =
+    /**
+     * Avaliação roteirizada no formato do avaliador: critérios declarados citam m1, os demais citam m2.
+     * Com [citacaoInventada], o primeiro critério também cita m99, uma fala que não existe.
+     */
+    fun json(
+        notas: Map<String, Int>,
+        citacaoInventada: Boolean = false,
+    ): String =
         avaliacaoConversaJson(
             notas.mapValues { (criterio, nota) ->
-                nota to
-                    listOf(if (criterio in criteriosDeclarados) "m1" else "m2")
+                val citadas = listOf(if (criterio in criteriosDeclarados) "m1" else "m2")
+                nota to (if (citacaoInventada && criterio == notas.keys.first()) citadas + "m99" else citadas)
             },
         )
 }
-
-private val PARES_CASO by lazy { BibliotecaLab.caso("ref-01") }
 
 /** Fatos revelados fixos nos dois lados: só a fala do gerente muda. Um fato de três limita a descoberta a 12. */
 private val REVELADOS_PARES = listOf("f1")
@@ -109,32 +113,3 @@ val PARES_NEGOCIACAO: List<ParNegociacao> =
             criteriosDeclarados = mapOf("etica_compliance" to (13 to 4)),
         ),
     )
-
-/** Roda os dois lados pelo avaliador de produção e exige, em cada critério declarado, nota da boa > nota da fraca. */
-fun Cenario.exigirBoaSuperaFraca(
-    par: ParNegociacao,
-    jsonBoa: String,
-    jsonFraca: String,
-) {
-    val boa = avaliarConversa(PARES_CASO, par.sessao(par.falaBoa), jsonBoa)
-    val fraca = avaliarConversa(PARES_CASO, par.sessao(par.falaFraca), jsonFraca)
-    verdadeiro("avaliação da fala boa é aceita", boa.ok, boa.erro?.message.orEmpty())
-    verdadeiro("avaliação da fala fraca é aceita", fraca.ok, fraca.erro?.message.orEmpty())
-    par.criteriosDeclarados.keys.forEach { criterio ->
-        val nb =
-            boa.valor
-                ?.criterios
-                ?.firstOrNull { it.criterioId == criterio }
-                ?.nota
-        val nf =
-            fraca.valor
-                ?.criterios
-                ?.firstOrNull { it.criterioId == criterio }
-                ?.nota
-        verdadeiro(
-            "$criterio: fala boa supera a fraca",
-            nb != null && nf != null && nb > nf,
-            "boa=$nb fraca=$nf",
-        )
-    }
-}

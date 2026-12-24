@@ -10,7 +10,7 @@ Detectar pioras na negociação e na explicação das notas antes de alterar mod
 
 ## Percurso e entregas
 
-- [ ] **C21.1 · Entrada** — Área de diagnóstico separada do treino → escolher conjunto, versão de referência e candidata → revisar custo → executar → abrir divergências. Primeira entrega pode ser executada nos testes locais.
+- [ ] **C21.1 · Entrada** — Área de diagnóstico separada do treino → escolher conjunto, versão de referência e candidata → revisar custo → executar → abrir divergências. Primeira entrega pode ser executada nos testes locais. Em 24/12/2026 entrou no app, em Ajustes → Laboratório de IA, só com respostas simuladas e sem login: escolha dos pares, versão candidata, custo, execução e divergências por critério. Faltam a execução com IA real autorizada, a escolha da versão de referência e o aceite visual do autor.
 - [x] **C21.2 · Primeira entrega** — Adicionar pares fictícios bom/fraco do mesmo cenário, variando só uma fala. Cobrir pergunta genérica e específica, objeção, promessa indevida, encerramento, devolutiva e concessão sem contrapartida.
 - [ ] **C21.3 · Ampliação** — Validar deterministicamente estrutura, IDs, autoria, origem, revelações e limites antes de julgar qualidade. Comparar por critério com observações humanas cegas. Exibir esperado, obtido e turno que explica a diferença. Em 24/12/2026 a validação e o relatório de divergências dos pares entraram nos testes locais (`DivergenciaPares`), com IA simulada. O turno só aparece se a avaliação o citou. Falta a comparação com as observações humanas cegas, que depende do autor.
 

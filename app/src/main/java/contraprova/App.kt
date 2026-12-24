@@ -49,6 +49,7 @@ import contraprova.caso.TelaCasoGerado
 import contraprova.caso.TelaCasosReferencia
 import contraprova.caso.TelaDossie
 import contraprova.caso.TelaNovoCaso
+import contraprova.caso.carregarDossiesReferenciaAssets
 import contraprova.caso.garantirCasoReferenciaSalvo
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
@@ -57,6 +58,8 @@ import contraprova.dados.ConfigApp
 import contraprova.dados.RegistroFalhas
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
+import contraprova.laboratorio.CASO_PARES
+import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
 import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.RecomendacaoDia
@@ -322,6 +325,7 @@ fun App() {
                 dialogoContaPendente = AcaoIaPendente.TestarIa
             }
         }
+        val abrirLaboratorio: () -> Unit = { rota = Rota.LABORATORIO }
         val abrirAnalise: (Caso) -> Unit = { caso ->
             if (!conectada) {
                 dialogoContaPendente = AcaoIaPendente.IniciarAnalise(caso)
@@ -533,7 +537,12 @@ fun App() {
                                     novo
                             }, {
                                 abrirContaManual(Rota.AJUSTES)
-                            }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, abrirTesteIa)
+                            }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, abrirTesteIa, abrirLaboratorio)
+                        Rota.LABORATORIO ->
+                            TelaLaboratorio(
+                                onVoltar = { rota = Rota.AJUSTES },
+                                carregarCaso = { carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES } },
+                            )
                         Rota.TESTE_IA ->
                             TelaTesteIa(Dependencias.provedorIa, Dependencias.repositorioConfig, {
                                 rota =

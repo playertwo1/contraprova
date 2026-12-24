@@ -7,15 +7,6 @@ import kotlinx.serialization.json.*
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
-
-/** Condições fixas de uma execução: rubrica, parâmetros e se o cenário é da reserva (fora do ajuste). */
-@Serializable
-data class CondicoesLab(
-    val rubrica: String,
-    val parametros: Map<String, String>,
-    val reservada: Boolean,
-)
 
 /** Uma execução de um cenário; `repeticaoDe` aponta para a tentativa que falhou no provedor e está sendo refeita. */
 @Serializable
@@ -33,15 +24,6 @@ class TentativaLab(
     val falhaProvedor: String? = null,
     val repeticaoDe: String? = null,
 )
-
-/** SHA-256 em hexadecimal; cada parte entra com o tamanho em bytes, então ("ab","c") e ("a","bc") não colidem. */
-fun impressaoDe(vararg partes: String): String {
-    val texto = partes.joinToString("") { "${it.toByteArray(Charsets.UTF_8).size}:$it" }
-    return MessageDigest
-        .getInstance("SHA-256")
-        .digest(texto.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
-}
 
 /** Guarda cada tentativa em `<id>.json`, sem alterar as já gravadas, e monta a execução usando só a última de cada cadeia. */
 class RegistroExecucoes(

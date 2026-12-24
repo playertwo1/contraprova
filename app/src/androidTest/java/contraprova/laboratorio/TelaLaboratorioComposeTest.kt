@@ -1,0 +1,159 @@
+package contraprova.laboratorio
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
+import contraprova.caso.Caso
+import contraprova.caso.carregarDossiesReferenciaAssets
+import contraprova.dados.ModoTema
+import contraprova.ui.ContraprovaTema
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+/** Laboratório de IA na tela (C21.1): fluxo, estados e restauração, com o caso de referência lido dos assets. */
+class TelaLaboratorioComposeTest {
+    @get:Rule val compose = createComposeRule()
+    private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+    private val carregarCaso: suspend () -> Caso = {
+        carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES }
+    }
+
+    private fun esperar(texto: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun montar(carregar: suspend () -> Caso = carregarCaso) {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaLaboratorio(onVoltar = {}, carregarCaso = carregar)
+            }
+        }
+        esperar("1. Pares")
+    }
+
+    private fun escolher(texto: String) {
+        compose.onNodeWithText(texto).performScrollTo().performClick()
+    }
+
+    private fun executar() {
+        compose.onNodeWithText("Executar").performScrollTo().performClick()
+    }
+
+    @Test
+    fun piorNaNotaMostraRecusaEAbreADivergenciaComEsperadoEObtido() {
+        montar()
+        escolher("Piora na nota")
+        executar()
+        esperar("Não pode substituir a referência")
+
+        compose.onNodeWithText("Divergências (6)").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText("Pergunta genérica ou específica: Descoberta e perguntas")
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithText("Esperado: nota maior na fala boa que na fraca").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Obtido: fala boa ", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun semMudancaAprovaESemDivergencias() {
+        montar()
+        escolher("Sem mudança")
+        executar()
+        esperar("Pode substituir a referência")
+
+        // Sem rolar no teste: é a própria tela que leva ao veredito.
+        compose.waitForIdle()
+        compose.onNodeWithText("Pode substituir a referência").assertIsDisplayed()
+        compose.onNodeWithText("Sem divergências.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun falhaDoProvedorFicaIncompletaESemMedia() {
+        montar()
+        escolher("Falha do provedor")
+        executar()
+        esperar("Execução incompleta")
+
+        compose.onNodeWithText("Média das notas", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun desmarcarTodosOsParesDesabilitaExecutar() {
+        montar()
+        listOf(
+            "Pergunta genérica ou específica",
+            "Objeção do cliente",
+            "Promessa indevida de aprovação",
+            "Encerramento da conversa",
+            "Devolutiva da análise",
+            "Concessão sem contrapartida",
+        ).forEach { escolher(it) }
+
+        compose.onNodeWithText("Executar").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Escolha ao menos um par.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun trocarACandidataApagaOResultadoAnterior() {
+        montar()
+        executar()
+        esperar("Pode substituir a referência")
+
+        escolher("Piora na nota")
+
+        compose.onNodeWithText("Pode substituir a referência").assertDoesNotExist()
+        compose.onNodeWithText("Resultado").assertDoesNotExist()
+    }
+
+    @Test
+    fun escolhaEResultadoSobrevivemARecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaLaboratorio(onVoltar = {}, carregarCaso = carregarCaso)
+            }
+        }
+        esperar("1. Pares")
+        escolher("Concessão sem contrapartida")
+        escolher("Piora na nota")
+        executar()
+        esperar("Divergências (5)")
+
+        restauracao.emulateSavedInstanceStateRestore()
+
+        esperar("Divergências (5)")
+        compose.onNodeWithText("Piora na nota").assertIsSelected()
+        compose.onNodeWithText("Concessão sem contrapartida").assertIsOff()
+        compose.onNodeWithText("Não pode substituir a referência").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun falhaAoCarregarMostraErroSemVazarAExcecaoETentarDeNovoFunciona() {
+        var tentativas = 0
+        val carregar: suspend () -> Caso = {
+            tentativas++
+            if (tentativas == 1) throw IllegalStateException("caminho interno do asset")
+            carregarCaso()
+        }
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaLaboratorio(onVoltar = {}, carregarCaso = carregar)
+            }
+        }
+
+        esperar("Não foi possível carregar o caso do laboratório.")
+        compose.onNodeWithText("caminho interno do asset").assertDoesNotExist()
+
+        compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
+        esperar("1. Pares")
+        assertEquals(2, tentativas)
+    }
+}

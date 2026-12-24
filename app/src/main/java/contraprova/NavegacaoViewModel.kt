@@ -38,6 +38,7 @@ enum class Rota {
     CASOS_REFERENCIA,
     TREINO,
     EXERCICIOS_RAPIDOS,
+    LABORATORIO,
 }
 
 data class EstadoNavegacao(

@@ -64,6 +64,8 @@ fun problemasAntesDeJulgar(
     return problemas
 }
 
+const val ESPERADO_BOA_SUPERA = "boa > fraca"
+
 class DivergenciaPar(
     val situacao: SituacaoPar,
     val criterio: String,
@@ -125,7 +127,7 @@ fun divergencias(
         DivergenciaPar(
             situacao = par.situacao,
             criterio = criterio,
-            esperado = if (declarado) "boa > fraca" else "notas iguais",
+            esperado = if (declarado) ESPERADO_BOA_SUPERA else "notas iguais",
             obtido = "boa=${descreverNota(nb)} fraca=${descreverNota(nf)}",
             turno = turno,
             explicacao = explicacao,

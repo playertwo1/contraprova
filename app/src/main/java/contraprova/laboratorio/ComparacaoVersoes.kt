@@ -1,6 +1,26 @@
 package contraprova.laboratorio
 
+import kotlinx.serialization.Serializable
+import java.security.MessageDigest
+
 enum class Veredito { PROMOVER, RECUSAR, INCOMPLETA }
+
+/** Condições fixas de uma execução: rubrica, parâmetros e se o cenário é da reserva (fora do ajuste). */
+@Serializable
+data class CondicoesLab(
+    val rubrica: String,
+    val parametros: Map<String, String>,
+    val reservada: Boolean,
+)
+
+/** SHA-256 em hexadecimal; cada parte entra com o tamanho em bytes, então ("ab","c") e ("a","bc") não colidem. */
+fun impressaoDe(vararg partes: String): String {
+    val texto = partes.joinToString("") { "${it.toByteArray(Charsets.UTF_8).size}:$it" }
+    return MessageDigest
+        .getInstance("SHA-256")
+        .digest(texto.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
 
 class ExecucaoLab(
     val versao: String,

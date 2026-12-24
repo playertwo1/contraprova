@@ -144,6 +144,7 @@ fun TelaConfiguracoes(
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
+    abrirLaboratorio: () -> Unit = {},
 ) {
     TelaConfiguracoesInterna(
         repo = repo,
@@ -156,6 +157,7 @@ fun TelaConfiguracoes(
         conversas = conversas,
         progresso = progresso,
         testarIa = testarIa,
+        abrirLaboratorio = abrirLaboratorio,
     )
 }
 
@@ -172,6 +174,7 @@ internal fun TelaConfiguracoesInterna(
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
+    abrirLaboratorio: () -> Unit = {},
     controleBackup: ControleBackupEmAndamento = remember { ControleBackupEmAndamento() },
 ) {
     var estadoConfig by remember { mutableStateOf<EstadoTela<ConfigApp>>(EstadoTela.Carregando) }
@@ -369,6 +372,7 @@ internal fun TelaConfiguracoesInterna(
         )
         TextButton(onClick = abrirConta) { Text("Conta") }
         TextButton(onClick = testarIa) { Text("Testar IA") }
+        TextButton(onClick = abrirLaboratorio) { Text("Laboratório de IA") }
         Text(
             "Aparência",
             style = MaterialTheme.typography.titleMedium,

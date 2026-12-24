@@ -377,6 +377,23 @@ class TelaConfiguracoesETesteIaComposeTest {
     }
 
     @Test
+    fun ajustesAbreOLaboratorioDeIaPeloBotaoLogoAposTestarIa() {
+        var abriu = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    abrirLaboratorio = { abriu++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Laboratório de IA").performScrollTo().performClick()
+        assertEquals(1, abriu)
+    }
+
+    @Test
     fun telaConfiguracoesExibeErroLocalQuandoSalvarTemaFalha() {
         val repo =
             object : RepositorioConfig {

@@ -24,6 +24,7 @@
 - `contraprova.conta`: `TelaConta`.
 - `contraprova.config`: `TelaConfiguracoes`.
 - `contraprova.diagnostico`: `TelaTesteIa`.
+- `contraprova.laboratorio`: `TelaLaboratorio` e o núcleo simulado da C21; não usa a gravação do app (`IsolamentoLaboratorioTest`).
 
 ## Regras
 - Use somente conteúdo fictício; nunca use dados de clientes reais.

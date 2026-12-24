@@ -5,23 +5,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Isolamento da C21.4: o app não conhece o laboratório, e o laboratório não grava pelas classes de gravação do app. */
+/**
+ * Isolamento do laboratório (C21.4 e C21.1). O app conhece o laboratório só pela navegação (App.kt), e nenhum arquivo
+ * do laboratório, do app ou dos testes, grava pelas classes de gravação do app.
+ */
 class IsolamentoLaboratorioTest {
     @Test
-    fun appNaoReferenciaOLaboratorio() {
+    fun soOAppMencionaOLaboratorioForaDaPasta() {
         val fontes = fontesKt(File("src/main/java"))
         assertTrue("nenhum .kt encontrado em src/main/java", fontes.isNotEmpty())
 
-        val culpados = fontes.filter { it.readText().contains("contraprova.laboratorio") }.map { it.name }
+        val pastaLaboratorio = File("src/main/java/contraprova/laboratorio").toPath()
+        val culpados =
+            fontes
+                .filterNot { it.toPath().startsWith(pastaLaboratorio) }
+                .filter { it.readText().contains("contraprova.laboratorio") }
+                .map { it.name }
 
-        assertEquals(emptyList<String>(), culpados)
+        assertEquals(listOf("App.kt"), culpados)
     }
 
     @Test
     fun laboratorioNaoUsaAsClassesDeGravacaoDoApp() {
-        val pasta = File("src/test/java/contraprova/laboratorio")
-        val fontes = fontesKt(pasta).filterNot { it.name == "IsolamentoLaboratorioTest.kt" }
-        assertTrue("nenhum .kt encontrado em ${pasta.path}", fontes.isNotEmpty())
+        val pastas =
+            listOf(
+                File("src/main/java/contraprova/laboratorio"),
+                File("src/test/java/contraprova/laboratorio"),
+            )
+        pastas.forEach { pasta ->
+            assertTrue("nenhum .kt encontrado em ${pasta.path}", fontesKt(pasta).isNotEmpty())
+        }
+        val fontes = pastas.flatMap { fontesKt(it) }.filterNot { it.name == "IsolamentoLaboratorioTest.kt" }
 
         val main = fontesKt(File("src/main/java"))
         val sumidas = GRAVACAO_DO_APP.filter { nome -> main.none { declaracao(nome).containsMatchIn(it.readText()) } }

@@ -39,6 +39,7 @@ class NavegacaoOfflineTest {
                 Rota.DIARIO,
                 Rota.REVISOES,
                 Rota.AJUSTES,
+                Rota.LABORATORIO,
                 Rota.TREINO,
                 Rota.CONTA,
             )

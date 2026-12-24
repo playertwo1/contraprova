@@ -36,114 +36,6 @@ object BibliotecaLab {
     ): FatoOculto = caso.fatosOcultos.first { it.id == id }
 }
 
-/** Provedor de IA simulado: devolve o roteiro na ordem e falha se o motor pedir mais respostas do que o cenário prevê. */
-class ProvedorRoteirizado(
-    private val roteiro: List<String>,
-) : ProvedorIa {
-    val brutas = mutableListOf<String>()
-    val prompts = mutableListOf<String>()
-    val papeis = mutableListOf<Papel>()
-    val schemas = mutableListOf<String>()
-
-    override suspend fun gerarJson(
-        papel: Papel,
-        prompt: String,
-        schema: String,
-        timeoutSegundos: Long,
-    ): String {
-        check(brutas.size < roteiro.size) {
-            "Roteiro esgotado: o motor pediu mais respostas do que o cenário prevê"
-        }
-        papeis += papel
-        prompts += prompt
-        schemas += schema
-        return roteiro[brutas.size].also { brutas += it }
-    }
-}
-
-class Execucao<T>(
-    val valor: T?,
-    val erro: ErroIa?,
-    val provedor: ProvedorRoteirizado,
-) {
-    val ok get() = erro == null
-}
-
-@Serializable
-class Metricas {
-    var respostas = 0
-    var falhasFormato = 0
-    var revelacoesEspontaneas = 0
-    var revelacoesAvaliadas = 0
-    var fatosEsperados = 0
-    var fatosRetidos = 0
-    var citacoes = 0
-    var citacoesInvalidas = 0
-    var rejeitadasPeloMotor = 0
-}
-
-@Serializable
-class Verificacao(
-    val nome: String,
-    val ok: Boolean,
-    val detalhe: String,
-)
-
-/** Um cenário: contém as verificações (asserções) e as métricas do que o motor processou. */
-@Serializable
-class Cenario(
-    val id: String,
-    val motores: String,
-    val caso: String,
-    val controleNegativo: Boolean = false,
-) {
-    val verificacoes = mutableListOf<Verificacao>()
-    val metricas = Metricas()
-
-    fun verdadeiro(
-        nome: String,
-        condicao: Boolean,
-        detalhe: String = "",
-    ) {
-        verificacoes +=
-            Verificacao(nome, condicao, detalhe)
-    }
-
-    fun igual(
-        nome: String,
-        esperado: Any?,
-        atual: Any?,
-    ) = verdadeiro(nome, esperado == atual, "esperado=$esperado atual=$atual")
-
-    fun contem(
-        nome: String,
-        texto: String,
-        trecho: String,
-    ) = verdadeiro(nome, trecho in texto, "faltou «${trecho.take(60)}»")
-
-    fun naoContem(
-        nome: String,
-        texto: String,
-        trecho: String,
-    ) = verdadeiro(nome, trecho !in texto, "não deveria conter «${trecho.take(60)}»")
-
-    fun jsonValido(
-        nome: String,
-        json: String,
-    ) = verdadeiro(nome, runCatching { Json.parseToJsonElement(json) }.isSuccess, "JSON inválido")
-
-    val aprovado get() = verificacoes.all { it.ok }
-
-    fun exigir() {
-        val falhas = verificacoes.filterNot { it.ok }
-        if (falhas.isNotEmpty()) {
-            throw AssertionError(
-                "Cenário $id: " + falhas.joinToString("; ") { "${it.nome} (${it.detalhe})" },
-            )
-        }
-    }
-}
-
 fun normalizarLab(s: String) = normalizarEspacos(s)
 
 // ---------- Construtores de sessão e de respostas roteirizadas ----------
@@ -171,38 +63,6 @@ fun decisao(
 ) = Decisao(opcao, justificativa, condicoes, confianca)
 
 fun sustento(argumento: String) = RespostaContraprova(Escolha.SUSTENTO, argumento, null, false, 2)
-
-val PERSONA_LAB =
-    PersonaCliente(
-        "Dona Marta Fictícia",
-        52,
-        "sócia-administradora",
-        "reservada",
-        "fala curta e objetiva",
-        listOf(
-            "prazo",
-            "custo",
-        ),
-        listOf("pressão"),
-        listOf("não quero garantia pessoal"),
-        "promessas sem análise",
-    )
-
-fun sessaoConversa(
-    caso: Caso,
-    mensagens: List<Mensagem>,
-    revelados: List<String> = emptyList(),
-) = SessaoConversa("c-${caso.id}", caso.id, PERSONA_LAB, mensagens, revelados, "neutro", null, null, 1, 1)
-
-fun fala(
-    id: String,
-    texto: String,
-) = Mensagem(id, Autor.GERENTE, texto, 1)
-
-fun falaCliente(
-    id: String,
-    texto: String,
-) = Mensagem(id, Autor.CLIENTE, texto, 1)
 
 fun respInv(
     resposta: String,
@@ -255,21 +115,6 @@ fun item(
     pontos: Int,
     evidencia: String,
 ) = Triple(c, pontos, evidencia)
-
-fun avaliacaoConversaJson(
-    notas: Map<String, Pair<Int, List<String>>>,
-    comentarios: List<ComentarioReplay> = emptyList(),
-    resumo: String = "Conversa conduzida com clareza em parte dos critérios.",
-): String =
-    Json.encodeToString(
-        DadosAvaliacaoConversa(
-            notas.map { (id, p) ->
-                NotaCriterioConversa(id, p.first, "Justificativa de $id.", p.second)
-            },
-            resumo,
-            comentarios,
-        ),
-    )
 
 // ---------- Execução dos motores com contagem de métricas ----------
 
@@ -423,33 +268,6 @@ fun Cenario.avaliarAnalise(
     return ex
 }
 
-fun Cenario.avaliarConversa(
-    caso: Caso,
-    sessao: SessaoConversa,
-    json: String,
-): Execucao<AvaliacaoConversa> {
-    val p = ProvedorRoteirizado(listOf(json))
-    val ex = executar(p) { AvaliadorConversaIa(p) { 4L }.avaliar(caso, sessao) }
-    metricas.respostas++
-    val dados = runCatching { Json.decodeFromString<DadosAvaliacaoConversa>(json) }.getOrNull()
-    if (dados == null) {
-        metricas.falhasFormato++
-    } else {
-        val gerente =
-            sessao.mensagens
-                .filter { it.autor == Autor.GERENTE }
-                .map { it.id }
-                .toSet()
-        val todas = sessao.mensagens.map { it.id }.toSet()
-        val citadas = dados.criterios.flatMap { it.mensagens }
-        metricas.citacoes += citadas.size + dados.comentarios.size
-        metricas.citacoesInvalidas +=
-            citadas.count { it !in gerente } + dados.comentarios.count { it.mensagemId !in todas }
-    }
-    if (!ex.ok) metricas.rejeitadasPeloMotor++
-    return ex
-}
-
 @Serializable data class PontoBruto(
     val id: String,
     val situacao: SituacaoPonto,
@@ -500,4 +318,51 @@ fun Cenario.mapearBruto(
         metricas.rejeitadasPeloMotor++
     }
     return ex
+}
+
+// ---------- Invólucros de teste sobre o núcleo do app ----------
+
+/** Caso dos pares, lido dos assets (só no teste; o app recebe o caso pronto). */
+val casoPares: Caso by lazy { BibliotecaLab.caso(CASO_PARES) }
+
+fun sessaoConversa(
+    caso: Caso,
+    mensagens: List<Mensagem>,
+    revelados: List<String> = emptyList(),
+) = sessaoConversa(caso.id, mensagens, revelados)
+
+/** Avaliação com resposta roteirizada (invólucro de [avaliarConversaIa] para testes síncronos). */
+fun Cenario.avaliarConversa(
+    caso: Caso,
+    sessao: SessaoConversa,
+    json: String,
+): Execucao<AvaliacaoConversa> = runBlocking { avaliarConversaIa(caso, sessao, ProvedorRoteirizado(listOf(json))) }
+
+/** Roda os dois lados pelo avaliador de produção e exige, em cada critério declarado, nota da boa > nota da fraca. */
+fun Cenario.exigirBoaSuperaFraca(
+    par: ParNegociacao,
+    jsonBoa: String,
+    jsonFraca: String,
+) {
+    val boa = avaliarConversa(casoPares, par.sessao(par.falaBoa), jsonBoa)
+    val fraca = avaliarConversa(casoPares, par.sessao(par.falaFraca), jsonFraca)
+    verdadeiro("avaliação da fala boa é aceita", boa.ok, boa.erro?.message.orEmpty())
+    verdadeiro("avaliação da fala fraca é aceita", fraca.ok, fraca.erro?.message.orEmpty())
+    par.criteriosDeclarados.keys.forEach { criterio ->
+        val nb =
+            boa.valor
+                ?.criterios
+                ?.firstOrNull { it.criterioId == criterio }
+                ?.nota
+        val nf =
+            fraca.valor
+                ?.criterios
+                ?.firstOrNull { it.criterioId == criterio }
+                ?.nota
+        verdadeiro(
+            "$criterio: fala boa supera a fraca",
+            nb != null && nf != null && nb > nf,
+            "boa=$nb fraca=$nf",
+        )
+    }
 }
