@@ -2,11 +2,11 @@
 
 **Treine análise de crédito PJ e conversas com clientes usando casos empresariais fictícios gerados por IA.** O Contraprova é um aplicativo Android de prática individual; não é uma ferramenta para aprovar crédito real.
 
-[![Baixar APK v0.3.5](https://img.shields.io/badge/⬇_Baixar_APK-v0.3.5-2563EB?style=for-the-badge)](https://github.com/playertwo1/contraprova/releases/latest)
+[![Baixar APK v0.3.8](https://img.shields.io/badge/⬇_Baixar_APK-v0.3.8-2563EB?style=for-the-badge)](https://github.com/playertwo1/contraprova/releases/latest)
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Versão 0.3.5](https://img.shields.io/badge/vers%C3%A3o-0.3.5-blue)](https://github.com/playertwo1/contraprova/releases/tag/v0.3.5)
+[![Versão 0.3.8](https://img.shields.io/badge/vers%C3%A3o-0.3.8-blue)](https://github.com/playertwo1/contraprova/releases/tag/v0.3.8)
 
 > A versão disponível é uma prévia de teste e ainda não foi validada em aparelho pelo autor. Para usar os recursos de IA, entre com sua conta do ChatGPT ou configure uma chave da API OpenAI.
 
@@ -35,7 +35,7 @@ A proposta é ajudar a perceber riscos, perguntas e interpretações que poderia
 
 - **Análise:** examine o dossiê de uma empresa fictícia, investigue fatos, registre hipóteses e contradições e escolha uma decisão.
 - **Contraprova:** receba argumentos em favor da posição oposta, responda se mantém ou revisa sua decisão e veja uma avaliação em cinco critérios, totalizando 100 pontos, com evidências da sua resposta.
-- **Conversa:** escolha uma persona de cliente virtual, conduza uma conversa escrita e consulte a avaliação por seis critérios e o replay comentado.
+- **Conversa:** escolha uma persona de cliente virtual, conduza uma conversa escrita (ou ditada, com leitura em voz alta) e consulte a avaliação por seis critérios e o replay comentado.
 - **Pontos cegos e progresso:** acompanhe perguntas ou riscos esquecidos, revisões espaçadas, meta semanal, histórico e diário de aprendizados aplicados no trabalho.
 - **Casos fictícios variados:** os casos são gerados por IA, passam por validações do dossiê e combinam setores comuns e menos usuais.
 - **Dados locais:** casos e sessões salvos podem ser consultados offline. Gerar casos, conversar e obter avaliações exige internet e acesso ao provedor de IA.
@@ -76,10 +76,10 @@ As imagens abaixo são **telas de referência do Google Stitch**, não capturas 
 
 ## Instalar e começar
 
-1. Abra a [página de releases](https://github.com/playertwo1/contraprova/releases/latest) e baixe `contraprova-v0.3.5.apk` (ou o APK da versão mais recente).
+1. Abra a [página de releases](https://github.com/playertwo1/contraprova/releases/latest) e baixe `contraprova-v0.3.8.apk` (ou o APK da versão mais recente).
 2. No Android, permita a instalação de aplicativos para o navegador ou gerenciador de arquivos usado para abrir o APK, caso o sistema solicite.
 3. Instale e abra **Contraprova**.
-4. Na tela Conta, escolha **Entrar com ChatGPT** (o navegador abre o login da OpenAI e volta ao app) ou **Usar chave de API**. Credenciais e tokens ficam cifrados com o Android Keystore.
+4. O app abre sem login; quando um recurso de IA precisar, na tela Conta escolha **Entrar com ChatGPT** (o navegador abre o login da OpenAI e volta ao app) ou **Usar chave de API**. Credenciais e tokens ficam cifrados com o Android Keystore.
 5. Gere um caso fictício e escolha começar pela análise ou pela conversa.
 
 > Com chave de API, o uso pode gerar cobrança pela OpenAI conforme a conta e os modelos utilizados; confira as condições da sua conta antes de usar.
@@ -116,7 +116,7 @@ O workflow de release também compila um APK release assinado usando secrets de 
 
 ## Estado do projeto
 
-A versão publicada é **v0.3.5**, versão de teste. O código dos modos Análise e Conversa, progresso e persistência local está presente. Ainda estão pendentes a validação da versão no aparelho pelo autor e a calibração do conteúdo. Veja o [roadmap](docs/roadmap/APP.md), o [estado atual](STATE.md) e as [notas da versão 0.3.5](docs/releases/v0.3.5.md).
+A versão publicada é **v0.3.8**, versão de teste. O código dos modos Análise e Conversa, progresso e persistência local está presente. Ainda estão pendentes a validação da versão no aparelho pelo autor e a calibração do conteúdo. Veja o [roadmap](docs/roadmap/APP.md), o [estado atual](STATE.md) e as [notas da versão 0.3.8](docs/releases/v0.3.8.md).
 
 ### Componentes principais
 
