@@ -219,4 +219,31 @@ class OpenAiResponsesTest {
             assertFalse(e.message!!.contains("token secreto"))
         }
     }
+
+    @Test fun leSseComCrlfSemLinhaEmBrancoNoFinalEMultiplasLinhasData() {
+        val stream =
+            "event: response.output_text.delta\r\n" +
+                "data: {\"type\":\"response.output_text.delta\",\r\n" +
+                "data: \"delta\":\"{\\\"answer\\\":\\\"ok\\\"}\"}\r\n" +
+                "\r\n" +
+                "data: {malformado\r\n" +
+                "\r\n" +
+                "data: [DONE]\r\n" +
+                "\r\n" +
+                "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"error\":null,\"extra\":123}}"
+        assertEquals("{\"answer\":\"ok\"}", lerStreamOpenAiResponses(stream))
+    }
+
+    @Test fun cotaSeguidaDeOutroErroNoStreamAindaDisparaCallbackDeCota() {
+        val stream =
+            "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}}\n\n" +
+                "data: {\"type\":\"error\",\"error\":{\"code\":\"server_error\"}}\n\n"
+        var registrou = 0
+        try {
+            lerStreamOpenAiResponses(stream) { registrou++ }
+            fail("esperava ErroIa")
+        } catch (_: ErroIa) {
+            assertEquals(1, registrou)
+        }
+    }
 }
