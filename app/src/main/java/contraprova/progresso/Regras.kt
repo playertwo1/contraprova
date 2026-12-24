@@ -61,11 +61,20 @@ fun agendar(
     referencia: String,
     texto: String,
     agora: Long,
+    contexto: String? = null,
     novoId: () -> String,
 ): List<ItemRevisao> {
     if (itens.any { it.origem == origem && it.referencia == referencia }) return itens
     return itens +
-        ItemRevisao(novoId(), origem, referencia, texto, etapa = 0, proximaEm = agora + DIA)
+        ItemRevisao(
+            novoId(),
+            origem,
+            referencia,
+            texto,
+            etapa = 0,
+            proximaEm = agora + DIA,
+            contexto = contexto?.trim()?.takeIf(String::isNotBlank),
+        )
 }
 
 fun concluir(
@@ -90,6 +99,22 @@ fun intervaloDaResposta(
     val base = (1L shl etapa.coerceIn(0, 4)) * DIA
     val fator = RespostaRevisao.entries.indexOf(resposta) + 1
     return base * fator
+}
+
+/** Rótulo curto da próxima revisão ou conclusão exibido em cada botão de avaliação. */
+fun textoIntervalo(
+    resposta: RespostaRevisao,
+    etapa: Int,
+): String {
+    val conclui =
+        when (resposta) {
+            RespostaRevisao.ACERTEI -> etapa + 1 >= 3
+            RespostaRevisao.FACIL -> etapa + 2 >= 3
+            RespostaRevisao.NAO_LEMBREI, RespostaRevisao.PARCIAL -> false
+        }
+    if (conclui) return "Conclui"
+    val dias = (intervaloDaResposta(resposta, etapa) / DIA).coerceAtLeast(1L)
+    return if (dias == 1L) "1 dia" else "$dias dias"
 }
 
 /**
@@ -130,10 +155,10 @@ fun responder(
 fun perguntaDaRevisao(item: ItemRevisao): String =
     when (item.origem) {
         OrigemRevisao.PONTO_CEGO -> {
+            val id = item.referencia.substringAfterLast(':').trim()
             val pista =
-                item.referencia.substringAfterLast(':').replace('_', ' ').trim().ifBlank {
-                    "este ponto"
-                }
+                rotuloCurtoPonto(id)
+                    ?: id.replace('_', ' ').trim().ifBlank { "este ponto" }
             "O que você investigaria sobre $pista?"
         }
         OrigemRevisao.CONVERSA -> "Que outra pergunta você faria no lugar desta fala?"
