@@ -27,6 +27,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+private enum class DestinoPendenteAnalise {
+    VOLTAR_INVESTIGACAO,
+    AVANCAR_DECISAO,
+    VOLTAR_HIPOTESES,
+    CONCLUIR_DECISAO,
+}
+
 @Composable
 fun TelaAnalise(
     caso: Caso,
@@ -62,10 +69,16 @@ fun TelaAnalise(
     var tipoNotaNome by rememberSaveable { mutableStateOf(TipoNota.HIPOTESE.name) }
     var citadas by rememberSaveable { mutableStateOf(listOf<String>()) }
     var notaEmEdicaoId by rememberSaveable { mutableStateOf("") }
+    var rascunhoCondicao by rememberSaveable(inicial.id) { mutableStateOf("") }
+    var destinoPendente by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var folhaDossie by remember { mutableStateOf(false) }
     var dossieCompleto by remember { mutableStateOf(false) }
     val tipoNota = TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE
     val editandoNota = notaEmEdicaoId.ifBlank { null }
+    val temRascunhoCondicao =
+        sessao.etapa == Etapa.DECISAO &&
+            sessao.decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES &&
+            rascunhoCondicao.isNotBlank()
     LaunchedEffect(inicial.id) { modelo.restaurar(inicial.id, inicial) }
     RegistrarTempoAtivo(inicial.id)
 
@@ -73,6 +86,41 @@ fun TelaAnalise(
         nova: SessaoAnalise,
         debounce: Boolean = false,
     ) = modelo.atualizar(nova, if (debounce) 500 else 0)
+
+    fun salvarNotaEmSessao(base: SessaoAnalise): SessaoAnalise {
+        val nota =
+            Nota(
+                editandoNota ?: UUID.randomUUID().toString(),
+                tipoNota,
+                textoNota.trim(),
+                citadas,
+                System.currentTimeMillis(),
+            )
+        val notas =
+            if (editandoNota == null) {
+                base.notas + nota
+            } else {
+                base.notas.map { if (it.id == editandoNota) nota else it }
+            }
+        textoNota = ""
+        citadas = emptyList()
+        notaEmEdicaoId = ""
+        return base.copy(notas = notas)
+    }
+
+    fun descartarNotaRascunho() {
+        textoNota = ""
+        citadas = emptyList()
+        notaEmEdicaoId = ""
+    }
+
+    fun salvarCondicaoEmSessao(base: SessaoAnalise): SessaoAnalise {
+        val texto = rascunhoCondicao.trim()
+        rascunhoCondicao = ""
+        return base.copy(
+            decisao = base.decisao.copy(condicoes = base.decisao.condicoes + texto),
+        )
+    }
     if (estado.restaurando) {
         EstadoCarregamento(
             mensagem = "Recuperando análise…",
@@ -92,11 +140,18 @@ fun TelaAnalise(
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
             AcaoVoltarAnalise.CANCELAR_IA -> investigacaoPendente?.cancel()
-            AcaoVoltarAnalise.ETAPA_HIPOTESES -> atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+            AcaoVoltarAnalise.ETAPA_HIPOTESES ->
+                if (temRascunhoCondicao) {
+                    destinoPendente = DestinoPendenteAnalise.VOLTAR_HIPOTESES.name
+                } else {
+                    atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                }
             AcaoVoltarAnalise.ETAPA_INVESTIGACAO ->
-                atualizar(
-                    sessao.copy(etapa = Etapa.INVESTIGACAO),
-                )
+                if (textoNota.isNotBlank()) {
+                    destinoPendente = DestinoPendenteAnalise.VOLTAR_INVESTIGACAO.name
+                } else {
+                    atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
+                }
             AcaoVoltarAnalise.IR_DOSSIE -> onDossie()
             AcaoVoltarAnalise.IR_INICIO -> onInicio()
         }
@@ -116,6 +171,7 @@ fun TelaAnalise(
             onInicio = onInicio,
             onSecundaria = onSecundaria,
             onAbrirDossieCompleto = { dossieCompleto = true },
+            modelo = modelo,
         )
         return
     }
@@ -165,7 +221,10 @@ fun TelaAnalise(
                             }
                         }
                     },
-                    onDossie = onDossie,
+                    onDossie = {
+                        modelo.limparErrosIa()
+                        onDossie()
+                    },
                     somenteLeitura = sessao.etapa == Etapa.CONCLUIDA && sessao.avaliacao != null,
                     onMapaPontosCegos = {
                         scope.launch {
@@ -175,6 +234,7 @@ fun TelaAnalise(
                     },
                     onSecundaria = onSecundaria,
                     carregarMapaPontosCegos = carregarMapaPontosCegos,
+                    modelo = modelo,
                 )
             }
         }
@@ -186,6 +246,7 @@ fun TelaAnalise(
             estado.erroRecuperacao != null -> "Falha ao recuperar"
             estado.erro != null -> "Falha ao salvar"
             sessao.etapa == Etapa.HIPOTESES && textoNota.isNotBlank() -> "Anotação ainda não salva"
+            temRascunhoCondicao -> "Condição ainda não salva"
             else -> "Salvo"
         }
     val statusComErro = estado.erro != null || estado.erroRecuperacao != null
@@ -463,7 +524,11 @@ fun TelaAnalise(
                         }
                     }
                     Button(onClick = {
-                        atualizar(sessao.copy(etapa = Etapa.DECISAO))
+                        if (textoNota.isNotBlank()) {
+                            destinoPendente = DestinoPendenteAnalise.AVANCAR_DECISAO.name
+                        } else {
+                            atualizar(sessao.copy(etapa = Etapa.DECISAO))
+                        }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
                 }
                 Etapa.DECISAO -> {
@@ -486,19 +551,87 @@ fun TelaAnalise(
                         rotuloConfianca = { "Confiança antes da contraprova: $it%" },
                         descricaoConfianca = { "Confiança antes da contraprova: $it por cento" },
                         avisoConfianca = alertaConfianca(caso, sessao),
+                        condicaoRascunho = rascunhoCondicao,
+                        onCondicaoRascunho = { rascunhoCondicao = it },
                     )
                     Button(enabled = podeConcluir(sessao.decisao), onClick = {
+                        if (temRascunhoCondicao) {
+                            destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
+                        } else {
+                            atualizar(
+                                sessao.copy(
+                                    etapa = Etapa.CONTRAPROVA,
+                                    confiancaAntes = sessao.decisao.confianca,
+                                ),
+                            )
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
+                }
+                Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
+            }
+        }
+    }
+    val destinoAtual = destinoPendente?.let { nome -> DestinoPendenteAnalise.entries.find { it.name == nome } }
+    destinoAtual?.let { destino ->
+        val ehNota =
+            destino == DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ||
+                destino == DestinoPendenteAnalise.AVANCAR_DECISAO
+        DialogoRascunhoPendente(
+            titulo = if (ehNota) "Anotação ainda não salva" else "Condição ainda não adicionada",
+            mensagem =
+                if (ehNota) {
+                    "Você escreveu uma anotação que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+                } else {
+                    "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+                },
+            onSalvarEContinuar = {
+                destinoPendente = null
+                when (destino) {
+                    DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ->
+                        atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.INVESTIGACAO))
+                    DestinoPendenteAnalise.AVANCAR_DECISAO ->
+                        atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.DECISAO))
+                    DestinoPendenteAnalise.VOLTAR_HIPOTESES ->
+                        atualizar(salvarCondicaoEmSessao(sessao).copy(etapa = Etapa.HIPOTESES))
+                    DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
+                        val comCondicao = salvarCondicaoEmSessao(sessao)
+                        atualizar(
+                            comCondicao.copy(
+                                etapa = Etapa.CONTRAPROVA,
+                                confiancaAntes = comCondicao.decisao.confianca,
+                            ),
+                        )
+                    }
+                }
+            },
+            onDescartarEContinuar = {
+                destinoPendente = null
+                when (destino) {
+                    DestinoPendenteAnalise.VOLTAR_INVESTIGACAO -> {
+                        descartarNotaRascunho()
+                        atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
+                    }
+                    DestinoPendenteAnalise.AVANCAR_DECISAO -> {
+                        descartarNotaRascunho()
+                        atualizar(sessao.copy(etapa = Etapa.DECISAO))
+                    }
+                    DestinoPendenteAnalise.VOLTAR_HIPOTESES -> {
+                        rascunhoCondicao = ""
+                        atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                    }
+                    DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
+                        rascunhoCondicao = ""
                         atualizar(
                             sessao.copy(
                                 etapa = Etapa.CONTRAPROVA,
                                 confiancaAntes = sessao.decisao.confianca,
                             ),
                         )
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
+                    }
                 }
-                Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
-            }
-        }
+            },
+            onContinuarEditando = { destinoPendente = null },
+        )
     }
     if (folhaDossie) {
         FolhaDossieAnalise(

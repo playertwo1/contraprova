@@ -1,8 +1,28 @@
 package contraprova.ia
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
 private val json = Json
+private val jsonStream = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class ErroEventoOpenAi(
+    val code: String? = null,
+)
+
+@Serializable
+private data class RespostaEventoOpenAi(
+    val error: ErroEventoOpenAi? = null,
+)
+
+@Serializable
+private data class EventoSseOpenAi(
+    val type: String? = null,
+    val delta: String? = null,
+    val response: RespostaEventoOpenAi? = null,
+    val error: ErroEventoOpenAi? = null,
+)
 
 fun montarPedidoOpenAiResponses(
     modelo: String,
@@ -84,30 +104,24 @@ fun lerStreamOpenAiResponses(
     aoFalharCota: () -> Unit = {},
 ): String {
     val texto = StringBuilder()
+    val blocoDados = StringBuilder()
     var concluida = false
     var erro: String? = null
     var tipoErro = TipoErroIa.OUTRO
-    for (bloco in sse.replace("\r\n", "\n").split("\n\n")) {
-        val dados =
-            bloco
-                .lineSequence()
-                .filter {
-                    it.startsWith("data:")
-                }.map { it.removePrefix("data:").trimStart() }
-                .joinToString("\n")
-        if (dados.isBlank() || dados == "[DONE]") continue
-        val obj = runCatching { json.parseToJsonElement(dados).jsonObject }.getOrNull() ?: continue
-        when (obj["type"]?.jsonPrimitive?.contentOrNull) {
-            "response.output_text.delta" ->
-                texto.append(
-                    obj["delta"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                )
+
+    fun processarBloco() {
+        if (blocoDados.isEmpty()) return
+        val dados = blocoDados.toString()
+        blocoDados.setLength(0)
+        if (dados.isBlank() || dados == "[DONE]") return
+        val evento =
+            runCatching { jsonStream.decodeFromString<EventoSseOpenAi>(dados) }.getOrNull()
+                ?: return
+        when (evento.type) {
+            "response.output_text.delta" -> texto.append(evento.delta.orEmpty())
             "response.completed" -> concluida = true
             "response.failed", "response.incomplete", "error" -> {
-                val e =
-                    obj["response"]?.jsonObject?.get("error")?.jsonObject
-                        ?: obj["error"]?.jsonObject
-                val codigo = e?.get("code")?.jsonPrimitive?.contentOrNull
+                val codigo = evento.response?.error?.code ?: evento.error?.code
                 val porCodigo = classificarCodigoOpenAi(codigo)
                 if (porCodigo != null) {
                     if (porCodigo.tipo == TipoErroIa.COTA) aoFalharCota()
@@ -122,6 +136,25 @@ fun lerStreamOpenAiResponses(
             }
         }
     }
+
+    var inicio = 0
+    val tamanho = sse.length
+    while (inicio <= tamanho) {
+        val fimLinha = sse.indexOf('\n', inicio).let { if (it == -1) tamanho else it }
+        val fimSemCr = if (fimLinha > inicio && sse[fimLinha - 1] == '\r') fimLinha - 1 else fimLinha
+        if (fimSemCr == inicio) {
+            processarBloco()
+        } else if (fimSemCr - inicio >= 5 && sse.regionMatches(inicio, "data:", 0, 5)) {
+            var pos = inicio + 5
+            while (pos < fimSemCr && sse[pos].isWhitespace()) pos++
+            if (blocoDados.isNotEmpty()) blocoDados.append('\n')
+            blocoDados.append(sse, pos, fimSemCr)
+        }
+        if (fimLinha == tamanho) break
+        inicio = fimLinha + 1
+    }
+    processarBloco()
+
     if (erro != null) throw ErroIa(erro, tipoErro)
     if (!concluida) throw ErroIa("Resposta interrompida antes de response.completed")
     if (texto.isBlank()) throw ErroIa("OpenAI devolveu resposta vazia")

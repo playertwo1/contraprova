@@ -16,17 +16,89 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioConversa
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private data class EstadoResultadoConversa(
+    val sessao: SessaoConversa,
+    val carregando: Boolean = false,
+    val erro: ErroIa? = null,
+    val cancelada: Boolean = false,
+)
+
+private class ResultadoConversaViewModel(
+    private val caso: Caso,
+    inicial: SessaoConversa,
+    private val avaliador: AvaliadorConversa,
+    private val arquivo: ArquivoConversas,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoResultadoConversa(inicial))
+    val estado: StateFlow<EstadoResultadoConversa> = _estado.asStateFlow()
+    private var job: Job? = null
+    private var aoSessao: ((SessaoConversa) -> Unit)? = null
+
+    fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
+        aoSessao = callback
+    }
+
+    fun avaliar() {
+        if (_estado.value.carregando || job?.isActive == true) return
+        _estado.value = _estado.value.copy(carregando = true, erro = null, cancelada = false)
+        job =
+            viewModelScope.launch {
+                try {
+                    val atual = _estado.value.sessao
+                    val a = avaliador.avaliar(caso, atual)
+                    val atualizado = atual.copy(avaliacao = a, atualizadaEm = System.currentTimeMillis())
+                    arquivo.salvar(atualizado)
+                    _estado.value = _estado.value.copy(sessao = atualizado)
+                    aoSessao?.invoke(atualizado)
+                } catch (e: CancellationException) {
+                    _estado.value = _estado.value.copy(cancelada = true)
+                    throw e
+                } catch (e: ErroIa) {
+                    _estado.value = _estado.value.copy(erro = e)
+                } catch (_: Exception) {
+                    _estado.value =
+                        _estado.value.copy(
+                            erro =
+                                ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO),
+                        )
+                } finally {
+                    _estado.value = _estado.value.copy(carregando = false)
+                    job = null
+                }
+            }
+    }
+
+    fun avaliarInicialSeNecessario() {
+        val atual = _estado.value
+        if (atual.sessao.avaliacao == null && atual.erro == null && !atual.cancelada && !atual.carregando) {
+            avaliar()
+        }
+    }
+
+    fun cancelar() {
+        job?.cancel()
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -42,47 +114,32 @@ fun TelaResultadoConversa(
     onSecundaria: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var s by remember(inicial.id) { mutableStateOf(inicial) }
-    var carregando by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<ErroIa?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    var cancelada by remember(inicial.id) { mutableStateOf(false) }
+    val fabrica =
+        remember(caso, inicial.id, avaliador, arquivo) {
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = ResultadoConversaViewModel(caso, inicial, avaliador, arquivo) as T
+            }
+        }
+    val modelo =
+        viewModel<ResultadoConversaViewModel>(
+            key = "resultado-conversa-${inicial.id}",
+            factory = fabrica,
+        )
+    DisposableEffect(modelo, onSessao) {
+        modelo.definirAoSessao(onSessao)
+        onDispose { modelo.definirAoSessao(null) }
+    }
+    val estado by modelo.estado.collectAsState()
+    val s = estado.sessao
+    val carregando = estado.carregando
+    val erro = estado.erro
+    val cancelada = estado.cancelada
     var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
     var foco by remember(inicial.id) { mutableStateOf<String?>(null) }
     var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
     val ancoras = remember(inicial.id) { mutableMapOf<String, BringIntoViewRequester>() }
-
-    fun avaliar() {
-        if (carregando || job?.isActive == true)return
-        carregando = true
-        erro = null
-        cancelada = false
-        job =
-            scope.launch {
-                try {
-                    val a = avaliador.avaliar(caso, s)
-                    val atualizado = s.copy(avaliacao = a, atualizadaEm = System.currentTimeMillis())
-                    arquivo.salvar(atualizado)
-                    s =
-                        atualizado
-                    onSessao(atualizado)
-                } catch (
-                    e: CancellationException,
-                ) {
-                    cancelada = true
-                    throw e
-                } catch (e: ErroIa) {
-                    erro = e
-                } catch (_: Exception) {
-                    erro =
-                        ErroIa("A avaliação não pôde ser concluída. Tente novamente.", TipoErroIa.OUTRO)
-                } finally {
-                    carregando = false
-                    job = null
-                }
-            }
-    }
 
     suspend fun agendar() {
         try {
@@ -106,20 +163,15 @@ fun TelaResultadoConversa(
     }
 
     fun voltarOuCancelar() {
-        if (carregando || job?.isActive == true) {
-            job?.cancel()
+        if (carregando) {
+            modelo.cancelar()
         } else {
             onVoltar()
         }
     }
     BackHandler { voltarOuCancelar() }
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
-        if (s.avaliacao ==
-            null &&
-            erro == null
-        ) {
-            avaliar()
-        }
+        modelo.avaliarInicialSeNecessario()
     }
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
         if (s.avaliacao !=
@@ -138,7 +190,7 @@ fun TelaResultadoConversa(
             ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TextButton(onClick = ::voltarOuCancelar) { Text("← Voltar") }
+        BotaoVoltarPadrao(onClick = ::voltarOuCancelar)
         Text(
             "Resultado da conversa",
             style = MaterialTheme.typography.headlineMedium,
@@ -147,9 +199,9 @@ fun TelaResultadoConversa(
         if (carregando) {
             CircularProgressIndicator()
             Text("Avaliando a conversa…")
-            TextButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+            TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
         }
-        erro?.let { PainelErroIa(it, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria) }
+        erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
         erroAgenda?.let {
             PainelErroIa(it, onTentarDeNovo = {
                 scope.launch { agendar() }
@@ -167,7 +219,7 @@ fun TelaResultadoConversa(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = {
-                avaliar()
+                modelo.avaliar()
             }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
         }
         s.avaliacao?.let { a ->
@@ -220,18 +272,30 @@ fun TelaResultadoConversa(
                     )
                 }
             }
-            Text("Desfecho", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Desfecho",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(s.encerramento ?: "Encerrada por você")
             val pontosFortes = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE)
             if (pontosFortes.isNotEmpty()) {
-                Text("Ponto forte", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Ponto forte",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
                 pontosFortes.forEach { (fala, comentario) ->
                     CartaoComentarioGerente(fala, comentario, comReescrita = false)
                 }
             }
             val melhorias = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO)
             if (melhorias.isNotEmpty()) {
-                Text("O que melhorar", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "O que melhorar",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
                 melhorias.forEach { (fala, comentario) ->
                     CartaoComentarioGerente(fala, comentario, comReescrita = true)
                 }
@@ -284,15 +348,21 @@ fun TelaResultadoConversa(
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 c?.nome ?: n.criterioId,
                                 style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
                             )
                             Text(
                                 "${n.nota}/${c?.maximo ?: 0}",
                                 color = MaterialTheme.colorScheme.primary,
+                                modifier =
+                                    Modifier.semantics {
+                                        contentDescription =
+                                            "${c?.nome ?: n.criterioId}: ${n.nota} de ${c?.maximo ?: 0} pontos"
+                                    },
                             )
                         }
                         Text(n.justificativa)

@@ -77,22 +77,31 @@ class CitacoesResultadoTest {
             )
         val citacoes = citacoesDaAnalise(sessao)
 
-        assertEquals(listOf("pergunta:p1"), alvosDoCriterio(citacoes, Criterio.EVIDENCIAS))
         assertEquals(
             listOf("pergunta:p1"),
-            alvosDoCriterio(citacoes, Criterio.CAPACIDADE_PAGAMENTO),
+            citacoes.filter { it.criterio == Criterio.EVIDENCIAS }.map { it.alvo.id }.distinct(),
+        )
+        assertEquals(
+            listOf("pergunta:p1"),
+            citacoes
+                .filter { it.criterio == Criterio.CAPACIDADE_PAGAMENTO }
+                .map { it.alvo.id }
+                .distinct(),
         )
         assertEquals(
             listOf(Criterio.EVIDENCIAS, Criterio.CAPACIDADE_PAGAMENTO),
             criteriosDoAlvo(citacoes, "pergunta:p1"),
         )
 
-        assertEquals(listOf("nota:h1"), alvosDoCriterio(citacoes, Criterio.RISCO))
+        assertEquals(
+            listOf("nota:h1"),
+            citacoes.filter { it.criterio == Criterio.RISCO }.map { it.alvo.id }.distinct(),
+        )
         assertEquals(listOf(Criterio.RISCO), criteriosDoAlvo(citacoes, "nota:h1"))
 
         assertEquals(
             listOf("decisao:justificativa"),
-            alvosDoCriterio(citacoes, Criterio.JUSTIFICATIVA),
+            citacoes.filter { it.criterio == Criterio.JUSTIFICATIVA }.map { it.alvo.id }.distinct(),
         )
         assertEquals(
             listOf(Criterio.JUSTIFICATIVA),

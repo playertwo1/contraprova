@@ -49,11 +49,7 @@ fun textoMetaSemanal(
 data class EstadoDosCasos(
     val comAnalise: Set<String>,
     val comConversa: Set<String>,
-) {
-    companion object {
-        val VAZIO = EstadoDosCasos(emptySet(), emptySet())
-    }
-}
+)
 
 /**
  * Calcula em lote os conjuntos usados para escolher o caso do dia: qualquer análise marca o caso,
