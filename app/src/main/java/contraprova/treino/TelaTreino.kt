@@ -42,6 +42,7 @@ import contraprova.caso.carregarCasosReferencia
 import contraprova.caso.rotulo
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -143,7 +144,7 @@ fun TelaTreino(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = { if (gerando) job?.cancel() else onVoltar() }) { Text("← Voltar") }
+        BotaoVoltarPadrao(onClick = { if (gerando) job?.cancel() else onVoltar() })
         Text(
             "Treino de hoje",
             style = MaterialTheme.typography.headlineMedium,
@@ -233,7 +234,7 @@ fun TelaExerciciosRapidos(
             ).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TextButton(onClick = {
+        BotaoVoltarPadrao(onClick = {
             if (tipoAberto != null) {
                 tipoAberto = null
                 exercicio = null
@@ -242,7 +243,7 @@ fun TelaExerciciosRapidos(
             } else {
                 onVoltar()
             }
-        }) { Text("← Voltar") }
+        })
         Text(
             "Exercícios rápidos",
             style = MaterialTheme.typography.headlineMedium,

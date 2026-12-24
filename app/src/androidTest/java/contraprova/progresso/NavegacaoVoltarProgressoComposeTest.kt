@@ -148,6 +148,42 @@ class NavegacaoVoltarProgressoComposeTest {
         assertEquals(1, voltas)
     }
 
+    @Test
+    fun telaProgressoNaoExibeBotaoVoltarVisivel() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaProgresso(
+                    progresso = ProgressoFicticio(),
+                    voltar = {},
+                    abrirDiario = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Progresso").assertIsDisplayed()
+        compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun telaHistoricoNaoExibeBotaoVoltarVisivel() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaHistorico(
+                    arquivoCasos = CasosVazios,
+                    arquivoSessoes = SessoesVazias,
+                    arquivoConversas = ConversasVazias,
+                    voltar = {},
+                    abrir = {},
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Histórico de casos").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
+    }
+
     private class ProgressoFicticio : ServicoProgresso {
         override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
 

@@ -16,7 +16,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -723,6 +726,185 @@ class TelaConversaTest {
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
     }
 
+    @Test fun voltarDuranteDitadoInterrompeGravacaoPreservaTextoESegundoVoltarSai() {
+        val reconhecedor = ReconhecedorFalso()
+        var saiu = false
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = { saiu = true },
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Texto ditado") }
+        compose.onNodeWithText("Gravando · pt-BR").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Gravando · pt-BR").assertDoesNotExist()
+        compose.onNodeWithText("Texto ditado").assertIsDisplayed()
+        compose.runOnIdle { assertFalse(saiu) }
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.runOnIdle { assertTrue(saiu) }
+    }
+
+    @Test fun encerrarEAvaliarAbreConfirmacaoEAvisaQuandoHaRascunhoNaoEnviado() {
+        var avaliou = false
+        val sessaoComFala =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Nosso caixa está equilibrado.", 2),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessaoComFala,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = { avaliou = true },
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Sua fala").performTextInput("Rascunho pendente")
+        compose.onNodeWithText("Encerrar e avaliar").performClick()
+
+        compose.onNodeWithText("Encerrar e avaliar agora?").assertIsDisplayed()
+        compose.onNodeWithText("descartado", substring = true).assertIsDisplayed()
+        compose.runOnIdle { assertFalse(avaliou) }
+
+        compose.onNodeWithText("Continuar conversa").performClick()
+        compose.onNodeWithText("Encerrar e avaliar agora?").assertDoesNotExist()
+        compose.runOnIdle { assertFalse(avaliou) }
+
+        compose.onNodeWithText("Encerrar e avaliar").performClick()
+        compose.onAllNodesWithText("Encerrar e avaliar")[1].performClick()
+        compose.runOnIdle { assertTrue(avaliou) }
+    }
+
+    @Test fun verAvaliacaoQuandoConversaJaEstaFechadaChamaAvaliacaoDireto() {
+        var avaliou = false
+        val sessaoFechada =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Encerramos por hoje.", 2),
+                    ),
+                encerramento = "Objetivo alcançado",
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessaoFechada,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = { avaliou = true },
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Ver avaliação").performClick()
+        compose.onNodeWithText("Encerrar e avaliar agora?").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(avaliou) }
+    }
+
+    @Test fun semanticaDeBolhasLeituraAutomaticaELiveRegionsAtendeTalkBack() {
+        val reconhecedor = ReconhecedorFalso()
+        val sessaoComMensagens =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Nosso caixa está equilibrado.", 2),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessaoComMensagens,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Gerente: Como está o caixa?").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cliente: Nosso caixa está equilibrado.").assertIsDisplayed()
+        compose.onNodeWithText("Como está o caixa?").assertIsDisplayed()
+
+        val noLeitura = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
+        assertEquals(Role.Switch, noLeitura.config.getOrNull(SemanticsProperties.Role))
+        assertEquals("Desativada", noLeitura.config.getOrNull(SemanticsProperties.StateDescription))
+
+        val noDica = compose.onNodeWithText("Dica").fetchSemanticsNode()
+        assertNull(noDica.config.getOrNull(SemanticsProperties.StateDescription))
+        val noContexto = compose.onNodeWithText("Contexto").fetchSemanticsNode()
+        assertNull(noContexto.config.getOrNull(SemanticsProperties.StateDescription))
+
+        compose.onNodeWithText("Leitura automática").performClick()
+        val noLeituraAtiva = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
+        assertEquals("Ativada", noLeituraAtiva.config.getOrNull(SemanticsProperties.StateDescription))
+
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        val bannerGravando = compose.onNodeWithText("Gravando · pt-BR").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, bannerGravando.parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
+
+        compose.runOnIdle { reconhecedor.emitirErro("Falha no microfone") }
+        val bannerAviso = compose.onNodeWithText("Falha no microfone").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Assertive, bannerAviso.parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    @Test fun digitarSemDitadoAtivoNaoChamaCancelarDoReconhecedor() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.onNodeWithText("Parar").performClick()
+        val cancelamentosAntes = reconhecedor.cancelamentos
+
+        repeat(20) { indice ->
+            compose.onNode(hasSetTextAction()).performTextInput(('a' + (indice % 26)).toString())
+        }
+        compose.runOnIdle {
+            assertEquals(cancelamentosAntes, reconhecedor.cancelamentos)
+        }
+    }
+
     private class ReconhecedorFalso(
         override val disponivel: Boolean = true,
         override val reconhecimentoLocalDisponivel: Boolean = true,
@@ -731,6 +913,7 @@ class TelaConversaTest {
         private var aoFinal: ((String) -> Unit)? = null
         private var aoErro: ((String) -> Unit)? = null
         private var aoEncerrar: (() -> Unit)? = null
+        var cancelamentos = 0
 
         override fun iniciar(
             aoParcial: (String) -> Unit,
@@ -752,6 +935,10 @@ class TelaConversaTest {
             aoFinal?.invoke(texto)
         }
 
+        fun emitirErro(erro: String) {
+            aoErro?.invoke(erro)
+        }
+
         fun ultimoAoFinal(): ((String) -> Unit)? = aoFinal
 
         fun ultimoAoErro(): ((String) -> Unit)? = aoErro
@@ -765,6 +952,7 @@ class TelaConversaTest {
 
         // Como no Android, depois de cancelar nenhum resultado chega.
         override fun cancelar() {
+            cancelamentos++
             aoEncerrar?.invoke()
             aoParcial = null
             aoFinal = null

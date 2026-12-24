@@ -209,7 +209,7 @@ class TelaContaComposeTest {
         compose.onNodeWithText("Entrar com ChatGPT").performClick()
         compose.onNodeWithText("Cancelar login").assertIsDisplayed()
 
-        compose.onNodeWithText("← Voltar").performScrollTo().performClick()
+        compose.onNodeWithText("Voltar").performScrollTo().performClick()
         compose.waitForIdle()
 
         assertTrue(cancelado)
@@ -258,7 +258,7 @@ class TelaContaComposeTest {
         compose.waitForIdle()
 
         assertEquals("chave-ficticia-teste", chaveSalva)
-        compose.onNodeWithText("← Voltar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Voltar").performScrollTo().assertIsDisplayed()
     }
 
     private class ContaFicticia(

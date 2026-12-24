@@ -57,3 +57,24 @@ val CATALOGO_PONTOS: List<PontoChave> =
             "Passivos tributários ou trabalhistas relevantes",
         ),
     )
+
+/** Rótulos curtos em português para prompts de revisão sem entregar a explicação completa. */
+val ROTULOS_PONTOS: Map<String, String> =
+    mapOf(
+        "concentracao_clientes" to "concentração de clientes",
+        "destino_recurso" to "destino do recurso",
+        "endividamento_bancario" to "endividamento bancário",
+        "ciclo_caixa" to "ciclo de caixa",
+        "garantias_liquidez" to "liquidez das garantias",
+        "sazonalidade" to "sazonalidade da receita",
+        "dependencia_socio" to "dependência de sócio",
+        "informalidade_receita" to "informalidade da receita",
+        "capacidade_com_pedido" to "capacidade de pagamento com o pedido",
+        "historico_pagamento" to "histórico de pagamento",
+        "riscos_setor" to "riscos do setor",
+        "documentos_faltantes" to "documentos faltantes",
+        "partes_relacionadas" to "partes relacionadas",
+        "tributos_trabalhistas" to "passivos tributários e trabalhistas",
+    )
+
+fun rotuloCurtoPonto(id: String): String? = ROTULOS_PONTOS[id]

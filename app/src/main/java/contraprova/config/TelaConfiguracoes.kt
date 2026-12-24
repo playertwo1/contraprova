@@ -359,9 +359,8 @@ internal fun TelaConfiguracoesInterna(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        TextButton(onClick = onVoltar) { Text("← Voltar") }
         Text(
-            "Configurações",
+            "Ajustes",
             style = MaterialTheme.typography.headlineMedium,
             modifier =
                 Modifier.semantics {
