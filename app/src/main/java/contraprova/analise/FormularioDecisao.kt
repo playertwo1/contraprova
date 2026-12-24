@@ -41,9 +41,11 @@ private val OPCOES_DECISAO =
 internal fun DialogoRascunhoPendente(
     titulo: String,
     mensagem: String,
-    onSalvarEContinuar: () -> Unit,
     onDescartarEContinuar: () -> Unit,
     onContinuarEditando: () -> Unit,
+    onSalvarEContinuar: (() -> Unit)? = null,
+    rotuloDescartar: String = "Descartar e continuar",
+    rotuloContinuarEditando: String = "Continuar editando",
 ) {
     AlertDialog(
         onDismissRequest = onContinuarEditando,
@@ -54,23 +56,38 @@ internal fun DialogoRascunhoPendente(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onSalvarEContinuar,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Salvar e continuar")
-                }
-                OutlinedButton(
-                    onClick = onDescartarEContinuar,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Descartar e continuar")
-                }
-                TextButton(
-                    onClick = onContinuarEditando,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Continuar editando")
+                if (onSalvarEContinuar != null) {
+                    Button(
+                        onClick = onSalvarEContinuar,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Salvar e continuar")
+                    }
+                    OutlinedButton(
+                        onClick = onDescartarEContinuar,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(rotuloDescartar)
+                    }
+                    TextButton(
+                        onClick = onContinuarEditando,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(rotuloContinuarEditando)
+                    }
+                } else {
+                    Button(
+                        onClick = onContinuarEditando,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(rotuloContinuarEditando)
+                    }
+                    OutlinedButton(
+                        onClick = onDescartarEContinuar,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(rotuloDescartar)
+                    }
                 }
             }
         },

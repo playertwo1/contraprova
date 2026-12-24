@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 private enum class DestinoPendenteAnalise {
+    VOLTAR_DOSSIE,
+    AVANCAR_HIPOTESES,
     VOLTAR_INVESTIGACAO,
     AVANCAR_DECISAO,
     VOLTAR_HIPOTESES,
@@ -152,7 +154,12 @@ fun TelaAnalise(
                 } else {
                     atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
                 }
-            AcaoVoltarAnalise.IR_DOSSIE -> onDossie()
+            AcaoVoltarAnalise.IR_DOSSIE ->
+                if (sessao.etapa == Etapa.INVESTIGACAO && pergunta.isNotBlank()) {
+                    destinoPendente = DestinoPendenteAnalise.VOLTAR_DOSSIE.name
+                } else {
+                    onDossie()
+                }
             AcaoVoltarAnalise.IR_INICIO -> onInicio()
         }
     }
@@ -241,14 +248,15 @@ fun TelaAnalise(
         return
     }
     val statusSalvamento =
-        when {
-            estado.salvando -> "Salvando…"
-            estado.erroRecuperacao != null -> "Falha ao recuperar"
-            estado.erro != null -> "Falha ao salvar"
-            sessao.etapa == Etapa.HIPOTESES && textoNota.isNotBlank() -> "Anotação ainda não salva"
-            temRascunhoCondicao -> "Condição ainda não salva"
-            else -> "Salvo"
-        }
+        statusSalvamentoAnalise(
+            etapa = sessao.etapa,
+            salvando = estado.salvando,
+            erroRecuperacao = estado.erroRecuperacao,
+            erro = estado.erro,
+            temPerguntaRascunho = pergunta.isNotBlank(),
+            temNotaRascunho = textoNota.isNotBlank(),
+            temCondicaoRascunho = temRascunhoCondicao,
+        )
     val statusComErro = estado.erro != null || estado.erroRecuperacao != null
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         CabecalhoEtapaAnalise(
@@ -375,7 +383,11 @@ fun TelaAnalise(
                         }
                     }
                     Button(onClick = {
-                        atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                        if (pergunta.isNotBlank()) {
+                            destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
+                        } else {
+                            atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                        }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
                 }
                 Etapa.HIPOTESES -> {
@@ -573,40 +585,72 @@ fun TelaAnalise(
     }
     val destinoAtual = destinoPendente?.let { nome -> DestinoPendenteAnalise.entries.find { it.name == nome } }
     destinoAtual?.let { destino ->
+        val ehPergunta =
+            destino == DestinoPendenteAnalise.VOLTAR_DOSSIE ||
+                destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES
         val ehNota =
             destino == DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ||
                 destino == DestinoPendenteAnalise.AVANCAR_DECISAO
-        DialogoRascunhoPendente(
-            titulo = if (ehNota) "Anotação ainda não salva" else "Condição ainda não adicionada",
-            mensagem =
-                if (ehNota) {
+        val tituloDialogo =
+            when {
+                ehPergunta -> "Pergunta ainda não enviada"
+                ehNota -> "Anotação ainda não salva"
+                else -> "Condição ainda não adicionada"
+            }
+        val mensagemDialogo =
+            when {
+                destino == DestinoPendenteAnalise.VOLTAR_DOSSIE ->
+                    "Você escreveu uma pergunta que ainda não foi enviada. Se sair agora, o texto será perdido."
+                destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES ->
+                    "Você escreveu uma pergunta que ainda não foi enviada. Se continuar agora, o texto será perdido."
+                ehNota ->
                     "Você escreveu uma anotação que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
-                } else {
+                else ->
                     "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
-                },
-            onSalvarEContinuar = {
-                destinoPendente = null
-                when (destino) {
-                    DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ->
-                        atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.INVESTIGACAO))
-                    DestinoPendenteAnalise.AVANCAR_DECISAO ->
-                        atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.DECISAO))
-                    DestinoPendenteAnalise.VOLTAR_HIPOTESES ->
-                        atualizar(salvarCondicaoEmSessao(sessao).copy(etapa = Etapa.HIPOTESES))
-                    DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
-                        val comCondicao = salvarCondicaoEmSessao(sessao)
-                        atualizar(
-                            comCondicao.copy(
-                                etapa = Etapa.CONTRAPROVA,
-                                confiancaAntes = comCondicao.decisao.confianca,
-                            ),
-                        )
+            }
+        val acaoSalvar: (() -> Unit)? =
+            if (ehPergunta) {
+                null
+            } else {
+                {
+                    destinoPendente = null
+                    when (destino) {
+                        DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ->
+                            atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.INVESTIGACAO))
+                        DestinoPendenteAnalise.AVANCAR_DECISAO ->
+                            atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.DECISAO))
+                        DestinoPendenteAnalise.VOLTAR_HIPOTESES ->
+                            atualizar(salvarCondicaoEmSessao(sessao).copy(etapa = Etapa.HIPOTESES))
+                        DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
+                            val comCondicao = salvarCondicaoEmSessao(sessao)
+                            atualizar(
+                                comCondicao.copy(
+                                    etapa = Etapa.CONTRAPROVA,
+                                    confiancaAntes = comCondicao.decisao.confianca,
+                                ),
+                            )
+                        }
+                        DestinoPendenteAnalise.VOLTAR_DOSSIE,
+                        DestinoPendenteAnalise.AVANCAR_HIPOTESES,
+                        -> Unit
                     }
                 }
-            },
+            }
+        DialogoRascunhoPendente(
+            titulo = tituloDialogo,
+            mensagem = mensagemDialogo,
+            onSalvarEContinuar = acaoSalvar,
             onDescartarEContinuar = {
                 destinoPendente = null
                 when (destino) {
+                    DestinoPendenteAnalise.VOLTAR_DOSSIE -> {
+                        pergunta = ""
+                        onDossie()
+                    }
+                    DestinoPendenteAnalise.AVANCAR_HIPOTESES -> {
+                        pergunta = ""
+                        atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                    }
                     DestinoPendenteAnalise.VOLTAR_INVESTIGACAO -> {
                         descartarNotaRascunho()
                         atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
@@ -631,6 +675,12 @@ fun TelaAnalise(
                 }
             },
             onContinuarEditando = { destinoPendente = null },
+            rotuloDescartar =
+                if (destino == DestinoPendenteAnalise.VOLTAR_DOSSIE) {
+                    "Descartar e sair"
+                } else {
+                    "Descartar e continuar"
+                },
         )
     }
     if (folhaDossie) {
