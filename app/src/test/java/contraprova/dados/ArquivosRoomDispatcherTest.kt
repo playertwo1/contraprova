@@ -383,6 +383,38 @@ class ArquivosRoomDispatcherTest {
         }
 
     @Test
+    fun buscarPreservaFiltroDeModoEmConversasESemFiltroEmSessoes() =
+        runBlocking {
+            WorkerObservado().use { worker ->
+                val dao = SessaoDaoEmMemoria(threadProibida = worker.nomeThread)
+                val repo = RepositorioSessoes(dao)
+                val sessoes = ArquivoSessoesRoom(repo, worker.dispatcher)
+                val conversas = ArquivoConversasRoom(repo, worker.dispatcher)
+
+                val analise = sessaoAnalise("a-outro-modo", "c1", criadaEm = 10L, atualizadaEm = 20L)
+                val conversa = sessaoConversa("v-outro-modo", "c1", criadaEm = 10L, atualizadaEm = 20L)
+
+                sessoes.salvar(analise)
+                conversas.salvar(conversa)
+                val dadosAnalise = requireNotNull(dao.itens[analise.id]).dados
+                val dadosConversa = requireNotNull(dao.itens[conversa.id]).dados
+
+                // Troca o modo gravado mantendo o JSON válido de cada tipo.
+                dao.itens[analise.id] = SessaoEntidade(analise.id, analise.casoId, MODO_SESSAO_CONVERSA, analise.criadaEm, dadosAnalise)
+                dao.itens[conversa.id] = SessaoEntidade(conversa.id, conversa.casoId, MODO_SESSAO_ANALISE, conversa.criadaEm, dadosConversa)
+                worker.despachos.set(0)
+
+                // ArquivoSessoesRoom.buscar mantém busca sem filtro de modo e despacha decodificação.
+                assertEquals(analise, sessoes.buscar(analise.id))
+                assertEquals(1, worker.despachos.get())
+
+                // ArquivoConversasRoom.buscar filtra por MODO_SESSAO_CONVERSA e retorna null sem despachar.
+                assertNull(conversas.buscar(conversa.id))
+                assertEquals(1, worker.despachos.get())
+            }
+        }
+
+    @Test
     fun registrosCorrompidosSaoIgnoradosEPreservadosNosTresAdaptadores() =
         runBlocking {
             WorkerObservado().use { worker ->

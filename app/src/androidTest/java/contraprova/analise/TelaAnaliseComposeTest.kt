@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -377,6 +378,152 @@ class TelaAnaliseComposeTest {
             compose.onAllNodesWithText("Perguntar").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(0, voltasDossie.get())
+    }
+
+    @Test fun seguirParaDecisaoComNotaEmRascunhoPedeConfirmacaoESalvaQuandoEscolhido() {
+        val salva =
+            SessaoAnalise(
+                "sessao-rascunho-nota",
+                "caso-ficticio",
+                etapa = Etapa.HIPOTESES,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Margem comprimida")
+        compose.onNodeWithText("Seguir para decisão").performScrollTo().performClick()
+
+        compose.onNodeWithText("Anotação ainda não salva").assertIsDisplayed()
+        compose.onNodeWithText("Continuar editando").performClick()
+        compose.onNodeWithText("2/5 · Hipóteses").assertIsDisplayed()
+
+        compose.onNodeWithText("Seguir para decisão").performScrollTo().performClick()
+        compose.onNodeWithText("Salvar e continuar").performClick()
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("3/5 · Decisão").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(
+            "Margem comprimida",
+            arquivo.sessao
+                ?.notas
+                ?.singleOrNull()
+                ?.texto,
+        )
+    }
+
+    @Test fun concluirDecisaoComCondicaoEmRascunhoPedeConfirmacaoEDescartaQuandoEscolhido() {
+        val salva =
+            SessaoAnalise(
+                "sessao-rascunho-condicao",
+                "caso-ficticio",
+                etapa = Etapa.DECISAO,
+                decisao =
+                    Decisao(
+                        opcao = OpcaoDecisao.APROVAR_COM_CONDICOES,
+                        justificativa = "Fluxo exige reforço",
+                        condicoes = listOf("Aval dos sócios"),
+                        confianca = 60,
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor =
+                    object : Contraditor {
+                        override suspend fun gerar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ) = Contraprova("Objeção", listOf("P1"), "Fato novo", 20L)
+                    },
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("3/5 · Decisão").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasSetTextAction() and hasText("Nova condição")).performScrollTo().performTextInput("Trava bancária")
+        compose.onNodeWithText("Condição ainda não salva").assertIsDisplayed()
+        compose.onNodeWithText("Concluir decisão").performScrollTo().performClick()
+
+        compose.onNodeWithText("Descartar e continuar").performClick()
+        compose.waitUntil(10_000) { arquivo.sessao?.etapa == Etapa.CONTRAPROVA }
+        assertEquals(listOf("Aval dos sócios"), arquivo.sessao?.decisao?.condicoes)
+    }
+
+    @Test fun erroNaContraprovaNaoDisparaNovaChamadaAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val chamadas = AtomicInteger()
+        val sessao =
+            SessaoAnalise(
+                "sessao-contraprova-recriacao",
+                "caso-ficticio",
+                etapa = Etapa.CONTRAPROVA,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val contraditor =
+            object : Contraditor {
+                override suspend fun gerar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ): Contraprova {
+                    chamadas.incrementAndGet()
+                    throw ErroIa("Falha temporária na contraprova", TipoErroIa.SEM_INTERNET)
+                }
+            }
+
+        restauracao.setContent {
+            TelaContraprova(
+                caso = casoFicticio(),
+                sessao = sessao,
+                contraditor = contraditor,
+                onSessao = {},
+                onResposta = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText("Falha temporária na contraprova", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(1, chamadas.get())
     }
 
     private class ArquivoMemoria(

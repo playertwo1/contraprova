@@ -125,6 +125,7 @@ data class RetencaoRevisao(
     val concluido: Boolean = false,
     val resposta: RespostaRevisao? = null,
     val respostas: List<RespostaRevisao> = emptyList(),
+    val contexto: String? = null,
 )
 
 @Serializable enum class OrigemRevisao { PONTO_CEGO, CONVERSA }
@@ -384,6 +385,9 @@ interface ServicoProgresso {
         resposta: RespostaRevisao,
         agora: Long = System.currentTimeMillis(),
     ) {}
+
+    /** Restaura o estado anterior de uma revisão após desfazer uma resposta recente. */
+    suspend fun restaurarRevisao(item: ItemRevisao) {}
 
     /** Taxa de cada resposta sobre o histórico guardado. Revisões antigas, sem resposta, não entram. */
     suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)

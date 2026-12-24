@@ -13,6 +13,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
 import contraprova.ia.ErroIa
@@ -21,7 +25,90 @@ import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private data class EstadoContraprova(
+    val contraprova: Contraprova? = null,
+    val carregando: Boolean = false,
+    val erro: ErroIa? = null,
+)
+
+private class ContraprovaViewModel(
+    inicial: Contraprova?,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoContraprova(contraprova = inicial))
+    val estado: StateFlow<EstadoContraprova> = _estado.asStateFlow()
+    private var job: Job? = null
+    private var geracao = 0
+    private var aoSessao: ((SessaoAnalise) -> Unit)? = null
+
+    fun definirAoSessao(callback: ((SessaoAnalise) -> Unit)?) {
+        aoSessao = callback
+    }
+
+    fun sincronizar(contraprova: Contraprova?) {
+        if (contraprova != null && _estado.value.contraprova == null) {
+            _estado.value = _estado.value.copy(contraprova = contraprova)
+        }
+    }
+
+    fun gerar(
+        caso: Caso,
+        sessao: SessaoAnalise,
+        contraditor: Contraditor,
+    ) {
+        if (_estado.value.carregando || job?.isActive == true) return
+        val minha = ++geracao
+        _estado.value = _estado.value.copy(carregando = true, erro = null)
+        job =
+            viewModelScope.launch {
+                try {
+                    val gerada = contraditor.gerar(caso, sessao)
+                    if (minha != geracao) return@launch
+                    _estado.value = _estado.value.copy(contraprova = gerada)
+                    val atualizada =
+                        sessao.copy(
+                            contraprova = gerada,
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    aoSessao?.invoke(atualizada)
+                } catch (e: CancellationException) {
+                    if (minha == geracao && _estado.value.contraprova == null) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erro = ErroIa("A contraprova foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
+                            )
+                    }
+                    throw e
+                } catch (e: ErroIa) {
+                    if (minha == geracao) _estado.value = _estado.value.copy(erro = e)
+                } catch (_: Exception) {
+                    if (minha == geracao) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erro =
+                                    ErroIa(
+                                        "Não foi possível preparar a contraprova. Tente novamente.",
+                                        TipoErroIa.OUTRO,
+                                    ),
+                            )
+                    }
+                } finally {
+                    if (minha == geracao) {
+                        _estado.value = _estado.value.copy(carregando = false)
+                        job = null
+                    }
+                }
+            }
+    }
+
+    fun cancelar() {
+        job?.cancel()
+    }
+}
 
 @Composable
 fun TelaContraprova(
@@ -33,14 +120,51 @@ fun TelaContraprova(
     onInicio: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
     onAbrirDossieCompleto: (() -> Unit)? = null,
+    modelo: AnaliseViewModel? = null,
 ) {
-    val scope = rememberCoroutineScope()
     val foco = LocalFocusManager.current
-    var contraprova by remember(sessao.id) { mutableStateOf(sessao.contraprova) }
-    var carregando by remember(sessao.id) { mutableStateOf(false) }
-    var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
-    var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
-    var geracao by remember(sessao.id) { mutableIntStateOf(0) }
+    val modeloLocal =
+        if (modelo == null) {
+            viewModel<ContraprovaViewModel>(
+                key = "contraprova-${sessao.id}",
+                factory =
+                    remember(sessao.id) {
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T = ContraprovaViewModel(sessao.contraprova) as T
+                        }
+                    },
+            )
+        } else {
+            null
+        }
+    DisposableEffect(modeloLocal, onSessao) {
+        modeloLocal?.definirAoSessao(onSessao)
+        onDispose { modeloLocal?.definirAoSessao(null) }
+    }
+    LaunchedEffect(modeloLocal, sessao.contraprova) {
+        modeloLocal?.sincronizar(sessao.contraprova)
+    }
+    val estadoAnalise = modelo?.estado?.collectAsState()?.value
+    val estadoLocal = modeloLocal?.estado?.collectAsState()?.value
+    val contraprova =
+        if (modelo != null) {
+            estadoAnalise?.sessao?.contraprova ?: sessao.contraprova
+        } else {
+            estadoLocal?.contraprova ?: sessao.contraprova
+        }
+    val carregando =
+        if (modelo != null) {
+            estadoAnalise?.carregandoContraprova == true
+        } else {
+            estadoLocal?.carregando == true
+        }
+    val erro =
+        if (modelo != null) {
+            estadoAnalise?.erroContraprova
+        } else {
+            estadoLocal?.erro
+        }
     var folhaDossie by remember { mutableStateOf(false) }
     var escolha by rememberSaveable(sessao.id) {
         mutableStateOf<Escolha?>(sessao.resposta?.escolha)
@@ -62,6 +186,8 @@ fun TelaContraprova(
     }
     var condicoesNovas by rememberSaveable(sessao.id) { mutableStateOf(decisaoInicial.condicoes) }
     var confiancaNova by rememberSaveable(sessao.id) { mutableIntStateOf(decisaoInicial.confianca) }
+    var rascunhoCondicao by rememberSaveable(sessao.id) { mutableStateOf("") }
+    var confirmarRascunhoCondicao by rememberSaveable(sessao.id) { mutableStateOf(false) }
     val decisao =
         Decisao(
             opcaoDecisaoNome.takeIf(String::isNotEmpty)?.let(OpcaoDecisao::valueOf),
@@ -71,55 +197,42 @@ fun TelaContraprova(
         )
 
     fun gerar() {
-        val minha = ++geracao
-        pedido?.cancel()
-        carregando = true
-        erro = null
-        pedido =
-            scope.launch {
-                try {
-                    val gerada = contraditor.gerar(caso, sessao)
-                    if (minha != geracao) return@launch
-                    contraprova = gerada
-                    val atualizada =
-                        sessao.copy(
-                            contraprova = gerada,
-                            atualizadaEm = System.currentTimeMillis(),
-                        )
-                    onSessao(atualizada)
-                } catch (e: CancellationException) {
-                    if (minha == geracao &&
-                        contraprova == null
-                    ) {
-                        erro =
-                            ErroIa("A contraprova foi cancelada. Tente de novo.", TipoErroIa.OUTRO)
-                    }
-                    throw e
-                } catch (e: ErroIa) {
-                    if (minha == geracao) erro = e
-                } catch (_: Exception) {
-                    if (minha ==
-                        geracao
-                    ) {
-                        erro =
-                            ErroIa(
-                                "Não foi possível preparar a contraprova. Tente novamente.",
-                                TipoErroIa.OUTRO,
-                            )
-                    }
-                } finally {
-                    if (minha == geracao) {
-                        carregando = false
-                        pedido = null
-                    }
-                }
-            }
+        if (modelo != null) {
+            modelo.gerarContraprova(caso, contraditor)
+        } else {
+            modeloLocal?.gerar(caso, sessao, contraditor)
+        }
     }
+
+    fun cancelarGeracao() {
+        if (modelo != null) {
+            modelo.cancelarContraprova()
+        } else {
+            modeloLocal?.cancelar()
+        }
+    }
+
+    fun enviarResposta(decisaoFinal: Decisao) {
+        foco.clearFocus()
+        val nova =
+            sessao.copy(
+                contraprova = contraprova ?: sessao.contraprova,
+                etapa = Etapa.RESULTADO,
+                resposta =
+                    RespostaContraprova(
+                        escolha!!,
+                        argumento.trim(),
+                        if (escolha == Escolha.REVISO) decisaoFinal else null,
+                        naoTinhaPensado,
+                        System.currentTimeMillis(),
+                    ),
+                atualizadaEm = System.currentTimeMillis(),
+            )
+        onResposta(nova)
+    }
+
     LaunchedEffect(sessao.id, contraprova) {
-        if (contraprova == null &&
-            erro == null &&
-            !carregando
-        ) {
+        if (contraprova == null && erro == null && !carregando) {
             gerar()
         }
     }
@@ -129,12 +242,11 @@ fun TelaContraprova(
             resolverVoltarAnalise(
                 Etapa.CONTRAPROVA,
                 folhaAberta = folhaDossie,
-                iaAtiva =
-                    pedido?.isActive == true,
+                iaAtiva = carregando,
             )
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
-            AcaoVoltarAnalise.CANCELAR_IA -> pedido?.cancel()
+            AcaoVoltarAnalise.CANCELAR_IA -> cancelarGeracao()
             else -> onInicio()
         }
     }
@@ -182,7 +294,7 @@ fun TelaContraprova(
             if (carregando) {
                 CircularProgressIndicator()
                 Text("Preparando a contraprova…")
-                TextButton(onClick = { pedido?.cancel() }) { Text("Cancelar") }
+                TextButton(onClick = ::cancelarGeracao) { Text("Cancelar") }
             }
             erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
             contraprova?.let { cp ->
@@ -283,38 +395,48 @@ fun TelaContraprova(
                         rotuloCondicao = "Nova condição",
                         rotuloConfianca = { "Confiança: $it%" },
                         descricaoConfianca = { "Confiança: $it por cento" },
+                        condicaoRascunho = rascunhoCondicao,
+                        onCondicaoRascunho = { rascunhoCondicao = it },
                     )
                 }
                 Button(
                     enabled = podeEnviarResposta(escolha, argumento, decisao),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        foco.clearFocus()
-                        val nova =
-                            sessao.copy(
-                                etapa = Etapa.RESULTADO,
-                                resposta =
-                                    RespostaContraprova(
-                                        escolha!!,
-                                        argumento.trim(),
-                                        if (escolha ==
-                                            Escolha.REVISO
-                                        ) {
-                                            decisao
-                                        } else {
-                                            null
-                                        },
-                                        naoTinhaPensado,
-                                        System.currentTimeMillis(),
-                                    ),
-                                atualizadaEm = System.currentTimeMillis(),
-                            )
-                        onResposta(nova)
+                        val temRascunho =
+                            escolha == Escolha.REVISO &&
+                                decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES &&
+                                rascunhoCondicao.isNotBlank()
+                        if (temRascunho) {
+                            confirmarRascunhoCondicao = true
+                        } else {
+                            enviarResposta(decisao)
+                        }
                     },
                 ) { Text("Enviar resposta") }
             }
             Spacer(Modifier.height(12.dp))
         }
+    }
+    if (confirmarRascunhoCondicao) {
+        DialogoRascunhoPendente(
+            titulo = "Condição ainda não adicionada",
+            mensagem = "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?",
+            onSalvarEContinuar = {
+                confirmarRascunhoCondicao = false
+                val texto = rascunhoCondicao.trim()
+                val novas = condicoesNovas + texto
+                condicoesNovas = novas
+                rascunhoCondicao = ""
+                enviarResposta(decisao.copy(condicoes = novas))
+            },
+            onDescartarEContinuar = {
+                confirmarRascunhoCondicao = false
+                rascunhoCondicao = ""
+                enviarResposta(decisao)
+            },
+            onContinuarEditando = { confirmarRascunhoCondicao = false },
+        )
     }
     if (folhaDossie) {
         FolhaDossieAnalise(

@@ -179,6 +179,8 @@ class ServicoProgressoPadrao(
         agora: Long,
     ) = atualizarVencida(id, agora) { responder(it, resposta, agora) }
 
+    override suspend fun restaurarRevisao(item: ItemRevisao) = arquivo.salvarRevisao(item)
+
     /** Item concluído ou ainda não vencido fica como está: assim o toque repetido avança uma vez só. */
     private suspend fun atualizarVencida(
         id: String,
@@ -231,13 +233,20 @@ class ServicoProgressoPadrao(
                     contraprova.conversa.TipoComentario.PONTO_FRACO
             }
         if (comentarios.isEmpty()) return
+        val falasPorId = sessao.mensagens.associateBy { it.id }
         arquivo.salvarMapaERevisoes(null) { existentes ->
             comentarios
                 .fold(existentes) { itens, comentario ->
                     val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
-                    agendar(itens, OrigemRevisao.CONVERSA, comentario.mensagemId, texto, agora()) {
-                        UUID.randomUUID().toString()
-                    }
+                    val contexto = falasPorId[comentario.mensagemId]?.texto?.takeIf(String::isNotBlank)
+                    agendar(
+                        itens,
+                        OrigemRevisao.CONVERSA,
+                        comentario.mensagemId,
+                        texto,
+                        agora(),
+                        contexto = contexto,
+                    ) { UUID.randomUUID().toString() }
                 }.drop(existentes.size)
         }
     }

@@ -63,6 +63,175 @@ class AcessibilidadeRetomadaComposeTest {
 
     @Test fun dossie200() = verificar { TelaDossie(caso, casosVazios, {}, onComecarAnalise = {}, onConversar = {}) }
 
+    @Test fun contraprova200() =
+        verificar {
+            val sessao =
+                SessaoAnalise(
+                    id = "s-cp-200",
+                    casoId = caso.id,
+                    etapa = Etapa.CONTRAPROVA,
+                    decisao = Decisao(opcao = OpcaoDecisao.APROVAR_COM_CONDICOES, condicoes = listOf("Aval dos sócios")),
+                    contraprova =
+                        Contraprova(
+                            teseOposta = "O capital de giro depende da carteira concentrada em dois clientes.",
+                            argumentos = listOf("Concentração comercial acima de 60%"),
+                            fatoNovo = "O maior cliente pediu extensão de prazo de 30 para 60 dias.",
+                            geradaEm = 10L,
+                        ),
+                    criadaEm = 1L,
+                    atualizadaEm = 10L,
+                )
+            TelaContraprova(
+                caso = caso,
+                sessao = sessao,
+                contraditor =
+                    object : Contraditor {
+                        override suspend fun gerar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ): Contraprova = error("Não esperado")
+                    },
+                onSessao = {},
+                onResposta = {},
+                onInicio = {},
+            )
+        }
+
+    @Test fun resultadoAnalise200() =
+        verificar {
+            val sessao =
+                SessaoAnalise(
+                    id = "s-res-200",
+                    casoId = caso.id,
+                    etapa = Etapa.RESULTADO,
+                    avaliacao =
+                        Avaliacao(
+                            criterios =
+                                listOf(
+                                    NotaCriterio(
+                                        Criterio.CAPACIDADE_PAGAMENTO,
+                                        24,
+                                        "Fluxo cobre parcela",
+                                        "Boa leitura financeira.",
+                                    ),
+                                ),
+                            total = 80,
+                            observado = listOf("Fato observado"),
+                            inferencia = listOf("Inferência"),
+                            desconhecido = listOf("Dado faltante"),
+                            desfechosAlternativos = listOf("Cenário alternativo"),
+                            avaliadaEm = 20L,
+                        ),
+                    criadaEm = 1L,
+                    atualizadaEm = 20L,
+                )
+            TelaResultado(
+                caso = caso,
+                sessao = sessao,
+                avaliador =
+                    object : Avaliador {
+                        override suspend fun avaliar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ): Avaliacao = error("Não esperado")
+                    },
+                onSessao = {},
+                onConcluir = {},
+                onDossie = {},
+            )
+        }
+
+    @Test fun resultadoConversa200() =
+        verificar {
+            val sessao =
+                SessaoConversa(
+                    id = "c-res-200",
+                    casoId = caso.id,
+                    persona =
+                        PersonaCliente(
+                            nome = "Carlos Mendes",
+                            idade = 45,
+                            cargo = "Sócio-diretor",
+                            temperamento = "prudente",
+                            estiloFala = "direto",
+                            prioridades = listOf("prazo"),
+                            irritaCom = listOf("vagueza"),
+                            objecoes = listOf("juros"),
+                            naoAceita = "garantia real",
+                        ),
+                    avaliacao =
+                        AvaliacaoConversa(
+                            criterios =
+                                listOf(
+                                    NotaCriterioConversa(
+                                        criterioId = "objecoes",
+                                        nota = 9,
+                                        justificativa = "Firme e claro.",
+                                        mensagens = emptyList(),
+                                    ),
+                                ),
+                            total = 90,
+                            resumo = "Conversa bem conduzida.",
+                            comentarios = emptyList(),
+                            avaliadaEm = 30L,
+                        ),
+                    criadaEm = 1L,
+                    atualizadaEm = 30L,
+                )
+            TelaResultadoConversa(
+                caso = caso,
+                inicial = sessao,
+                avaliador =
+                    object : AvaliadorConversa {
+                        override val criterios = emptyList<CriterioConversa>()
+
+                        override suspend fun avaliar(
+                            caso: Caso,
+                            sessao: SessaoConversa,
+                        ): AvaliacaoConversa = error("Não esperado")
+                    },
+                arquivo = Conversas,
+                onSessao = {},
+                onReplay = {},
+                onVoltar = {},
+            )
+        }
+
+    @Test fun persona200() =
+        verificar {
+            val sessao =
+                SessaoConversa(
+                    id = "c-per-200",
+                    casoId = caso.id,
+                    persona =
+                        PersonaCliente(
+                            nome = "Carlos Mendes",
+                            idade = 45,
+                            cargo = "Sócio-diretor",
+                            temperamento = "prudente",
+                            estiloFala = "direto",
+                            prioridades = listOf("prazo", "fluxo"),
+                            irritaCom = listOf("vagueza"),
+                            objecoes = listOf("juros"),
+                            naoAceita = "garantia real",
+                        ),
+                    criadaEm = 1L,
+                    atualizadaEm = 10L,
+                )
+            TelaPersona(
+                caso = caso,
+                inicial = sessao,
+                gerador =
+                    object : GeradorPersona {
+                        override suspend fun gerar(caso: Caso): PersonaCliente = error("Não esperado")
+                    },
+                arquivo = Conversas,
+                onSessao = {},
+                onComecar = {},
+                onVoltar = {},
+            )
+        }
+
     @Test fun investigacao200() = verificar { Analise(Analises(sessao(Etapa.INVESTIGACAO))) }
 
     @Test fun hipoteses200() = verificar { Analise(Analises(sessao(Etapa.HIPOTESES))) }

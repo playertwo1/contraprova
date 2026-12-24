@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -35,6 +38,46 @@ private val OPCOES_DECISAO =
     )
 
 @Composable
+internal fun DialogoRascunhoPendente(
+    titulo: String,
+    mensagem: String,
+    onSalvarEContinuar: () -> Unit,
+    onDescartarEContinuar: () -> Unit,
+    onContinuarEditando: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onContinuarEditando,
+        title = { Text(titulo) },
+        text = { Text(mensagem) },
+        confirmButton = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onSalvarEContinuar,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Salvar e continuar")
+                }
+                OutlinedButton(
+                    onClick = onDescartarEContinuar,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Descartar e continuar")
+                }
+                TextButton(
+                    onClick = onContinuarEditando,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Continuar editando")
+                }
+            }
+        },
+    )
+}
+
+@Composable
 fun FormularioDecisao(
     decisao: Decisao,
     onDecisao: (Decisao) -> Unit,
@@ -44,8 +87,18 @@ fun FormularioDecisao(
     rotuloConfianca: (Int) -> String = { "Confiança: $it%" },
     descricaoConfianca: (Int) -> String = { "Confiança: $it por cento" },
     avisoConfianca: String? = null,
+    condicaoRascunho: String? = null,
+    onCondicaoRascunho: ((String) -> Unit)? = null,
 ) {
-    var condicao by rememberSaveable(chaveRascunho) { mutableStateOf("") }
+    var condicaoLocal by rememberSaveable(chaveRascunho) { mutableStateOf("") }
+    val condicao = condicaoRascunho ?: condicaoLocal
+    val definirCondicao: (String) -> Unit = { novo ->
+        if (onCondicaoRascunho != null) {
+            onCondicaoRascunho(novo)
+        } else {
+            condicaoLocal = novo
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -75,7 +128,7 @@ fun FormularioDecisao(
         if (decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES) {
             OutlinedTextField(
                 value = condicao,
-                onValueChange = { condicao = it },
+                onValueChange = definirCondicao,
                 label = { Text(rotuloCondicao) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -83,7 +136,7 @@ fun FormularioDecisao(
                 enabled = condicao.isNotBlank(),
                 onClick = {
                     onDecisao(decisao.copy(condicoes = decisao.condicoes + condicao.trim()))
-                    condicao = ""
+                    definirCondicao("")
                 },
             ) {
                 Text("Adicionar condição")
