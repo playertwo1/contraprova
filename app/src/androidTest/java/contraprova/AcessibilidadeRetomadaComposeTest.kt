@@ -63,24 +63,25 @@ class AcessibilidadeRetomadaComposeTest {
 
     @Test fun dossie200() = verificar { TelaDossie(caso, casosVazios, {}, onComecarAnalise = {}, onConversar = {}) }
 
-    @Test fun contraprova200() =
+    @Test fun contraprova200() {
+        val sessao =
+            SessaoAnalise(
+                id = "s-cp-200",
+                casoId = caso.id,
+                etapa = Etapa.CONTRAPROVA,
+                decisao = Decisao(opcao = OpcaoDecisao.APROVAR_COM_CONDICOES, condicoes = listOf("Aval dos sócios")),
+                contraprova =
+                    Contraprova(
+                        teseOposta = "O capital de giro depende da carteira concentrada em dois clientes.",
+                        argumentos = listOf("Concentração comercial acima de 60%"),
+                        fatoNovo = "O maior cliente pediu extensão de prazo de 30 para 60 dias.",
+                        geradaEm = 10L,
+                    ),
+                criadaEm = 1L,
+                atualizadaEm = 10L,
+            )
+        val modelo = AnaliseViewModel(Analises(sessao), sessao)
         verificar {
-            val sessao =
-                SessaoAnalise(
-                    id = "s-cp-200",
-                    casoId = caso.id,
-                    etapa = Etapa.CONTRAPROVA,
-                    decisao = Decisao(opcao = OpcaoDecisao.APROVAR_COM_CONDICOES, condicoes = listOf("Aval dos sócios")),
-                    contraprova =
-                        Contraprova(
-                            teseOposta = "O capital de giro depende da carteira concentrada em dois clientes.",
-                            argumentos = listOf("Concentração comercial acima de 60%"),
-                            fatoNovo = "O maior cliente pediu extensão de prazo de 30 para 60 dias.",
-                            geradaEm = 10L,
-                        ),
-                    criadaEm = 1L,
-                    atualizadaEm = 10L,
-                )
             TelaContraprova(
                 caso = caso,
                 sessao = sessao,
@@ -94,37 +95,40 @@ class AcessibilidadeRetomadaComposeTest {
                 onSessao = {},
                 onResposta = {},
                 onInicio = {},
+                modelo = modelo,
             )
         }
+    }
 
-    @Test fun resultadoAnalise200() =
-        verificar {
-            val sessao =
-                SessaoAnalise(
-                    id = "s-res-200",
-                    casoId = caso.id,
-                    etapa = Etapa.RESULTADO,
-                    avaliacao =
-                        Avaliacao(
-                            criterios =
-                                listOf(
-                                    NotaCriterio(
-                                        Criterio.CAPACIDADE_PAGAMENTO,
-                                        24,
-                                        "Fluxo cobre parcela",
-                                        "Boa leitura financeira.",
-                                    ),
+    @Test fun resultadoAnalise200() {
+        val sessao =
+            SessaoAnalise(
+                id = "s-res-200",
+                casoId = caso.id,
+                etapa = Etapa.RESULTADO,
+                avaliacao =
+                    Avaliacao(
+                        criterios =
+                            listOf(
+                                NotaCriterio(
+                                    Criterio.CAPACIDADE_PAGAMENTO,
+                                    24,
+                                    "Fluxo cobre parcela",
+                                    "Boa leitura financeira.",
                                 ),
-                            total = 80,
-                            observado = listOf("Fato observado"),
-                            inferencia = listOf("Inferência"),
-                            desconhecido = listOf("Dado faltante"),
-                            desfechosAlternativos = listOf("Cenário alternativo"),
-                            avaliadaEm = 20L,
-                        ),
-                    criadaEm = 1L,
-                    atualizadaEm = 20L,
-                )
+                            ),
+                        total = 80,
+                        observado = listOf("Fato observado"),
+                        inferencia = listOf("Inferência"),
+                        desconhecido = listOf("Dado faltante"),
+                        desfechosAlternativos = listOf("Cenário alternativo"),
+                        avaliadaEm = 20L,
+                    ),
+                criadaEm = 1L,
+                atualizadaEm = 20L,
+            )
+        val modelo = AnaliseViewModel(Analises(sessao), sessao)
+        verificar {
             TelaResultado(
                 caso = caso,
                 sessao = sessao,
@@ -138,8 +142,10 @@ class AcessibilidadeRetomadaComposeTest {
                 onSessao = {},
                 onConcluir = {},
                 onDossie = {},
+                modelo = modelo,
             )
         }
+    }
 
     @Test fun resultadoConversa200() =
         verificar {

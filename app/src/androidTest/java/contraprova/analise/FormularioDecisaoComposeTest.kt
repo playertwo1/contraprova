@@ -193,6 +193,7 @@ class FormularioDecisaoComposeTest {
                 atualizadaEm = 10,
             )
         val respostaRecebida = AtomicReference<SessaoAnalise?>()
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
 
         compose.setContent {
             // Sem o recuo do teclado: a animação dele move os botões entre o toque e a soltura.
@@ -204,6 +205,7 @@ class FormularioDecisaoComposeTest {
                     onSessao = {},
                     onResposta = { respostaRecebida.set(it) },
                     onInicio = {},
+                    modelo = modelo,
                 )
             }
         }

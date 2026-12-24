@@ -504,6 +504,8 @@ class TelaAnaliseComposeTest {
                 }
             }
 
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
+
         restauracao.setContent {
             TelaContraprova(
                 caso = casoFicticio(),
@@ -512,6 +514,7 @@ class TelaAnaliseComposeTest {
                 onSessao = {},
                 onResposta = {},
                 onInicio = {},
+                modelo = modelo,
             )
         }
 
