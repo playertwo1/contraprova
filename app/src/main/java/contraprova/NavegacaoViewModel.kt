@@ -9,6 +9,7 @@ import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.RegistroFalhas
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,8 +117,8 @@ class NavegacaoViewModel(
         )
 
         return escopo.launch {
-            val resultado =
-                runCatching {
+            val (caso, analise, conversa) =
+                try {
                     val analise = idAnalise?.let { arquivoSessoes.buscar(it) }
                     val conversa = idConversa?.let { arquivoConversas.buscar(it) }
                     exigir(rotaSalva !in ROTAS_ANALISE || analise != null) {
@@ -143,30 +144,15 @@ class NavegacaoViewModel(
                     val caso = casoId?.let { arquivoCasos.buscar(it) }
                     exigir(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
                     Triple(caso, analise, conversa)
-                }
-
-            // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
-            if (sequencia != sequenciaRestauracao ||
-                !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
-            ) {
-                return@launch
-            }
-
-            resultado
-                .onSuccess { (caso, analise, conversa) ->
-                    val rotaRestaurada = Rota.valueOf(rotaSalva)
-                    atualizar(
-                        _estado.value.copy(
-                            rota = rotaRestaurada.name,
-                            casoId = caso?.id ?: salvoNoInicio.casoId,
-                            sessaoAnaliseId = analise?.id,
-                            sessaoConversaId = conversa?.id,
-                            carregando = false,
-                            erro = null,
-                        ),
-                    )
-                    aoRestaurar(rotaRestaurada, caso, analise, conversa)
-                }.onFailure { falha ->
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (falha: Exception) {
+                    // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
+                    if (sequencia != sequenciaRestauracao ||
+                        !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
+                    ) {
+                        return@launch
+                    }
                     RegistroFalhas.registrar("restaurar sessão", falha)
                     val estadoAtual =
                         _estado.value.copy(
@@ -179,7 +165,28 @@ class NavegacaoViewModel(
                         )
                     atualizar(estadoAtual)
                     aoRestaurar(Rota.INICIO, null, null, null)
+                    return@launch
                 }
+
+            // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
+            if (sequencia != sequenciaRestauracao ||
+                !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
+            ) {
+                return@launch
+            }
+
+            val rotaRestaurada = Rota.valueOf(rotaSalva)
+            atualizar(
+                _estado.value.copy(
+                    rota = rotaRestaurada.name,
+                    casoId = caso?.id ?: salvoNoInicio.casoId,
+                    sessaoAnaliseId = analise?.id,
+                    sessaoConversaId = conversa?.id,
+                    carregando = false,
+                    erro = null,
+                ),
+            )
+            aoRestaurar(rotaRestaurada, caso, analise, conversa)
         }
     }
 

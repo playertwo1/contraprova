@@ -28,13 +28,6 @@ internal data class CallbackOAuth(
     val clientId: String?,
 )
 
-internal data class TokensChatGpt(
-    val access: String,
-    val refresh: String,
-    val id: String,
-    val expiraEm: Long,
-)
-
 internal fun pkceS256(verifier: String): String = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
 
 private fun b64url(bytes: ByteArray) =

@@ -6,7 +6,10 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 class ProvedorOpenAi(
@@ -14,6 +17,8 @@ class ProvedorOpenAi(
     private val aoFalharCota: () -> Unit = {},
     private val modeloDe: suspend (Papel) -> String,
     private val aoConcluirComSucesso: () -> Unit = {},
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val endpoint: String = "https://api.openai.com/v1/responses",
 ) : ProvedorIa {
     // O CIO corta cada requisição em 15 s por padrão; o limite real é o withTimeout abaixo.
     private val client = HttpClient(CIO) { engine { requestTimeout = 0 } }
@@ -25,25 +30,29 @@ class ProvedorOpenAi(
         timeoutSegundos: Long,
     ): String {
         val credencial = conta.credencialParaUso()
+        val modelo = modeloDe(papel)
         // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
         val pedido =
-            montarPedidoOpenAiResponses(
-                modeloDe(papel),
-                prompt,
-                schema,
-                modoPlano = credencial.chatGpt,
-            )
+            withContext(dispatcher) {
+                montarPedidoOpenAiResponses(
+                    modelo,
+                    prompt,
+                    schema,
+                    modoPlano = credencial.chatGpt,
+                )
+            }
         val resposta =
             try {
                 withTimeout(timeoutSegundos.coerceAtLeast(1) * 1000) {
                     val response =
-                        client.post("https://api.openai.com/v1/responses") {
+                        client.post(endpoint) {
                             header(HttpHeaders.Authorization, "Bearer ${credencial.token}")
                             header(HttpHeaders.Accept, "text/event-stream")
                             contentType(ContentType.Application.Json)
                             setBody(pedido)
                         }
-                    response.status.value to response.bodyAsText()
+                    val corpo = withContext(dispatcher) { response.bodyAsText() }
+                    response.status.value to corpo
                 }
             } catch (
                 _: TimeoutCancellationException,
@@ -57,11 +66,23 @@ class ProvedorOpenAi(
                 throw erroChamadaOpenAi(e)
             }
         if (resposta.first !in 200..299) {
-            val erro = erroHttpOpenAiResponses(resposta.first, resposta.second)
+            val erro = withContext(dispatcher) { erroHttpOpenAiResponses(resposta.first, resposta.second) }
             if (erro.tipo == TipoErroIa.COTA) aoFalharCota()
             throw erro
         }
-        val saida = lerStreamOpenAiResponses(resposta.second, aoFalharCota)
+        var falhouCota = false
+        val saida =
+            try {
+                withContext(dispatcher) {
+                    lerStreamOpenAiResponses(resposta.second) {
+                        falhouCota = true
+                    }
+                }
+            } catch (e: ErroIa) {
+                if (falhouCota) aoFalharCota()
+                throw e
+            }
+        if (falhouCota) aoFalharCota()
         aoConcluirComSucesso()
         return saida
     }
