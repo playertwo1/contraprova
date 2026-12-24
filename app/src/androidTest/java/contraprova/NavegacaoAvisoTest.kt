@@ -6,6 +6,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -140,14 +143,14 @@ class NavegacaoAvisoTest {
         compose.onNodeWithText("Começar análise").assertIsNotEnabled()
         compose.onNodeWithText("Conversar com o cliente").assertIsNotEnabled()
 
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNode(hasText("Voltar") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Aviso de cota").assertDoesNotExist()
         compose.onNodeWithText("Começar análise").assertIsEnabled()
         compose.onNodeWithText("Conversar com o cliente").assertIsEnabled()
 
         compose.onNodeWithText("Começar análise").performClick()
         assertEquals(2, toquesAnalise)
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNode(hasText("Voltar") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Conversar com o cliente").performClick()
         assertEquals(1, toquesConversa)
     }

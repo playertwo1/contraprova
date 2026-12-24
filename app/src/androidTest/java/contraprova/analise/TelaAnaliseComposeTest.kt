@@ -3,9 +3,11 @@ package contraprova.analise
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -411,7 +413,7 @@ class TelaAnaliseComposeTest {
         compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Margem comprimida")
         compose.onNodeWithText("Seguir para decisão").performScrollTo().performClick()
 
-        compose.onNodeWithText("Anotação ainda não salva").assertIsDisplayed()
+        compose.onNode(hasText("Anotação ainda não salva") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
         compose.onNodeWithText("2/5 · Hipóteses").assertIsDisplayed()
 
@@ -419,7 +421,7 @@ class TelaAnaliseComposeTest {
         compose.onNodeWithText("Salvar e continuar").performClick()
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decisão").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(
             "Margem comprimida",
@@ -439,7 +441,7 @@ class TelaAnaliseComposeTest {
                 decisao =
                     Decisao(
                         opcao = OpcaoDecisao.APROVAR_COM_CONDICOES,
-                        justificativa = "Fluxo exige reforço",
+                        justificativa = "Fluxo de caixa exige reforço de garantias",
                         condicoes = listOf("Aval dos sócios"),
                         confianca = 60,
                     ),
@@ -469,9 +471,9 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decisão").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasSetTextAction() and hasText("Nova condição")).performScrollTo().performTextInput("Trava bancária")
+        compose.onNode(hasSetTextAction() and hasText("Condição")).performScrollTo().performTextInput("Trava bancária")
         compose.onNodeWithText("Condição ainda não salva").assertIsDisplayed()
         compose.onNodeWithText("Concluir decisão").performScrollTo().performClick()
 

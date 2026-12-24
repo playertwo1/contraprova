@@ -271,6 +271,10 @@ class EstadosTelaComposeTest {
 
         carga.complete(listOf(item))
         compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Mostrar resposta").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Acertei").performClick()
@@ -322,24 +326,25 @@ class EstadosTelaComposeTest {
         }
 
         compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().size == 2
+        }
+        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
+        compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size == 2
         }
         assertEquals(1, chamadasRetencao.get())
         assertEquals(1, chamadasPendentes.get())
 
-        compose.onAllNodesWithText("Acertei")[0].performClick()
+        compose.onAllNodesWithText("Acertei")[0].performScrollTo().performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Continuar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
-        assertEquals(2, chamadasRetencao.get())
-
-        compose.onNodeWithText("Continuar").performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Continuar").fetchSemanticsNodes().isEmpty()
-        }
-        // Continuar recarrega pendentes mas reutiliza a retenção já atualizada.
+        // Cada resposta recarrega pendentes e retenção uma única vez.
+        compose.waitForIdle()
         assertEquals(2, chamadasRetencao.get())
         assertEquals(2, chamadasPendentes.get())
+        assertEquals(1, compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size)
     }
 
     @Test
