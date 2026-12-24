@@ -279,12 +279,36 @@ internal class ReconhecedorVozAndroid(
     }
 }
 
+internal interface ControladorFocoLeitura {
+    fun assumir(aoPerder: (String) -> Unit): Boolean
+
+    fun soltar()
+}
+
+internal interface MotorTts {
+    fun definirIdioma(locale: Locale): Int?
+
+    fun registrarProgresso(
+        aoTerminar: (String?) -> Unit,
+        aoErro: (String?) -> Unit,
+    )
+
+    fun falar(
+        texto: String,
+        utteranceId: String,
+    ): Int
+
+    fun parar()
+
+    fun encerrar()
+}
+
 /**
  * Guarda o foco de áudio enquanto a voz lê. Perder o foco ou desconectar o fone avisa uma vez e solta tudo.
  */
 internal class FocoLeitura(
     context: Context,
-) {
+) : ControladorFocoLeitura {
     private val appContext = context.applicationContext
     private val audioManager: AudioManager = appContext.getSystemService(AudioManager::class.java)
     private val principal = Handler(Looper.getMainLooper())
@@ -294,7 +318,7 @@ internal class FocoLeitura(
     private var geracao = 0
 
     @Synchronized
-    fun assumir(aoPerder: (String) -> Unit): Boolean {
+    override fun assumir(aoPerder: (String) -> Unit): Boolean {
         soltar()
         val geracaoDoPedido = geracao
         val novoPedido =
@@ -331,7 +355,7 @@ internal class FocoLeitura(
     }
 
     @Synchronized
-    fun soltar() {
+    override fun soltar() {
         geracao++
         aoPerderAtual = null
         pedido?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
@@ -370,19 +394,85 @@ internal class FocoLeitura(
     }
 }
 
-internal class LeitorVozAndroid(
-    context: Context,
-) : LeitorVoz {
-    private val appContext = context.applicationContext
-    private val foco = FocoLeitura(appContext)
-    private var pronto = false
-    private var falhaInit = false
-    private var pendente: Triple<String, String, Pair<() -> Unit, (String) -> Unit>>? = null
-    private var aoTerminarAtual: (() -> Unit)? = null
-    private var aoErroAtual: ((String) -> Unit)? = null
+private fun criarDespachantePrincipal(): (() -> Unit) -> Unit {
+    val principal = Handler(Looper.getMainLooper())
+    return { acao ->
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            acao()
+        } else {
+            principal.post(acao)
+        }
+    }
+}
 
-    @Volatile private var utteranceAtual: String? = null
-    private var sequenciaFala = 0
+private fun criarMotorTtsAndroid(
+    appContext: Context,
+    aoIniciar: (Int) -> Unit,
+): MotorTts {
+    val tts = TextToSpeech(appContext) { status -> aoIniciar(status) }
+    return object : MotorTts {
+        override fun definirIdioma(locale: Locale): Int = tts.setLanguage(locale)
+
+        override fun registrarProgresso(
+            aoTerminar: (String?) -> Unit,
+            aoErro: (String?) -> Unit,
+        ) {
+            tts.setOnUtteranceProgressListener(
+                object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+
+                    override fun onStop(
+                        utteranceId: String?,
+                        interrupted: Boolean,
+                    ) = aoTerminar(utteranceId)
+
+                    override fun onDone(utteranceId: String?) = aoTerminar(utteranceId)
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) = aoErro(utteranceId)
+
+                    override fun onError(
+                        utteranceId: String?,
+                        errorCode: Int,
+                    ) = aoErro(utteranceId)
+                },
+            )
+        }
+
+        override fun falar(
+            texto: String,
+            utteranceId: String,
+        ): Int = tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+
+        override fun parar() {
+            tts.stop()
+        }
+
+        override fun encerrar() {
+            tts.shutdown()
+        }
+    }
+}
+
+internal class LeitorVozAndroid internal constructor(
+    private val foco: ControladorFocoLeitura,
+    private val despacharPrincipal: (() -> Unit) -> Unit,
+    criarMotor: ((Int) -> Unit) -> MotorTts?,
+) : LeitorVoz {
+    constructor(context: Context) : this(
+        foco = FocoLeitura(context.applicationContext),
+        despacharPrincipal = criarDespachantePrincipal(),
+        criarMotor = { aoIniciar -> criarMotorTtsAndroid(context.applicationContext, aoIniciar) },
+    )
+
+    private data class PedidoFala(
+        val mensagemId: String,
+        val texto: String,
+        val aoTerminar: () -> Unit,
+        val aoErro: (String) -> Unit,
+    )
+
+    private val trava = Any()
     private val localePtBr =
         Locale
             .Builder()
@@ -390,58 +480,51 @@ internal class LeitorVozAndroid(
             .setRegion("BR")
             .build()
 
-    private val tts: TextToSpeech? =
-        runCatching {
-            TextToSpeech(appContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val idioma = tts?.setLanguage(localePtBr)
-                    val suportado =
-                        idioma != TextToSpeech.LANG_MISSING_DATA &&
-                            idioma != TextToSpeech.LANG_NOT_SUPPORTED
-                    pronto = suportado
-                    falhaInit = !suportado
-                    val pedido = pendente
-                    pendente = null
-                    if (pedido != null) {
-                        if (suportado) {
-                            executarFala(pedido.first, pedido.second, pedido.third.first, pedido.third.second)
-                        } else {
-                            pedido.third.second("Voz em português (pt-BR) indisponível neste aparelho.")
-                        }
-                    }
-                } else {
-                    falhaInit = true
-                    pendente?.third?.second?.invoke("Leitura em voz alta indisponível neste aparelho.")
-                    pendente = null
-                }
-            }
-        }.getOrNull()
+    private var tts: MotorTts? = null
+    private var statusInitPendente: Int? = null
+    private var pronto = false
+    private var falhaInit = false
+    private var liberado = false
+    private var pendente: PedidoFala? = null
+    private var utteranceAtual: String? = null
+    private var aoTerminarAtual: (() -> Unit)? = null
+    private var aoErroAtual: ((String) -> Unit)? = null
+    private var sequenciaFala = 0
 
     init {
-        tts?.setOnUtteranceProgressListener(
-            object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
-
-                override fun onStop(
-                    utteranceId: String?,
-                    interrupted: Boolean,
-                ) = encerrarFala(utteranceId)
-
-                override fun onDone(utteranceId: String?) = encerrarFala(utteranceId)
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) = encerrarFala(utteranceId, ERRO_LEITURA)
-
-                override fun onError(
-                    utteranceId: String?,
-                    errorCode: Int,
-                ) = encerrarFala(utteranceId, ERRO_LEITURA)
-            },
-        )
+        val instancia = runCatching { criarMotor { status -> aoIniciarMotor(status) } }.getOrNull()
+        if (instancia != null) {
+            runCatching {
+                instancia.registrarProgresso(
+                    aoTerminar = { utteranceId -> encerrarFala(utteranceId) },
+                    aoErro = { utteranceId -> encerrarFala(utteranceId, ERRO_LEITURA) },
+                )
+            }
+        }
+        var statusPendente: Int? = null
+        var deveEncerrar = false
+        synchronized(trava) {
+            if (liberado) {
+                deveEncerrar = instancia != null
+            } else {
+                tts = instancia
+                if (instancia == null) {
+                    falhaInit = true
+                } else {
+                    statusPendente = statusInitPendente
+                    statusInitPendente = null
+                }
+            }
+        }
+        if (deveEncerrar) {
+            runCatching { instancia?.encerrar() }
+        } else {
+            statusPendente?.let { processarInicializacao(it) }
+        }
     }
 
     override val disponivel: Boolean
-        get() = tts != null && !falhaInit
+        get() = synchronized(trava) { !liberado && tts != null && !falhaInit }
 
     override fun falar(
         mensagemId: String,
@@ -449,16 +532,84 @@ internal class LeitorVozAndroid(
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
     ) {
-        if (tts == null || falhaInit) {
-            aoErro("Leitura em voz alta em português (pt-BR) indisponível neste aparelho.")
-            aoTerminar()
+        val pedido = PedidoFala(mensagemId, texto, aoTerminar, aoErro)
+        val deveExecutar =
+            synchronized(trava) {
+                if (liberado || tts == null || falhaInit) {
+                    false
+                } else if (!pronto) {
+                    pendente = pedido
+                    return
+                } else {
+                    true
+                }
+            }
+        if (!deveExecutar) {
+            despacharCallbacks(
+                aoErro,
+                "Leitura em voz alta em português (pt-BR) indisponível neste aparelho.",
+                aoTerminar,
+            )
             return
         }
-        if (!pronto) {
-            pendente = Triple(mensagemId, texto, aoTerminar to aoErro)
-            return
+        executarFala(pedido)
+    }
+
+    private fun aoIniciarMotor(status: Int) {
+        val podeProcessar =
+            synchronized(trava) {
+                if (liberado) return
+                if (tts == null) {
+                    statusInitPendente = status
+                    false
+                } else {
+                    true
+                }
+            }
+        if (podeProcessar) {
+            processarInicializacao(status)
         }
-        executarFala(mensagemId, texto, aoTerminar, aoErro)
+    }
+
+    private fun processarInicializacao(status: Int) {
+        val motorAtual =
+            synchronized(trava) {
+                if (liberado) return
+                tts
+            } ?: return
+
+        val suportado =
+            if (status == TextToSpeech.SUCCESS) {
+                val idioma = runCatching { motorAtual.definirIdioma(localePtBr) }.getOrNull()
+                idioma != null &&
+                    idioma != TextToSpeech.LANG_MISSING_DATA &&
+                    idioma != TextToSpeech.LANG_NOT_SUPPORTED
+            } else {
+                false
+            }
+
+        val pedido: PedidoFala?
+        synchronized(trava) {
+            if (liberado) return
+            pronto = suportado
+            falhaInit = !suportado
+            pedido = pendente
+            pendente = null
+        }
+
+        if (pedido != null) {
+            if (suportado) {
+                executarFala(pedido)
+            } else {
+                val mensagemErro =
+                    if (status == TextToSpeech.SUCCESS) {
+                        "Voz em português (pt-BR) indisponível neste aparelho."
+                    } else {
+                        "Leitura em voz alta indisponível neste aparelho."
+                    }
+                despacharCallbacks(pedido.aoErro, mensagemErro, pedido.aoTerminar)
+            }
+        }
     }
 
     /** Terminou, falhou ou foi parada pelo sistema. Callback de uma fala anterior é ignorado. */
@@ -466,55 +617,139 @@ internal class LeitorVozAndroid(
         utteranceId: String?,
         erro: String? = null,
     ) {
-        if (utteranceId == null || utteranceId != utteranceAtual) return
-        utteranceAtual = null
+        if (utteranceId == null) return
+        val callbacks =
+            synchronized(trava) {
+                if (utteranceId != utteranceAtual) return
+                val aoErro = aoErroAtual
+                val aoTerminar = aoTerminarAtual
+                utteranceAtual = null
+                aoTerminarAtual = null
+                aoErroAtual = null
+                aoErro to aoTerminar
+            }
         foco.soltar()
-        erro?.let { aoErroAtual?.invoke(it) }
-        aoTerminarAtual?.invoke()
+        despacharCallbacks(callbacks.first, erro, callbacks.second)
     }
 
-    private fun executarFala(
-        mensagemId: String,
-        texto: String,
-        aoTerminar: () -> Unit,
-        aoErro: (String) -> Unit,
-    ) {
-        if (!foco.assumir { motivo -> interromperPorPerdaDeFoco(motivo) }) {
-            aoErro("Outro app está usando o áudio. Tente ouvir depois.")
-            aoTerminar()
+    private fun executarFala(pedido: PedidoFala) {
+        val preparacao =
+            synchronized(trava) {
+                val motorAtual = tts
+                if (liberado || !pronto || motorAtual == null) {
+                    null
+                } else {
+                    // Id único por chamada: o callback de uma fala anterior não pode encerrar a nova.
+                    sequenciaFala++
+                    val idFala = "${pedido.mensagemId}#$sequenciaFala"
+                    utteranceAtual = idFala
+                    aoTerminarAtual = pedido.aoTerminar
+                    aoErroAtual = pedido.aoErro
+                    motorAtual to idFala
+                }
+            } ?: return
+
+        val (motorAtual, idFala) = preparacao
+        if (!foco.assumir { motivo -> interromperPorPerdaDeFoco(idFala, motivo) }) {
+            val callbacks =
+                synchronized(trava) {
+                    if (utteranceAtual != idFala) return
+                    val aoErro = aoErroAtual
+                    val aoTerminar = aoTerminarAtual
+                    utteranceAtual = null
+                    aoTerminarAtual = null
+                    aoErroAtual = null
+                    aoErro to aoTerminar
+                }
+            runCatching { motorAtual.parar() }
+            despacharCallbacks(
+                callbacks.first,
+                "Outro app está usando o áudio. Tente ouvir depois.",
+                callbacks.second,
+            )
             return
         }
-        aoTerminarAtual = aoTerminar
-        aoErroAtual = aoErro
-        // Id único por chamada: o callback de uma fala anterior não pode encerrar a nova.
-        sequenciaFala++
-        val idFala = "$mensagemId#$sequenciaFala"
-        utteranceAtual = idFala
-        val resultado = tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, idFala)
+
+        val deveFalar: Boolean
+        val deveSoltarFoco: Boolean
+        synchronized(trava) {
+            deveFalar = !liberado && utteranceAtual == idFala && tts === motorAtual
+            deveSoltarFoco = !deveFalar && (liberado || utteranceAtual == null)
+        }
+        if (!deveFalar) {
+            if (deveSoltarFoco) {
+                foco.soltar()
+            }
+            return
+        }
+
+        val resultado = runCatching { motorAtual.falar(pedido.texto, idFala) }.getOrDefault(TextToSpeech.ERROR)
         if (resultado != TextToSpeech.SUCCESS) {
             encerrarFala(idFala, ERRO_LEITURA)
         }
     }
 
-    private fun interromperPorPerdaDeFoco(motivo: String) {
-        val aoErroDaFala = aoErroAtual
-        val aoTerminarDaFala = aoTerminarAtual
-        parar()
-        aoErroDaFala?.invoke(motivo)
-        aoTerminarDaFala?.invoke()
+    private fun interromperPorPerdaDeFoco(
+        idFala: String,
+        motivo: String,
+    ) {
+        val encerramento =
+            synchronized(trava) {
+                if (utteranceAtual != idFala) return
+                val aoErro = aoErroAtual
+                val aoTerminar = aoTerminarAtual
+                utteranceAtual = null
+                aoTerminarAtual = null
+                aoErroAtual = null
+                Triple(tts, aoErro, aoTerminar)
+            }
+        runCatching { encerramento.first?.parar() }
+        foco.soltar()
+        despacharCallbacks(encerramento.second, motivo, encerramento.third)
     }
 
     override fun parar() {
-        pendente = null
-        utteranceAtual = null
-        runCatching { tts?.stop() }
-        aoTerminarAtual = null
-        aoErroAtual = null
+        val motorAtual =
+            synchronized(trava) {
+                pendente = null
+                utteranceAtual = null
+                aoTerminarAtual = null
+                aoErroAtual = null
+                tts
+            }
+        runCatching { motorAtual?.parar() }
         foco.soltar()
     }
 
     override fun liberar() {
-        parar()
-        runCatching { tts?.shutdown() }
+        val motorAtual =
+            synchronized(trava) {
+                liberado = true
+                pronto = false
+                pendente = null
+                utteranceAtual = null
+                aoTerminarAtual = null
+                aoErroAtual = null
+                val atual = tts
+                tts = null
+                atual
+            }
+        runCatching { motorAtual?.parar() }
+        foco.soltar()
+        runCatching { motorAtual?.encerrar() }
+    }
+
+    private fun despacharCallbacks(
+        aoErro: ((String) -> Unit)?,
+        erro: String?,
+        aoTerminar: (() -> Unit)?,
+    ) {
+        if (aoErro == null && aoTerminar == null) return
+        despacharPrincipal {
+            if (erro != null) {
+                aoErro?.invoke(erro)
+            }
+            aoTerminar?.invoke()
+        }
     }
 }
