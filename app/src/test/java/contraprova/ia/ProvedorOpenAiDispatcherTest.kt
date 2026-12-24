@@ -226,14 +226,20 @@ class ProvedorOpenAiDispatcherTest {
         // Aquecimento
         repeat(3) { lerStreamOpenAiResponses(sse) }
 
+        // O relógio de CPU por thread do Windows anda em passos de 15,6 ms: acumula 500 ms para o passo não decidir o resultado.
         val inicioSincrono = mx.currentThreadCpuTime
-        repeat(10) { lerStreamOpenAiResponses(sse) }
-        val cpuSincrono = mx.currentThreadCpuTime - inicioSincrono
+        var repeticoes = 0
+        var cpuSincrono = 0L
+        while (cpuSincrono < 500_000_000L) {
+            lerStreamOpenAiResponses(sse)
+            repeticoes++
+            cpuSincrono = mx.currentThreadCpuTime - inicioSincrono
+        }
 
         WorkerObservado("worker-bench-sse").use { worker ->
             val inicioWorker = mx.currentThreadCpuTime
             runBlocking {
-                repeat(10) {
+                repeat(repeticoes) {
                     kotlinx.coroutines.withContext(worker.dispatcher) {
                         lerStreamOpenAiResponses(sse)
                     }
