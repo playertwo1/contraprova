@@ -11,6 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -18,7 +22,81 @@ import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private data class EstadoPersona(
+    val sessao: SessaoConversa,
+    val carregando: Boolean = false,
+    val erro: ErroIa? = null,
+    val cancelada: Boolean = false,
+)
+
+private class PersonaViewModel(
+    private val caso: Caso,
+    inicial: SessaoConversa,
+    private val gerador: GeradorPersona,
+    private val arquivo: ArquivoConversas,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoPersona(inicial))
+    val estado: StateFlow<EstadoPersona> = _estado.asStateFlow()
+    private var job: Job? = null
+    private var aoSessao: ((SessaoConversa) -> Unit)? = null
+
+    fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
+        aoSessao = callback
+    }
+
+    fun gerar(parametros: ParametrosPersona = ParametrosPersona()) {
+        if (_estado.value.carregando || job?.isActive == true) return
+        _estado.value = _estado.value.copy(carregando = true, erro = null, cancelada = false)
+        job =
+            viewModelScope.launch {
+                try {
+                    val p =
+                        if (parametros == ParametrosPersona()) {
+                            gerador.gerar(caso)
+                        } else {
+                            gerador.gerar(caso, parametros)
+                        }
+                    val atual =
+                        _estado.value.sessao.copy(
+                            persona = p,
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    arquivo.salvar(atual)
+                    _estado.value = _estado.value.copy(sessao = atual)
+                    aoSessao?.invoke(atual)
+                } catch (e: CancellationException) {
+                    _estado.value = _estado.value.copy(cancelada = true)
+                    throw e
+                } catch (e: ErroIa) {
+                    _estado.value = _estado.value.copy(erro = e)
+                } catch (_: Exception) {
+                    _estado.value =
+                        _estado.value.copy(
+                            erro = ErroIa("Não foi possível criar a persona.", TipoErroIa.OUTRO),
+                        )
+                } finally {
+                    _estado.value = _estado.value.copy(carregando = false)
+                    job = null
+                }
+            }
+    }
+
+    fun gerarInicialSeNecessario() {
+        val atual = _estado.value
+        if (atual.sessao.persona == null && atual.erro == null && !atual.cancelada && !atual.carregando) {
+            gerar()
+        }
+    }
+
+    fun cancelar() {
+        job?.cancel()
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -32,57 +110,39 @@ fun TelaPersona(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
 ) {
-    val scope = rememberCoroutineScope()
-    var sessao by remember(inicial.id) { mutableStateOf(inicial) }
-    var carregando by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<ErroIa?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    var cancelada by remember(inicial.id) { mutableStateOf(false) }
+    val fabrica =
+        remember(caso, inicial.id, gerador, arquivo) {
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = PersonaViewModel(caso, inicial, gerador, arquivo) as T
+            }
+        }
+    val modelo = viewModel<PersonaViewModel>(key = "persona-${inicial.id}", factory = fabrica)
+    DisposableEffect(modelo, onSessao) {
+        modelo.definirAoSessao(onSessao)
+        onDispose { modelo.definirAoSessao(null) }
+    }
+    val estado by modelo.estado.collectAsState()
+    val sessao = estado.sessao
+    val carregando = estado.carregando
+    val erro = estado.erro
+    val cancelada = estado.cancelada
     var temperamentoEscolhido by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var objecaoPersonalizada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val podePersonalizar = sessao.mensagens.isEmpty()
 
     fun gerarPersona() {
-        if (carregando || job?.isActive == true) return
-        val parametros =
+        modelo.gerar(
             ParametrosPersona(
                 temperamento = temperamentoEscolhido,
                 objecaoPersonalizada = objecaoPersonalizada.trim().takeIf(String::isNotEmpty),
-            )
-        carregando = true
-        erro = null
-        cancelada = false
-        job =
-            scope.launch {
-                try {
-                    val p =
-                        if (parametros == ParametrosPersona()) {
-                            gerador.gerar(caso)
-                        } else {
-                            gerador.gerar(caso, parametros)
-                        }
-                    val atual = sessao.copy(persona = p, atualizadaEm = System.currentTimeMillis())
-                    arquivo.salvar(atual)
-                    sessao = atual
-                    onSessao(atual)
-                } catch (e: CancellationException) {
-                    cancelada = true
-                    throw e
-                } catch (e: ErroIa) {
-                    erro = e
-                } catch (_: Exception) {
-                    erro = ErroIa("Não foi possível criar a persona.", TipoErroIa.OUTRO)
-                } finally {
-                    carregando = false
-                    job = null
-                }
-            }
+            ),
+        )
     }
-    BackHandler { if (carregando || job?.isActive == true) job?.cancel() else onVoltar() }
+
+    BackHandler { if (carregando) modelo.cancelar() else onVoltar() }
     LaunchedEffect(sessao.id) {
-        if (sessao.persona == null && erro == null && !cancelada) {
-            gerarPersona()
-        }
+        modelo.gerarInicialSeNecessario()
     }
     Column(
         Modifier
@@ -94,7 +154,7 @@ fun TelaPersona(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BotaoVoltarPadrao(onClick = {
-            job?.cancel()
+            modelo.cancelar()
             onVoltar()
         })
         Text(
@@ -109,7 +169,7 @@ fun TelaPersona(
         if (carregando) {
             CircularProgressIndicator()
             Text("Criando uma persona para este caso…")
-            TextButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+            TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
         if (cancelada && !carregando && sessao.persona == null && erro == null) {

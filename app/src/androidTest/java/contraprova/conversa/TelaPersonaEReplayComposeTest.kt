@@ -271,6 +271,89 @@ class TelaPersonaEReplayComposeTest {
         compose.onNodeWithText("Ritmo: 45 s · 128 palavras por minuto · 2 pausas").assertIsDisplayed()
     }
 
+    @Test
+    fun erroAoGerarPersonaNaoRepeteChamadaAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val chamadas = AtomicInteger()
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente {
+                    chamadas.incrementAndGet()
+                    throw ErroIa("Falha de rede na persona", TipoErroIa.SEM_INTERNET)
+                }
+            }
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = sessaoSemPersona().copy(id = "sessao-persona-recriacao"),
+                    gerador = gerador,
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Falha de rede na persona", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(1, chamadas.get())
+    }
+
+    @Test
+    fun erroAoAvaliarConversaNaoRepeteChamadaAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val chamadas = AtomicInteger()
+        val avaliador =
+            object : AvaliadorConversa {
+                override val criterios = emptyList<CriterioConversa>()
+
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoConversa,
+                ): AvaliacaoConversa {
+                    chamadas.incrementAndGet()
+                    throw ErroIa("Falha na avaliação da conversa", TipoErroIa.SEM_INTERNET)
+                }
+            }
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaResultadoConversa(
+                    caso = casoFicticio(),
+                    inicial =
+                        sessaoSemPersona().copy(
+                            id = "sessao-resultado-conversa-recriacao",
+                            persona = personaFicticia(),
+                            mensagens = listOf(Mensagem("m1", Autor.GERENTE, "Bom dia", 1L)),
+                        ),
+                    avaliador = avaliador,
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onReplay = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText("Falha na avaliação da conversa", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(1, chamadas.get())
+    }
+
     private class ArquivoConversasEmMemoria : ArquivoConversas {
         var salva: SessaoConversa? = null
 

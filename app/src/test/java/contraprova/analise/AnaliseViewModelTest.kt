@@ -1,7 +1,17 @@
 package contraprova.analise
 
 import androidx.lifecycle.viewModelScope
+import contraprova.caso.Balanco
+import contraprova.caso.Caso
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Nivel
+import contraprova.caso.Pedido
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.job
@@ -143,6 +153,166 @@ class AnaliseViewModelTest {
             assertEquals("Não foi possível salvar a análise.", modelo.estado.value.erro)
             assertFalse(modelo.estado.value.salvando)
         }
+
+    @Test fun gerarContraprovaPersisteResultadoENaoDuplicaEnquantoAtiva() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            val bloqueio = CompletableDeferred<Contraprova>()
+            var chamadas = 0
+            val contraditor =
+                object : Contraditor {
+                    override suspend fun gerar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Contraprova {
+                        chamadas++
+                        return bloqueio.await()
+                    }
+                }
+
+            modelo.gerarContraprova(casoTeste(), contraditor)
+            modelo.gerarContraprova(casoTeste(), contraditor)
+            runCurrent()
+            assertEquals(1, chamadas)
+            assertTrue(modelo.estado.value.carregandoContraprova)
+
+            bloqueio.complete(
+                Contraprova(
+                    "Objeção central",
+                    listOf("Ponto 1"),
+                    "Fato novo relevante",
+                    20L,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, chamadas)
+            assertFalse(modelo.estado.value.carregandoContraprova)
+            assertNull(modelo.estado.value.erroContraprova)
+            assertEquals(
+                "Objeção central",
+                modelo.estado.value.sessao.contraprova
+                    ?.teseOposta,
+            )
+            assertEquals(
+                "Objeção central",
+                arquivo.salvas
+                    .last()
+                    .contraprova
+                    ?.teseOposta,
+            )
+        }
+
+    @Test fun cancelarContraprovaRegistraErroSemPersistir() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            val bloqueio = CompletableDeferred<Contraprova>()
+            val contraditor =
+                object : Contraditor {
+                    override suspend fun gerar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Contraprova = bloqueio.await()
+                }
+
+            modelo.gerarContraprova(casoTeste(), contraditor)
+            runCurrent()
+            modelo.cancelarContraprova()
+            advanceUntilIdle()
+
+            assertFalse(modelo.estado.value.carregandoContraprova)
+            assertEquals(
+                "A contraprova foi cancelada. Tente de novo.",
+                modelo.estado.value.erroContraprova
+                    ?.message,
+            )
+            assertTrue(arquivo.salvas.isEmpty())
+        }
+
+    @Test fun avaliarAnalisePersisteResultadoEMantemErroAoFalhar() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            var chamadas = 0
+            val avaliador =
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao {
+                        chamadas++
+                        if (chamadas == 1) throw ErroIa("Sem conexão", TipoErroIa.SEM_INTERNET)
+                        return Avaliacao(emptyList(), 84, emptyList(), emptyList(), emptyList(), emptyList(), 30L)
+                    }
+                }
+
+            modelo.avaliarAnalise(casoTeste(), avaliador)
+            advanceUntilIdle()
+            assertEquals(1, chamadas)
+            assertEquals(
+                "Sem conexão",
+                modelo.estado.value.erroAvaliacao
+                    ?.message,
+            )
+            assertNull(modelo.estado.value.sessao.avaliacao)
+
+            modelo.avaliarAnalise(casoTeste(), avaliador)
+            advanceUntilIdle()
+            assertEquals(2, chamadas)
+            assertNull(modelo.estado.value.erroAvaliacao)
+            assertEquals(
+                84,
+                modelo.estado.value.sessao.avaliacao
+                    ?.total,
+            )
+            assertEquals(
+                84,
+                arquivo.salvas
+                    .last()
+                    .avaliacao
+                    ?.total,
+            )
+        }
+
+    @Test fun limparErrosIaLimpaErrosDeContraprovaEAvaliacao() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            modelo.avaliarAnalise(
+                casoTeste(),
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao = throw ErroIa("Erro simulado", TipoErroIa.OUTRO)
+                },
+            )
+            advanceUntilIdle()
+            assertNotNull(modelo.estado.value.erroAvaliacao)
+
+            modelo.limparErrosIa()
+            assertNull(modelo.estado.value.erroAvaliacao)
+            assertNull(modelo.estado.value.erroContraprova)
+        }
+
+    private fun casoTeste() =
+        Caso(
+            id = "c",
+            empresa = Empresa("Aurora", "Aurora Ltda.", "Comércio", "SP", 2012, 8, "Resumo"),
+            nivel = Nivel.INICIANTE,
+            incomum = false,
+            pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
+            dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            balanco = Balanco("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            fluxo = FluxoCaixa("2026", 0, 0, 0),
+            dividas = emptyList(),
+            garantias = emptyList(),
+            documentosFaltantes = emptyList(),
+            fatosOcultos = emptyList(),
+            criadoEm = 1L,
+        )
 
     private fun sessao(
         atualizadaEm: Long,

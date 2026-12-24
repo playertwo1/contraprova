@@ -14,6 +14,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.conversa.LacunaFeedback
 import contraprova.conversa.derivarLacuna
@@ -28,6 +32,9 @@ import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
@@ -105,6 +112,86 @@ internal fun contemCitacao(
     return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
 }
 
+private data class EstadoResultadoAnalise(
+    val avaliacao: Avaliacao? = null,
+    val carregando: Boolean = false,
+    val erro: ErroIa? = null,
+)
+
+private class ResultadoAnaliseViewModel(
+    inicial: Avaliacao?,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoResultadoAnalise(avaliacao = inicial))
+    val estado: StateFlow<EstadoResultadoAnalise> = _estado.asStateFlow()
+    private var job: Job? = null
+    private var geracao = 0
+    private var aoSessao: ((SessaoAnalise) -> Unit)? = null
+
+    fun definirAoSessao(callback: ((SessaoAnalise) -> Unit)?) {
+        aoSessao = callback
+    }
+
+    fun sincronizar(avaliacao: Avaliacao?) {
+        if (avaliacao != null && _estado.value.avaliacao == null) {
+            _estado.value = _estado.value.copy(avaliacao = avaliacao)
+        }
+    }
+
+    fun avaliar(
+        caso: Caso,
+        sessao: SessaoAnalise,
+        avaliador: Avaliador,
+    ) {
+        if (_estado.value.carregando || job?.isActive == true) return
+        val minha = ++geracao
+        _estado.value = _estado.value.copy(carregando = true, erro = null)
+        job =
+            viewModelScope.launch {
+                try {
+                    val resultado = avaliador.avaliar(caso, sessao)
+                    if (minha != geracao) return@launch
+                    _estado.value = _estado.value.copy(avaliacao = resultado)
+                    aoSessao?.invoke(
+                        sessao.copy(avaliacao = resultado, atualizadaEm = System.currentTimeMillis()),
+                    )
+                } catch (e: CancellationException) {
+                    if (minha == geracao && _estado.value.avaliacao == null) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erro = ErroIa("A avaliação foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
+                            )
+                    }
+                    throw e
+                } catch (e: ErroIa) {
+                    if (minha == geracao) {
+                        _estado.value = _estado.value.copy(erro = e, avaliacao = null)
+                    }
+                } catch (_: Exception) {
+                    if (minha == geracao) {
+                        _estado.value =
+                            _estado.value.copy(
+                                erro =
+                                    ErroIa(
+                                        "A avaliação não pôde ser concluída. Tente novamente.",
+                                        TipoErroIa.OUTRO,
+                                    ),
+                                avaliacao = null,
+                            )
+                    }
+                } finally {
+                    if (minha == geracao) {
+                        _estado.value = _estado.value.copy(carregando = false)
+                        job = null
+                    }
+                }
+            }
+    }
+
+    fun cancelar() {
+        job?.cancel()
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelaResultado(
@@ -118,6 +205,7 @@ fun TelaResultado(
     onMapaPontosCegos: () -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
+    modelo: AnaliseViewModel? = null,
 ) {
     val scope = rememberCoroutineScope()
     var foco by remember(sessao.id) { mutableStateOf<String?>(null) }
@@ -128,62 +216,68 @@ fun TelaResultado(
         foco = id
         ancoras[id]?.let { alvo -> scope.launch { alvo.bringIntoView() } }
     }
-    var avaliacao by remember(sessao.id) { mutableStateOf(sessao.avaliacao) }
-    var carregando by remember(sessao.id) { mutableStateOf(false) }
-    var erro by remember(sessao.id) { mutableStateOf<ErroIa?>(null) }
-    var pedido by remember(sessao.id) { mutableStateOf<Job?>(null) }
-    var geracao by remember(sessao.id) { mutableIntStateOf(0) }
+
+    val modeloLocal =
+        if (modelo == null) {
+            viewModel<ResultadoAnaliseViewModel>(
+                key = "resultado-analise-${sessao.id}",
+                factory =
+                    remember(sessao.id) {
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T = ResultadoAnaliseViewModel(sessao.avaliacao) as T
+                        }
+                    },
+            )
+        } else {
+            null
+        }
+    DisposableEffect(modeloLocal, onSessao) {
+        modeloLocal?.definirAoSessao(onSessao)
+        onDispose { modeloLocal?.definirAoSessao(null) }
+    }
+    LaunchedEffect(modeloLocal, sessao.avaliacao) {
+        modeloLocal?.sincronizar(sessao.avaliacao)
+    }
+    val estadoAnalise = modelo?.estado?.collectAsState()?.value
+    val estadoLocal = modeloLocal?.estado?.collectAsState()?.value
+    val avaliacao =
+        if (modelo != null) {
+            estadoAnalise?.sessao?.avaliacao ?: sessao.avaliacao
+        } else {
+            estadoLocal?.avaliacao ?: sessao.avaliacao
+        }
+    val carregando =
+        if (modelo != null) {
+            estadoAnalise?.carregandoAvaliacao == true
+        } else {
+            estadoLocal?.carregando == true
+        }
+    val erro =
+        if (modelo != null) {
+            estadoAnalise?.erroAvaliacao
+        } else {
+            estadoLocal?.erro
+        }
 
     fun avaliar() {
-        val minha = ++geracao
-        pedido?.cancel()
-        carregando = true
-        erro = null
-        pedido =
-            scope.launch {
-                try {
-                    val resultado = avaliador.avaliar(caso, sessao)
-                    if (minha != geracao) return@launch
-                    avaliacao = resultado
-                    onSessao(
-                        sessao.copy(avaliacao = resultado, atualizadaEm = System.currentTimeMillis()),
-                    )
-                } catch (e: CancellationException) {
-                    if (minha == geracao &&
-                        avaliacao == null
-                    ) {
-                        erro =
-                            ErroIa("A avaliação foi cancelada. Tente de novo.", TipoErroIa.OUTRO)
-                    }
-                    throw e
-                } catch (e: ErroIa) {
-                    if (minha == geracao) {
-                        erro = e
-                        avaliacao = null
-                    }
-                } catch (_: Exception) {
-                    if (minha == geracao) {
-                        erro =
-                            ErroIa(
-                                "A avaliação não pôde ser concluída. Tente novamente.",
-                                TipoErroIa.OUTRO,
-                            )
-                        avaliacao = null
-                    }
-                } finally {
-                    if (minha == geracao) {
-                        carregando = false
-                        pedido = null
-                    }
-                }
-            }
+        if (modelo != null) {
+            modelo.avaliarAnalise(caso, avaliador)
+        } else {
+            modeloLocal?.avaliar(caso, sessao, avaliador)
+        }
     }
+
+    fun cancelarAvaliacao() {
+        if (modelo != null) {
+            modelo.cancelarAvaliacao()
+        } else {
+            modeloLocal?.cancelar()
+        }
+    }
+
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) {
-        if (!somenteLeitura &&
-            avaliacao == null &&
-            erro == null &&
-            !carregando
-        ) {
+        if (!somenteLeitura && avaliacao == null && erro == null && !carregando) {
             avaliar()
         }
     }
@@ -193,11 +287,10 @@ fun TelaResultado(
             resolverVoltarAnalise(
                 sessao.etapa,
                 folhaAberta = false,
-                iaAtiva =
-                    pedido?.isActive == true,
+                iaAtiva = carregando,
             )
         ) {
-            AcaoVoltarAnalise.CANCELAR_IA -> pedido?.cancel()
+            AcaoVoltarAnalise.CANCELAR_IA -> cancelarAvaliacao()
             else -> onDossie()
         }
     }
@@ -236,7 +329,7 @@ fun TelaResultado(
             if (carregando) {
                 CircularProgressIndicator()
                 Text("Avaliando sua análise…")
-                TextButton(onClick = { pedido?.cancel() }) { Text("Cancelar") }
+                TextButton(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
             }
             if (avaliacao == null && somenteLeitura) {
                 Text(
@@ -245,9 +338,7 @@ fun TelaResultado(
                 )
             }
             if (!somenteLeitura && avaliacao == null && erro != null) {
-                erro?.let {
-                    PainelErroIa(it, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
-                }
+                PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
             }
             avaliacao?.let { a ->
                 Text(
@@ -309,11 +400,12 @@ fun TelaResultado(
                         ) {
                             Row(
                                 Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
                                     n.criterio.rotulo,
                                     style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
                                 )
                                 Text(
                                     "${n.pontos}/${n.criterio.maximo}",
@@ -427,7 +519,7 @@ fun TelaResultado(
                 }
                 if (!somenteLeitura) {
                     Button(
-                        enabled = avaliacao != null && !carregando,
+                        enabled = !carregando,
                         onClick = onConcluir,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -551,7 +643,11 @@ private fun BlocoResultado(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            Text(
+                titulo,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             if (itens.isEmpty()) {
                 Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
