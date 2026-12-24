@@ -1,6 +1,7 @@
 package contraprova
 
 import android.content.Context
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,12 +11,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.caso.Balanco
@@ -306,8 +309,14 @@ class PercursoConversaTest {
     }
 
     private fun esperar(condicao: SemanticsMatcher) =
-        compose.waitUntil("aparecer: ${condicao.description}", LIMITE_ESPERA_MS) {
-            compose.onAllNodes(condicao).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil("aparecer: ${condicao.description}", LIMITE_ESPERA_MS) {
+                compose.onAllNodes(condicao).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: ComposeTimeoutException) {
+            // Falha intermitente vista em 24/12/2026: sem a tela não dá para saber se o toque se perdeu ou se a lista não rolou.
+            val arvore = compose.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE)
+            throw AssertionError("${e.message}\nTela no momento da falha:\n$arvore", e)
         }
 
     private fun casoOficinaIpe(): Caso =
