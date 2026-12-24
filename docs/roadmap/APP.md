@@ -1,6 +1,6 @@
 # Contraprova · Plano de produto Android
 
-**16/12/2026** · Prévia v0.3.5. A main inclui também a guarda de ações do dossiê (5311d22). [Estado e verificações](../../STATE.md).
+**16/12/2026** · Prévia v0.3.8. A main inclui também a guarda de ações do dossiê (5311d22). [Estado e verificações](../../STATE.md).
 
 Treinar o atendimento PJ do primeiro contato à defesa do parecer e acompanhar o que o gerente aprendeu em casos inéditos. [Guia de UX e 12 telas](../../design/jornada/README.md).
 
