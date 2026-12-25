@@ -82,4 +82,40 @@ class ConfigJsonTest {
             decodificarConfig("""{"modelos":{"GERADOR":"x"}}""").modoTema,
         )
     }
+
+    @Test
+    fun configAntigaSemCamposDeLembreteUsaPadroesSeguros() {
+        val lida = decodificarConfig("""{"modelos":{"GERADOR":"gpt-6-luna"},"modoTema":"CLARO"}""")
+        assertEquals(false, lida.lembretesAtivos)
+        assertEquals(19, lida.lembreteHora)
+        assertEquals(0, lida.lembreteMinuto)
+        assertEquals(1, lida.lembreteMinimoRevisoes)
+        assertEquals(true, lida.lembreteMetaSemanal)
+    }
+
+    @Test
+    fun preferenciasDeLembreteFazemIdaEVolta() {
+        val config =
+            ConfigApp(
+                lembretesAtivos = true,
+                lembreteHora = 21,
+                lembreteMinuto = 30,
+                lembreteMinimoRevisoes = 5,
+                lembreteMetaSemanal = false,
+            )
+        assertEquals(config, decodificarConfig(codificarConfig(config)))
+    }
+
+    @Test
+    fun preferenciasDeLembreteForaDaFaixaSaoLimitadas() {
+        val lida =
+            decodificarConfig(
+                """{"lembretesAtivos":true,"lembreteHora":30,"lembreteMinuto":-5,"lembreteMinimoRevisoes":0,"lembreteMetaSemanal":false}""",
+            )
+        assertEquals(true, lida.lembretesAtivos)
+        assertEquals(23, lida.lembreteHora)
+        assertEquals(0, lida.lembreteMinuto)
+        assertEquals(1, lida.lembreteMinimoRevisoes)
+        assertEquals(false, lida.lembreteMetaSemanal)
+    }
 }
