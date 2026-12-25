@@ -171,10 +171,11 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
-                    "Metalúrgica Norte · Indústria",
+                    "Metalúrgica Norte",
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        compose.onNodeWithText("Indústria · Sem prática").assertIsDisplayed()
         // Filtra por Análise (sem sessões) -> estado vazio filtrado.
         compose.onNodeWithText("Análise").performClick()
         compose.onNodeWithText("Nenhum caso com estes filtros").assertIsDisplayed()
@@ -183,7 +184,7 @@ class EstadosTelaComposeTest {
 
         // Limpar filtros restaura o caso listado.
         compose.onNodeWithText("Limpar filtros").performClick()
-        compose.onNodeWithText("Metalúrgica Norte · Indústria").assertIsDisplayed()
+        compose.onNodeWithText("Metalúrgica Norte").assertIsDisplayed()
     }
 
     @Test

@@ -51,6 +51,20 @@ data class EstadoDosCasos(
     val comConversa: Set<String>,
 )
 
+fun rotuloEstadoCaso(
+    casoId: String,
+    estado: EstadoDosCasos,
+): String {
+    val temAnalise = casoId in estado.comAnalise
+    val temConversa = casoId in estado.comConversa
+    return when {
+        temAnalise && temConversa -> "Análise e Conversa"
+        temAnalise -> "Análise"
+        temConversa -> "Conversa"
+        else -> "Sem prática"
+    }
+}
+
 /**
  * Calcula em lote os conjuntos usados para escolher o caso do dia: qualquer análise marca o caso,
  * e na conversa conta apenas quando a sessão mais recente do caso já tem avaliação.
