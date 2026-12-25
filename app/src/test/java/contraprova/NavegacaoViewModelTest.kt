@@ -7,6 +7,9 @@ import contraprova.analise.SessaoAnalise
 import contraprova.caso.*
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.progresso.EstadoDosCasos
+import contraprova.progresso.FiltroModo
+import contraprova.progresso.rotuloEstadoCaso
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -236,6 +239,131 @@ class NavegacaoViewModelTest {
             NavegacaoViewModel(SavedStateHandle(mapOf("navegacao.rota" to "CONFIGURACOES")))
         assertEquals(Rota.CASOS.name, historico.estado.value.rota)
         assertEquals(Rota.AJUSTES.name, ajustes.estado.value.rota)
+    }
+
+    @Test fun empilhaEDesempilhaRotasSecundariasComFallback() {
+        val vm = NavegacaoViewModel(SavedStateHandle())
+        vm.empilharRetorno(Rota.CASOS)
+        vm.empilharRetorno(Rota.ANALISE)
+
+        assertEquals(listOf(Rota.CASOS.name, Rota.ANALISE.name), vm.estado.value.pilhaRetorno)
+        assertEquals(Rota.ANALISE, vm.desempilharRetorno(padrao = Rota.INICIO))
+        assertEquals(Rota.CASOS, vm.desempilharRetorno(padrao = Rota.INICIO))
+        assertEquals(Rota.INICIO, vm.desempilharRetorno(padrao = Rota.INICIO))
+        assertTrue(
+            vm.estado.value.pilhaRetorno
+                .isEmpty(),
+        )
+    }
+
+    @Test fun pilhaDeRetornoRespeitaLimiteMaximo() {
+        val vm = NavegacaoViewModel(SavedStateHandle())
+        repeat(NavegacaoViewModel.MAX_PILHA_RETORNO + 4) { indice ->
+            val origem = if (indice % 2 == 0) Rota.CASOS else Rota.CASOS_REFERENCIA
+            vm.empilharRetorno(origem)
+        }
+
+        assertEquals(NavegacaoViewModel.MAX_PILHA_RETORNO, vm.estado.value.pilhaRetorno.size)
+        assertEquals(Rota.CASOS_REFERENCIA, vm.desempilharRetorno())
+    }
+
+    @Test fun selecionarAbaPrincipalLimpaPilhaSecundariaEPreservaFiltros() {
+        val vm = NavegacaoViewModel(SavedStateHandle())
+        vm.definirFiltroModoCasos(FiltroModo.ANALISE)
+        vm.definirFiltroSetorCasos("Serviços")
+        vm.definirVeioDeAjustesTeste(true)
+        vm.empilharRetorno(Rota.CASOS)
+        vm.empilharRetorno(Rota.ANALISE)
+
+        vm.selecionarAbaPrincipal(Rota.PROGRESSO)
+
+        assertEquals(Rota.PROGRESSO.name, vm.estado.value.rota)
+        assertTrue(
+            vm.estado.value.pilhaRetorno
+                .isEmpty(),
+        )
+        assertFalse(vm.estado.value.veioDeAjustesTeste)
+        assertEquals(FiltroModo.ANALISE, vm.estado.value.filtroModoCasos)
+        assertEquals("Serviços", vm.estado.value.filtroSetorCasos)
+    }
+
+    @Test fun recriacaoPreservaPilhaRetornoContaAcaoIaEFiltrosCasos() {
+        val salvo = SavedStateHandle()
+        val vm = NavegacaoViewModel(salvo)
+        vm.empilharRetorno(Rota.CASOS)
+        vm.empilharRetorno(Rota.DOSSIÊ)
+        vm.definirRotaAnteriorConta(Rota.DOSSIÊ)
+        vm.definirVeioDeAjustesTeste(true)
+        vm.definirAcaoIaPendente(
+            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = "caso-42"),
+        )
+        vm.definirFiltroModoCasos(FiltroModo.CONVERSA)
+        vm.definirFiltroSetorCasos("Varejo")
+
+        val copia =
+            SavedStateHandle(
+                salvo.keys().associateWith { chave -> salvo.get<Any?>(chave) },
+            )
+        val recriado = NavegacaoViewModel(copia)
+
+        assertEquals(listOf(Rota.CASOS.name, Rota.DOSSIÊ.name), recriado.estado.value.pilhaRetorno)
+        assertEquals(Rota.DOSSIÊ.name, recriado.estado.value.rotaAnteriorConta)
+        assertTrue(recriado.estado.value.veioDeAjustesTeste)
+        assertEquals(
+            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = "caso-42"),
+            recriado.estado.value.acaoIaPendente,
+        )
+        assertEquals(FiltroModo.CONVERSA, recriado.estado.value.filtroModoCasos)
+        assertEquals("Varejo", recriado.estado.value.filtroSetorCasos)
+    }
+
+    @Test fun acaoIaPendenteSalvaResolveParaTodasVariantes() =
+        runTest {
+            val casoSalvo = caso("caso-ia")
+            val arquivo = CasosFalsos(casoSalvo)
+            val acoes =
+                listOf(
+                    AcaoIaPendente.NovoCaso,
+                    AcaoIaPendente.TestarIa,
+                    AcaoIaPendente.GerarCasoTreino(Nivel.AVANCADO),
+                    AcaoIaPendente.IniciarAnalise(casoSalvo),
+                    AcaoIaPendente.IniciarConversa(casoSalvo),
+                )
+
+            acoes.forEach { original ->
+                val resolvida = original.paraSalva().resolver(casoAtual = null, arquivoCasos = arquivo)
+                assertEquals(original, resolvida)
+            }
+        }
+
+    @Test fun restaurarRotaContaPreservaCasoOpcional() =
+        runTest {
+            val casoSalvo = caso("caso-conta")
+            val vmComCaso = vmSalvo(Rota.CONTA, casoSalvo.id, null, null)
+            var casoRestaurado: Caso? = null
+            vmComCaso.restaurar(this, CasosFalsos(casoSalvo), SessoesFalsas(), ConversasFalsas()) { _, c, _, _ ->
+                casoRestaurado = c
+            }
+            advanceUntilIdle()
+            assertEquals(casoSalvo, casoRestaurado)
+            assertEquals(Rota.CONTA.name, vmComCaso.estado.value.rota)
+
+            val vmSemCaso = vmSalvo(Rota.CONTA, null, null, null)
+            var rotaRestaurada: Rota? = null
+            vmSemCaso.restaurar(this, CasosFalsos(), SessoesFalsas(), ConversasFalsas()) { rota, _, _, _ ->
+                rotaRestaurada = rota
+            }
+            advanceUntilIdle()
+            assertEquals(Rota.CONTA, rotaRestaurada)
+            assertNull(vmSemCaso.estado.value.erro)
+        }
+
+    @Test fun rotuloEstadoCasoRefleteAnaliseConversaAmbosOuSemPratica() {
+        val estado = EstadoDosCasos(comAnalise = setOf("c1", "c3"), comConversa = setOf("c2", "c3"))
+        assertEquals("Análise", rotuloEstadoCaso("c1", estado))
+        assertEquals("Conversa", rotuloEstadoCaso("c2", estado))
+        assertEquals("Análise e Conversa", rotuloEstadoCaso("c3", estado))
+        assertEquals("Sem prática", rotuloEstadoCaso("c4", estado))
     }
 
     private fun vmSalvo(
