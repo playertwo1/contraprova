@@ -149,9 +149,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
-        val pastaCache = applicationContext.cacheDir
-        CoroutineScope(Dispatchers.IO).launch {
-            limparTemporariosRelatorio(pastaCache)
+        if (savedInstanceState == null) {
+            val pastaCache = applicationContext.cacheDir
+            CoroutineScope(Dispatchers.IO).launch {
+                limparTemporariosRelatorio(pastaCache)
+            }
         }
         setContent { App() }
     }
