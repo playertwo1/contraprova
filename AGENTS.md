@@ -12,6 +12,7 @@
 - Testes unitários: `./gradlew :app:testDebugUnitTest` (Windows: `gradlew.bat :app:testDebugUnitTest`)
 - APK debug: `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`)
 - Testes instrumentados: `./gradlew :app:assembleDebugAndroidTest` (Windows: `gradlew.bat :app:assembleDebugAndroidTest`)
+- Instrumentados em aparelho físico: gere com `./gradlew -PappTeste :app:assembleDebug :app:assembleDebugAndroidTest`, que instala `contraprova.android.teste` ao lado do app publicado. Nunca instale o debug comum no celular: ele exige desinstalar o app e os testes limpam conta e dados.
 - Verificação completa (paridade com CI): `./gradlew --no-daemon ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`
 
 ## Release e verificação em CI

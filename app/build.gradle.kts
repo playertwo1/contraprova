@@ -40,6 +40,10 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
         }
+        debug {
+            // -PappTeste: instala ao lado do app publicado, para rodar os instrumentados no aparelho sem tocar nos dados dele.
+            if (project.hasProperty("appTeste")) applicationIdSuffix = ".teste"
+        }
     }
 
     buildFeatures {
