@@ -356,7 +356,7 @@ class PercursoConversaTest {
     companion object {
         private const val CASO_ID = "caso-oficina-ipe"
         private const val MODO_CONVERSA_NO_BANCO = "conversa"
-        private const val NOME_NA_LISTA = "Oficina Ipê · Serviços"
+        private const val NOME_NA_LISTA = "Oficina Ipê"
         private const val CHAVE_FICTICIA = "chave-ficticia-sem-valor"
         private const val LIMITE_ESPERA_MS = 20_000L
         private const val ID_FATO = "atraso-fornecedor"

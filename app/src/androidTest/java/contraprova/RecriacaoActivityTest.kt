@@ -38,7 +38,8 @@ class RecriacaoActivityTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { cenario ->
             clicar("Casos")
-            clicar("Padaria Recriação · Comércio")
+            achar("Todos os setores") // o Início também pode mostrar a empresa: espera a lista abrir
+            clicar("Padaria Recriação")
             achar("Conversar com o cliente")
 
             cenario.recreate()

@@ -97,14 +97,14 @@ class RetomadaDoisCasosTest {
         }
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            abrirConversaDoCaso("Padaria Aurora · Alimentação")
+            abrirConversaDoCaso("Padaria Aurora")
             achar(FALA_A)
             achar(RESPOSTA_A)
             naoExiste(FALA_B)
             naoExiste(RESPOSTA_B)
 
             clicarPorDescricao("Voltar")
-            abrirConversaDoCaso("Clínica Sol · Saúde")
+            abrirConversaDoCaso("Clínica Sol")
             achar(FALA_B)
             achar(RESPOSTA_B)
             naoExiste(FALA_A)
@@ -381,7 +381,7 @@ class RetomadaDoisCasosTest {
         private val CASOS_DO_TESTE = listOf(CASO_A, CASO_B, CASO_C)
         private const val ID_SESSAO_A = "sessao-retomada-padaria"
         private const val ID_SESSAO_B = "sessao-retomada-clinica"
-        private const val NOME_CASO_C = "Ateliê Vento · Confecção"
+        private const val NOME_CASO_C = "Ateliê Vento"
         private const val MODO_CONVERSA_NO_BANCO = "conversa"
         private const val CHAVE_FICTICIA = "chave-ficticia-sem-valor"
         private const val LIMITE_ESPERA_MS = 20_000L
