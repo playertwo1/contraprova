@@ -6,9 +6,11 @@ import contraprova.analise.ArquivoSessoes
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
+import contraprova.caso.Nivel
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.RegistroFalhas
+import contraprova.progresso.FiltroModo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -41,11 +43,31 @@ enum class Rota {
     LABORATORIO,
 }
 
+enum class TipoAcaoIaPendente {
+    NOVO_CASO,
+    GERAR_CASO_TREINO,
+    INICIAR_ANALISE,
+    INICIAR_CONVERSA,
+    TESTAR_IA,
+}
+
+data class AcaoIaPendenteSalva(
+    val tipo: TipoAcaoIaPendente,
+    val casoId: String? = null,
+    val nivel: Nivel? = null,
+)
+
 data class EstadoNavegacao(
     val rota: String = Rota.INICIO.name,
     val casoId: String? = null,
     val sessaoAnaliseId: String? = null,
     val sessaoConversaId: String? = null,
+    val pilhaRetorno: List<String> = emptyList(),
+    val rotaAnteriorConta: String = Rota.INICIO.name,
+    val veioDeAjustesTeste: Boolean = false,
+    val acaoIaPendente: AcaoIaPendenteSalva? = null,
+    val filtroModoCasos: FiltroModo = FiltroModo.TODOS,
+    val filtroSetorCasos: String? = null,
     val carregando: Boolean = true,
     val erro: String? = null,
 )
@@ -61,6 +83,17 @@ class NavegacaoViewModel(
                 casoId = salvo[CHAVE_CASO],
                 sessaoAnaliseId = salvo[CHAVE_ANALISE],
                 sessaoConversaId = salvo[CHAVE_CONVERSA],
+                pilhaRetorno = restaurarPilhaRetorno(salvo.get<List<*>>(CHAVE_PILHA_RETORNO)),
+                rotaAnteriorConta = normalizarRota(salvo[CHAVE_ROTA_ANTERIOR_CONTA]),
+                veioDeAjustesTeste = salvo[CHAVE_VEIO_DE_AJUSTES_TESTE] ?: false,
+                acaoIaPendente =
+                    restaurarAcaoIaPendente(
+                        tipo = salvo[CHAVE_ACAO_IA_TIPO],
+                        casoId = salvo[CHAVE_ACAO_IA_CASO],
+                        nivel = salvo[CHAVE_ACAO_IA_NIVEL],
+                    ),
+                filtroModoCasos = normalizarFiltroModo(salvo[CHAVE_FILTRO_MODO_CASOS]),
+                filtroSetorCasos = salvo[CHAVE_FILTRO_SETOR_CASOS],
             ),
         )
     val estado: StateFlow<EstadoNavegacao> = _estado.asStateFlow()
@@ -68,6 +101,80 @@ class NavegacaoViewModel(
 
     fun limparErro() {
         atualizar(_estado.value.copy(erro = null))
+    }
+
+    fun empilharRetorno(origem: Rota) {
+        val normalizada = normalizarRota(origem.name)
+        val novaPilha = (_estado.value.pilhaRetorno + normalizada).takeLast(MAX_PILHA_RETORNO)
+        atualizar(_estado.value.copy(pilhaRetorno = novaPilha))
+    }
+
+    fun desempilharRetorno(padrao: Rota = Rota.INICIO): Rota {
+        val pilhaAtual = _estado.value.pilhaRetorno
+        if (pilhaAtual.isEmpty()) return padrao
+        val destino = Rota.valueOf(normalizarRota(pilhaAtual.last()))
+        atualizar(_estado.value.copy(pilhaRetorno = pilhaAtual.dropLast(1)))
+        return destino
+    }
+
+    fun limparPilhaRetorno() {
+        if (_estado.value.pilhaRetorno.isEmpty() && !_estado.value.veioDeAjustesTeste) return
+        atualizar(
+            _estado.value.copy(
+                pilhaRetorno = emptyList(),
+                veioDeAjustesTeste = false,
+            ),
+        )
+    }
+
+    fun selecionarAbaPrincipal(destino: Rota) {
+        val novaRota = normalizarRota(destino.name)
+        atualizar(
+            _estado.value.copy(
+                rota = novaRota,
+                casoId = null,
+                sessaoAnaliseId = null,
+                sessaoConversaId = null,
+                pilhaRetorno = emptyList(),
+                veioDeAjustesTeste = false,
+                carregando = false,
+                erro = null,
+            ),
+        )
+    }
+
+    fun definirRotaAnteriorConta(rota: Rota) {
+        atualizar(_estado.value.copy(rotaAnteriorConta = normalizarRota(rota.name)))
+    }
+
+    fun definirVeioDeAjustesTeste(veioDeAjustes: Boolean) {
+        atualizar(_estado.value.copy(veioDeAjustesTeste = veioDeAjustes))
+    }
+
+    fun definirAcaoIaPendente(acao: AcaoIaPendenteSalva?) {
+        atualizar(_estado.value.copy(acaoIaPendente = acao))
+    }
+
+    fun limparAcaoIaPendente() {
+        if (_estado.value.acaoIaPendente == null) return
+        atualizar(_estado.value.copy(acaoIaPendente = null))
+    }
+
+    fun definirFiltroModoCasos(modo: FiltroModo) {
+        atualizar(_estado.value.copy(filtroModoCasos = modo))
+    }
+
+    fun definirFiltroSetorCasos(setor: String?) {
+        atualizar(_estado.value.copy(filtroSetorCasos = setor))
+    }
+
+    fun limparFiltrosCasos() {
+        atualizar(
+            _estado.value.copy(
+                filtroModoCasos = FiltroModo.TODOS,
+                filtroSetorCasos = null,
+            ),
+        )
     }
 
     /** Atualiza rota e seleção como uma única operação, guardando IDs só do fluxo ativo. */
@@ -79,7 +186,7 @@ class NavegacaoViewModel(
     ) {
         sequenciaRestauracao++
         val novaRota = normalizarRota(rota)
-        val casoAtivo = novaRota in ROTAS_COM_CASO
+        val casoAtivo = novaRota in ROTAS_COM_CASO || novaRota == Rota.CONTA.name
         val analiseAtiva = novaRota in ROTAS_ANALISE
         val conversaAtiva = novaRota in ROTAS_CONVERSA
         atualizar(
@@ -106,7 +213,10 @@ class NavegacaoViewModel(
         val rotaSalva = normalizarRota(salvoNoInicio.rota)
         val idAnalise = salvoNoInicio.sessaoAnaliseId.takeIf { rotaSalva in ROTAS_ANALISE }
         val idConversa = salvoNoInicio.sessaoConversaId.takeIf { rotaSalva in ROTAS_CONVERSA }
-        val casoIdSalvo = salvoNoInicio.casoId.takeIf { rotaSalva in ROTAS_COM_CASO }
+        val casoIdSalvo =
+            salvoNoInicio.casoId.takeIf {
+                rotaSalva in ROTAS_COM_CASO || rotaSalva == Rota.CONTA.name
+            }
         atualizar(
             salvoNoInicio.copy(
                 rota = rotaSalva,
@@ -143,7 +253,9 @@ class NavegacaoViewModel(
                         "O caso salvo não foi encontrado."
                     }
                     val caso = casoId?.let { arquivoCasos.buscar(it) }
-                    exigir(casoId == null || caso != null) { "O caso salvo não foi encontrado." }
+                    exigir(rotaSalva !in ROTAS_COM_CASO || caso != null) {
+                        "O caso salvo não foi encontrado."
+                    }
                     Triple(caso, analise, conversa)
                 } catch (cancelamento: CancellationException) {
                     throw cancelamento
@@ -161,6 +273,7 @@ class NavegacaoViewModel(
                             casoId = null,
                             sessaoAnaliseId = null,
                             sessaoConversaId = null,
+                            pilhaRetorno = emptyList(),
                             carregando = false,
                             erro = (falha as? SessaoNaoRestaurada)?.message ?: "Não foi possível restaurar a sessão.",
                         )
@@ -180,7 +293,7 @@ class NavegacaoViewModel(
             atualizar(
                 _estado.value.copy(
                     rota = rotaRestaurada.name,
-                    casoId = caso?.id ?: salvoNoInicio.casoId,
+                    casoId = caso?.id ?: salvoNoInicio.casoId.takeIf { rotaSalva in ROTAS_COM_CASO },
                     sessaoAnaliseId = analise?.id,
                     sessaoConversaId = conversa?.id,
                     carregando = false,
@@ -213,13 +326,30 @@ class NavegacaoViewModel(
         salvo[CHAVE_CASO] = novo.casoId
         salvo[CHAVE_ANALISE] = novo.sessaoAnaliseId
         salvo[CHAVE_CONVERSA] = novo.sessaoConversaId
+        salvo[CHAVE_PILHA_RETORNO] = ArrayList(novo.pilhaRetorno)
+        salvo[CHAVE_ROTA_ANTERIOR_CONTA] = novo.rotaAnteriorConta
+        salvo[CHAVE_VEIO_DE_AJUSTES_TESTE] = novo.veioDeAjustesTeste
+        salvo[CHAVE_ACAO_IA_TIPO] = novo.acaoIaPendente?.tipo?.name
+        salvo[CHAVE_ACAO_IA_CASO] = novo.acaoIaPendente?.casoId
+        salvo[CHAVE_ACAO_IA_NIVEL] = novo.acaoIaPendente?.nivel?.name
+        salvo[CHAVE_FILTRO_MODO_CASOS] = novo.filtroModoCasos.name
+        salvo[CHAVE_FILTRO_SETOR_CASOS] = novo.filtroSetorCasos
     }
 
-    private companion object {
+    internal companion object {
+        const val MAX_PILHA_RETORNO = 16
         const val CHAVE_ROTA = "navegacao.rota"
         const val CHAVE_CASO = "navegacao.caso"
         const val CHAVE_ANALISE = "navegacao.analise"
         const val CHAVE_CONVERSA = "navegacao.conversa"
+        const val CHAVE_PILHA_RETORNO = "navegacao.pilha_retorno"
+        const val CHAVE_ROTA_ANTERIOR_CONTA = "navegacao.rota_anterior_conta"
+        const val CHAVE_VEIO_DE_AJUSTES_TESTE = "navegacao.veio_de_ajustes_teste"
+        const val CHAVE_ACAO_IA_TIPO = "navegacao.acao_ia.tipo"
+        const val CHAVE_ACAO_IA_CASO = "navegacao.acao_ia.caso"
+        const val CHAVE_ACAO_IA_NIVEL = "navegacao.acao_ia.nivel"
+        const val CHAVE_FILTRO_MODO_CASOS = "navegacao.casos.filtro_modo"
+        const val CHAVE_FILTRO_SETOR_CASOS = "navegacao.casos.filtro_setor"
         val ROTAS_COM_CASO =
             setOf(
                 Rota.CASO_GERADO.name,
@@ -248,6 +378,38 @@ class NavegacaoViewModel(
                     valor?.takeIf { nome -> Rota.values().any { it.name == nome } }
                         ?: Rota.INICIO.name
             }
+
+        private fun restaurarPilhaRetorno(valores: List<*>?): List<String> =
+            valores
+                ?.filterIsInstance<String>()
+                ?.map(::normalizarRota)
+                ?.takeLast(MAX_PILHA_RETORNO)
+                .orEmpty()
+
+        private fun normalizarFiltroModo(valor: String?): FiltroModo =
+            valor?.let { nome -> FiltroModo.values().firstOrNull { it.name == nome } }
+                ?: FiltroModo.TODOS
+
+        private fun restaurarAcaoIaPendente(
+            tipo: String?,
+            casoId: String?,
+            nivel: String?,
+        ): AcaoIaPendenteSalva? {
+            val tipoResolvido =
+                tipo?.let { nome -> TipoAcaoIaPendente.values().firstOrNull { it.name == nome } }
+                    ?: return null
+            val nivelResolvido =
+                nivel?.let { nome -> Nivel.values().firstOrNull { it.name == nome } }
+            return when (tipoResolvido) {
+                TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendenteSalva(tipoResolvido)
+                TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendenteSalva(tipoResolvido)
+                TipoAcaoIaPendente.GERAR_CASO_TREINO ->
+                    nivelResolvido?.let { AcaoIaPendenteSalva(tipoResolvido, nivel = it) }
+                TipoAcaoIaPendente.INICIAR_ANALISE,
+                TipoAcaoIaPendente.INICIAR_CONVERSA,
+                -> casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it) }
+            }
+        }
     }
 }
 

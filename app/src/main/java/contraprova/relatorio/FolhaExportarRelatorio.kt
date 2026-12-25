@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import contraprova.ui.Raios
 import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,7 +74,6 @@ fun FolhaExportarRelatorio(
     var processando by remember { mutableStateOf(false) }
     var mensagemStatus by remember { mutableStateOf<String?>(null) }
     var statusErro by remember { mutableStateOf(false) }
-    var temporarioPendente by remember { mutableStateOf<File?>(null) }
 
     val paginasEstimadas =
         remember(relatorio, secoesSelecionadas) {
@@ -85,14 +84,6 @@ fun FolhaExportarRelatorio(
             formatarTextoResumo(relatorio, secoesSelecionadas)
         }
     val podeExportar = secoesSelecionadas.isNotEmpty() && !processando
-
-    DisposableEffect(Unit) {
-        onDispose {
-            val arquivo = temporarioPendente
-            temporarioPendente = null
-            apagarTemporarioRelatorio(arquivo)
-        }
-    }
 
     val salvarDocumento =
         rememberLauncherForActivityResult(
@@ -139,22 +130,9 @@ fun FolhaExportarRelatorio(
             }
         }
 
-    val compartilharDocumento =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.StartActivityForResult(),
-        ) {
-            val arquivo = temporarioPendente
-            temporarioPendente = null
-            scope.launch(Dispatchers.IO) {
-                apagarTemporarioRelatorio(arquivo)
-            }
-        }
-
     ModalBottomSheet(
         onDismissRequest = {
             if (!processando) {
-                apagarTemporarioRelatorio(temporarioPendente)
-                temporarioPendente = null
                 onDispensar()
             }
         },
@@ -196,8 +174,6 @@ fun FolhaExportarRelatorio(
                 IconButton(
                     onClick = {
                         if (!processando) {
-                            apagarTemporarioRelatorio(temporarioPendente)
-                            temporarioPendente = null
                             onDispensar()
                         }
                     },
@@ -399,7 +375,7 @@ fun FolhaExportarRelatorio(
                             scope.launch {
                                 var criado: File? = null
                                 try {
-                                    criado =
+                                    val arquivo =
                                         withContext(Dispatchers.IO) {
                                             val bytes =
                                                 RenderizadorPdfAndroid.gerarBytes(
@@ -410,24 +386,30 @@ fun FolhaExportarRelatorio(
                                                 context.cacheDir,
                                                 relatorio.nomeArquivoSugerido,
                                                 bytes,
-                                            )
+                                            ).also { criado = it }
                                         }
-                                    temporarioPendente = criado
                                     val intent =
                                         criarIntentCompartilharPdf(
                                             context,
-                                            criado,
+                                            arquivo,
                                             relatorio.tituloPrincipal,
                                         )
                                     mensagemStatus = null
-                                    compartilharDocumento.launch(intent)
+                                    context.startActivity(intent)
                                 } catch (e: CancellationException) {
-                                    apagarTemporarioRelatorio(criado)
+                                    if (criado != null) {
+                                        withContext(NonCancellable + Dispatchers.IO) {
+                                            apagarTemporarioRelatorio(criado)
+                                        }
+                                    }
                                     throw e
                                 } catch (e: Exception) {
                                     RegistroFalhas.registrar("compartilhar relatório pdf", e)
-                                    apagarTemporarioRelatorio(criado)
-                                    temporarioPendente = null
+                                    if (criado != null) {
+                                        withContext(NonCancellable + Dispatchers.IO) {
+                                            apagarTemporarioRelatorio(criado)
+                                        }
+                                    }
                                     statusErro = true
                                     mensagemStatus =
                                         "Não foi possível preparar o compartilhamento do PDF."
