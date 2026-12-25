@@ -3,17 +3,30 @@ package contraprova.config
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -136,14 +149,28 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        val sistema =
+        val grupoTema = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        compose.onNodeWithText("✓ Sistema").assertDoesNotExist()
+
+        val noSistema =
             compose
-                .onNodeWithText(
-                    "✓ Sistema",
-                ).assertIsDisplayed()
-                .getUnclippedBoundsInRoot()
-        val claro = compose.onNodeWithText("Claro").assertIsDisplayed().getUnclippedBoundsInRoot()
-        val escuro = compose.onNodeWithText("Escuro").assertIsDisplayed().getUnclippedBoundsInRoot()
+                .onNode(hasText("Sistema") and isSelectable() and hasAnyAncestor(grupoTema))
+                .assertIsDisplayed()
+                .assertIsSelected()
+        val noClaro =
+            compose
+                .onNode(hasText("Claro") and isSelectable() and hasAnyAncestor(grupoTema))
+                .assertIsDisplayed()
+                .assertIsNotSelected()
+        val noEscuro =
+            compose
+                .onNode(hasText("Escuro") and isSelectable() and hasAnyAncestor(grupoTema))
+                .assertIsDisplayed()
+                .assertIsNotSelected()
+
+        val sistema = noSistema.getUnclippedBoundsInRoot()
+        val claro = noClaro.getUnclippedBoundsInRoot()
+        val escuro = noEscuro.getUnclippedBoundsInRoot()
 
         assertTrue(
             "Com fonte 200% e largura estreita, as opções de tema devem quebrar de linha no FlowRow",
@@ -477,5 +504,234 @@ class TelaConfiguracoesETesteIaComposeTest {
                 "Google AI Studio (Gemini) · gemini-3.8-flash · Esforço: Alto",
             ).performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun linhasDeModelosExpoemRoleButtonAlturaMinimaEDicaVisual() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                )
+            }
+        }
+
+        val botaoModelo =
+            compose
+                .onNode(
+                    hasText("Gerador de casos") and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+                ).performScrollTo()
+                .assertIsDisplayed()
+
+        val limites = botaoModelo.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Linha de modelo deve ter altura mínima de 48dp",
+            (limites.bottom - limites.top) >= 48.dp,
+        )
+        assertTrue(
+            "Linha de modelo deve conter indicação visual de toque mesclada",
+            botaoModelo.fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text == "Alterar" },
+        )
+    }
+
+    @Test
+    fun dialogoModeloExpoeSelectableGroupEAlvosMinimosDe48dp() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+
+        val grupo = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        val radioRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+        listOf("OpenAI", "Google AI Studio (Gemini)", "Outro ID", "Alto").forEach { rotulo ->
+            val no =
+                compose
+                    .onNode(hasText(rotulo) and radioRole and hasAnyAncestor(grupo))
+                    .performScrollTo()
+                    .assertIsDisplayed()
+            val limites = no.getUnclippedBoundsInRoot()
+            assertTrue(
+                "Opção '$rotulo' deve ter altura mínima de 48dp",
+                (limites.bottom - limites.top) >= 48.dp,
+            )
+        }
+    }
+
+    @Test
+    fun dialogoExportarExpoeSelectableGroupEAlvosMinimosDe48dp() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                DialogoExportar(
+                    ocupado = false,
+                    onConfirmar = {},
+                    onCancelar = {},
+                )
+            }
+        }
+
+        val grupo = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        val radioRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+        listOf("Sem senha", "Com senha (recomendado)").forEach { rotulo ->
+            val no =
+                compose
+                    .onNode(hasText(rotulo) and radioRole and hasAnyAncestor(grupo))
+                    .assertIsDisplayed()
+            val limites = no.getUnclippedBoundsInRoot()
+            assertTrue(
+                "Opção '$rotulo' deve ter altura mínima de 48dp",
+                (limites.bottom - limites.top) >= 48.dp,
+            )
+        }
+    }
+
+    @Test
+    fun feedbackDeBackupUsaPainelDeErroESucessoComLiveRegionPoliteEDispensar() {
+        val vm = ConfiguracoesViewModel()
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    viewModel = vm,
+                )
+            }
+        }
+
+        val regiaoPolite =
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+        compose.runOnIdle {
+            vm.registrarErroBackup("Não foi possível exportar o backup.")
+        }
+        compose.onNode(regiaoPolite).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasContentDescription("Aviso de erro")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Não foi possível exportar o backup.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Dispensar").performScrollTo().performClick()
+        compose.onNodeWithText("Não foi possível exportar o backup.").assertDoesNotExist()
+
+        compose.runOnIdle {
+            vm.registrarSucessoBackup("Backup exportado com senha.", titulo = "Backup exportado")
+        }
+        compose.onNode(regiaoPolite).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Backup exportado").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Backup exportado com senha.").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasContentDescription("Aviso de erro")).assertDoesNotExist()
+        compose.onNodeWithText("Dispensar").performScrollTo().performClick()
+        compose.onNodeWithText("Backup exportado com senha.").assertDoesNotExist()
+    }
+
+    @Test
+    fun recriacaoETrocaDeTemaPreservamDialogoModeloEEntradaDigitada() {
+        val vm = ConfiguracoesViewModel()
+        val restauracao = StateRestorationTester(compose)
+        var modo by mutableStateOf(ModoTema.CLARO)
+
+        restauracao.setContent {
+            ContraprovaTema(modo) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    viewModel = vm,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+        compose.onNodeWithText("Outro ID").performScrollTo().performClick()
+        compose.onNodeWithText("ID do modelo").performScrollTo().performTextInput("modelo-custom-9")
+
+        compose.runOnIdle { modo = ModoTema.ESCURO }
+        compose.onNodeWithText("modelo-custom-9").assertIsDisplayed()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("modelo-custom-9").assertIsDisplayed()
+    }
+
+    @Test
+    fun recriacaoPreservaDialogoExportarComSenhaDigitada() {
+        val vm = ConfiguracoesViewModel()
+        val restauracao = StateRestorationTester(compose)
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    viewModel = vm,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Exportar backup").performScrollTo().performClick()
+        compose.onNodeWithText("Com senha (recomendado)").performClick()
+        compose.onNodeWithText("Senha (mín. 8 caracteres)").performTextInput("segredo123")
+        compose.onNodeWithText("Repita a senha").performTextInput("segredo123")
+        compose.onNodeWithText("Exportar").assertIsEnabled()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Com senha (recomendado)").assertIsSelected()
+        compose.onNodeWithText("Exportar").assertIsEnabled()
+    }
+
+    @Test
+    fun recriacaoPreservaDialogoSenhaImportacaoEDialogoPreviaViaViewModel() {
+        val vm = ConfiguracoesViewModel()
+        val restauracao = StateRestorationTester(compose)
+        val plano =
+            PlanoImportacao(
+                pacote =
+                    DadosBackup(
+                        casos = emptyList(),
+                        analises = emptyList(),
+                        conversas = emptyList(),
+                        mapas = emptyList(),
+                        revisoes = emptyList(),
+                        diario = emptyList(),
+                        ciclos = emptyList(),
+                        trechos = emptyList(),
+                        configuracao = ConfigApp(),
+                    ),
+                resumos = emptyList(),
+                conflitos = emptyList(),
+            )
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    viewModel = vm,
+                )
+            }
+        }
+
+        compose.runOnIdle { vm.definirTextoCifrado("backup-cifrado-ficticio") }
+        compose.onNodeWithText("Backup protegido por senha").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("senha-secreta")
+        compose.onNodeWithText("Abrir").assertIsEnabled()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Backup protegido por senha").assertIsDisplayed()
+        compose.onNodeWithText("Abrir").assertIsEnabled()
+
+        compose.runOnIdle {
+            vm.limparTextoCifrado()
+            vm.definirPrevia(plano)
+        }
+        compose.onNodeWithText("Prévia da importação").assertIsDisplayed()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Prévia da importação").assertIsDisplayed()
+        compose.onNodeWithText("Nenhum conflito.").assertIsDisplayed()
     }
 }
