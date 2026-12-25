@@ -138,7 +138,10 @@ class FormularioDecisaoComposeTest {
         )
 
         // Remoção limpa a condição e reexibe a validação.
-        removerNode.performClick()
+        removerNode.performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("• $condicaoLonga").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithText("• $condicaoLonga").assertDoesNotExist()
         compose
             .onNodeWithText(
