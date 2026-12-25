@@ -157,6 +157,9 @@ class PaginadorPdfTest {
             assertEquals("relatorio.pdf", arquivo.name)
 
             limparTemporariosRelatorio(cacheRaiz)
+            assertTrue(arquivo.exists())
+
+            limparTemporariosRelatorio(cacheRaiz, idadeMaximaMs = 0L)
             assertFalse(arquivo.exists())
         } finally {
             cacheRaiz.deleteRecursively()
