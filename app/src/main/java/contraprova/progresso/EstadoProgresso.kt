@@ -5,8 +5,35 @@ import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import java.text.Normalizer
+import java.util.Locale
 
 enum class FiltroModo { TODOS, ANALISE, CONVERSA }
+
+enum class OrdenacaoHistorico { MAIS_RECENTES, MENOR_NOTA, NAO_PRATICADOS }
+
+private val MARCAS_DIACRITICAS = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+private fun normalizarBusca(texto: String): String =
+    Normalizer
+        .normalize(texto.trim(), Normalizer.Form.NFD)
+        .replace(MARCAS_DIACRITICAS, "")
+        .lowercase(Locale.ROOT)
+
+/** Resumo das sessões mais recentes de um caso para exibição, busca e ordenação no histórico. */
+data class ResumoHistoricoCaso(
+    val notaAnalise: Int? = null,
+    val notaConversa: Int? = null,
+    val analiseEmAndamento: Boolean = false,
+    val conversaEmAndamento: Boolean = false,
+    val ultimaAtividadeEm: Long? = null,
+) {
+    val menorNota: Int?
+        get() = listOfNotNull(notaAnalise, notaConversa).minOrNull()
+
+    val praticado: Boolean
+        get() = notaAnalise != null || notaConversa != null || analiseEmAndamento || conversaEmAndamento
+}
 
 fun mapaCorrespondeASessao(
     mapa: MapaPontosCegos,
@@ -40,6 +67,49 @@ fun filtrarHistorico(
             }
     }
 
+fun filtrarEOrdenarHistorico(
+    casos: List<Caso>,
+    modo: FiltroModo,
+    estado: EstadoDosCasos,
+    setor: String?,
+    busca: String = "",
+    ordenacao: OrdenacaoHistorico = OrdenacaoHistorico.MAIS_RECENTES,
+): List<Caso> {
+    val termo = normalizarBusca(busca)
+    val filtrados =
+        filtrarHistorico(casos, modo, estado.comAnalise, estado.comConversa, setor).filter { caso ->
+            termo.isEmpty() ||
+                normalizarBusca(caso.empresa.nomeFantasia).contains(termo) ||
+                normalizarBusca(caso.empresa.razaoSocial).contains(termo) ||
+                normalizarBusca(caso.empresa.setor).contains(termo)
+        }
+    return when (ordenacao) {
+        OrdenacaoHistorico.MAIS_RECENTES ->
+            filtrados.sortedByDescending { caso ->
+                estado.resumos[caso.id]?.ultimaAtividadeEm ?: caso.criadoEm
+            }
+        OrdenacaoHistorico.MENOR_NOTA ->
+            filtrados.sortedWith(
+                compareBy<Caso>(
+                    { estado.resumos[it.id]?.menorNota == null },
+                    { estado.resumos[it.id]?.menorNota ?: Int.MAX_VALUE },
+                ).thenByDescending { caso ->
+                    estado.resumos[caso.id]?.ultimaAtividadeEm ?: caso.criadoEm
+                },
+            )
+        OrdenacaoHistorico.NAO_PRATICADOS ->
+            filtrados.sortedWith(
+                compareBy<Caso> { caso ->
+                    caso.id in estado.comAnalise ||
+                        caso.id in estado.comConversa ||
+                        estado.resumos[caso.id]?.praticado == true
+                }.thenByDescending { caso ->
+                    estado.resumos[caso.id]?.ultimaAtividadeEm ?: caso.criadoEm
+                },
+            )
+    }
+}
+
 fun textoMetaSemanal(
     sessoes: Int,
     meta: Int = 3,
@@ -49,6 +119,7 @@ fun textoMetaSemanal(
 data class EstadoDosCasos(
     val comAnalise: Set<String>,
     val comConversa: Set<String>,
+    val resumos: Map<String, ResumoHistoricoCaso> = emptyMap(),
 )
 
 /**
@@ -73,12 +144,31 @@ fun estadoParaCasoDoDia(
 suspend fun carregarEstadoDosCasos(
     sessoes: ArquivoSessoes,
     conversas: ArquivoConversas,
-): EstadoDosCasos =
-    EstadoDosCasos(
-        sessoes
-            .listar()
-            .map {
-                it.casoId
-            }.toSet(),
-        conversas.listar().map { it.casoId }.toSet(),
+): EstadoDosCasos {
+    val listaSessoes = sessoes.listar()
+    val listaConversas = conversas.listar()
+    val analisesPorCaso = listaSessoes.groupBy { it.casoId }
+    val conversasPorCaso = listaConversas.groupBy { it.casoId }
+    val todosIds = analisesPorCaso.keys + conversasPorCaso.keys
+    val resumos =
+        todosIds.associateWith { casoId ->
+            val ultimaAnalise = analisesPorCaso[casoId]?.maxByOrNull { it.atualizadaEm }
+            val ultimaConversa = conversasPorCaso[casoId]?.maxByOrNull { it.atualizadaEm }
+            ResumoHistoricoCaso(
+                notaAnalise = ultimaAnalise?.avaliacao?.total,
+                notaConversa = ultimaConversa?.avaliacao?.total,
+                analiseEmAndamento = ultimaAnalise != null && ultimaAnalise.avaliacao == null,
+                conversaEmAndamento = ultimaConversa != null && ultimaConversa.avaliacao == null,
+                ultimaAtividadeEm =
+                    listOfNotNull(
+                        ultimaAnalise?.atualizadaEm,
+                        ultimaConversa?.atualizadaEm,
+                    ).maxOrNull(),
+            )
+        }
+    return EstadoDosCasos(
+        comAnalise = analisesPorCaso.keys,
+        comConversa = conversasPorCaso.keys,
+        resumos = resumos,
     )
+}
