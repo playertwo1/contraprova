@@ -1,6 +1,9 @@
 package contraprova.conversa
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -352,6 +355,114 @@ class TelaPersonaEReplayComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         assertEquals(1, chamadas.get())
+    }
+
+    @Test
+    fun reentrarNaTelaPersonaAposCancelamentoLimpaFlagESincronizaSnapshot() {
+        val primeiraTentativa = CompletableDeferred<PersonaCliente>()
+        val tentativas = AtomicInteger(0)
+        val personaPronta = personaFicticia()
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente =
+                    if (tentativas.incrementAndGet() == 1) {
+                        primeiraTentativa.await()
+                    } else {
+                        personaPronta
+                    }
+            }
+        val inicial = sessaoSemPersona().copy(id = "sessao-persona-reentrada")
+        val arquivo = ArquivoConversasEmMemoria()
+        var mostrar by mutableStateOf(true)
+        var sessaoAtual by mutableStateOf(inicial)
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                if (mostrar) {
+                    TelaPersona(
+                        caso = casoFicticio(),
+                        inicial = sessaoAtual,
+                        gerador = gerador,
+                        arquivo = arquivo,
+                        onSessao = { sessaoAtual = it },
+                        onComecar = {},
+                        onVoltar = {},
+                    )
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText("A criação da persona foi cancelada.")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        // Sai da tela e volta depois com snapshot atualizado.
+        compose.runOnUiThread { mostrar = false }
+        compose.waitForIdle()
+
+        val maisRecente = inicial.copy(dicasUsadas = 1, atualizadaEm = 20L)
+        compose.runOnUiThread {
+            sessaoAtual = maisRecente
+            mostrar = true
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Ana Fictícia").assertIsDisplayed()
+        assertEquals(2, tentativas.get())
+        assertEquals(personaPronta, arquivo.salva?.persona)
+        assertEquals(1, arquivo.salva?.dicasUsadas)
+    }
+
+    @Test
+    fun conclusaoDaPersonaDuranteRecriacaoEntregaSessaoAoReanexar() {
+        val restauracao = StateRestorationTester(compose)
+        val portao = CompletableDeferred<PersonaCliente>()
+        val personaPronta = personaFicticia()
+        val gerador =
+            object : GeradorPersona {
+                override suspend fun gerar(caso: Caso): PersonaCliente = portao.await()
+            }
+        val inicial = sessaoSemPersona().copy(id = "sessao-persona-recriacao-callback")
+        val recebidas = mutableListOf<SessaoConversa>()
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = inicial,
+                    gerador = gerador,
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = { recebidas += it },
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText("Criando uma persona para este caso…")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        portao.complete(personaPronta)
+        restauracao.emulateSavedInstanceStateRestore()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+        assertEquals(1, recebidas.size)
+        assertEquals(personaPronta, recebidas.single().persona)
     }
 
     private class ArquivoConversasEmMemoria : ArquivoConversas {

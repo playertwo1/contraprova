@@ -54,16 +54,35 @@ class ConversaViewModel(
     private val travaSalvar = Mutex()
     private var versaoSessao: Long = 0L
     private var aoSessao: ((SessaoConversa) -> Unit)? = null
+    private var sessaoPendenteEntrega: SessaoConversa? = null
 
     // Ritmo dos ditados da fala em montagem: só em memória; some quando a fala é gravada ou o rascunho é descartado.
     private var ritmoAcumulado: RitmoFala? = null
 
     /**
      * A tela registra o callback atual ao entrar na composição e o solta ao sair.
-     * Assim, após recriação, o ViewModel nunca chama um callback de uma tela antiga.
+     * Assim, após recriação, o ViewModel nunca chama um callback de uma tela antiga
+     * e entrega atualizações concluídas enquanto a tela estava desanexada.
      */
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
         aoSessao = callback
+        if (callback != null) {
+            val pendente = sessaoPendenteEntrega
+            if (pendente != null) {
+                sessaoPendenteEntrega = null
+                callback(pendente)
+            }
+        }
+    }
+
+    private fun notificarSessao(sessao: SessaoConversa) {
+        val callback = aoSessao
+        if (callback != null) {
+            sessaoPendenteEntrega = null
+            callback(sessao)
+        } else {
+            sessaoPendenteEntrega = sessao
+        }
     }
 
     fun editar(texto: String) {
@@ -199,7 +218,7 @@ class ConversaViewModel(
                         if (versao != versaoSessao) return@withLock
                         arquivo.salvar(atualizada)
                         if (versao != versaoSessao) return@withLock
-                        aoSessao?.invoke(atualizada)
+                        notificarSessao(atualizada)
                     }
                 }
             } catch (cancelamento: CancellationException) {
@@ -281,7 +300,7 @@ class ConversaViewModel(
                                     dicaIa = null,
                                     erroDicaIa = null,
                                 )
-                            aoSessao?.invoke(final)
+                            notificarSessao(final)
                         }
                     }
                 } catch (cancelamento: CancellationException) {

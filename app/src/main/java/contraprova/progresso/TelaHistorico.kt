@@ -10,8 +10,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import contraprova.caso.*
 import contraprova.ui.Espacamento
@@ -19,9 +25,12 @@ import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
+import contraprova.ui.numero
+import java.time.ZoneId
 
 private fun rotuloModo(modo: FiltroModo) =
     when (modo) {
@@ -29,6 +38,90 @@ private fun rotuloModo(modo: FiltroModo) =
         FiltroModo.ANALISE -> "Análise"
         FiltroModo.CONVERSA -> "Conversa"
     }
+
+private fun rotuloOrdenacao(ordenacao: OrdenacaoHistorico) =
+    when (ordenacao) {
+        OrdenacaoHistorico.MAIS_RECENTES -> "Mais recentes"
+        OrdenacaoHistorico.MENOR_NOTA -> "Menor nota"
+        OrdenacaoHistorico.NAO_PRATICADOS -> "Não praticados"
+    }
+
+private val IconeBusca: ImageVector by lazy {
+    ImageVector
+        .Builder(
+            name = "BuscaHistorico",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(15.5f, 14f)
+                horizontalLineTo(14.71f)
+                lineTo(14.43f, 13.73f)
+                curveTo(15.41f, 12.59f, 16f, 11.11f, 16f, 9.5f)
+                curveTo(16f, 5.91f, 13.09f, 3f, 9.5f, 3f)
+                curveTo(5.91f, 3f, 3f, 5.91f, 3f, 9.5f)
+                curveTo(3f, 13.09f, 5.91f, 16f, 9.5f, 16f)
+                curveTo(11.11f, 16f, 12.59f, 15.41f, 13.73f, 14.43f)
+                lineTo(14f, 14.71f)
+                verticalLineTo(15.5f)
+                lineTo(19f, 20.49f)
+                lineTo(20.49f, 19f)
+                lineTo(15.5f, 14f)
+                close()
+                moveTo(9.5f, 14f)
+                curveTo(7.01f, 14f, 5f, 11.99f, 5f, 9.5f)
+                curveTo(5f, 7.01f, 7.01f, 5f, 9.5f, 5f)
+                curveTo(11.99f, 5f, 14f, 7.01f, 14f, 9.5f)
+                curveTo(14f, 11.99f, 11.99f, 14f, 9.5f, 14f)
+                close()
+            }
+        }.build()
+}
+
+private val IconeCheck: ImageVector by lazy {
+    ImageVector
+        .Builder(
+            name = "CheckHistorico",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(9f, 16.17f)
+                lineTo(4.83f, 12f)
+                lineTo(3.41f, 13.41f)
+                lineTo(9f, 19f)
+                lineTo(21f, 7f)
+                lineTo(19.59f, 5.59f)
+                lineTo(9f, 16.17f)
+                close()
+            }
+        }.build()
+}
+
+private val IconeSetaDireita: ImageVector by lazy {
+    ImageVector
+        .Builder(
+            name = "SetaDireitaHistorico",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(10f, 6f)
+                lineTo(8.59f, 7.41f)
+                lineTo(13.17f, 12f)
+                lineTo(8.59f, 16.59f)
+                lineTo(10f, 18f)
+                lineTo(16f, 12f)
+                close()
+            }
+        }.build()
+}
 
 private data class DadosHistorico(
     val casos: List<Caso>,
@@ -57,6 +150,9 @@ fun TelaHistorico(
     var tentativa by remember { mutableStateOf(0) }
     var modoLocal by rememberSaveable { mutableStateOf(FiltroModo.TODOS) }
     var setorLocal by rememberSaveable { mutableStateOf<String?>(null) }
+    var busca by rememberSaveable { mutableStateOf("") }
+    var ordenacao by rememberSaveable { mutableStateOf(OrdenacaoHistorico.MAIS_RECENTES) }
+    val zona = remember { ZoneId.systemDefault() }
 
     val modo = modoSelecionado ?: modoLocal
     val setor = if (onSetorSelecionado != null) setorSelecionado else setorLocal
@@ -95,15 +191,16 @@ fun TelaHistorico(
     }
     val setorEfetivo = setor?.takeIf { it in setores }
     val filtrados =
-        remember(dadosSucesso, modo, setorEfetivo) {
+        remember(dadosSucesso, modo, setorEfetivo, busca, ordenacao) {
             dadosSucesso
                 ?.let { dados ->
-                    filtrarHistorico(
-                        dados.casos,
-                        modo,
-                        dados.estado.comAnalise,
-                        dados.estado.comConversa,
-                        setorEfetivo,
+                    filtrarEOrdenarHistorico(
+                        casos = dados.casos,
+                        modo = modo,
+                        estado = dados.estado,
+                        setor = setorEfetivo,
+                        busca = busca,
+                        ordenacao = ordenacao,
                     )
                 }.orEmpty()
         }
@@ -168,7 +265,63 @@ fun TelaHistorico(
                         }
                     }
                 } else {
-                    item(key = "filtros-modo") {
+                    item(key = "campo_busca") {
+                        OutlinedTextField(
+                            value = busca,
+                            onValueChange = { busca = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Buscar por empresa ou setor") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = IconeBusca,
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon =
+                                if (busca.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { busca = "" }) {
+                                            Icon(
+                                                imageVector = IconesContraprova.Fechar,
+                                                contentDescription = "Limpar busca",
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            singleLine = true,
+                            shape = RoundedCornerShape(Raios.sm),
+                        )
+                    }
+                    item(key = "filtros_ordenacao") {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                        ) {
+                            OrdenacaoHistorico.entries.forEach { opcao ->
+                                val selecionado = ordenacao == opcao
+                                FilterChip(
+                                    selected = selecionado,
+                                    onClick = { ordenacao = opcao },
+                                    leadingIcon =
+                                        if (selecionado) {
+                                            {
+                                                Icon(
+                                                    imageVector = IconeCheck,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    label = { Text(rotuloOrdenacao(opcao)) },
+                                )
+                            }
+                        }
+                    }
+                    item(key = "filtros_modo") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
                             verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
@@ -182,7 +335,7 @@ fun TelaHistorico(
                             }
                         }
                     }
-                    item(key = "filtros-setor") {
+                    item(key = "filtros_setor") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
                             verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
@@ -191,9 +344,7 @@ fun TelaHistorico(
                                 FilterChip(
                                     selected = setorEfetivo == opcaoSetor,
                                     onClick = { alterarSetor(opcaoSetor) },
-                                    label = {
-                                        Text(opcaoSetor ?: "Todos os setores")
-                                    },
+                                    label = { Text(opcaoSetor ?: "Todos os setores") },
                                 )
                             }
                         }
@@ -215,6 +366,8 @@ fun TelaHistorico(
                                     onAcaoPrincipal = {
                                         alterarModo(FiltroModo.TODOS)
                                         alterarSetor(null)
+                                        busca = ""
+                                        ordenacao = OrdenacaoHistorico.MAIS_RECENTES
                                     },
                                     acaoSecundaria = if (novoCaso != null) "Novo caso" else null,
                                     onAcaoSecundaria = novoCaso,
@@ -223,42 +376,143 @@ fun TelaHistorico(
                         }
                     } else {
                         items(filtrados, key = { it.id }) { caso ->
-                            val status = rotuloEstadoCaso(caso.id, estado)
-                            OutlinedCard(
+                            CartaoCasoHistorico(
+                                caso = caso,
+                                resumo = estado.resumos[caso.id],
+                                comAnalise = caso.id in estado.comAnalise,
+                                comConversa = caso.id in estado.comConversa,
+                                zona = zona,
                                 onClick = { abrir(caso) },
-                                shape = RoundedCornerShape(Raios.padrao),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .semantics(mergeDescendants = true) {},
-                            ) {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = Espacamento.lg,
-                                                vertical = Espacamento.md,
-                                            ),
-                                    verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                                ) {
-                                    Text(
-                                        text = caso.empresa.nomeFantasia,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "${caso.empresa.setor} · $status",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CartaoCasoHistorico(
+    caso: Caso,
+    resumo: ResumoHistoricoCaso?,
+    comAnalise: Boolean,
+    comConversa: Boolean,
+    zona: ZoneId,
+    onClick: () -> Unit,
+) {
+    val dataReferencia = resumo?.ultimaAtividadeEm ?: caso.criadoEm
+    val notaAnalise = resumo?.notaAnalise
+    val notaConversa = resumo?.notaConversa
+    val analiseEmAndamento = resumo?.analiseEmAndamento == true || (notaAnalise == null && comAnalise)
+    val conversaEmAndamento = resumo?.conversaEmAndamento == true || (notaConversa == null && comConversa)
+    val praticado = notaAnalise != null || notaConversa != null || analiseEmAndamento || conversaEmAndamento
+
+    OutlinedCard(
+        onClick = onClick,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .semantics(mergeDescendants = true) {},
+        shape = RoundedCornerShape(Raios.padrao),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(Espacamento.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = caso.empresa.nomeFantasia,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(dataReferencia, zona)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                    verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                ) {
+                    if (!praticado) {
+                        SeloStatusHistorico("Não praticado")
+                    } else {
+                        if (notaAnalise != null) {
+                            SeloNotaHistorico("Análise", notaAnalise)
+                        } else if (analiseEmAndamento) {
+                            SeloStatusHistorico("Análise em andamento")
+                        }
+                        if (notaConversa != null) {
+                            SeloNotaHistorico("Conversa", notaConversa)
+                        } else if (conversaEmAndamento) {
+                            SeloStatusHistorico("Conversa em andamento")
+                        }
+                    }
+                }
+            }
+            Icon(
+                imageVector = IconeSetaDireita,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SeloNotaHistorico(
+    modo: String,
+    nota: Int,
+) {
+    val cores = LocalCoresContraprova.current
+    val (fundo, texto) =
+        when {
+            nota >= 80 -> cores.successContainer to cores.onSuccessContainer
+            nota >= 60 -> cores.warningContainer to cores.onWarningContainer
+            else -> cores.dangerContainer to cores.onDangerContainer
+        }
+    Surface(
+        color = fundo,
+        contentColor = texto,
+        shape = RoundedCornerShape(Raios.sm),
+    ) {
+        Text(
+            text = "$modo $nota/100",
+            style =
+                MaterialTheme.typography.numero.copy(
+                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                    lineHeight = MaterialTheme.typography.labelMedium.lineHeight,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SeloStatusHistorico(rotulo: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = RoundedCornerShape(Raios.sm),
+    ) {
+        Text(
+            text = rotulo,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }

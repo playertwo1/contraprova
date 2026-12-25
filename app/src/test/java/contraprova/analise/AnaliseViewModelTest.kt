@@ -297,6 +297,108 @@ class AnaliseViewModelTest {
             assertNull(modelo.estado.value.erroContraprova)
         }
 
+    @Test fun avaliarAnalisePreservaAvaliacaoExistenteEmCasoDeErro() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val avaliacaoExistente =
+                Avaliacao(emptyList(), 78, listOf("Observado"), emptyList(), emptyList(), emptyList(), 15L)
+            val inicial = sessao(1, "base").copy(avaliacao = avaliacaoExistente)
+            val modelo = AnaliseViewModel(arquivo, inicial, dispatcher)
+
+            modelo.avaliarAnalise(
+                casoTeste(),
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao = throw ErroIa("Sem conexão", TipoErroIa.SEM_INTERNET)
+                },
+            )
+            advanceUntilIdle()
+
+            assertFalse(modelo.estado.value.carregandoAvaliacao)
+            assertEquals(
+                "Sem conexão",
+                modelo.estado.value.erroAvaliacao
+                    ?.message,
+            )
+            assertEquals(avaliacaoExistente, modelo.estado.value.sessao.avaliacao)
+
+            modelo.avaliarAnalise(
+                casoTeste(),
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao = throw IllegalStateException("falha inesperada")
+                },
+            )
+            advanceUntilIdle()
+
+            assertFalse(modelo.estado.value.carregandoAvaliacao)
+            assertEquals(
+                "A avaliação não pôde ser concluída. Tente novamente.",
+                modelo.estado.value.erroAvaliacao
+                    ?.message,
+            )
+            assertEquals(
+                TipoErroIa.OUTRO,
+                modelo.estado.value.erroAvaliacao
+                    ?.tipo,
+            )
+            assertEquals(avaliacaoExistente, modelo.estado.value.sessao.avaliacao)
+        }
+
+    @Test fun excecaoGenericaMapeiaParaMensagensPadraoNaContraprovaEAvaliacao() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+
+            modelo.gerarContraprova(
+                casoTeste(),
+                object : Contraditor {
+                    override suspend fun gerar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Contraprova = throw RuntimeException("erro interno")
+                },
+            )
+            modelo.avaliarAnalise(
+                casoTeste(),
+                object : Avaliador {
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): Avaliacao = throw RuntimeException("erro interno")
+                },
+            )
+            advanceUntilIdle()
+
+            assertFalse(modelo.estado.value.carregandoContraprova)
+            assertEquals(
+                "Não foi possível preparar a contraprova. Tente novamente.",
+                modelo.estado.value.erroContraprova
+                    ?.message,
+            )
+            assertEquals(
+                TipoErroIa.OUTRO,
+                modelo.estado.value.erroContraprova
+                    ?.tipo,
+            )
+
+            assertFalse(modelo.estado.value.carregandoAvaliacao)
+            assertEquals(
+                "A avaliação não pôde ser concluída. Tente novamente.",
+                modelo.estado.value.erroAvaliacao
+                    ?.message,
+            )
+            assertEquals(
+                TipoErroIa.OUTRO,
+                modelo.estado.value.erroAvaliacao
+                    ?.tipo,
+            )
+        }
+
     private fun casoTeste() =
         Caso(
             id = "c",

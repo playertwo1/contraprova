@@ -48,10 +48,14 @@ class AnaliseViewModel(
     private val _estado = MutableStateFlow(EstadoAnalise(inicial))
     val estado: StateFlow<EstadoAnalise> = _estado.asStateFlow()
     private val travaSalvamento = Mutex()
-    private var jobContraprova: Job? = null
-    private var geracaoContraprova = 0
-    private var jobAvaliacao: Job? = null
-    private var geracaoAvaliacao = 0
+
+    private class SlotTrabalhoIa(
+        var job: Job? = null,
+        var geracao: Int = 0,
+    )
+
+    private val slotContraprova = SlotTrabalhoIa()
+    private val slotAvaliacao = SlotTrabalhoIa()
 
     fun restaurar(
         id: String,
@@ -173,116 +177,101 @@ class AnaliseViewModel(
         _estado.value = _estado.value.copy(carregando = carregando, erro = erro)
     }
 
-    fun gerarContraprova(
-        caso: Caso,
-        contraditor: Contraditor,
+    private fun <T> executarTrabalhoIa(
+        slot: SlotTrabalhoIa,
+        estaCarregando: (EstadoAnalise) -> Boolean,
+        definirCarregando: (EstadoAnalise, Boolean) -> EstadoAnalise,
+        definirErro: (EstadoAnalise, ErroIa?) -> EstadoAnalise,
+        temResultado: (SessaoAnalise) -> Boolean,
+        mensagemCancelada: String,
+        mensagemErroPadrao: String,
+        executar: suspend (SessaoAnalise) -> T,
+        aplicarResultado: (SessaoAnalise, T) -> SessaoAnalise,
     ) {
-        if (_estado.value.carregandoContraprova || jobContraprova?.isActive == true) return
-        val minha = ++geracaoContraprova
+        if (estaCarregando(_estado.value) || slot.job?.isActive == true) return
+        val minha = ++slot.geracao
         val sessaoAlvo = _estado.value.sessao
-        _estado.value = _estado.value.copy(carregandoContraprova = true, erroContraprova = null)
-        jobContraprova =
+        _estado.value = definirErro(definirCarregando(_estado.value, true), null)
+        slot.job =
             viewModelScope.launch {
                 try {
-                    val gerada = contraditor.gerar(caso, sessaoAlvo)
-                    if (minha != geracaoContraprova) return@launch
+                    val resultado = executar(sessaoAlvo)
+                    if (minha != slot.geracao) return@launch
                     val atualizada =
-                        _estado.value.sessao.copy(
-                            contraprova = gerada,
+                        aplicarResultado(_estado.value.sessao, resultado).copy(
                             atualizadaEm = System.currentTimeMillis(),
                         )
                     atualizar(atualizada)
                 } catch (e: CancellationException) {
-                    if (minha == geracaoContraprova && _estado.value.sessao.contraprova == null) {
+                    if (minha == slot.geracao && !temResultado(_estado.value.sessao)) {
                         _estado.value =
-                            _estado.value.copy(
-                                erroContraprova =
-                                    ErroIa("A contraprova foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
+                            definirErro(
+                                _estado.value,
+                                ErroIa(mensagemCancelada, TipoErroIa.OUTRO),
                             )
                     }
                     throw e
                 } catch (e: ErroIa) {
-                    if (minha == geracaoContraprova) {
-                        _estado.value = _estado.value.copy(erroContraprova = e)
+                    if (minha == slot.geracao) {
+                        _estado.value = definirErro(_estado.value, e)
                     }
                 } catch (_: Exception) {
-                    if (minha == geracaoContraprova) {
+                    if (minha == slot.geracao) {
                         _estado.value =
-                            _estado.value.copy(
-                                erroContraprova =
-                                    ErroIa(
-                                        "Não foi possível preparar a contraprova. Tente novamente.",
-                                        TipoErroIa.OUTRO,
-                                    ),
+                            definirErro(
+                                _estado.value,
+                                ErroIa(mensagemErroPadrao, TipoErroIa.OUTRO),
                             )
                     }
                 } finally {
-                    if (minha == geracaoContraprova) {
-                        _estado.value = _estado.value.copy(carregandoContraprova = false)
-                        jobContraprova = null
+                    if (minha == slot.geracao) {
+                        _estado.value = definirCarregando(_estado.value, false)
+                        slot.job = null
                     }
                 }
             }
     }
 
+    fun gerarContraprova(
+        caso: Caso,
+        contraditor: Contraditor,
+    ) {
+        executarTrabalhoIa(
+            slot = slotContraprova,
+            estaCarregando = { it.carregandoContraprova },
+            definirCarregando = { estado, ativo -> estado.copy(carregandoContraprova = ativo) },
+            definirErro = { estado, erro -> estado.copy(erroContraprova = erro) },
+            temResultado = { it.contraprova != null },
+            mensagemCancelada = "A contraprova foi cancelada. Tente de novo.",
+            mensagemErroPadrao = "Não foi possível preparar a contraprova. Tente novamente.",
+            executar = { sessao -> contraditor.gerar(caso, sessao) },
+            aplicarResultado = { sessao, gerada -> sessao.copy(contraprova = gerada) },
+        )
+    }
+
     fun cancelarContraprova() {
-        jobContraprova?.cancel()
+        slotContraprova.job?.cancel()
     }
 
     fun avaliarAnalise(
         caso: Caso,
         avaliador: Avaliador,
     ) {
-        if (_estado.value.carregandoAvaliacao || jobAvaliacao?.isActive == true) return
-        val minha = ++geracaoAvaliacao
-        val sessaoAlvo = _estado.value.sessao
-        _estado.value = _estado.value.copy(carregandoAvaliacao = true, erroAvaliacao = null)
-        jobAvaliacao =
-            viewModelScope.launch {
-                try {
-                    val resultado = avaliador.avaliar(caso, sessaoAlvo)
-                    if (minha != geracaoAvaliacao) return@launch
-                    val atualizada =
-                        _estado.value.sessao.copy(
-                            avaliacao = resultado,
-                            atualizadaEm = System.currentTimeMillis(),
-                        )
-                    atualizar(atualizada)
-                } catch (e: CancellationException) {
-                    if (minha == geracaoAvaliacao && _estado.value.sessao.avaliacao == null) {
-                        _estado.value =
-                            _estado.value.copy(
-                                erroAvaliacao =
-                                    ErroIa("A avaliação foi cancelada. Tente de novo.", TipoErroIa.OUTRO),
-                            )
-                    }
-                    throw e
-                } catch (e: ErroIa) {
-                    if (minha == geracaoAvaliacao) {
-                        _estado.value = _estado.value.copy(erroAvaliacao = e)
-                    }
-                } catch (_: Exception) {
-                    if (minha == geracaoAvaliacao) {
-                        _estado.value =
-                            _estado.value.copy(
-                                erroAvaliacao =
-                                    ErroIa(
-                                        "A avaliação não pôde ser concluída. Tente novamente.",
-                                        TipoErroIa.OUTRO,
-                                    ),
-                            )
-                    }
-                } finally {
-                    if (minha == geracaoAvaliacao) {
-                        _estado.value = _estado.value.copy(carregandoAvaliacao = false)
-                        jobAvaliacao = null
-                    }
-                }
-            }
+        executarTrabalhoIa(
+            slot = slotAvaliacao,
+            estaCarregando = { it.carregandoAvaliacao },
+            definirCarregando = { estado, ativo -> estado.copy(carregandoAvaliacao = ativo) },
+            definirErro = { estado, erro -> estado.copy(erroAvaliacao = erro) },
+            temResultado = { it.avaliacao != null },
+            mensagemCancelada = "A avaliação foi cancelada. Tente de novo.",
+            mensagemErroPadrao = "A avaliação não pôde ser concluída. Tente novamente.",
+            executar = { sessao -> avaliador.avaliar(caso, sessao) },
+            aplicarResultado = { sessao, resultado -> sessao.copy(avaliacao = resultado) },
+        )
     }
 
     fun cancelarAvaliacao() {
-        jobAvaliacao?.cancel()
+        slotAvaliacao.job?.cancel()
     }
 
     fun limparErrosIa() {
