@@ -593,6 +593,7 @@ fun App() {
                                     onLivre = abrirNovoCaso,
                                     onExercicios = { rota = Rota.EXERCICIOS_RAPIDOS },
                                     onVoltar = voltarInicio,
+                                    onAbrirAjustes = { rota = Rota.AJUSTES },
                                     onAntesDeGerar = { nivel ->
                                         if (conectada) {
                                             true
