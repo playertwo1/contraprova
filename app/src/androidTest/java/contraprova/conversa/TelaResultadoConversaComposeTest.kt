@@ -1,8 +1,12 @@
 package contraprova.conversa
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -21,6 +25,8 @@ import contraprova.dados.ModoTema
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -136,6 +142,129 @@ class TelaResultadoConversaComposeTest {
         compose.onAllNodesWithText("Não foi possível concluir").assertCountEquals(0)
         assertEquals(2, avaliador.chamadas)
         assertEquals(1, arquivo.salvamentos)
+    }
+
+    @Test
+    fun cancelarSalvarNovasMensagensEReentrarAvaliaTodasAsMensagens() {
+        val portaoPrimeira = CompletableDeferred<AvaliacaoConversa>()
+        val sessoesAvaliadas = mutableListOf<SessaoConversa>()
+        var chamadas = 0
+        val avaliador =
+            object : AvaliadorConversa {
+                override val criterios =
+                    listOf(CriterioConversa("clareza", "Clareza", "Explicou condições com clareza?", 15))
+
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoConversa,
+                ): AvaliacaoConversa {
+                    chamadas++
+                    sessoesAvaliadas += sessao
+                    return if (chamadas == 1) portaoPrimeira.await() else avaliacaoComTotal(84)
+                }
+            }
+        val inicial = sessao(mensagensFicticias(), encerramento = null).copy(id = "s-reentrada")
+        val arquivo = ArquivoPorId(inicial)
+        var mostrar by mutableStateOf(true)
+        var sessaoAtual by mutableStateOf(inicial)
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                if (mostrar) {
+                    TelaResultadoConversa(
+                        caso = caso(),
+                        inicial = sessaoAtual,
+                        avaliador = avaliador,
+                        arquivo = arquivo,
+                        onSessao = { sessaoAtual = it },
+                        onReplay = {},
+                        onVoltar = {},
+                    )
+                }
+            }
+        }
+
+        compose.waitUntil("carregando avaliação") {
+            compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.waitUntil("avaliação cancelada") {
+            compose.onAllNodesWithText("A avaliação foi cancelada.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Sai da tela, salva novas mensagens no arquivo e volta para a tela de resultado.
+        compose.runOnUiThread { mostrar = false }
+        compose.waitForIdle()
+
+        val comNovasMensagens =
+            inicial.copy(
+                mensagens =
+                    inicial.mensagens +
+                        listOf(
+                            Mensagem("g3", Autor.GERENTE, "Qual o faturamento mensal?", 4),
+                            Mensagem("c2", Autor.CLIENTE, "Em torno de 80 mil.", 5),
+                        ),
+                atualizadaEm = 50L,
+            )
+        runBlocking { arquivo.salvar(comNovasMensagens) }
+        compose.runOnUiThread {
+            sessaoAtual = comNovasMensagens
+            mostrar = true
+        }
+
+        compose.waitUntil("nota após reentrada") {
+            compose.onAllNodesWithText("84/100").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(2, chamadas)
+        assertEquals(5, sessoesAvaliadas.last().mensagens.size)
+        assertEquals(5, arquivo.salva?.mensagens?.size)
+        assertEquals(84, arquivo.salva?.avaliacao?.total)
+    }
+
+    @Test
+    fun conclusaoDuranteRecriacaoEntregaSessaoAoReanexar() {
+        val restauracao = StateRestorationTester(compose)
+        val portao = CompletableDeferred<AvaliacaoConversa>()
+        val avaliador =
+            object : AvaliadorConversa {
+                override val criterios =
+                    listOf(CriterioConversa("clareza", "Clareza", "Explicou condições com clareza?", 15))
+
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoConversa,
+                ): AvaliacaoConversa = portao.await()
+            }
+        val inicial = sessao(mensagensFicticias(), encerramento = null).copy(id = "s-recriacao-callback")
+        val arquivo = ArquivoPorId(inicial)
+        val recebidas = mutableListOf<SessaoConversa>()
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaResultadoConversa(
+                    caso = caso(),
+                    inicial = inicial,
+                    avaliador = avaliador,
+                    arquivo = arquivo,
+                    onSessao = { recebidas += it },
+                    onReplay = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.waitUntil("avaliacao em andamento") {
+            compose.onAllNodesWithText("Avaliando a conversa…").fetchSemanticsNodes().isNotEmpty()
+        }
+        portao.complete(avaliacaoComTotal(90))
+        restauracao.emulateSavedInstanceStateRestore()
+
+        compose.waitUntil("nota apos recriacao") {
+            compose.onAllNodesWithText("90/100").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+        assertEquals(1, recebidas.size)
+        assertEquals(90, recebidas.single().avaliacao?.total)
     }
 
     private fun topo(texto: String): Float =
@@ -290,6 +419,23 @@ class TelaResultadoConversaComposeTest {
         override suspend fun listar(): List<SessaoConversa> = emptyList()
 
         override suspend fun doCaso(casoId: String): SessaoConversa? = null
+    }
+
+    private class ArquivoPorId(
+        inicial: SessaoConversa? = null,
+    ) : ArquivoConversas {
+        var salva: SessaoConversa? = inicial
+            private set
+
+        override suspend fun salvar(sessao: SessaoConversa) {
+            salva = sessao
+        }
+
+        override suspend fun buscar(id: String): SessaoConversa? = salva?.takeIf { it.id == id }
+
+        override suspend fun listar(): List<SessaoConversa> = listOfNotNull(salva)
+
+        override suspend fun doCaso(casoId: String): SessaoConversa? = salva?.takeIf { it.casoId == casoId }
     }
 
     private fun caso() =
