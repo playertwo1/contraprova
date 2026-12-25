@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -12,10 +14,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
@@ -41,6 +47,10 @@ private data class DadosRevisoes(
     val itens: List<ItemRevisao>,
     val retencao: RetencaoRevisao,
 )
+
+private val LINHAS_RESPOSTA_REVISAO = RespostaRevisao.entries.chunked(2)
+
+internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 @Composable private fun Pagina(
     titulo: String,
@@ -180,245 +190,321 @@ private data class DadosRevisoes(
             }
     }
 
+    val aoResponder: (ItemRevisao, RespostaRevisao) -> Unit =
+        remember(progresso, scope, snackbarHostState) {
+            { item, resposta ->
+                if (item.id !in gravando) {
+                    val snapshot = item
+                    gravando = gravando + item.id
+                    erroAcao = null
+                    scope.launch {
+                        var gravado = false
+                        try {
+                            progresso.responderRevisao(item.id, resposta)
+                            val pendentesAtuais = progresso.revisoesPendentes()
+                            val novaRetencao = progresso.retencaoRevisoes()
+                            reveladas = reveladas - item.id
+                            estadoTela =
+                                EstadoTela.Sucesso(
+                                    DadosRevisoes(pendentesAtuais, novaRetencao),
+                                )
+                            gravado = true
+                        } catch (cancelamento: CancellationException) {
+                            throw cancelamento
+                        } catch (erro: Exception) {
+                            RegistroFalhas.registrar(
+                                "salvar resposta da revisão",
+                                erro,
+                            )
+                            erroAcao =
+                                "Não foi possível salvar sua resposta. Tente novamente."
+                        } finally {
+                            gravando = gravando - item.id
+                        }
+                        if (gravado) {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val resultado =
+                                snackbarHostState.showSnackbar(
+                                    message =
+                                        "Resposta registrada · ${rotuloResposta(resposta)}",
+                                    actionLabel = "Desfazer",
+                                    duration = SnackbarDuration.Short,
+                                )
+                            if (resultado == SnackbarResult.ActionPerformed &&
+                                snapshot.id !in gravando
+                            ) {
+                                gravando = gravando + snapshot.id
+                                erroAcao = null
+                                try {
+                                    progresso.restaurarRevisao(snapshot)
+                                    val pendentesRestauradas =
+                                        progresso.revisoesPendentes()
+                                    val retencaoRestaurada =
+                                        progresso.retencaoRevisoes()
+                                    reveladas = reveladas + snapshot.id
+                                    estadoTela =
+                                        EstadoTela.Sucesso(
+                                            DadosRevisoes(
+                                                pendentesRestauradas,
+                                                retencaoRestaurada,
+                                            ),
+                                        )
+                                } catch (cancelamento: CancellationException) {
+                                    throw cancelamento
+                                } catch (erro: Exception) {
+                                    RegistroFalhas.registrar(
+                                        "desfazer resposta da revisão",
+                                        erro,
+                                    )
+                                    erroAcao =
+                                        "Não foi possível desfazer a resposta. Tente novamente."
+                                } finally {
+                                    gravando = gravando - snapshot.id
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    BackHandler(onBack = voltar)
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Pagina("Revisões pendentes", voltar, modifier = Modifier.padding(innerPadding)) {
+        LazyColumn(
+            modifier =
+                Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .imePadding(),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item(key = "revisoes_voltar") {
+                BotaoVoltarPadrao(onClick = voltar)
+            }
+            item(key = "revisoes_titulo") {
+                Text(
+                    "Revisões pendentes",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier =
+                        Modifier.semantics {
+                            heading()
+                        },
+                )
+            }
             when (val atual = estadoTela) {
                 is EstadoTela.Carregando -> {
-                    EstadoCarregamento(
-                        "Carregando revisões…",
-                        Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                    )
+                    item(key = "revisoes_carregando") {
+                        EstadoCarregamento(
+                            "Carregando revisões…",
+                            Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        )
+                    }
                 }
                 is EstadoTela.Erro -> {
-                    PainelErroLocal(
-                        titulo = atual.titulo,
-                        mensagem = atual.mensagem,
-                        onTentarDeNovo = { tentativa++ },
-                    )
+                    item(key = "revisoes_erro") {
+                        PainelErroLocal(
+                            titulo = atual.titulo,
+                            mensagem = atual.mensagem,
+                            onTentarDeNovo = { tentativa++ },
+                        )
+                    }
                 }
                 is EstadoTela.Sucesso -> {
                     val dados = atual.dados
                     erroAcao?.let { mensagem ->
-                        PainelErroLocal(
-                            titulo = "Não foi possível atualizar a revisão",
-                            mensagem = mensagem,
-                            onDispensar = { erroAcao = null },
+                        item(key = "revisoes_erro_acao") {
+                            PainelErroLocal(
+                                titulo = "Não foi possível atualizar a revisão",
+                                mensagem = mensagem,
+                                onDispensar = { erroAcao = null },
+                            )
+                        }
+                    }
+                    item(key = "revisoes_retencao") {
+                        Text(
+                            textoRetencao(dados.retencao),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (dados.itens.isEmpty()) {
+                        item(key = "revisoes_vazio") {
+                            EstadoVazio(
+                                titulo = "Você não tem revisões pendentes.",
+                                descricao = "Novas revisões aparecem automaticamente após concluir análises e conversas.",
+                            )
+                        }
+                    } else {
+                        items(dados.itens, key = { it.id }) { item ->
+                            val onRevelar = remember(item.id) { { reveladas = reveladas + item.id } }
+                            val onResponder =
+                                remember(item, aoResponder) {
+                                    { resposta: RespostaRevisao -> aoResponder(item, resposta) }
+                                }
+                            CartaoRevisao(
+                                item = item,
+                                revelada = item.id in reveladas,
+                                gravando = item.id in gravando,
+                                onRevelar = onRevelar,
+                                onResponder = onResponder,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartaoRevisao(
+    item: ItemRevisao,
+    revelada: Boolean,
+    gravando: Boolean,
+    onRevelar: () -> Unit,
+    onResponder: (RespostaRevisao) -> Unit,
+) {
+    val aoCompor = LocalAoComporCartaoRevisao.current
+    if (aoCompor != null) {
+        SideEffect { aoCompor(item.id) }
+    }
+    Card(
+        Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                if (item.origem == OrigemRevisao.PONTO_CEGO) {
+                    "Ponto cego"
+                } else {
+                    "Conversa"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                perguntaDaRevisao(item),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            item.contexto?.takeIf(String::isNotBlank)?.let { fala ->
+                val corDestaque = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
+                            ).drawBehind {
+                                val larguraBarra = 4.dp.toPx()
+                                val inicioX =
+                                    if (layoutDirection == LayoutDirection.Rtl) {
+                                        size.width - larguraBarra
+                                    } else {
+                                        0f
+                                    }
+                                drawRect(
+                                    color = corDestaque,
+                                    topLeft = Offset(inicioX, 0f),
+                                    size = Size(larguraBarra, size.height),
+                                )
+                            },
+                ) {
                     Text(
-                        textoRetencao(dados.retencao),
+                        text = "“$fala”",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier =
+                            Modifier.padding(
+                                PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                            ),
+                    )
+                }
+            }
+            if (!revelada) {
+                Button(
+                    onClick = onRevelar,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("Mostrar resposta")
+                }
+            } else {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Explicação",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        explicacaoDaRevisao(item),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (dados.itens.isEmpty()) {
-                        EstadoVazio(
-                            titulo = "Você não tem revisões pendentes.",
-                            descricao = "Novas revisões aparecem automaticamente após concluir análises e conversas.",
-                        )
-                    }
-                    dados.itens.forEach { item ->
-                        val revelada = item.id in reveladas
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    if (item.origem == OrigemRevisao.PONTO_CEGO) {
-                                        "Ponto cego"
-                                    } else {
-                                        "Conversa"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    perguntaDaRevisao(item),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                item.contexto?.takeIf(String::isNotBlank)?.let { fala ->
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(IntrinsicSize.Min)
-                                                .background(
-                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                                    RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
-                                                ),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .width(4.dp)
-                                                .fillMaxHeight()
-                                                .background(MaterialTheme.colorScheme.primary),
-                                        )
-                                        Text(
-                                            text = "“$fala”",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        )
-                                    }
+                }
+                LINHAS_RESPOSTA_REVISAO.forEach { linha ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        linha.forEach { resposta ->
+                            val intervalo = textoIntervalo(resposta, item.etapa)
+                            val containerColor =
+                                when (resposta) {
+                                    RespostaRevisao.NAO_LEMBREI ->
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                                    RespostaRevisao.PARCIAL ->
+                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+                                    RespostaRevisao.ACERTEI ->
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                    RespostaRevisao.FACIL ->
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                                 }
-                                if (!revelada) {
-                                    Button(
-                                        onClick = { reveladas = reveladas + item.id },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    ) {
-                                        Text("Mostrar resposta")
-                                    }
-                                } else {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            "Explicação",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            explicacaoDaRevisao(item),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    RespostaRevisao.entries.chunked(2).forEach { linha ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            linha.forEach { resposta ->
-                                                val intervalo = textoIntervalo(resposta, item.etapa)
-                                                val containerColor =
-                                                    when (resposta) {
-                                                        RespostaRevisao.NAO_LEMBREI ->
-                                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                                                        RespostaRevisao.PARCIAL ->
-                                                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
-                                                        RespostaRevisao.ACERTEI ->
-                                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                                        RespostaRevisao.FACIL ->
-                                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                                                    }
-                                                val contentColor =
-                                                    when (resposta) {
-                                                        RespostaRevisao.NAO_LEMBREI ->
-                                                            MaterialTheme.colorScheme.onErrorContainer
-                                                        RespostaRevisao.PARCIAL ->
-                                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                                        RespostaRevisao.ACERTEI ->
-                                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                                        RespostaRevisao.FACIL ->
-                                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                                    }
-                                                OutlinedButton(
-                                                    enabled = item.id !in gravando,
-                                                    onClick = {
-                                                        if (item.id in gravando) return@OutlinedButton
-                                                        val snapshot = item
-                                                        gravando = gravando + item.id
-                                                        erroAcao = null
-                                                        scope.launch {
-                                                            var gravado = false
-                                                            try {
-                                                                progresso.responderRevisao(item.id, resposta)
-                                                                val pendentesAtuais = progresso.revisoesPendentes()
-                                                                val novaRetencao = progresso.retencaoRevisoes()
-                                                                reveladas = reveladas - item.id
-                                                                estadoTela =
-                                                                    EstadoTela.Sucesso(
-                                                                        DadosRevisoes(pendentesAtuais, novaRetencao),
-                                                                    )
-                                                                gravado = true
-                                                            } catch (cancelamento: CancellationException) {
-                                                                throw cancelamento
-                                                            } catch (erro: Exception) {
-                                                                RegistroFalhas.registrar(
-                                                                    "salvar resposta da revisão",
-                                                                    erro,
-                                                                )
-                                                                erroAcao =
-                                                                    "Não foi possível salvar sua resposta. Tente novamente."
-                                                            } finally {
-                                                                gravando = gravando - item.id
-                                                            }
-                                                            if (gravado) {
-                                                                snackbarHostState.currentSnackbarData?.dismiss()
-                                                                val resultado =
-                                                                    snackbarHostState.showSnackbar(
-                                                                        message =
-                                                                            "Resposta registrada · ${rotuloResposta(resposta)}",
-                                                                        actionLabel = "Desfazer",
-                                                                        duration = SnackbarDuration.Short,
-                                                                    )
-                                                                if (resultado == SnackbarResult.ActionPerformed &&
-                                                                    snapshot.id !in gravando
-                                                                ) {
-                                                                    gravando = gravando + snapshot.id
-                                                                    erroAcao = null
-                                                                    try {
-                                                                        progresso.restaurarRevisao(snapshot)
-                                                                        val pendentesRestauradas =
-                                                                            progresso.revisoesPendentes()
-                                                                        val retencaoRestaurada =
-                                                                            progresso.retencaoRevisoes()
-                                                                        reveladas = reveladas + snapshot.id
-                                                                        estadoTela =
-                                                                            EstadoTela.Sucesso(
-                                                                                DadosRevisoes(
-                                                                                    pendentesRestauradas,
-                                                                                    retencaoRestaurada,
-                                                                                ),
-                                                                            )
-                                                                    } catch (cancelamento: CancellationException) {
-                                                                        throw cancelamento
-                                                                    } catch (erro: Exception) {
-                                                                        RegistroFalhas.registrar(
-                                                                            "desfazer resposta da revisão",
-                                                                            erro,
-                                                                        )
-                                                                        erroAcao =
-                                                                            "Não foi possível desfazer a resposta. Tente novamente."
-                                                                    } finally {
-                                                                        gravando = gravando - snapshot.id
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    },
-                                                    colors =
-                                                        ButtonDefaults.outlinedButtonColors(
-                                                            containerColor = containerColor,
-                                                            contentColor = contentColor,
-                                                        ),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                                ) {
-                                                    Column(
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                    ) {
-                                                        Text(
-                                                            text = rotuloResposta(resposta),
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            textAlign = TextAlign.Center,
-                                                        )
-                                                        Text(
-                                                            text = intervalo,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            textAlign = TextAlign.Center,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                            val contentColor =
+                                when (resposta) {
+                                    RespostaRevisao.NAO_LEMBREI ->
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    RespostaRevisao.PARCIAL ->
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    RespostaRevisao.ACERTEI ->
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    RespostaRevisao.FACIL ->
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                }
+                            OutlinedButton(
+                                enabled = !gravando,
+                                onClick = { onResponder(resposta) },
+                                colors =
+                                    ButtonDefaults.outlinedButtonColors(
+                                        containerColor = containerColor,
+                                        contentColor = contentColor,
+                                    ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = rotuloResposta(resposta),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = intervalo,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
                             }
                         }
