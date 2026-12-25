@@ -25,6 +25,9 @@ fun decodificarConfig(texto: String?): ConfigApp {
         modelos = MODELOS_PADRAO + lida.modelos,
         esforcos = ESFORCOS_PADRAO + lida.esforcos,
         provedores = PROVEDORES_PADRAO + lida.provedores,
+        lembreteHora = lida.lembreteHora.coerceIn(0, 23),
+        lembreteMinuto = lida.lembreteMinuto.coerceIn(0, 59),
+        lembreteMinimoRevisoes = lida.lembreteMinimoRevisoes.coerceAtLeast(1),
     )
 }
 

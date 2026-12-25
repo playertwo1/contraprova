@@ -1,9 +1,13 @@
 package contraprova
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import contraprova.analise.ArquivoSessoes
 import contraprova.analise.ArquivoSessoesRoom
 import contraprova.analise.Avaliador
@@ -43,6 +47,9 @@ import contraprova.ia.ProvedorIa
 import contraprova.ia.ProvedorIaRoteado
 import contraprova.ia.ProvedorOpenAi
 import contraprova.ia.RegistroCota
+import contraprova.lembretes.EXTRA_DESTINO_NOTIFICACAO
+import contraprova.lembretes.criarCanalLembretes
+import contraprova.lembretes.resolverDestinoNotificacao
 import contraprova.progresso.ArquivoProgressoRoom
 import contraprova.progresso.MapeadorPontosCegosIa
 import contraprova.progresso.ServicoProgresso
@@ -145,16 +152,33 @@ object Dependencias {
 }
 
 class MainActivity : ComponentActivity() {
+    private var destinoNotificacao by mutableStateOf<Rota?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
+        criarCanalLembretes(applicationContext)
+        destinoNotificacao = resolverDestinoNotificacao(intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))
         if (savedInstanceState == null) {
             val pastaCache = applicationContext.cacheDir
             CoroutineScope(Dispatchers.IO).launch {
                 limparTemporariosRelatorio(pastaCache)
             }
         }
-        setContent { App() }
+        setContent {
+            App(
+                destinoNotificacao = destinoNotificacao,
+                aoConsumirDestinoNotificacao = { destinoNotificacao = null },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        resolverDestinoNotificacao(intent.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))?.let {
+            destinoNotificacao = it
+        }
     }
 }
