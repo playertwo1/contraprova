@@ -16,12 +16,15 @@ import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.ComentarioReplay
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
+import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
+import contraprova.dados.ContagemRetencao
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
 import contraprova.dados.RevisaoEntidade
 import contraprova.dados.TrechoEntidade
+import contraprova.dados.revisaoParaEntidade
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
@@ -104,11 +107,35 @@ class ProgressoConsultasAlvoTest {
             return revisoes.values.toList()
         }
 
-        override suspend fun contarReferencia(referencia: String) =
-            revisoes.values.count {
-                "\"referencia\":\"$referencia\"" in
-                    it.dados
+        override suspend fun retencaoRevisoes(): ContagemRetencao {
+            contar("retencaoRevisoes")
+            linhasLidas += 1
+            var naoLembrei = 0
+            var parcial = 0
+            var acertei = 0
+            var facil = 0
+            for (rev in revisoes.values) {
+                naoLembrei += rev.naoLembrei
+                parcial += rev.parcial
+                acertei += rev.acertei
+                facil += rev.facil
             }
+            return ContagemRetencao(naoLembrei, parcial, acertei, facil)
+        }
+
+        override suspend fun chavesExistentes(
+            origem: String,
+            referencias: List<String>,
+        ): List<ChaveRevisaoEntidade> {
+            contar("chavesExistentes")
+            val alvo = referencias.toSet()
+            val resultado =
+                revisoes.values
+                    .filter { it.origem == origem && it.referencia in alvo }
+                    .map { ChaveRevisaoEntidade(it.origem, it.referencia) }
+            linhasLidas += resultado.size
+            return resultado
+        }
 
         override suspend fun revisaoPorId(id: String): RevisaoEntidade? {
             contar("revisaoPorId")
@@ -256,8 +283,11 @@ class ProgressoConsultasAlvoTest {
             1,
         )
 
-    private fun popular500Registros(dao: DaoObservavel) {
-        repeat(500) { i ->
+    private fun popularRegistros(
+        dao: DaoObservavel,
+        quantidade: Int,
+    ) {
+        repeat(quantidade) { i ->
             val mapa =
                 MapaPontosCegos(
                     "c$i",
@@ -277,6 +307,12 @@ class ProgressoConsultasAlvoTest {
                 )
 
             val devida = i < 5
+            val respostasHistoricas =
+                if (i >= 100) {
+                    listOf(RespostaRevisao.entries[i % RespostaRevisao.entries.size])
+                } else {
+                    emptyList()
+                }
             val rev =
                 ItemRevisao(
                     id = "r$i",
@@ -286,12 +322,12 @@ class ProgressoConsultasAlvoTest {
                     etapa = 0,
                     proximaEm = if (devida) agora - (5 - i) * 1000L else agora + (i + 1) * 86_400_000L,
                     concluido = i >= 100,
+                    resposta = respostasHistoricas.lastOrNull(),
+                    respostas = respostasHistoricas,
                 )
             dao.revisoes[rev.id] =
-                RevisaoEntidade(
-                    rev.id,
-                    rev.proximaEm,
-                    rev.concluido,
+                revisaoParaEntidade(
+                    rev,
                     json.encodeToString(ItemRevisao.serializer(), rev),
                 )
 
@@ -310,6 +346,8 @@ class ProgressoConsultasAlvoTest {
                 )
         }
     }
+
+    private fun popular500Registros(dao: DaoObservavel) = popularRegistros(dao, 500)
 
     @Test
     fun concluirEResponderRevisaoLeemEGravamApenasUmaLinha() =
@@ -423,9 +461,10 @@ class ProgressoConsultasAlvoTest {
             assertNull(servico.mapaDaSessao("s250", 999L))
             assertEquals(2, dao["mapaPorSessao"])
             assertEquals(0, dao["mapas"])
-            // Só o mapa válido reconcilia a agenda: lê as revisões uma vez e grava apenas o ponto que faltava.
-            assertEquals(1, dao["revisoes"])
-            assertEquals(502, dao.linhasLidas)
+            // Só o mapa válido reconcilia a agenda usando consulta indexada pelas chaves candidatas, sem ler a tabela inteira.
+            assertEquals(0, dao["revisoes"])
+            assertEquals(2, dao["chavesExistentes"])
+            assertEquals(4, dao.linhasLidas)
             assertEquals(1, dao.linhasGravadas)
 
             dao.zerarContadores()
@@ -472,18 +511,22 @@ class ProgressoConsultasAlvoTest {
 
             dao.zerarContadores()
             servico.aposAnalise(caso, sessao)
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["chavesExistentes"])
             assertEquals(1, dao["salvarRevisoes"])
             assertEquals(2, dao.revisoes.size - 500)
             // Somente 1 mapa + 2 novas revisões (não regravou as 500 revisões existentes); analisar não começa ciclo (B3).
             assertEquals(3, dao.linhasGravadas)
 
-            // Reabrir a mesma análise (B12) não grava nenhuma revisão.
+            // Reabrir a mesma análise (B12) não grava nenhuma revisão nem lê a tabela inteira.
             dao.zerarContadores()
             servico.aposAnalise(caso, sessao)
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["chavesExistentes"])
             assertEquals(0, dao["salvarRevisoes"])
             assertEquals(502, dao.revisoes.size)
 
-            // Conversa grava apenas 1 revisão nova; repetir pula escrita.
+            // Conversa grava apenas 1 revisão nova; repetir pula escrita e nunca lê a tabela inteira.
             val conversa =
                 SessaoConversa(
                     id = "v-nova",
@@ -508,12 +551,16 @@ class ProgressoConsultasAlvoTest {
                 )
             dao.zerarContadores()
             servico.aposConversa(conversa)
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["chavesExistentes"])
             assertEquals(1, dao["salvarRevisoes"])
             assertEquals(1, dao.linhasGravadas)
             assertEquals(503, dao.revisoes.size)
 
             dao.zerarContadores()
             servico.aposConversa(conversa)
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["chavesExistentes"])
             assertEquals(0, dao["salvarRevisoes"])
             assertEquals(0, dao.linhasGravadas)
         }
@@ -712,8 +759,109 @@ class ProgressoConsultasAlvoTest {
             assertEquals(0, diarioLidas)
             assertEquals(1, diarioGravadas)
             assertEquals(5, pendentesLidas)
-            // Com a agenda completa, abrir o mapa volta a ler só o mapa e não grava nada.
-            assertEquals(1, mapaLidas)
+            // Com a agenda completa, abrir o mapa lê o mapa e só as 2 chaves existentes do índice, sem gravar nada.
+            assertEquals(3, mapaLidas)
             assertEquals(0, mapaGravadas)
+        }
+
+    @Test
+    fun retencaoRevisoesUsaAgregacaoSemLerTabelaEConfereAposResponderEDesfazer() =
+        runBlocking {
+            val dao = DaoObservavel()
+            popular500Registros(dao)
+            dao.revisoes["r-corrompido"] = RevisaoEntidade("r-corrompido", 1, false, "{invalido")
+            val arquivo = ArquivoProgressoRoom(dao)
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo,
+                    CasosNaoUsados,
+                    SessoesNaoUsadas,
+                    ConversasNaoUsadas,
+                    MapeadorFixo(emptyList()),
+                    { agora },
+                )
+
+            val esperadoInicial = retencaoDe(arquivo.revisoes())
+            dao.zerarContadores()
+            val inicial = servico.retencaoRevisoes()
+            assertEquals(esperadoInicial, inicial)
+            assertEquals(1, dao["retencaoRevisoes"])
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao.linhasLidas)
+
+            val snapshot = arquivo.revisaoPorId("r0")!!
+            dao.zerarContadores()
+            servico.responderRevisao("r0", RespostaRevisao.ACERTEI, agora)
+            val aposResposta = servico.retencaoRevisoes()
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["retencaoRevisoes"])
+            assertEquals(inicial.total + 1, aposResposta.total)
+            assertEquals(inicial.acertei + 1, aposResposta.acertei)
+            assertEquals(retencaoDe(arquivo.revisoes()), aposResposta)
+
+            dao.zerarContadores()
+            servico.restaurarRevisao(snapshot)
+            val aposDesfazer = servico.retencaoRevisoes()
+            assertEquals(0, dao["revisoes"])
+            assertEquals(1, dao["retencaoRevisoes"])
+            assertEquals(inicial, aposDesfazer)
+            assertEquals(retencaoDe(arquivo.revisoes()), aposDesfazer)
+        }
+
+    @Test
+    fun benchmark2000LinhasMantemContagemDeConsultasELatenciaConstantes() =
+        runBlocking {
+            suspend fun medir(totalLinhas: Int): Triple<Int, Int, Double> {
+                val dao = DaoObservavel()
+                popularRegistros(dao, totalLinhas)
+                val servico =
+                    ServicoProgressoPadrao(
+                        ArquivoProgressoRoom(dao),
+                        CasosNaoUsados,
+                        SessoesNaoUsadas,
+                        ConversasNaoUsadas,
+                        MapeadorFixo(listOf("ciclo_caixa", "sazonalidade")),
+                        { agora },
+                    )
+                val caso = casoFicticio("c-bench")
+
+                // Aquecimento
+                repeat(3) {
+                    servico.retencaoRevisoes()
+                    servico.mapaDaSessao("s0", 100L)
+                }
+
+                val iteracoes = 10
+                dao.zerarContadores()
+                val tempoNs =
+                    measureNanoTime {
+                        repeat(iteracoes) { idx ->
+                            val id = "r${10 + idx}"
+                            val antes = ArquivoProgressoRoom(dao).revisaoPorId(id)!!
+                            servico.responderRevisao(id, RespostaRevisao.ACERTEI, agora + 5000L * 86_400_000L)
+                            servico.retencaoRevisoes()
+                            servico.restaurarRevisao(antes)
+                            servico.retencaoRevisoes()
+                            servico.aposAnalise(
+                                caso,
+                                SessaoAnalise("s-bench-$idx", "c-bench", criadaEm = 1, atualizadaEm = 10),
+                            )
+                        }
+                    }
+                assertEquals(0, dao["revisoes"])
+                assertEquals(0, dao["revisoesPendentes"])
+                return Triple(dao.linhasLidas / iteracoes, dao.linhasGravadas / iteracoes, tempoNs / 1e6 / iteracoes)
+            }
+
+            val (lidas20, gravadas20, ms20) = medir(20)
+            val (lidas2000, gravadas2000, ms2000) = medir(2_000)
+
+            println(
+                "BENCHMARK_2000 20rows: read=$lidas20 write=$gravadas20 avgMs=${"%.3f".format(ms20)} | " +
+                    "2000rows: read=$lidas2000 write=$gravadas2000 avgMs=${"%.3f".format(ms2000)}",
+            )
+
+            assertEquals(lidas20, lidas2000)
+            assertEquals(gravadas20, gravadas2000)
         }
 }

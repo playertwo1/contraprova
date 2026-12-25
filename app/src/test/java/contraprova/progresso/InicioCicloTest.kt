@@ -10,7 +10,9 @@ import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.ComentarioReplay
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
+import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
+import contraprova.dados.ContagemRetencao
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
@@ -113,7 +115,12 @@ class InicioCicloTest {
 
         override suspend fun revisaoPorId(id: String): RevisaoEntidade? = null
 
-        override suspend fun contarReferencia(referencia: String) = 0
+        override suspend fun retencaoRevisoes(): ContagemRetencao = ContagemRetencao(0, 0, 0, 0)
+
+        override suspend fun chavesExistentes(
+            origem: String,
+            referencias: List<String>,
+        ): List<ChaveRevisaoEntidade> = emptyList()
 
         override suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade> = emptyList()
 

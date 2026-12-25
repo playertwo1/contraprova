@@ -5,12 +5,16 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import contraprova.progresso.ArquivoProgressoRoom
+import contraprova.progresso.ChaveRevisao
 import contraprova.progresso.CicloProgresso
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.RespostaRevisao
+import contraprova.progresso.RetencaoRevisao
 import contraprova.progresso.TrechoAtivo
+import contraprova.progresso.retencaoDe
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -153,13 +157,33 @@ class MigracaoBancoTest {
         db.close()
     }
 
+    /** Versão 4: igual à versão 3 com `iniciadoPeloUsuario` e `exercicio_rapido`, antes das colunas de retenção/chaves. */
+    private fun criarBancoV4(revisoesExtras: List<Triple<String, Long, Pair<Int, String>>> = emptyList()) {
+        criarBancoV3()
+        val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "ALTER TABLE `progresso_ciclo` ADD COLUMN `iniciadoPeloUsuario` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `exercicio_rapido` (`id` TEXT NOT NULL, `tipo` TEXT NOT NULL, `casoReferenciaId` TEXT NOT NULL, `respondidoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        revisoesExtras.forEach { (id, proximaEm, estadoEDados) ->
+            db.execSQL(
+                "INSERT OR REPLACE INTO progresso_revisao (id, proximaEm, concluido, dados) VALUES (?, ?, ?, ?)",
+                arrayOf<Any?>(id, proximaEm, estadoEDados.first, estadoEDados.second),
+            )
+        }
+        db.execSQL("PRAGMA user_version = 4")
+        db.close()
+    }
+
     private fun abrir() =
         Room
             .databaseBuilder(
                 context,
                 BancoContraprova::class.java,
                 nome,
-            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
             .build()
             .also {
                 banco =
@@ -243,13 +267,89 @@ class MigracaoBancoTest {
             assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
         }
 
-    @Test fun bancoDaVersaoUmAbreNaVersaoQuatro() =
+    @Test fun bancoDaVersaoUmAbreNaVersaoCinco() =
         runTest {
             criarBancoV1(emptyMap())
             val db = abrir()
             assertTrue(db.progressoDao().ciclos().isEmpty())
             assertTrue(db.exercicioRapidoDao().listar().isEmpty())
-            assertEquals(4, db.openHelper.readableDatabase.version)
+            assertEquals(5, db.openHelper.readableDatabase.version)
+        }
+
+    /**
+     * Versão 4 → 5: preenche contadores e chaves a partir do JSON, cria os índices compostos
+     * e mantém intactas as linhas legadas e corrompidas sem perda de dados.
+     */
+    @Test fun migracao4para5PreencheColunasEPreservaLinhasLegadasECorrompidas() =
+        runTest {
+            val respondida =
+                ItemRevisao(
+                    id = "r-respondida",
+                    origem = OrigemRevisao.CONVERSA,
+                    referencia = "msg-42",
+                    texto = "Explicação fictícia",
+                    etapa = 2,
+                    proximaEm = 500,
+                    concluido = false,
+                    resposta = RespostaRevisao.FACIL,
+                    respostas =
+                        listOf(
+                            RespostaRevisao.NAO_LEMBREI,
+                            RespostaRevisao.PARCIAL,
+                            RespostaRevisao.ACERTEI,
+                            RespostaRevisao.ACERTEI,
+                            RespostaRevisao.FACIL,
+                        ),
+                )
+            val legadaJson =
+                """{"id":"r-legada","origem":"PONTO_CEGO","referencia":"sazonalidade","texto":"Legada sem respostas","etapa":1,"proximaEm":200}"""
+            criarBancoV4(
+                listOf(
+                    Triple(
+                        respondida.id,
+                        respondida.proximaEm,
+                        0 to Json.encodeToString(ItemRevisao.serializer(), respondida),
+                    ),
+                    Triple("r-legada", 200L, 0 to legadaJson),
+                    Triple("r-corrompida", 300L, 0 to "{corrompido"),
+                ),
+            )
+            val db = abrir()
+            val arquivo = ArquivoProgressoRoom(db.progressoDao())
+
+            assertEquals(5, db.openHelper.readableDatabase.version)
+            // Todas as 4 linhas (r1 do v2 + respondida + legada + corrompida) permanecem no banco.
+            val brutas = db.progressoDao().revisoes().associateBy { it.id }
+            assertEquals(setOf("r1", "r-respondida", "r-legada", "r-corrompida"), brutas.keys)
+            val corrompida = brutas.getValue("r-corrompida")
+            assertEquals("{corrompido", corrompida.dados)
+            assertEquals(0, corrompida.naoLembrei)
+            assertEquals(0, corrompida.parcial)
+            assertEquals(0, corrompida.acertei)
+            assertEquals(0, corrompida.facil)
+            assertEquals("", corrompida.origem)
+            assertEquals("", corrompida.referencia)
+
+            // Contadores agregados conferem exatamente com retencaoDe(arquivo.revisoes()).
+            val esperado = RetencaoRevisao(total = 5, naoLembrei = 1, parcial = 1, acertei = 2, facil = 1)
+            assertEquals(esperado, arquivo.retencaoRevisoes())
+            assertEquals(retencaoDe(arquivo.revisoes()), arquivo.retencaoRevisoes())
+
+            // Chaves indexadas encontram tanto referências novas quanto legadas.
+            assertEquals(
+                setOf(
+                    ChaveRevisao(OrigemRevisao.PONTO_CEGO, "ciclo_caixa"),
+                    ChaveRevisao(OrigemRevisao.PONTO_CEGO, "sazonalidade"),
+                ),
+                arquivo.chavesExistentes(
+                    OrigemRevisao.PONTO_CEGO,
+                    listOf("ciclo_caixa", "sazonalidade", "inexistente"),
+                ),
+            )
+            assertEquals(
+                setOf(ChaveRevisao(OrigemRevisao.CONVERSA, "msg-42")),
+                arquivo.chavesExistentes(OrigemRevisao.CONVERSA, listOf("msg-42", "outra")),
+            )
         }
 
     /**

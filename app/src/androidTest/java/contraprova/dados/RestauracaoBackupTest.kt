@@ -20,11 +20,14 @@ import contraprova.conversa.Mensagem
 import contraprova.conversa.SessaoConversa
 import contraprova.ia.Papel
 import contraprova.progresso.ArquivoProgressoRoom
+import contraprova.progresso.ChaveRevisao
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.RespostaRevisao
 import contraprova.progresso.metricasD9
+import contraprova.progresso.retencaoDe
 import contraprova.treino.RegistroExercicioRapido
 import contraprova.treino.RegistroTreinoRoom
 import contraprova.treino.TipoExercicioRapido
@@ -161,7 +164,19 @@ class RestauracaoBackupTest {
                 listOf(
                     MapaPontosCegos("c1", "a1", listOf("ciclo_caixa"), emptyList(), emptyList(), 6, 3),
                 ),
-            revisoes = listOf(ItemRevisao("r1", OrigemRevisao.CONVERSA, "m1", "revisar", 0, 50)),
+            revisoes =
+                listOf(
+                    ItemRevisao(
+                        "r1",
+                        OrigemRevisao.CONVERSA,
+                        "m1",
+                        "revisar",
+                        0,
+                        50,
+                        resposta = RespostaRevisao.ACERTEI,
+                        respostas = listOf(RespostaRevisao.NAO_LEMBREI, RespostaRevisao.ACERTEI),
+                    ),
+                ),
             diario = listOf(EntradaDiario("d1", "anotação fictícia", null, 8)),
             ciclos =
                 listOf(
@@ -192,11 +207,18 @@ class RestauracaoBackupTest {
         runTest {
             val plano = planejarImportacao(backup, lerTudo(), referencias)
             ImportadorBackup(banco.restauracaoDao()).aplicar(plano)
+            val lido = lerTudo()
             assertEquals(
                 backup.copy(),
-                lerTudo().let {
+                lido.let {
                     it.copy(casos = it.casos.sortedBy { c -> c.id })
                 },
+            )
+            val arquivo = ArquivoProgressoRoom(banco.progressoDao())
+            assertEquals(retencaoDe(lido.revisoes), arquivo.retencaoRevisoes())
+            assertEquals(
+                setOf(ChaveRevisao(OrigemRevisao.CONVERSA, "m1")),
+                arquivo.chavesExistentes(OrigemRevisao.CONVERSA, listOf("m1")),
             )
         }
 

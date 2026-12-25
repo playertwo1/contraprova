@@ -1,5 +1,6 @@
 package contraprova.progresso
 
+import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
@@ -7,6 +8,7 @@ import contraprova.dados.ProgressoDao
 import contraprova.dados.RegistroFalhas
 import contraprova.dados.RevisaoEntidade
 import contraprova.dados.TrechoEntidade
+import contraprova.dados.revisaoParaEntidade
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,7 +58,29 @@ class ArquivoProgressoRoom(
         dao.salvarRevisoes(entidades)
     }
 
-    override suspend fun temRevisao(referencia: String) = dao.contarReferencia(referencia) > 0
+    override suspend fun retencaoRevisoes(): RetencaoRevisao {
+        val contagem = dao.retencaoRevisoes()
+        return RetencaoRevisao(
+            total = contagem.naoLembrei + contagem.parcial + contagem.acertei + contagem.facil,
+            naoLembrei = contagem.naoLembrei,
+            parcial = contagem.parcial,
+            acertei = contagem.acertei,
+            facil = contagem.facil,
+        )
+    }
+
+    override suspend fun chavesExistentes(
+        origem: OrigemRevisao,
+        referencias: Collection<String>,
+    ): Set<ChaveRevisao> {
+        if (referencias.isEmpty()) return emptySet()
+        val unicas = referencias.distinct()
+        val encontradas = HashSet<ChaveRevisao>()
+        for (bloco in unicas.chunked(500)) {
+            dao.chavesExistentes(origem.name, bloco).mapNotNullTo(encontradas, ::paraChave)
+        }
+        return encontradas
+    }
 
     // As transformações abaixo rodam dentro da transação, já fora da thread principal.
     override suspend fun atualizarRevisao(
@@ -66,12 +90,20 @@ class ArquivoProgressoRoom(
 
     override suspend fun salvarMapaERevisoes(
         mapa: MapaPontosCegos?,
-        novas: (List<ItemRevisao>) -> List<ItemRevisao>,
+        origem: OrigemRevisao,
+        referenciasCandidatas: Collection<String>,
+        novas: (Set<ChaveRevisao>) -> List<ItemRevisao>,
     ) {
         val entidadeDoMapa = mapa?.let { withContext(dispatcher) { entidade(it) } }
-        dao.salvarMapaERevisoes(entidadeDoMapa, { atuais ->
-            novas(atuais.mapNotNull(::decodificar)).map(::entidade)
-        }, aposEtapa)
+        dao.salvarMapaERevisoes(
+            mapa = entidadeDoMapa,
+            origem = origem.name,
+            referenciasCandidatas = referenciasCandidatas.toList(),
+            novas = { atuais ->
+                novas(atuais.mapNotNullTo(HashSet(), ::paraChave)).map(::entidade)
+            },
+            aposEtapa = aposEtapa,
+        )
     }
 
     override suspend fun revisoes(): List<ItemRevisao> {
@@ -173,12 +205,15 @@ class ArquivoProgressoRoom(
         )
 
     private fun entidade(item: ItemRevisao) =
-        RevisaoEntidade(
-            item.id,
-            item.proximaEm,
-            item.concluido,
+        revisaoParaEntidade(
+            item,
             json.encodeToString(ItemRevisao.serializer(), item),
         )
+
+    private fun paraChave(chave: ChaveRevisaoEntidade): ChaveRevisao? =
+        OrigemRevisao.entries
+            .firstOrNull { it.name == chave.origem }
+            ?.let { ChaveRevisao(it, chave.referencia) }
 
     private fun decodificar(entidade: RevisaoEntidade): ItemRevisao? = decodificar("revisão", ItemRevisao.serializer(), entidade.dados)
 

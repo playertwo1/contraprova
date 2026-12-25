@@ -141,3 +141,69 @@ val MIGRACAO_3_4: Migration =
             )
         }
     }
+
+/**
+ * Versão 4 → 5: promove os contadores de retenção e as chaves `(origem, referencia)` de `progresso_revisao`
+ * para colunas indexadas e preenche as linhas existentes a partir do JSON `dados`.
+ * Linhas ilegíveis permanecem intactas com contadores zerados e chaves vazias (nunca são apagadas).
+ */
+val MIGRACAO_4_5: Migration =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `naoLembrei` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `parcial` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `acertei` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `facil` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `origem` TEXT NOT NULL DEFAULT ''",
+            )
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `referencia` TEXT NOT NULL DEFAULT ''",
+            )
+
+            val atualizacoes = mutableListOf<RevisaoEntidade>()
+            db.query("SELECT id, dados FROM progresso_revisao").use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0)
+                    val dados = cursor.getString(1)
+                    val item =
+                        try {
+                            jsonMigracao.decodeFromString(ItemRevisao.serializer(), dados)
+                        } catch (e: Exception) {
+                            RegistroFalhas.registrar("migrar progresso_revisao", e)
+                            null
+                        } ?: continue
+                    atualizacoes += revisaoParaEntidade(item, dados).copy(id = id)
+                }
+            }
+            for (entidade in atualizacoes) {
+                db.execSQL(
+                    "UPDATE progresso_revisao SET naoLembrei = ?, parcial = ?, acertei = ?, facil = ?, origem = ?, referencia = ? WHERE id = ?",
+                    arrayOf<Any?>(
+                        entidade.naoLembrei,
+                        entidade.parcial,
+                        entidade.acertei,
+                        entidade.facil,
+                        entidade.origem,
+                        entidade.referencia,
+                        entidade.id,
+                    ),
+                )
+            }
+
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_concluido_proximaEm` ON `progresso_revisao` (`concluido`, `proximaEm`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_origem_referencia` ON `progresso_revisao` (`origem`, `referencia`)",
+            )
+        }
+    }

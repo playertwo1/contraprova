@@ -196,7 +196,7 @@ class ServicoProgressoPadrao(
         }
     }
 
-    override suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(arquivo.revisoes())
+    override suspend fun retencaoRevisoes(): RetencaoRevisao = arquivo.retencaoRevisoes()
 
     override suspend fun registrarDiario(
         texto: String,
@@ -221,7 +221,10 @@ class ServicoProgressoPadrao(
         sessao: SessaoAnalise,
     ): MapaPontosCegos {
         val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
-        arquivo.salvarMapaERevisoes(mapa) { revisoesDosPontos(it, sessao.id, mapa.esquecidos) }
+        val candidatas = mapa.esquecidos.map { "${sessao.id}:$it" }
+        arquivo.salvarMapaERevisoes(mapa, OrigemRevisao.PONTO_CEGO, candidatas) { existentes ->
+            revisoesDosPontos(existentes, sessao.id, mapa.esquecidos)
+        }
         return mapa
     }
 
@@ -234,20 +237,23 @@ class ServicoProgressoPadrao(
             }
         if (comentarios.isEmpty()) return
         val falasPorId = sessao.mensagens.associateBy { it.id }
-        arquivo.salvarMapaERevisoes(null) { existentes ->
-            comentarios
-                .fold(existentes) { itens, comentario ->
-                    val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
-                    val contexto = falasPorId[comentario.mensagemId]?.texto?.takeIf(String::isNotBlank)
-                    agendar(
-                        itens,
-                        OrigemRevisao.CONVERSA,
-                        comentario.mensagemId,
-                        texto,
-                        agora(),
-                        contexto = contexto,
-                    ) { UUID.randomUUID().toString() }
-                }.drop(existentes.size)
+        val candidatas = comentarios.map { it.mensagemId }
+        arquivo.salvarMapaERevisoes(null, OrigemRevisao.CONVERSA, candidatas) { existentes ->
+            val chaves = HashSet(existentes)
+            val novas = ArrayList<ItemRevisao>(comentarios.size)
+            for (comentario in comentarios) {
+                val texto = listOfNotNull(comentario.texto, comentario.reescrita).joinToString("\n")
+                val contexto = falasPorId[comentario.mensagemId]?.texto?.takeIf(String::isNotBlank)
+                agendarSeAusente(
+                    chaves,
+                    OrigemRevisao.CONVERSA,
+                    comentario.mensagemId,
+                    texto,
+                    agora(),
+                    contexto = contexto,
+                ) { UUID.randomUUID().toString() }?.let { novas.add(it) }
+            }
+            novas
         }
     }
 
@@ -262,46 +268,46 @@ class ServicoProgressoPadrao(
                     it.sessaoAtualizadaEm == sessaoAtualizadaEm
             }
                 ?: return null
-        // Checagem barata primeiro: com a agenda completa não se lê nem decodifica a lista de revisões.
+        if (mapa.esquecidos.isEmpty()) return mapa
+        val candidatas =
+            mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
+        // Checagem barata primeiro: consulta indexada só pelas chaves candidatas, sem ler nem decodificar a tabela.
+        val jaExistentes = arquivo.chavesExistentes(OrigemRevisao.PONTO_CEGO, candidatas)
         val incompleta =
-            mapa.esquecidos.any {
-                !arquivo.temRevisao("${mapa.sessaoId}:$it") &&
-                    !arquivo.temRevisao(it)
+            mapa.esquecidos.any { ponto ->
+                ChaveRevisao(OrigemRevisao.PONTO_CEGO, "${mapa.sessaoId}:$ponto") !in jaExistentes &&
+                    ChaveRevisao(OrigemRevisao.PONTO_CEGO, ponto) !in jaExistentes
             }
         if (incompleta) {
-            arquivo.salvarMapaERevisoes(null) { existentes ->
+            arquivo.salvarMapaERevisoes(null, OrigemRevisao.PONTO_CEGO, candidatas) { existentes ->
                 // Revisões antigas guardavam só o ponto como referência: também contam como sequência existente.
-                val legadas =
-                    existentes
-                        .filter {
-                            it.origem == OrigemRevisao.PONTO_CEGO
-                        }.map { it.referencia }
-                        .toSet()
-                revisoesDosPontos(
-                    existentes,
-                    mapa.sessaoId,
-                    mapa.esquecidos.filterNot {
-                        it in legadas
-                    },
-                )
+                val pontosFaltantes =
+                    mapa.esquecidos.filterNot { ponto ->
+                        ChaveRevisao(OrigemRevisao.PONTO_CEGO, ponto) in existentes
+                    }
+                revisoesDosPontos(existentes, mapa.sessaoId, pontosFaltantes)
             }
         }
         return mapa
     }
 
-    /** Só as revisões novas: [agendar] ignora o ponto que já tem sequência, aberta ou concluída. */
+    /** Só as revisões novas: [agendarSeAusente] ignora o ponto que já tem sequência, aberta ou concluída. */
     private fun revisoesDosPontos(
-        existentes: List<ItemRevisao>,
+        existentes: Set<ChaveRevisao>,
         sessaoId: String,
         pontos: List<String>,
-    ): List<ItemRevisao> =
-        pontos
-            .fold(existentes) { itens, id ->
-                val texto = mapeador.catalogo.firstOrNull { it.id == id }?.texto ?: id
-                agendar(itens, OrigemRevisao.PONTO_CEGO, "$sessaoId:$id", texto, agora()) {
-                    UUID.randomUUID().toString()
-                }
-            }.drop(existentes.size)
+    ): List<ItemRevisao> {
+        val chaves = HashSet(existentes)
+        val catalogoPorId = mapeador.catalogo.associateBy { it.id }
+        val novas = ArrayList<ItemRevisao>(pontos.size)
+        for (id in pontos) {
+            val texto = catalogoPorId[id]?.texto ?: id
+            agendarSeAusente(chaves, OrigemRevisao.PONTO_CEGO, "$sessaoId:$id", texto, agora()) {
+                UUID.randomUUID().toString()
+            }?.let { novas.add(it) }
+        }
+        return novas
+    }
 
     override suspend fun registrarTrecho(
         sessaoId: String,
