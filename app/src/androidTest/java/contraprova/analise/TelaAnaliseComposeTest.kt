@@ -652,6 +652,7 @@ class TelaAnaliseComposeTest {
                 atualizadaEm = 10,
             )
         val saidas = AtomicInteger()
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
 
         compose.setContent {
             TelaContraprova(
@@ -661,6 +662,7 @@ class TelaAnaliseComposeTest {
                 onSessao = {},
                 onResposta = {},
                 onInicio = { saidas.incrementAndGet() },
+                modelo = modelo,
             )
         }
 

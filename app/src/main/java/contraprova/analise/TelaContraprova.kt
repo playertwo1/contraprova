@@ -77,12 +77,12 @@ fun TelaContraprova(
         )
     val statusSalvamento =
         statusSalvamentoContraprova(
-            salvando = estadoAnalise?.salvando == true,
-            erroRecuperacao = estadoAnalise?.erroRecuperacao,
-            erro = estadoAnalise?.erro,
+            salvando = estadoAnalise.salvando,
+            erroRecuperacao = estadoAnalise.erroRecuperacao,
+            erro = estadoAnalise.erro,
             temRascunho = temRascunho,
         )
-    val statusComErro = estadoAnalise?.erro != null || estadoAnalise?.erroRecuperacao != null
+    val statusComErro = estadoAnalise.erro != null || estadoAnalise.erroRecuperacao != null
 
     fun gerar() = modelo.gerarContraprova(caso, contraditor)
 
