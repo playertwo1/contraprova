@@ -19,20 +19,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -54,11 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.analise.ArquivoSessoes
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.carregarCasosReferencia
@@ -80,7 +87,6 @@ import contraprova.dados.PROVEDORES_PADRAO
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RegistroFalhas
 import contraprova.dados.RepositorioConfig
-import contraprova.dados.SenhaBackupInvalida
 import contraprova.dados.TAMANHO_MINIMO_SENHA
 import contraprova.dados.TipoProvedorIa
 import contraprova.dados.TrechoBackup
@@ -102,6 +108,7 @@ import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
@@ -169,6 +176,7 @@ fun TelaConfiguracoes(
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
 ) {
+    val vm: ConfiguracoesViewModel = viewModel()
     TelaConfiguracoesInterna(
         repo = repo,
         onVoltar = onVoltar,
@@ -181,6 +189,7 @@ fun TelaConfiguracoes(
         progresso = progresso,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
+        viewModel = vm,
     )
 }
 
@@ -198,32 +207,31 @@ internal fun TelaConfiguracoesInterna(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
-    controleBackup: ControleBackupEmAndamento = remember { ControleBackupEmAndamento() },
+    controleBackup: ControleBackupEmAndamento? = null,
+    viewModel: ConfiguracoesViewModel = viewModel(),
 ) {
-    var estadoConfig by remember { mutableStateOf<EstadoTela<ConfigApp>>(EstadoTela.Carregando) }
+    val controle = controleBackup ?: viewModel.controleBackup
+    val estadoConfig = viewModel.estadoConfig
     var chaveRecarga by remember { mutableIntStateOf(0) }
-    var papelEditando by remember { mutableStateOf<Papel?>(null) }
-    var erroSalvar by remember { mutableStateOf<String?>(null) }
+    var papelEditando by rememberSaveable { mutableStateOf<Papel?>(null) }
+    var erroSalvar by rememberSaveable { mutableStateOf<String?>(null) }
     val configCarregada = (estadoConfig as? EstadoTela.Sucesso)?.dados
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var mensagemBackup by remember { mutableStateOf<String?>(null) }
-    var dialogoExportar by remember { mutableStateOf(false) }
+    val appContext = context.applicationContext
+    var dialogoExportar by rememberSaveable { mutableStateOf(false) }
     var senhaExportacao by rememberSaveable { mutableStateOf<String?>(null) }
     var exportacaoComSenha by rememberSaveable { mutableStateOf(false) }
-    var textoCifrado by remember { mutableStateOf<String?>(null) }
-    var erroSenhaImportacao by remember { mutableStateOf<String?>(null) }
-    var previa by remember { mutableStateOf<PlanoImportacao?>(null) }
     val ditadoAutorizado = remember { consentimentoDitadoRegistrado(context) }
-    var ditadoRetirado by remember { mutableStateOf(false) }
-    var ritmoGuardado by remember { mutableStateOf(ritmoAutorizado(context)) }
-    var dialogoHorarioLembrete by remember { mutableStateOf(false) }
-    var avisoPermissaoNotificacao by remember { mutableStateOf<String?>(null) }
+    var ditadoRetirado by rememberSaveable { mutableStateOf(false) }
+    var ritmoGuardado by rememberSaveable { mutableStateOf(ritmoAutorizado(context)) }
+    var dialogoHorarioLembrete by rememberSaveable { mutableStateOf(false) }
+    var avisoPermissaoNotificacao by rememberSaveable { mutableStateOf<String?>(null) }
     val backupDisponivel =
         casos != null && sessoes != null && conversas != null && progresso != null
 
     suspend fun capturarDadosAtuais(): DadosBackup {
-        val progressoDao = abrirBanco(context).progressoDao()
+        val progressoDao = abrirBanco(appContext).progressoDao()
         return DadosBackup(
             casos = casos!!.listar(),
             analises = sessoes!!.listar(),
@@ -240,31 +248,28 @@ internal fun TelaConfiguracoesInterna(
                     TrechoBackup(it.id, it.sessaoId, it.inicioMs, it.fimMs)
                 },
             // Copia o arquivo antigo antes de ler: quem nunca abriu os exercícios não perde o histórico.
-            exerciciosRapidos = abrirRegistroTreino(context).listar(),
+            exerciciosRapidos = abrirRegistroTreino(appContext).listar(),
             configuracao = repo.carregar(),
         )
     }
 
-    suspend fun prepararPrevia(texto: String) {
-        val plano =
-            withContext(Dispatchers.IO) {
-                val referencias =
-                    carregarCasosReferencia { caminho ->
-                        context.assets
-                            .open(caminho)
-                            .bufferedReader()
-                            .use { it.readText() }
-                    }
-                planejarImportacao(
-                    lerBackup(texto),
-                    capturarDadosAtuais(),
-                    referencias.mapTo(HashSet()) {
-                        it.caso.id
-                    },
-                )
-            }
-        previa = plano
-    }
+    suspend fun prepararPrevia(texto: String): PlanoImportacao =
+        withContext(Dispatchers.IO) {
+            val referencias =
+                carregarCasosReferencia { caminho ->
+                    appContext.assets
+                        .open(caminho)
+                        .bufferedReader()
+                        .use { it.readText() }
+                }
+            planejarImportacao(
+                lerBackup(texto),
+                capturarDadosAtuais(),
+                referencias.mapTo(HashSet()) {
+                    it.caso.id
+                },
+            )
+        }
 
     val exportar =
         rememberLauncherForActivityResult(
@@ -274,74 +279,46 @@ internal fun TelaConfiguracoesInterna(
             senhaExportacao = null
             if (uri != null && exportacaoComSenha && senha.isNullOrEmpty()) {
                 exportacaoComSenha = false
-                mensagemBackup = "A senha foi perdida. O backup não foi gravado; exporte novamente."
+                viewModel.registrarErroBackup(
+                    "A senha foi perdida. O backup não foi gravado; exporte novamente.",
+                )
                 return@rememberLauncherForActivityResult
             }
             exportacaoComSenha = false
-            if (uri != null && backupDisponivel && controleBackup.iniciar("Exportando backup…")) {
-                mensagemBackup = null
-                scope.launch {
-                    try {
-                        val texto =
-                            withContext(Dispatchers.IO) {
-                                exportarBackup(capturarDadosAtuais(), senha)
-                            }
+            if (uri != null && backupDisponivel) {
+                viewModel.iniciarExportacao(
+                    controle = controle,
+                    comSenha = senha != null,
+                ) {
+                    val texto =
                         withContext(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
-                                it.write(texto)
-                            }
-                                ?: error("Não foi possível gravar o arquivo.")
+                            exportarBackup(capturarDadosAtuais(), senha)
                         }
-                        mensagemBackup =
-                            if (senha !=
-                                null
-                            ) {
-                                "Backup exportado com senha."
-                            } else {
-                                "Backup exportado."
-                            }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        RegistroFalhas.registrar("exportar backup", e)
-                        mensagemBackup = "Não foi possível exportar o backup."
-                    } finally {
-                        controleBackup.finalizar()
+                    withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                            it.write(texto)
+                        }
+                            ?: error("Não foi possível gravar o arquivo.")
                     }
                 }
             }
         }
     val importar =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null && backupDisponivel && controleBackup.iniciar("Lendo backup…")) {
-                mensagemBackup = null
-                scope.launch {
-                    try {
-                        val texto =
-                            withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(uri)?.use {
-                                    lerTextoLimitado(it)
-                                }
-                                    ?: error("Não foi possível ler o arquivo.")
+            if (uri != null && backupDisponivel) {
+                viewModel.iniciarLeituraImportacao(
+                    controle = controle,
+                    lerTexto = {
+                        withContext(Dispatchers.IO) {
+                            appContext.contentResolver.openInputStream(uri)?.use {
+                                lerTextoLimitado(it)
                             }
-                        if (ehBackupCifrado(texto)) {
-                            erroSenhaImportacao = null
-                            textoCifrado = texto
-                        } else {
-                            prepararPrevia(texto)
+                                ?: error("Não foi possível ler o arquivo.")
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: IllegalArgumentException) {
-                        RegistroFalhas.registrar("ler backup", e)
-                        mensagemBackup = "Backup não importado: ${e.message ?: "arquivo inválido"}"
-                    } catch (e: Exception) {
-                        RegistroFalhas.registrar("ler backup", e)
-                        mensagemBackup = "Backup não importado: não foi possível ler o arquivo."
-                    } finally {
-                        controleBackup.finalizar()
-                    }
-                }
+                    },
+                    ehCifrado = ::ehBackupCifrado,
+                    prepararPrevia = ::prepararPrevia,
+                )
             }
         }
 
@@ -349,13 +326,23 @@ internal fun TelaConfiguracoesInterna(
 
     // Room executa suspend fora da thread principal.
     LaunchedEffect(repo, chaveRecarga) {
-        estadoConfig = EstadoTela.Carregando
-        estadoConfig =
+        if (chaveRecarga > 0 || viewModel.estadoConfig !is EstadoTela.Sucesso) {
+            viewModel.atualizarEstadoConfig(EstadoTela.Carregando)
+        }
+        viewModel.atualizarEstadoConfig(
             executarEstadoTela(
                 mensagemPadrao = "Não foi possível carregar as configurações.",
             ) {
                 repo.carregar()
-            }
+            },
+        )
+    }
+
+    LaunchedEffect(viewModel.versaoConfigImportada) {
+        viewModel.consumirConfigImportada()?.let { nova ->
+            aoAlterarConfig(nova)
+            sincronizarLembretes(appContext, nova)
+        }
     }
 
     fun persistirConfig(
@@ -366,7 +353,7 @@ internal fun TelaConfiguracoesInterna(
         scope.launch {
             try {
                 repo.salvar(nova)
-                estadoConfig = EstadoTela.Sucesso(nova)
+                viewModel.atualizarEstadoConfig(EstadoTela.Sucesso(nova))
                 erroSalvar = null
                 if (notificarTema) aoAlterarConfig(nova)
                 if (atualizarLembretes) sincronizarLembretes(context, nova)
@@ -427,17 +414,21 @@ internal fun TelaConfiguracoesInterna(
             modifier = Modifier.semantics { heading() },
         )
         FlowRow(
+            modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
         ) {
             ModoTema.entries.forEach { modo ->
-                TextButton(onClick = {
-                    val nova = (configCarregada ?: configAtual).copy(modoTema = modo)
-                    persistirConfig(nova, notificarTema = true)
-                }) {
-                    val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
-                    Text(if ((configCarregada ?: configAtual).modoTema == modo) "✓ $rotulo" else rotulo)
-                }
+                val selecionado = (configCarregada ?: configAtual).modoTema == modo
+                val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
+                FilterChip(
+                    selected = selecionado,
+                    onClick = {
+                        val nova = (configCarregada ?: configAtual).copy(modoTema = modo)
+                        persistirConfig(nova, notificarTema = true)
+                    },
+                    label = { Text(rotulo) },
+                )
             }
         }
         erroSalvar?.let { mensagem ->
@@ -498,17 +489,36 @@ internal fun TelaConfiguracoesInterna(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(
-            enabled = !controleBackup.ocupado,
-            onClick = { if (!controleBackup.ocupado) dialogoExportar = true },
+            enabled = !controle.ocupado,
+            onClick = { if (!controle.ocupado) dialogoExportar = true },
         ) { Text("Exportar backup") }
         TextButton(
-            enabled = !controleBackup.ocupado,
-            onClick = { if (!controleBackup.ocupado) importar.launch(arrayOf("application/json")) },
+            enabled = !controle.ocupado,
+            onClick = { if (!controle.ocupado) importar.launch(arrayOf("application/json")) },
         ) { Text("Importar backup") }
-        controleBackup.statusEmAndamento?.let { status ->
+        controle.statusEmAndamento?.let { status ->
             IndicadorBackupEmAndamento(status)
         }
-        mensagemBackup?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        viewModel.feedbackBackup?.let { feedback ->
+            Spacer(Modifier.height(Espacamento.sm))
+            when (feedback) {
+                is FeedbackBackup.Erro -> {
+                    PainelErroLocal(
+                        titulo = feedback.titulo,
+                        mensagem = feedback.mensagem,
+                        onDispensar = { viewModel.limparFeedbackBackup() },
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                is FeedbackBackup.Sucesso -> {
+                    PainelConfirmacaoBackup(
+                        titulo = feedback.titulo,
+                        mensagem = feedback.mensagem,
+                        onDispensar = { viewModel.limparFeedbackBackup() },
+                    )
+                }
+            }
+        }
         if (ditadoAutorizado) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -587,22 +597,34 @@ internal fun TelaConfiguracoesInterna(
             is EstadoTela.Sucesso -> {
                 val c = atual.dados
                 Papel.entries.forEach { papel ->
-                    Column(
+                    Row(
                         Modifier
                             .fillMaxWidth()
-                            .sizeIn(minHeight = 48.dp)
-                            .clickable { papelEditando = papel }
-                            .padding(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClick = { papelEditando = papel })
+                            .semantics(mergeDescendants = true) {}
+                            .padding(vertical = Espacamento.md),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
-                        val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
-                        val modelo = c.modelos[papel].orEmpty()
-                        val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
+                            val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
+                            val modelo = c.modelos[papel].orEmpty()
+                            val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
+                            Text(
+                                "${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
-                            "${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "Alterar",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = Espacamento.sm),
                         )
                     }
                 }
@@ -612,9 +634,9 @@ internal fun TelaConfiguracoesInterna(
 
     if (dialogoExportar) {
         DialogoExportar(
-            ocupado = controleBackup.ocupado,
+            ocupado = controle.ocupado,
             onConfirmar = { senha ->
-                if (!controleBackup.ocupado) {
+                if (!controle.ocupado) {
                     dialogoExportar = false
                     senhaExportacao = senha
                     exportacaoComSenha = senha != null
@@ -629,88 +651,48 @@ internal fun TelaConfiguracoesInterna(
                     )
                 }
             },
-            onCancelar = { if (!controleBackup.ocupado) dialogoExportar = false },
+            onCancelar = { if (!controle.ocupado) dialogoExportar = false },
         )
     }
-    textoCifrado?.let { cifrado ->
+    viewModel.textoCifrado?.let { cifrado ->
         DialogoSenhaImportacao(
-            erro = erroSenhaImportacao,
-            ocupado = controleBackup.ocupado,
-            statusOcupado = controleBackup.statusEmAndamento,
+            erro = viewModel.erroSenhaImportacao,
+            ocupado = controle.ocupado,
+            statusOcupado = controle.statusEmAndamento,
             onConfirmar = { senha ->
-                if (controleBackup.iniciar("Abrindo backup…")) {
-                    erroSenhaImportacao = null
-                    scope.launch {
-                        try {
-                            val aberto =
-                                withContext(Dispatchers.IO) { decifrarBackup(cifrado, senha) }
-                            textoCifrado = null
-                            prepararPrevia(aberto)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: SenhaBackupInvalida) {
-                            erroSenhaImportacao = "Senha incorreta ou arquivo alterado."
-                        } catch (e: IllegalArgumentException) {
-                            RegistroFalhas.registrar("abrir backup cifrado", e)
-                            textoCifrado = null
-                            mensagemBackup =
-                                "Backup não importado: ${e.message ?: "arquivo inválido"}"
-                        } catch (e: Exception) {
-                            RegistroFalhas.registrar("abrir backup cifrado", e)
-                            textoCifrado = null
-                            mensagemBackup =
-                                "Backup não importado: não foi possível abrir o arquivo."
-                        } finally {
-                            controleBackup.finalizar()
-                        }
-                    }
-                }
+                viewModel.iniciarDecifragemImportacao(
+                    controle = controle,
+                    decifrar = { withContext(Dispatchers.IO) { decifrarBackup(cifrado, senha) } },
+                    prepararPrevia = ::prepararPrevia,
+                )
             },
             onCancelar = {
-                if (!controleBackup.ocupado) {
-                    textoCifrado = null
-                    erroSenhaImportacao = null
+                if (!controle.ocupado) {
+                    viewModel.limparTextoCifrado()
                 }
             },
         )
     }
-    previa?.let { plano ->
+    viewModel.previa?.let { plano ->
         DialogoPrevia(
             plano = plano,
-            ocupado = controleBackup.ocupado,
+            ocupado = controle.ocupado,
             onConfirmar = {
-                if (controleBackup.iniciar("Importando backup…")) {
-                    previa = null
-                    mensagemBackup = null
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                ImportadorBackup(
-                                    abrirBanco(context).restauracaoDao(),
-                                ).aplicar(plano)
-                            }
-                            val nova = repo.carregar()
-                            estadoConfig = EstadoTela.Sucesso(nova)
-                            aoAlterarConfig(nova)
-                            sincronizarLembretes(context, nova)
-                            mensagemBackup =
-                                "Backup importado: ${plano.pacote.casos.size} casos e ${plano.pacote.analises.size + plano.pacote.conversas.size} sessões no total, mais o progresso e as configurações."
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            RegistroFalhas.registrar("importar backup", e)
-                            mensagemBackup =
-                                "Backup não importado: ocorreu um erro e nada foi alterado."
-                        } finally {
-                            controleBackup.finalizar()
-                        }
+                viewModel.iniciarAplicacaoImportacao(
+                    plano = plano,
+                    controle = controle,
+                ) {
+                    withContext(Dispatchers.IO) {
+                        ImportadorBackup(
+                            abrirBanco(appContext).restauracaoDao(),
+                        ).aplicar(plano)
                     }
+                    repo.carregar()
                 }
             },
             onCancelar = {
-                if (!controleBackup.ocupado) {
-                    previa = null
-                    mensagemBackup = "Importação cancelada. Nada foi alterado."
+                if (!controle.ocupado) {
+                    viewModel.cancelarPrevia()
                 }
             },
         )
@@ -956,10 +938,10 @@ private fun DialogoModelo(
     onCancelar: () -> Unit,
 ) {
     val eSugerido = modeloAtual in modelosSugeridos(provedorAtual)
-    var provedor by remember { mutableStateOf(provedorAtual) }
-    var selecao by remember { mutableStateOf(if (eSugerido) modeloAtual else OUTRO) }
-    var outroId by remember { mutableStateOf(if (eSugerido) "" else modeloAtual) }
-    var esforco by remember {
+    var provedor by rememberSaveable(papel) { mutableStateOf(provedorAtual) }
+    var selecao by rememberSaveable(papel) { mutableStateOf(if (eSugerido) modeloAtual else OUTRO) }
+    var outroId by rememberSaveable(papel) { mutableStateOf(if (eSugerido) "" else modeloAtual) }
+    var esforco by rememberSaveable(papel) {
         mutableStateOf(
             if (esforcoAtual in esforcosDisponiveis(provedorAtual)) esforcoAtual else EsforcoRaciocinio.ALTO,
         )
@@ -980,21 +962,25 @@ private fun DialogoModelo(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Provedor", style = MaterialTheme.typography.titleSmall)
-                TipoProvedorIa.entries.forEach { opcao ->
-                    OpcaoRadioDialogo(
-                        texto = opcao.rotulo,
-                        selecionada = provedor == opcao,
-                        onSelecionar = { trocarProvedor(opcao) },
-                    )
+                Column(Modifier.selectableGroup()) {
+                    TipoProvedorIa.entries.forEach { opcao ->
+                        OpcaoRadioDialogo(
+                            texto = opcao.rotulo,
+                            selecionada = provedor == opcao,
+                            onSelecionar = { trocarProvedor(opcao) },
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Modelo", style = MaterialTheme.typography.titleSmall)
-                (modelosSugeridos(provedor) + OUTRO).forEach { opcao ->
-                    OpcaoRadioDialogo(
-                        texto = if (opcao == OUTRO) "Outro ID" else opcao,
-                        selecionada = selecao == opcao,
-                        onSelecionar = { selecao = opcao },
-                    )
+                Column(Modifier.selectableGroup()) {
+                    (modelosSugeridos(provedor) + OUTRO).forEach { opcao ->
+                        OpcaoRadioDialogo(
+                            texto = if (opcao == OUTRO) "Outro ID" else opcao,
+                            selecionada = selecao == opcao,
+                            onSelecionar = { selecao = opcao },
+                        )
+                    }
                 }
                 if (selecao == OUTRO) {
                     OutlinedTextField(
@@ -1007,12 +993,14 @@ private fun DialogoModelo(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Esforço de raciocínio", style = MaterialTheme.typography.titleSmall)
-                esforcosDisponiveis(provedor).forEach { opcao ->
-                    OpcaoRadioDialogo(
-                        texto = opcao.rotulo,
-                        selecionada = esforco == opcao,
-                        onSelecionar = { esforco = opcao },
-                    )
+                Column(Modifier.selectableGroup()) {
+                    esforcosDisponiveis(provedor).forEach { opcao ->
+                        OpcaoRadioDialogo(
+                            texto = opcao.rotulo,
+                            selecionada = esforco == opcao,
+                            onSelecionar = { esforco = opcao },
+                        )
+                    }
                 }
             }
         },
@@ -1030,20 +1018,68 @@ private fun OpcaoRadioDialogo(
     texto: String,
     selecionada: Boolean,
     onSelecionar: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .selectable(
                 selected = selecionada,
+                enabled = enabled,
                 onClick = onSelecionar,
                 role = Role.RadioButton,
-            ).padding(vertical = 8.dp),
+            ).padding(vertical = Espacamento.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selecionada, onClick = null)
+        RadioButton(selected = selecionada, enabled = enabled, onClick = null)
         Spacer(Modifier.width(12.dp))
         Text(texto)
+    }
+}
+
+@Composable
+private fun PainelConfirmacaoBackup(
+    titulo: String,
+    mensagem: String,
+    onDispensar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cores = LocalCoresContraprova.current
+    Card(
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        colors =
+            CardDefaults.cardColors(
+                containerColor = cores.successContainer,
+                contentColor = cores.onSuccessContainer,
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(Espacamento.xl),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+        ) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleLarge,
+                color = cores.onSuccessContainer,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = mensagem,
+                style = MaterialTheme.typography.bodyMedium,
+                color = cores.onSuccessContainer,
+            )
+            OutlinedButton(
+                onClick = onDispensar,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        contentColor = cores.onSuccessContainer,
+                    ),
+            ) {
+                Text("Dispensar")
+            }
+        }
     }
 }
 
@@ -1079,9 +1115,9 @@ internal fun DialogoExportar(
     onCancelar: () -> Unit,
     ocupado: Boolean = false,
 ) {
-    var comSenha by remember { mutableStateOf(false) }
-    var senha by remember { mutableStateOf("") }
-    var confirmacao by remember { mutableStateOf("") }
+    var comSenha by rememberSaveable { mutableStateOf(false) }
+    var senha by rememberSaveable { mutableStateOf("") }
+    var confirmacao by rememberSaveable { mutableStateOf("") }
     val senhaCurta = senha.isNotEmpty() && senha.length < TAMANHO_MINIMO_SENHA
     val confirmacaoDivergente = confirmacao.isNotEmpty() && senha != confirmacao
     val senhaValida = senha.length >= TAMANHO_MINIMO_SENHA && senha == confirmacao
@@ -1093,27 +1129,17 @@ internal fun DialogoExportar(
                 Text(
                     "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
                 )
-                listOf(
-                    false to "Sem senha",
-                    true to "Com senha (recomendado)",
-                ).forEach { (valor, rotulo) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = comSenha == valor, enabled = !ocupado, onClick = {
-                                comSenha =
-                                    valor
-                            }, role = Role.RadioButton)
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = comSenha == valor,
+                Column(Modifier.selectableGroup()) {
+                    listOf(
+                        false to "Sem senha",
+                        true to "Com senha (recomendado)",
+                    ).forEach { (valor, rotulo) ->
+                        OpcaoRadioDialogo(
+                            texto = rotulo,
+                            selecionada = comSenha == valor,
                             enabled = !ocupado,
-                            onClick = null,
+                            onSelecionar = { comSenha = valor },
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Text(rotulo)
                     }
                 }
                 if (comSenha) {
@@ -1175,7 +1201,7 @@ internal fun DialogoSenhaImportacao(
     ocupado: Boolean = false,
     statusOcupado: String? = null,
 ) {
-    var senha by remember { mutableStateOf("") }
+    var senha by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!ocupado) onCancelar() },
         title = { Text("Backup protegido por senha") },

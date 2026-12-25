@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,10 +41,15 @@ import contraprova.caso.GeradorCasoIa
 import contraprova.caso.Nivel
 import contraprova.caso.carregarCasosReferencia
 import contraprova.caso.rotulo
+import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
 import contraprova.ui.PainelErroIa
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +101,7 @@ fun TelaTreino(
     onLivre: () -> Unit,
     onExercicios: () -> Unit,
     onVoltar: () -> Unit,
+    onAbrirAjustes: (() -> Unit)? = null,
     onAntesDeGerar: (Nivel) -> Boolean = { true },
     nivelGeracaoAutomatica: Nivel? = null,
     onGeracaoAutomaticaIniciada: () -> Unit = {},
@@ -172,12 +179,18 @@ fun TelaTreino(
         }
         TextButton(onClick = onExercicios, enabled = !gerando) { Text("Exercícios de 5 minutos") }
         if (gerando) {
-            CircularProgressIndicator()
-            Text(
-                "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
-            )
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text("Gerando caso…", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
+                    )
+                    OutlinedButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+                }
+            }
         }
-        erro?.let { PainelErroIa(it, onTentarDeNovo = { gerar() }, onSecundaria = null) }
+        erro?.let { PainelErroIa(it, onTentarDeNovo = { gerar() }, onSecundaria = onAbrirAjustes) }
     }
 }
 
@@ -185,19 +198,13 @@ fun TelaTreino(
 fun TelaExerciciosRapidos(
     registro: RegistroTreino,
     onVoltar: () -> Unit,
+    carregar: (suspend () -> List<CasoReferencia>)? = null,
 ) {
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
-    var biblioteca by remember { mutableStateOf<List<CasoReferencia>?>(null) }
-    var falhaCarga by remember { mutableStateOf(false) }
-    var tipoAberto by remember { mutableStateOf<TipoExercicioRapido?>(null) }
-    var exercicio by remember { mutableStateOf<ExercicioPronto?>(null) }
-    var resposta by remember { mutableStateOf("") }
-    var enviado by remember { mutableStateOf(false) }
-    var erroRegistro by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        val carregada =
-            try {
+    val carregador =
+        carregar ?: remember(contexto) {
+            suspend {
                 withContext(Dispatchers.IO) {
                     carregarCasosReferencia { caminho ->
                         contexto.assets
@@ -206,20 +213,69 @@ fun TelaExerciciosRapidos(
                             .use { it.readText() }
                     }
                 }
+            }
+        }
+    var estadoBiblioteca by remember(carregador) {
+        mutableStateOf<EstadoTela<List<CasoReferencia>>>(EstadoTela.Carregando)
+    }
+    var recarga by remember { mutableIntStateOf(0) }
+    var abrindoExercicio by remember { mutableStateOf(false) }
+    var tipoAberto by remember { mutableStateOf<TipoExercicioRapido?>(null) }
+    var exercicio by remember { mutableStateOf<ExercicioPronto?>(null) }
+    var resposta by remember { mutableStateOf("") }
+    var enviado by remember { mutableStateOf(false) }
+    var salvandoRegistro by remember { mutableStateOf(false) }
+    var itemPendenteRegistro by remember { mutableStateOf<RegistroExercicioRapido?>(null) }
+    var erroRegistro by remember { mutableStateOf(false) }
+
+    fun fecharExercicio() {
+        tipoAberto = null
+        exercicio = null
+        resposta = ""
+        enviado = false
+        itemPendenteRegistro = null
+        erroRegistro = false
+    }
+
+    fun salvarRegistro(item: RegistroExercicioRapido) {
+        if (salvandoRegistro) return
+        salvandoRegistro = true
+        erroRegistro = false
+        itemPendenteRegistro = item
+        scope.launch {
+            try {
+                registro.registrar(item)
+                if (itemPendenteRegistro?.id == item.id) {
+                    itemPendenteRegistro = null
+                    erroRegistro = false
+                }
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
-            } catch (_: Exception) {
-                null
+            } catch (falha: Exception) {
+                RegistroFalhas.registrar("guardar exercício rápido", falha)
+                if (itemPendenteRegistro?.id == item.id) {
+                    erroRegistro = true
+                }
+            } finally {
+                salvandoRegistro = false
             }
-        biblioteca = carregada
-        falhaCarga = carregada == null
+        }
+    }
+
+    LaunchedEffect(carregador, recarga) {
+        estadoBiblioteca = EstadoTela.Carregando
+        estadoBiblioteca =
+            executarEstadoTela(
+                mensagemPadrao = "Não foi possível abrir os casos de referência.",
+            ) {
+                carregador().also {
+                    check(it.isNotEmpty()) { "A biblioteca de casos de referência está vazia." }
+                }
+            }
     }
     BackHandler(onBack = {
         if (tipoAberto != null) {
-            tipoAberto = null
-            exercicio = null
-            resposta = ""
-            enviado = false
+            fecharExercicio()
         } else {
             onVoltar()
         }
@@ -236,10 +292,7 @@ fun TelaExerciciosRapidos(
     ) {
         BotaoVoltarPadrao(onClick = {
             if (tipoAberto != null) {
-                tipoAberto = null
-                exercicio = null
-                resposta = ""
-                enviado = false
+                fecharExercicio()
             } else {
                 onVoltar()
             }
@@ -255,53 +308,72 @@ fun TelaExerciciosRapidos(
         Text(
             "Cerca de 5 minutos. Não entram na meta de sessões completas e uma repetição não conta como caso novo.",
         )
-        when {
-            biblioteca == null && !falhaCarga -> CircularProgressIndicator()
-            falhaCarga || biblioteca.isNullOrEmpty() ->
-                Text(
-                    "Não foi possível abrir os casos de referência.",
+        when (val estado = estadoBiblioteca) {
+            EstadoTela.Carregando -> {
+                EstadoCarregamento(
+                    mensagem = "Carregando casos de referência…",
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            tipoAberto == null -> {
-                Text("Escolha um tipo. O caso é fictício e vem da biblioteca de referência.")
-                TipoExercicioRapido.entries.forEach { tipo ->
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            val feitas =
-                                try {
-                                    registro.listar().count { it.tipo == tipo }
-                                } catch (cancelamento: CancellationException) {
-                                    throw cancelamento
-                                } catch (_: Exception) {
-                                    0
-                                }
-                            tipoAberto = tipo
-                            exercicio = montarExercicio(tipo, biblioteca.orEmpty(), feitas)
-                            resposta = ""
-                            enviado = false
-                            erroRegistro = false
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(tipo.rotulo) }
-                }
             }
-            else -> {
-                val atual = exercicio
-                if (atual == null) {
-                    CircularProgressIndicator()
-                } else {
-                    Text(atual.tipo.rotulo, style = MaterialTheme.typography.titleLarge)
-                    Text("Cerca de ${atual.minutos} minutos · caso fictício da biblioteca")
-                    Text(atual.enunciado)
-                    if (!enviado) {
-                        OutlinedTextField(
-                            resposta,
-                            { resposta = it },
-                            label = { Text("Sua resposta") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                        )
-                        Button(
+            is EstadoTela.Erro -> {
+                PainelErroLocal(
+                    titulo = estado.titulo,
+                    mensagem = estado.mensagem,
+                    onTentarDeNovo = { recarga++ },
+                )
+            }
+            is EstadoTela.Sucesso -> {
+                val biblioteca = estado.dados
+                if (tipoAberto == null) {
+                    Text("Escolha um tipo. O caso é fictício e vem da biblioteca de referência.")
+                    TipoExercicioRapido.entries.forEach { tipo ->
+                        OutlinedButton(
                             onClick = {
+                                if (abrindoExercicio) return@OutlinedButton
+                                abrindoExercicio = true
                                 scope.launch {
+                                    try {
+                                        val feitas =
+                                            try {
+                                                registro.listar().count { it.tipo == tipo }
+                                            } catch (cancelamento: CancellationException) {
+                                                throw cancelamento
+                                            } catch (_: Exception) {
+                                                0
+                                            }
+                                        tipoAberto = tipo
+                                        exercicio = montarExercicio(tipo, biblioteca, feitas)
+                                        resposta = ""
+                                        enviado = false
+                                        itemPendenteRegistro = null
+                                        erroRegistro = false
+                                    } finally {
+                                        abrindoExercicio = false
+                                    }
+                                }
+                            },
+                            enabled = !abrindoExercicio,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(tipo.rotulo) }
+                    }
+                } else {
+                    val atual = exercicio
+                    if (atual == null) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text(atual.tipo.rotulo, style = MaterialTheme.typography.titleLarge)
+                        Text("Cerca de ${atual.minutos} minutos · caso fictício da biblioteca")
+                        Text(atual.enunciado)
+                        if (!enviado) {
+                            OutlinedTextField(
+                                resposta,
+                                { resposta = it },
+                                label = { Text("Sua resposta") },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3,
+                            )
+                            Button(
+                                onClick = {
                                     val item =
                                         concluirExercicioRapido(
                                             atual.tipo,
@@ -310,47 +382,49 @@ fun TelaExerciciosRapidos(
                                         ) {
                                             UUID.randomUUID().toString()
                                         }
-                                    try {
-                                        registro.registrar(item)
-                                        erroRegistro = false
-                                        enviado = true
-                                    } catch (cancelamento: CancellationException) {
-                                        throw cancelamento
-                                    } catch (_: Exception) {
-                                        erroRegistro = true
-                                    }
-                                }
-                            },
-                            enabled = resposta.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Ver uma leitura possível") }
-                    } else {
-                        Text(
-                            "Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.",
-                        )
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                                    enviado = true
+                                    salvarRegistro(item)
+                                },
+                                enabled = resposta.isNotBlank() && !salvandoRegistro,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Ver uma leitura possível") }
+                        } else {
+                            if (!erroRegistro) {
                                 Text(
-                                    "Uma leitura possível",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    "Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.",
                                 )
-                                Text(atual.devolutiva)
                             }
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(
+                                    Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        "Uma leitura possível",
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(atual.devolutiva)
+                                }
+                            }
+                            if (erroRegistro) {
+                                PainelErroLocal(
+                                    titulo = "Não foi possível guardar o registro",
+                                    mensagem = "Não foi possível guardar este exercício. Sua resposta não virou caso novo.",
+                                    onTentarDeNovo =
+                                        itemPendenteRegistro?.let { pendente ->
+                                            { salvarRegistro(pendente) }
+                                        },
+                                    onDispensar = {
+                                        erroRegistro = false
+                                        itemPendenteRegistro = null
+                                    },
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { fecharExercicio() },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Outro exercício") }
                         }
-                        OutlinedButton(onClick = {
-                            tipoAberto = null
-                            exercicio = null
-                            resposta = ""
-                            enviado = false
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Outro exercício") }
-                    }
-                    if (erroRegistro) {
-                        Text(
-                            "Não foi possível guardar este exercício. Sua resposta não virou caso novo.",
-                        )
                     }
                 }
             }
