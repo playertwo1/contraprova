@@ -201,13 +201,17 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                         var gravado = false
                         try {
                             progresso.responderRevisao(item.id, resposta)
-                            val pendentesAtuais = progresso.revisoesPendentes()
                             val novaRetencao = progresso.retencaoRevisoes()
                             reveladas = reveladas - item.id
-                            estadoTela =
-                                EstadoTela.Sucesso(
-                                    DadosRevisoes(pendentesAtuais, novaRetencao),
-                                )
+                            (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+                                estadoTela =
+                                    EstadoTela.Sucesso(
+                                        DadosRevisoes(
+                                            sucesso.dados.itens.filterNot { it.id == item.id },
+                                            novaRetencao,
+                                        ),
+                                    )
+                            }
                             gravado = true
                         } catch (cancelamento: CancellationException) {
                             throw cancelamento
@@ -237,18 +241,24 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                                 erroAcao = null
                                 try {
                                     progresso.restaurarRevisao(snapshot)
-                                    val pendentesRestauradas =
-                                        progresso.revisoesPendentes()
                                     val retencaoRestaurada =
                                         progresso.retencaoRevisoes()
                                     reveladas = reveladas + snapshot.id
-                                    estadoTela =
-                                        EstadoTela.Sucesso(
-                                            DadosRevisoes(
-                                                pendentesRestauradas,
-                                                retencaoRestaurada,
-                                            ),
-                                        )
+                                    (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+                                        val pendentesRestauradas =
+                                            (
+                                                sucesso.dados.itens.filterNot {
+                                                    it.id == snapshot.id
+                                                } + snapshot
+                                            ).sortedBy { it.proximaEm }
+                                        estadoTela =
+                                            EstadoTela.Sucesso(
+                                                DadosRevisoes(
+                                                    pendentesRestauradas,
+                                                    retencaoRestaurada,
+                                                ),
+                                            )
+                                    }
                                 } catch (cancelamento: CancellationException) {
                                     throw cancelamento
                                 } catch (erro: Exception) {

@@ -3,7 +3,9 @@ package contraprova.progresso
 import contraprova.analise.*
 import contraprova.caso.*
 import contraprova.conversa.*
+import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
+import contraprova.dados.ContagemRetencao
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
@@ -312,7 +314,23 @@ class RegrasProgressoTest {
 
         override suspend fun revisoes() = revisoes.values.toList()
 
-        override suspend fun contarReferencia(referencia: String) = 0
+        override suspend fun retencaoRevisoes() =
+            ContagemRetencao(
+                naoLembrei = revisoes.values.sumOf { it.naoLembrei },
+                parcial = revisoes.values.sumOf { it.parcial },
+                acertei = revisoes.values.sumOf { it.acertei },
+                facil = revisoes.values.sumOf { it.facil },
+            )
+
+        override suspend fun chavesExistentes(
+            origem: String,
+            referencias: List<String>,
+        ): List<ChaveRevisaoEntidade> {
+            val alvo = referencias.toSet()
+            return revisoes.values
+                .filter { it.origem == origem && it.referencia in alvo }
+                .map { ChaveRevisaoEntidade(it.origem, it.referencia) }
+        }
 
         override suspend fun revisaoPorId(id: String) = revisoes[id]
 

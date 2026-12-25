@@ -65,17 +65,43 @@ fun agendar(
     novoId: () -> String,
 ): List<ItemRevisao> {
     if (itens.any { it.origem == origem && it.referencia == referencia }) return itens
-    return itens +
-        ItemRevisao(
-            novoId(),
-            origem,
-            referencia,
-            texto,
-            etapa = 0,
-            proximaEm = agora + DIA,
-            contexto = contexto?.trim()?.takeIf(String::isNotBlank),
-        )
+    return itens + novoItemRevisao(origem, referencia, texto, agora, contexto, novoId)
 }
+
+/**
+ * Cria um novo item de revisão somente se ([origem], [referencia]) ainda não estiver em [chavesExistentes],
+ * registrando a chave no conjunto para evitar duplicatas no mesmo lote sem copiar listas.
+ */
+fun agendarSeAusente(
+    chavesExistentes: MutableSet<ChaveRevisao>,
+    origem: OrigemRevisao,
+    referencia: String,
+    texto: String,
+    agora: Long,
+    contexto: String? = null,
+    novoId: () -> String,
+): ItemRevisao? {
+    if (!chavesExistentes.add(ChaveRevisao(origem, referencia))) return null
+    return novoItemRevisao(origem, referencia, texto, agora, contexto, novoId)
+}
+
+private fun novoItemRevisao(
+    origem: OrigemRevisao,
+    referencia: String,
+    texto: String,
+    agora: Long,
+    contexto: String?,
+    novoId: () -> String,
+): ItemRevisao =
+    ItemRevisao(
+        novoId(),
+        origem,
+        referencia,
+        texto,
+        etapa = 0,
+        proximaEm = agora + DIA,
+        contexto = contexto?.trim()?.takeIf(String::isNotBlank),
+    )
 
 fun concluir(
     item: ItemRevisao,
@@ -168,13 +194,26 @@ fun perguntaDaRevisao(item: ItemRevisao): String =
 fun explicacaoDaRevisao(item: ItemRevisao): String = item.texto
 
 fun retencaoDe(itens: List<ItemRevisao>): RetencaoRevisao {
-    val respostas = itens.flatMap { it.respostas }
+    var naoLembrei = 0
+    var parcial = 0
+    var acertei = 0
+    var facil = 0
+    for (item in itens) {
+        for (resposta in item.respostas) {
+            when (resposta) {
+                RespostaRevisao.NAO_LEMBREI -> naoLembrei++
+                RespostaRevisao.PARCIAL -> parcial++
+                RespostaRevisao.ACERTEI -> acertei++
+                RespostaRevisao.FACIL -> facil++
+            }
+        }
+    }
     return RetencaoRevisao(
-        total = respostas.size,
-        naoLembrei = respostas.count { it == RespostaRevisao.NAO_LEMBREI },
-        parcial = respostas.count { it == RespostaRevisao.PARCIAL },
-        acertei = respostas.count { it == RespostaRevisao.ACERTEI },
-        facil = respostas.count { it == RespostaRevisao.FACIL },
+        total = naoLembrei + parcial + acertei + facil,
+        naoLembrei = naoLembrei,
+        parcial = parcial,
+        acertei = acertei,
+        facil = facil,
     )
 }
 

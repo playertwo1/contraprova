@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.RespostaRevisao
 
 /** Caso guardado. `dados` é o JSON do caso (formato definido na fase C1). */
 @Entity(tableName = "caso")
@@ -43,13 +45,57 @@ data class MapaEntidade(
 )
 
 /** Item de revisão espaçada: um registro por item. `dados` é o JSON do item. */
-@Entity(tableName = "progresso_revisao", indices = [Index(value = ["proximaEm"])])
+@Entity(
+    tableName = "progresso_revisao",
+    indices = [
+        Index(value = ["proximaEm"]),
+        Index(value = ["concluido", "proximaEm"]),
+        Index(value = ["origem", "referencia"]),
+    ],
+)
 data class RevisaoEntidade(
     @PrimaryKey val id: String,
     val proximaEm: Long,
     val concluido: Boolean,
     val dados: String,
+    @ColumnInfo(defaultValue = "0") val naoLembrei: Int = 0,
+    @ColumnInfo(defaultValue = "0") val parcial: Int = 0,
+    @ColumnInfo(defaultValue = "0") val acertei: Int = 0,
+    @ColumnInfo(defaultValue = "0") val facil: Int = 0,
+    @ColumnInfo(defaultValue = "") val origem: String = "",
+    @ColumnInfo(defaultValue = "") val referencia: String = "",
 )
+
+/** Constrói [RevisaoEntidade] preenchendo os contadores de retenção e as chaves indexadas em uma única passagem. */
+internal fun revisaoParaEntidade(
+    item: ItemRevisao,
+    dados: String,
+): RevisaoEntidade {
+    var naoLembrei = 0
+    var parcial = 0
+    var acertei = 0
+    var facil = 0
+    for (resposta in item.respostas) {
+        when (resposta) {
+            RespostaRevisao.NAO_LEMBREI -> naoLembrei++
+            RespostaRevisao.PARCIAL -> parcial++
+            RespostaRevisao.ACERTEI -> acertei++
+            RespostaRevisao.FACIL -> facil++
+        }
+    }
+    return RevisaoEntidade(
+        id = item.id,
+        proximaEm = item.proximaEm,
+        concluido = item.concluido,
+        dados = dados,
+        naoLembrei = naoLembrei,
+        parcial = parcial,
+        acertei = acertei,
+        facil = facil,
+        origem = item.origem.name,
+        referencia = item.referencia,
+    )
+}
 
 /** Entrada do diário "levei para o trabalho": um registro por entrada. `dados` é o JSON da entrada. */
 @Entity(tableName = "progresso_diario", indices = [Index(value = ["criadaEm"])])

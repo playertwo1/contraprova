@@ -321,10 +321,8 @@ class ImportadorBackup(
                 },
             revisoes =
                 p.revisoes.map {
-                    RevisaoEntidade(
-                        it.id,
-                        it.proximaEm,
-                        it.concluido,
+                    revisaoParaEntidade(
+                        it,
                         jsonImportacao.encodeToString(ItemRevisao.serializer(), it),
                     )
                 },

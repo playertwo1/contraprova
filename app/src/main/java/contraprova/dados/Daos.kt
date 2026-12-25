@@ -58,6 +58,20 @@ interface DocumentoDao {
     suspend fun buscar(chave: String): DocumentoEntidade?
 }
 
+/** Totais de respostas agregados no SQLite sem decodificar o JSON de cada revisão. */
+data class ContagemRetencao(
+    val naoLembrei: Int,
+    val parcial: Int,
+    val acertei: Int,
+    val facil: Int,
+)
+
+/** Par `(origem, referencia)` retornado pela consulta indexada de deduplicação de revisões. */
+data class ChaveRevisaoEntidade(
+    val origem: String,
+    val referencia: String,
+)
+
 /** Registros individuais do progresso. Só inserem ou substituem por chave; nunca apagam registros ilegíveis. */
 @Dao
 interface ProgressoDao {
@@ -87,14 +101,24 @@ interface ProgressoDao {
     )
     suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
 
-    /**
-     * Se há revisão com esta referência, sem carregar as linhas. A referência fica no JSON, gravado sempre compacto;
-     * aspas dentro de textos são escapadas, então o trecho só casa com o campo.
-     */
+    /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(
-        "SELECT COUNT(*) FROM progresso_revisao WHERE instr(dados, '\"referencia\":\"' || :referencia || '\"') > 0",
+        "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " +
+            "COALESCE(SUM(parcial), 0) AS parcial, " +
+            "COALESCE(SUM(acertei), 0) AS acertei, " +
+            "COALESCE(SUM(facil), 0) AS facil " +
+            "FROM progresso_revisao",
     )
-    suspend fun contarReferencia(referencia: String): Int
+    suspend fun retencaoRevisoes(): ContagemRetencao
+
+    /** Busca apenas os pares `(origem, referencia)` já gravados para as candidatas usando o índice composto. */
+    @Query(
+        "SELECT origem, referencia FROM progresso_revisao WHERE origem = :origem AND referencia IN (:referencias)",
+    )
+    suspend fun chavesExistentes(
+        origem: String,
+        referencias: List<String>,
+    ): List<ChaveRevisaoEntidade>
 
     /** Lê, transforma e grava uma linha na mesma transação; [transformar] devolve nulo para não gravar. */
     @Transaction
@@ -106,18 +130,30 @@ interface ProgressoDao {
     }
 
     /**
-     * Grava o mapa e a agenda juntos: [novas] recebe as revisões já gravadas, lidas dentro da transação.
+     * Grava o mapa e a agenda juntos: [novas] recebe apenas os pares `(origem, referencia)` já gravados dentre
+     * [referenciasCandidatas], consultados dentro da transação pelo índice composto.
      * [aposEtapa] recebe o nome de cada etapa concluída; serve para injetar falhas em testes.
      */
     @Transaction
     suspend fun salvarMapaERevisoes(
         mapa: MapaEntidade?,
-        novas: (List<RevisaoEntidade>) -> List<RevisaoEntidade>,
+        origem: String,
+        referenciasCandidatas: List<String>,
+        novas: (Set<ChaveRevisaoEntidade>) -> List<RevisaoEntidade>,
         aposEtapa: (String) -> Unit,
     ) {
         mapa?.let { salvarMapas(listOf(it)) }
         aposEtapa("mapa")
-        val itens = novas(revisoes())
+        val existentes =
+            if (referenciasCandidatas.isEmpty()) {
+                emptySet()
+            } else {
+                referenciasCandidatas
+                    .distinct()
+                    .chunked(500)
+                    .flatMapTo(HashSet()) { bloco -> chavesExistentes(origem, bloco) }
+            }
+        val itens = novas(existentes)
         if (itens.isNotEmpty()) salvarRevisoes(itens)
         aposEtapa("revisoes")
     }

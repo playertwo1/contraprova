@@ -28,10 +28,15 @@ class TelaRevisoesComposeTest {
     ) : ServicoProgresso {
         private val itens = iniciais.associateBy { it.id }.toMutableMap()
         var agora: Long = 10_000L
+        var chamadasPendentes: Int = 0
+        var chamadasRetencao: Int = 0
 
         override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
 
-        override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(itens.values.toList(), this.agora)
+        override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> {
+            chamadasPendentes++
+            return pendentes(itens.values.toList(), this.agora)
+        }
 
         override suspend fun concluirRevisao(
             id: String,
@@ -52,7 +57,10 @@ class TelaRevisoesComposeTest {
             itens[item.id] = item
         }
 
-        override suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(itens.values.toList())
+        override suspend fun retencaoRevisoes(): RetencaoRevisao {
+            chamadasRetencao++
+            return retencaoDe(itens.values.toList())
+        }
 
         override suspend fun registrarDiario(
             texto: String,
@@ -124,12 +132,18 @@ class TelaRevisoesComposeTest {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("“Qual o faturamento mensal da empresa?”").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, servico.chamadasPendentes)
+            assertEquals(2, servico.chamadasRetencao)
+        }
 
         compose.onNodeWithText("Desfazer").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("“Qual o faturamento mensal da empresa?”").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle {
+            assertEquals(1, servico.chamadasPendentes)
+            assertEquals(3, servico.chamadasRetencao)
             assertEquals(0, retencaoDe(listOf(conversa)).total)
         }
     }

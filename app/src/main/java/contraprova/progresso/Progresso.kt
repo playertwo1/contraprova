@@ -253,6 +253,12 @@ interface MapeadorPontosCegos {
     ): MapaPontosCegos
 }
 
+/** Par `(origem, referencia)` que identifica uma sequência única de revisão espaçada (B12). */
+data class ChaveRevisao(
+    val origem: OrigemRevisao,
+    val referencia: String,
+)
+
 /** Dados do progresso guardados no aparelho. */
 interface ArquivoProgresso {
     suspend fun salvarMapa(mapa: MapaPontosCegos)
@@ -271,6 +277,9 @@ interface ArquivoProgresso {
 
     suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
 
+    /** Contagem agregada de respostas de revisão. O banco usa consulta SQLite; arquivos em memória usam [retencaoDe]. */
+    suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(revisoes())
+
     suspend fun salvarRevisao(item: ItemRevisao) =
         salvarRevisoes(
             revisoes().filterNot { it.id == item.id } + item,
@@ -278,11 +287,18 @@ interface ArquivoProgresso {
 
     suspend fun salvarRevisoes(itens: List<ItemRevisao>)
 
-    suspend fun temRevisao(referencia: String): Boolean =
-        revisoes().any {
-            it.referencia ==
-                referencia
-        }
+    /** Chaves `(origem, referencia)` já gravadas dentre [referencias]. */
+    suspend fun chavesExistentes(
+        origem: OrigemRevisao,
+        referencias: Collection<String>,
+    ): Set<ChaveRevisao> {
+        if (referencias.isEmpty()) return emptySet()
+        val candidatas = referencias.toSet()
+        return revisoes()
+            .asSequence()
+            .filter { it.origem == origem && it.referencia in candidatas }
+            .mapTo(HashSet()) { ChaveRevisao(it.origem, it.referencia) }
+    }
 
     /**
      * Lê, transforma e grava um item; [transformar] devolve nulo para não gravar. O banco faz isso numa transação;
@@ -296,15 +312,17 @@ interface ArquivoProgresso {
     }
 
     /**
-     * Grava [mapa], se houver, e as revisões que [novas] calcula a partir das existentes. O banco faz tudo numa única
-     * transação; esta implementação padrão serve só a arquivos em memória.
+     * Grava [mapa], se houver, e as revisões que [novas] calcula a partir das chaves já gravadas dentre
+     * [referenciasCandidatas]. O banco faz tudo numa única transação; esta implementação padrão serve só a arquivos em memória.
      */
     suspend fun salvarMapaERevisoes(
         mapa: MapaPontosCegos?,
-        novas: (List<ItemRevisao>) -> List<ItemRevisao>,
+        origem: OrigemRevisao,
+        referenciasCandidatas: Collection<String>,
+        novas: (Set<ChaveRevisao>) -> List<ItemRevisao>,
     ) {
         mapa?.let { salvarMapa(it) }
-        val itens = novas(revisoes())
+        val itens = novas(chavesExistentes(origem, referenciasCandidatas))
         if (itens.isNotEmpty()) salvarRevisoes(itens)
     }
 
