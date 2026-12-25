@@ -160,9 +160,11 @@ class MainActivity : ComponentActivity() {
         Dependencias.inicializar(applicationContext)
         criarCanalLembretes(applicationContext)
         destinoNotificacao = resolverDestinoNotificacao(intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))
-        val pastaCache = applicationContext.cacheDir
-        CoroutineScope(Dispatchers.IO).launch {
-            limparTemporariosRelatorio(pastaCache)
+        if (savedInstanceState == null) {
+            val pastaCache = applicationContext.cacheDir
+            CoroutineScope(Dispatchers.IO).launch {
+                limparTemporariosRelatorio(pastaCache)
+            }
         }
         setContent {
             App(

@@ -11,12 +11,28 @@ import java.io.FileOutputStream
 /** Pasta exclusiva de temporários de compartilhamento dentro de `cacheDir` (C20.4). */
 const val PASTA_TEMPORARIOS_RELATORIO = "relatorios"
 
-/** Remove todos os arquivos temporários de relatórios em `cacheDir/relatorios/`. */
-fun limparTemporariosRelatorio(cacheDir: File) {
+/** Retenção padrão (24 h) para PDFs temporários compartilhados via `FileProvider`. */
+const val RETENCAO_TEMPORARIOS_RELATORIO_MS = 24L * 60L * 60L * 1000L
+
+/**
+ * Remove arquivos temporários de relatórios em `cacheDir/relatorios/` cuja idade
+ * seja igual ou superior a [idadeMaximaMs] em relação a [agoraMs].
+ */
+fun limparTemporariosRelatorio(
+    cacheDir: File,
+    idadeMaximaMs: Long = RETENCAO_TEMPORARIOS_RELATORIO_MS,
+    agoraMs: Long = System.currentTimeMillis(),
+) {
     val pasta = File(cacheDir, PASTA_TEMPORARIOS_RELATORIO)
     if (!pasta.exists()) return
+    val limiteIdadeMs = idadeMaximaMs.coerceAtLeast(0L)
     pasta.listFiles()?.forEach { arquivo ->
-        runCatching { arquivo.delete() }
+        runCatching {
+            val idadeMs = agoraMs - arquivo.lastModified()
+            if (arquivo.isFile && idadeMs >= limiteIdadeMs) {
+                arquivo.delete()
+            }
+        }
     }
 }
 
@@ -30,15 +46,34 @@ fun apagarTemporarioRelatorio(arquivo: File?) {
     }
 }
 
+private fun gravarBytesEmArquivo(
+    destino: File,
+    bytesPdf: ByteArray,
+) {
+    FileOutputStream(destino).use { saida ->
+        saida.write(bytesPdf)
+        saida.flush()
+    }
+}
+
 /**
- * Grava [bytesPdf] em `cacheDir/relatorios/<nomeArquivo>` para compartilhamento explícito.
- * Se ocorrer falha de escrita, remove o arquivo parcial antes de propagar a exceção.
+ * Varre temporários expirados e grava [bytesPdf] em `cacheDir/relatorios/<nomeArquivo>`
+ * para compartilhamento explícito. Se ocorrer falha de escrita, remove o arquivo parcial
+ * antes de propagar a exceção.
  */
 fun criarArquivoTemporarioRelatorio(
     cacheDir: File,
     nomeArquivo: String,
     bytesPdf: ByteArray,
+    idadeMaximaMs: Long = RETENCAO_TEMPORARIOS_RELATORIO_MS,
+    agoraMs: Long = System.currentTimeMillis(),
+    gravar: (File, ByteArray) -> Unit = ::gravarBytesEmArquivo,
 ): File {
+    limparTemporariosRelatorio(
+        cacheDir = cacheDir,
+        idadeMaximaMs = idadeMaximaMs,
+        agoraMs = agoraMs,
+    )
     val pasta = File(cacheDir, PASTA_TEMPORARIOS_RELATORIO)
     if (!pasta.exists() && !pasta.mkdirs()) {
         error("Não foi possível criar a pasta temporária de relatórios.")
@@ -46,10 +81,7 @@ fun criarArquivoTemporarioRelatorio(
     val nomeSeguro = File(nomeArquivo).name.ifBlank { "contraprova-relatorio.pdf" }
     val destino = File(pasta, nomeSeguro)
     try {
-        FileOutputStream(destino).use { saida ->
-            saida.write(bytesPdf)
-            saida.flush()
-        }
+        gravar(destino, bytesPdf)
         return destino
     } catch (erro: Exception) {
         apagarTemporarioRelatorio(destino)

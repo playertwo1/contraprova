@@ -138,7 +138,7 @@ class NavegacaoVoltarProgressoComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Histórico de casos").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Casos").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnUiThread {
             compose.activity.onBackPressedDispatcher.onBackPressed()
@@ -179,7 +179,7 @@ class NavegacaoVoltarProgressoComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Histórico de casos").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Casos").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
     }
