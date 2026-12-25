@@ -194,6 +194,29 @@ class ConversaViewModelTest {
             assertEquals(1, arquivo.salvas.size)
         }
 
+    @Test fun conclusaoDesanexadaReentregaSessaoAoReanexarSemDuplicar() =
+        runTest(dispatcher) {
+            val cliente =
+                ClienteFalso(CompletableDeferred(TurnoCliente("Vou explicar.", emptyList(), "neutro")))
+            val arquivo = ArquivoFalso()
+            val modelo = ConversaViewModel(caso(), sessao(), cliente, arquivo)
+            val recebidas = mutableListOf<SessaoConversa>()
+            modelo.definirAoSessao { recebidas += it }
+            modelo.definirAoSessao(null) // tela desanexada durante recriação
+            modelo.editar("Como está o caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+            assertTrue(recebidas.isEmpty())
+            assertEquals(1, arquivo.salvas.size)
+
+            modelo.definirAoSessao { recebidas += it }
+            assertEquals(1, recebidas.size)
+            assertEquals(arquivo.salvas.last(), recebidas.single())
+
+            modelo.definirAoSessao { recebidas += it }
+            assertEquals(1, recebidas.size)
+        }
+
     @Test fun segundoEnvioComRespostaPendenteEhIgnorado() =
         runTest(dispatcher) {
             val cliente = ClienteFalso(CompletableDeferred())
