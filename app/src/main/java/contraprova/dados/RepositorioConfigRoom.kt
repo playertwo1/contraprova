@@ -11,7 +11,7 @@ fun codificarConfig(config: ConfigApp): String = jsonConfig.encodeToString(Confi
 
 /**
  * Lê a configuração do JSON guardado. Texto ausente ou corrompido devolve `ConfigApp()`;
- * papel ausente no mapa recebe o padrão de [MODELOS_PADRAO].
+ * papel ausente nos mapas recebe o padrão de [MODELOS_PADRAO], [ESFORCOS_PADRAO] e [PROVEDORES_PADRAO].
  */
 fun decodificarConfig(texto: String?): ConfigApp {
     if (texto == null) return ConfigApp()
@@ -21,7 +21,11 @@ fun decodificarConfig(texto: String?): ConfigApp {
         } catch (e: SerializationException) {
             return ConfigApp()
         }
-    return lida.copy(modelos = MODELOS_PADRAO + lida.modelos)
+    return lida.copy(
+        modelos = MODELOS_PADRAO + lida.modelos,
+        esforcos = ESFORCOS_PADRAO + lida.esforcos,
+        provedores = PROVEDORES_PADRAO + lida.provedores,
+    )
 }
 
 class RepositorioConfigRoom(

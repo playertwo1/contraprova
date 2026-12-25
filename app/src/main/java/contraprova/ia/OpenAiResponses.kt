@@ -1,5 +1,6 @@
 package contraprova.ia
 
+import contraprova.dados.EsforcoRaciocinio
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
@@ -29,12 +30,16 @@ fun montarPedidoOpenAiResponses(
     prompt: String,
     schema: String,
     modoPlano: Boolean = false,
+    esforco: EsforcoRaciocinio? = null,
 ): String {
     val schemaJson =
         runCatching { json.parseToJsonElement(schema).jsonObject }
             .getOrElse { throw ErroIa("schema JSON inválido") }
     return buildJsonObject {
         put("model", modelo)
+        if (esforco != null) {
+            put("reasoning", buildJsonObject { put("effort", esforco.apiValor) })
+        }
         put(
             "input",
             buildJsonArray {

@@ -59,13 +59,19 @@ import contraprova.conversa.ritmoAutorizado
 import contraprova.dados.CicloBackup
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
+import contraprova.dados.ESFORCOS_PADRAO
+import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.ImportadorBackup
+import contraprova.dados.MODELOS_SUGERIDOS_GEMINI
+import contraprova.dados.MODELOS_SUGERIDOS_OPENAI
 import contraprova.dados.ModoTema
+import contraprova.dados.PROVEDORES_PADRAO
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RegistroFalhas
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.SenhaBackupInvalida
 import contraprova.dados.TAMANHO_MINIMO_SENHA
+import contraprova.dados.TipoProvedorIa
 import contraprova.dados.TrechoBackup
 import contraprova.dados.abrirBanco
 import contraprova.dados.decifrarBackup
@@ -87,7 +93,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val MODELOS_SUGERIDOS = listOf("gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna")
 private const val OUTRO = "__outro__"
 private const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
 
@@ -352,12 +357,19 @@ internal fun TelaConfiguracoesInterna(
         }
     }
 
-    fun salvarModelo(
+    fun salvarConfigPapel(
         papel: Papel,
-        id: String,
+        provedor: TipoProvedorIa,
+        modelo: String,
+        esforco: EsforcoRaciocinio,
     ) {
         val atual = configCarregada ?: return
-        val nova = atual.copy(modelos = atual.modelos + (papel to id))
+        val nova =
+            atual.copy(
+                provedores = atual.provedores + (papel to provedor),
+                modelos = atual.modelos + (papel to modelo),
+                esforcos = atual.esforcos + (papel to esforco),
+            )
         persistirConfig(nova)
     }
 
@@ -509,8 +521,11 @@ internal fun TelaConfiguracoesInterna(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
+                        val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
+                        val modelo = c.modelos[papel].orEmpty()
+                        val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
                         Text(
-                            c.modelos[papel].orEmpty(),
+                            "${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -631,10 +646,12 @@ internal fun TelaConfiguracoesInterna(
         key(editando) {
             DialogoModelo(
                 papel = editando,
-                atual = atual.modelos[editando].orEmpty(),
-                onConfirmar = { id ->
+                provedorAtual = atual.provedores[editando] ?: PROVEDORES_PADRAO.getValue(editando),
+                modeloAtual = atual.modelos[editando].orEmpty(),
+                esforcoAtual = atual.esforcos[editando] ?: ESFORCOS_PADRAO.getValue(editando),
+                onConfirmar = { provedor, id, esforco ->
                     papelEditando = null
-                    salvarModelo(editando, id)
+                    salvarConfigPapel(editando, provedor, id, esforco)
                 },
                 onCancelar = { papelEditando = null },
             )
@@ -642,38 +659,67 @@ internal fun TelaConfiguracoesInterna(
     }
 }
 
+private fun modelosSugeridos(provedor: TipoProvedorIa): List<String> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> MODELOS_SUGERIDOS_OPENAI
+        TipoProvedorIa.GEMINI -> MODELOS_SUGERIDOS_GEMINI
+    }
+
+private fun esforcosDisponiveis(provedor: TipoProvedorIa): List<EsforcoRaciocinio> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> EsforcoRaciocinio.entries
+        TipoProvedorIa.GEMINI -> listOf(EsforcoRaciocinio.BAIXO, EsforcoRaciocinio.MEDIO, EsforcoRaciocinio.ALTO)
+    }
+
 @Composable
 private fun DialogoModelo(
     papel: Papel,
-    atual: String,
-    onConfirmar: (String) -> Unit,
+    provedorAtual: TipoProvedorIa,
+    modeloAtual: String,
+    esforcoAtual: EsforcoRaciocinio,
+    onConfirmar: (TipoProvedorIa, String, EsforcoRaciocinio) -> Unit,
     onCancelar: () -> Unit,
 ) {
-    val eSugerido = atual in MODELOS_SUGERIDOS
-    var selecao by remember { mutableStateOf(if (eSugerido) atual else OUTRO) }
-    var outroId by remember { mutableStateOf(if (eSugerido) "" else atual) }
+    val eSugerido = modeloAtual in modelosSugeridos(provedorAtual)
+    var provedor by remember { mutableStateOf(provedorAtual) }
+    var selecao by remember { mutableStateOf(if (eSugerido) modeloAtual else OUTRO) }
+    var outroId by remember { mutableStateOf(if (eSugerido) "" else modeloAtual) }
+    var esforco by remember {
+        mutableStateOf(
+            if (esforcoAtual in esforcosDisponiveis(provedorAtual)) esforcoAtual else EsforcoRaciocinio.ALTO,
+        )
+    }
     val valorFinal = if (selecao == OUTRO) outroId.trim() else selecao
+
+    fun trocarProvedor(novo: TipoProvedorIa) {
+        if (novo == provedor) return
+        provedor = novo
+        val sugeridos = modelosSugeridos(novo)
+        if (selecao != OUTRO && selecao !in sugeridos) selecao = sugeridos.first()
+        if (esforco !in esforcosDisponiveis(novo)) esforco = EsforcoRaciocinio.ALTO
+    }
 
     AlertDialog(
         onDismissRequest = onCancelar,
         title = { Text(rotuloPapel(papel)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                (MODELOS_SUGERIDOS + OUTRO).forEach { opcao ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = selecao == opcao,
-                                onClick = { selecao = opcao },
-                                role = Role.RadioButton,
-                            ).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selecao == opcao, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(if (opcao == OUTRO) "Outro ID" else opcao)
-                    }
+                Text("Provedor", style = MaterialTheme.typography.titleSmall)
+                TipoProvedorIa.entries.forEach { opcao ->
+                    OpcaoRadioDialogo(
+                        texto = opcao.rotulo,
+                        selecionada = provedor == opcao,
+                        onSelecionar = { trocarProvedor(opcao) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Modelo", style = MaterialTheme.typography.titleSmall)
+                (modelosSugeridos(provedor) + OUTRO).forEach { opcao ->
+                    OpcaoRadioDialogo(
+                        texto = if (opcao == OUTRO) "Outro ID" else opcao,
+                        selecionada = selecao == opcao,
+                        onSelecionar = { selecao = opcao },
+                    )
                 }
                 if (selecao == OUTRO) {
                     OutlinedTextField(
@@ -684,15 +730,46 @@ private fun DialogoModelo(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                Text("Esforço de raciocínio", style = MaterialTheme.typography.titleSmall)
+                esforcosDisponiveis(provedor).forEach { opcao ->
+                    OpcaoRadioDialogo(
+                        texto = opcao.rotulo,
+                        selecionada = esforco == opcao,
+                        onSelecionar = { esforco = opcao },
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirmar(valorFinal) }, enabled = valorFinal.isNotBlank()) {
+            TextButton(onClick = { onConfirmar(provedor, valorFinal, esforco) }, enabled = valorFinal.isNotBlank()) {
                 Text("Salvar")
             }
         },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun OpcaoRadioDialogo(
+    texto: String,
+    selecionada: Boolean,
+    onSelecionar: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(
+                selected = selecionada,
+                onClick = onSelecionar,
+                role = Role.RadioButton,
+            ).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selecionada, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(texto)
+    }
 }
 
 @Composable

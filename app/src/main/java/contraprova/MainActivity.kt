@@ -34,9 +34,13 @@ import contraprova.dados.RepositorioSessoes
 import contraprova.dados.abrirBanco
 import contraprova.ia.AvisoCotaRecente
 import contraprova.ia.ContaChatGpt
+import contraprova.ia.ContaGemini
+import contraprova.ia.ContaGeminiKeystore
 import contraprova.ia.ContaKeystore
 import contraprova.ia.ContaUnificada
+import contraprova.ia.ProvedorGemini
 import contraprova.ia.ProvedorIa
+import contraprova.ia.ProvedorIaRoteado
 import contraprova.ia.ProvedorOpenAi
 import contraprova.ia.RegistroCota
 import contraprova.progresso.ArquivoProgressoRoom
@@ -52,6 +56,8 @@ import java.util.UUID
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
     lateinit var conta: ContaUnificada
+        private set
+    lateinit var contaGemini: ContaGemini
         private set
     lateinit var provedorIa: ProvedorIa
         private set
@@ -91,14 +97,28 @@ object Dependencias {
         val contaLocal = ContaKeystore(context.applicationContext)
         val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
         conta = contaUnificada
+        contaGemini = ContaGeminiKeystore(context.applicationContext)
         repositorioConfig = repo
         val registroCota = RegistroCota(context.applicationContext)
-        provedorIa =
+        val provedorOpenAi =
             ProvedorOpenAi(
                 contaUnificada,
                 registroCota::registrarFalhaCota,
                 { papel -> repo.carregar().modelos.getValue(papel) },
                 registroCota::limparFalhaCota,
+                esforcoDe = { papel -> repo.carregar().esforcos.getValue(papel) },
+            )
+        val provedorGemini =
+            ProvedorGemini(
+                contaGemini,
+                { papel -> repo.carregar().modelos.getValue(papel) },
+                { papel -> repo.carregar().esforcos.getValue(papel) },
+            )
+        provedorIa =
+            ProvedorIaRoteado(
+                { papel -> repo.carregar().provedores.getValue(papel) },
+                provedorOpenAi,
+                provedorGemini,
             )
         arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
         geradorCaso = GeradorCasoIa(provedorIa)

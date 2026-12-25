@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.ia.Conta
+import contraprova.ia.ContaGemini
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import contraprova.ui.BotaoVoltarPadrao
@@ -128,6 +129,7 @@ fun TelaConta(
     conta: Conta,
     onConcluido: () -> Unit,
     onVoltar: (() -> Unit)? = null,
+    contaGemini: ContaGemini? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -175,6 +177,12 @@ fun TelaConta(
     var aviso by remember { mutableStateOf<String?>(null) }
     val estado = remember(revisao) { conta.estado() }
     val conectada = estado != EstadoConta.DESCONECTADA
+    var chaveGemini by remember { mutableStateOf("") }
+    var mostrarChaveGemini by remember { mutableStateOf(false) }
+    var operacaoGemini by remember { mutableStateOf(false) }
+    var erroGemini by remember { mutableStateOf<String?>(null) }
+    var revisaoGemini by remember { mutableIntStateOf(0) }
+    val conectadaGemini = remember(revisaoGemini) { contaGemini?.conectada() ?: false }
     BackHandler(enabled = estadoLogin.ocupado || onVoltar != null) {
         loginVm.cancelarLogin()
         onVoltar?.invoke()
@@ -217,7 +225,7 @@ fun TelaConta(
                 onConcluido()
             }
         }
-        val ocupado = estadoLogin.ocupado || operacaoChave
+        val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini
         if (estadoLogin.ocupado) {
             Card(Modifier.fillMaxWidth()) {
                 Column(
@@ -308,6 +316,88 @@ fun TelaConta(
                     }
                 }
             }) { Text("Sair") }
+        }
+        if (contaGemini != null) {
+            Text(
+                "Google AI Studio (Gemini)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier =
+                    Modifier.semantics {
+                        heading()
+                    },
+            )
+            if (conectadaGemini) {
+                Text("Conectado com chave do Google AI Studio")
+                OutlinedButton(enabled = !ocupado, onClick = {
+                    scope.launch {
+                        operacaoGemini = true
+                        erroGemini = null
+                        try {
+                            contaGemini.removerChave()
+                            revisaoGemini++
+                            onConcluido()
+                        } catch (
+                            e: kotlinx.coroutines.CancellationException,
+                        ) {
+                            throw e
+                        } catch (_: Exception) {
+                            erroGemini = "Não foi possível remover a chave do Google AI Studio. Tente de novo."
+                        } finally {
+                            operacaoGemini = false
+                        }
+                    }
+                }) { Text("Remover chave do Google AI Studio") }
+            } else {
+                TextButton(enabled = !ocupado, onClick = {
+                    mostrarChaveGemini = !mostrarChaveGemini
+                }) {
+                    Text(
+                        if (mostrarChaveGemini) {
+                            "Ocultar chave do Google AI Studio"
+                        } else {
+                            "Usar chave do Google AI Studio"
+                        },
+                    )
+                }
+                if (mostrarChaveGemini) {
+                    OutlinedTextField(
+                        value = chaveGemini,
+                        onValueChange = {
+                            chaveGemini = it
+                            erroGemini = null
+                        },
+                        label = { Text("Chave de API do Google AI Studio") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        enabled = !ocupado,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
+                        operacaoGemini = true
+                        erroGemini = null
+                        scope.launch {
+                            try {
+                                contaGemini.definirChaveApi(chaveGemini)
+                                chaveGemini = ""
+                                mostrarChaveGemini = false
+                                revisaoGemini++
+                                onConcluido()
+                            } catch (
+                                e: kotlinx.coroutines.CancellationException,
+                            ) {
+                                throw e
+                            } catch (e: ErroIa) {
+                                erroGemini = e.message ?: "Não foi possível salvar a chave do Google AI Studio."
+                            } catch (_: Exception) {
+                                erroGemini = "Não foi possível salvar a chave do Google AI Studio. Tente de novo."
+                            } finally {
+                                operacaoGemini = false
+                            }
+                        }
+                    }) { Text("Salvar chave do Google AI Studio") }
+                }
+            }
+            erroGemini?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         if (onVoltar != null) {
             BotaoVoltarPadrao(onClick = {

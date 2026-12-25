@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.RepositorioConfig
+import contraprova.dados.TipoProvedorIa
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
@@ -32,6 +34,12 @@ import kotlinx.coroutines.launch
 
 private const val SCHEMA_EMPRESA = """{"type":"object","properties":{"empresa":{"type":"string"},"setor":{"type":"string"}},"required":["empresa","setor"],"additionalProperties":false}"""
 
+private data class ModeloUsado(
+    val modelo: String,
+    val provedor: TipoProvedorIa,
+    val esforco: EsforcoRaciocinio,
+)
+
 @Composable
 fun TelaTesteIa(
     provedorIa: ProvedorIa,
@@ -41,7 +49,7 @@ fun TelaTesteIa(
 ) {
     val scope = rememberCoroutineScope()
     var ocupado by remember { mutableStateOf(false) }
-    var modelo by remember { mutableStateOf<String?>(null) }
+    var modelo by remember { mutableStateOf<ModeloUsado?>(null) }
     var json by remember { mutableStateOf<String?>(null) }
     var tempoMs by remember { mutableStateOf<Long?>(null) }
     var erro by remember { mutableStateOf<ErroIa?>(null) }
@@ -55,7 +63,13 @@ fun TelaTesteIa(
             modelo = null
             tempoMs = null
             try {
-                val modeloConfigurado = repositorioConfig.carregar().modelos.getValue(Papel.GERADOR)
+                val configurada = repositorioConfig.carregar()
+                val usado =
+                    ModeloUsado(
+                        modelo = configurada.modelos.getValue(Papel.GERADOR),
+                        provedor = configurada.provedores.getValue(Papel.GERADOR),
+                        esforco = configurada.esforcos.getValue(Papel.GERADOR),
+                    )
                 val inicio = System.nanoTime()
                 val resposta =
                     provedorIa.gerarJson(
@@ -64,7 +78,7 @@ fun TelaTesteIa(
                         SCHEMA_EMPRESA,
                     )
                 tempoMs = (System.nanoTime() - inicio) / 1_000_000
-                modelo = modeloConfigurado
+                modelo = usado
                 json =
                     resposta
             } catch (
@@ -100,7 +114,9 @@ fun TelaTesteIa(
         }
 
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::testar, onSecundaria = onSecundaria) }
-        modelo?.let { Text("Modelo usado: $it") }
+        modelo?.let {
+            Text("Modelo usado: ${it.modelo} (${it.provedor.rotulo} · Esforço: ${it.esforco.rotulo})")
+        }
         tempoMs?.let { Text("Tempo: $it ms") }
         json?.let {
             Text("JSON recebido", style = MaterialTheme.typography.titleMedium)

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import contraprova.dados.ModoTema
 import contraprova.ia.Conta
+import contraprova.ia.ContaGemini
 import contraprova.ia.CredencialIa
 import contraprova.ia.EstadoConta
 import contraprova.ui.ContraprovaTema
@@ -259,6 +260,62 @@ class TelaContaComposeTest {
 
         assertEquals("chave-ficticia-teste", chaveSalva)
         compose.onNodeWithText("Voltar").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun chaveDoGoogleAiStudioSalvaERemoveQuandoContaGeminiEPassada() {
+        val gemini = ContaGeminiFicticia()
+        var concluidos = 0
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConta(
+                    conta = ContaFicticia(),
+                    onConcluido = { concluidos++ },
+                    onVoltar = {},
+                    contaGemini = gemini,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Chave de API do Google AI Studio",
+            ).performScrollTo()
+            .assertIsDisplayed()
+            .performTextInput("chave-gemini-ficticia")
+        compose.onNodeWithText("Salvar chave do Google AI Studio").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals("chave-gemini-ficticia", gemini.chave)
+        compose.onNodeWithText("Conectado com chave do Google AI Studio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Chave de API do Google AI Studio").assertDoesNotExist()
+
+        compose.onNodeWithText("Remover chave do Google AI Studio").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(null, gemini.chave)
+        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Conectado com chave do Google AI Studio").assertDoesNotExist()
+        assertEquals(2, concluidos)
+    }
+
+    private class ContaGeminiFicticia : ContaGemini {
+        var chave: String? = null
+
+        override fun conectada(): Boolean = chave != null
+
+        override suspend fun definirChaveApi(chave: String) {
+            this.chave = chave
+        }
+
+        override suspend fun removerChave() {
+            chave = null
+        }
+
+        override suspend fun chaveParaUso(): String = chave ?: throw IllegalStateException("sem chave")
     }
 
     private class ContaFicticia(

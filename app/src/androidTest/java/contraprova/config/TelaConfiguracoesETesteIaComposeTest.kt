@@ -31,13 +31,16 @@ import contraprova.conversa.retirarConsentimentoDitado
 import contraprova.conversa.ritmoAutorizado
 import contraprova.dados.ConfigApp
 import contraprova.dados.DadosBackup
+import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.ModoTema
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RepositorioConfig
+import contraprova.dados.TipoProvedorIa
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ui.ContraprovaTema
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -434,5 +437,45 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Use pelo menos 8 caracteres.").assertIsDisplayed()
         compose.onNodeWithText("Exportar").assertIsNotEnabled()
         assertEquals(0, confirmacoes)
+    }
+
+    @Test
+    fun modelosPorPapelMostraGptEEsforcosESalvaTrocaParaGemini() {
+        val repo = RepoConfigFalso()
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+
+        compose.onNodeWithText("gpt-6.3-astra").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Baixo").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Médio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Muito alto").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().performClick()
+        compose.onNodeWithText("gemini-3.8-flash").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Muito alto").assertDoesNotExist()
+
+        compose.onNodeWithText("Alto").performScrollTo().performClick()
+        compose.onNodeWithText("Salvar").performClick()
+        compose.waitForIdle()
+
+        val salvo = runBlocking { repo.carregar() }
+        assertEquals(TipoProvedorIa.GEMINI, salvo.provedores[Papel.GERADOR])
+        assertEquals("gemini-3.8-flash", salvo.modelos[Papel.GERADOR])
+        assertEquals(EsforcoRaciocinio.ALTO, salvo.esforcos[Papel.GERADOR])
+        compose
+            .onNodeWithText(
+                "Google AI Studio (Gemini) · gemini-3.8-flash · Esforço: Alto",
+            ).performScrollTo()
+            .assertIsDisplayed()
     }
 }

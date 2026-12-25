@@ -1,5 +1,6 @@
 package contraprova.ia
 
+import contraprova.dados.EsforcoRaciocinio
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.*
@@ -19,6 +20,7 @@ class ProvedorOpenAi(
     private val aoConcluirComSucesso: () -> Unit = {},
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val endpoint: String = "https://api.openai.com/v1/responses",
+    private val esforcoDe: suspend (Papel) -> EsforcoRaciocinio? = { null },
 ) : ProvedorIa {
     // O CIO corta cada requisição em 15 s por padrão; o limite real é o withTimeout abaixo.
     private val client = HttpClient(CIO) { engine { requestTimeout = 0 } }
@@ -31,6 +33,7 @@ class ProvedorOpenAi(
     ): String {
         val credencial = conta.credencialParaUso()
         val modelo = modeloDe(papel)
+        val esforco = esforcoDe(papel)
         // Montagem pode lançar ErroIa (por exemplo, schema inválido), que não é falha de rede.
         val pedido =
             withContext(dispatcher) {
@@ -39,6 +42,7 @@ class ProvedorOpenAi(
                     prompt,
                     schema,
                     modoPlano = credencial.chatGpt,
+                    esforco = esforco,
                 )
             }
         val resposta =

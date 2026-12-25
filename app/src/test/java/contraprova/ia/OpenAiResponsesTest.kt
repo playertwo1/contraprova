@@ -1,5 +1,6 @@
 package contraprova.ia
 
+import contraprova.dados.EsforcoRaciocinio
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -29,6 +30,35 @@ class OpenAiResponsesTest {
                 .jsonPrimitive.content,
         )
         validarSchemaEstritoCompartilhado(format["schema"]!!)
+    }
+
+    @Test fun reasoningEffortSoAparecePeloValorDaApi() {
+        val esperados =
+            listOf(
+                EsforcoRaciocinio.BAIXO to "low",
+                EsforcoRaciocinio.MEDIO to "medium",
+                EsforcoRaciocinio.ALTO to "high",
+                EsforcoRaciocinio.MUITO_ALTO to "xhigh",
+            )
+        for ((esforco, valorApi) in esperados) {
+            val body =
+                Json
+                    .parseToJsonElement(
+                        montarPedidoOpenAiResponses("gpt-example", "olá", schema, esforco = esforco),
+                    ).jsonObject
+            assertEquals(
+                valorApi,
+                body["reasoning"]!!.jsonObject["effort"]!!.jsonPrimitive.content,
+            )
+        }
+    }
+
+    @Test fun semEsforcoNaoEnviaReasoning() {
+        val body =
+            Json
+                .parseToJsonElement(montarPedidoOpenAiResponses("gpt-example", "olá", schema))
+                .jsonObject
+        assertFalse(body.containsKey("reasoning"))
     }
 
     @Test fun corpoDoPlanoUsaInputDeTextoEOMinimoSuportado() {

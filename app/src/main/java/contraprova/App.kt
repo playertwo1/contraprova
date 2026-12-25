@@ -110,33 +110,33 @@ internal sealed interface AcaoIaPendente {
 
     data object NovoCaso : AcaoIaPendente {
         override val titulo = "Conectar IA para gerar novo caso"
-        override val descricao = "Gerar um caso personalizado usa sua conta ChatGPT ou chave de API da OpenAI. Você pode conectar agora ou continuar praticando nos casos de referência e exercícios rápidos."
+        override val descricao = "Gerar um caso personalizado usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando nos casos de referência e exercícios rápidos."
     }
 
     data class GerarCasoTreino(
         val nivel: Nivel,
     ) : AcaoIaPendente {
         override val titulo = "Conectar IA para gerar caso recomendado"
-        override val descricao = "Gerar o caso recomendado do treino usa sua conta ChatGPT ou chave de API da OpenAI. Você pode conectar agora ou continuar praticando offline."
+        override val descricao = "Gerar o caso recomendado do treino usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando offline."
     }
 
     data class IniciarAnalise(
         val caso: Caso,
     ) : AcaoIaPendente {
         override val titulo = "Conectar IA para iniciar análise"
-        override val descricao = "A análise interativa com contraprova e avaliação usa sua conta ChatGPT ou chave de API da OpenAI. Você pode conectar agora ou continuar lendo o dossiê offline."
+        override val descricao = "A análise interativa com contraprova e avaliação usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar lendo o dossiê offline."
     }
 
     data class IniciarConversa(
         val caso: Caso,
     ) : AcaoIaPendente {
         override val titulo = "Conectar IA para conversar com o cliente"
-        override val descricao = "A simulação de conversa com cliente virtual usa sua conta ChatGPT ou chave de API da OpenAI. Você pode conectar agora ou continuar praticando offline."
+        override val descricao = "A simulação de conversa com cliente virtual usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando offline."
     }
 
     data object TestarIa : AcaoIaPendente {
         override val titulo = "Conectar IA para testar a conexão"
-        override val descricao = "O teste de IA envia uma chamada ao provedor usando sua conta ChatGPT ou chave de API da OpenAI. Conecte uma credencial para executar o teste."
+        override val descricao = "O teste de IA envia uma chamada ao provedor usando sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Conecte uma credencial para executar o teste."
     }
 }
 
@@ -229,7 +229,8 @@ fun App() {
     ContraprovaTema(configApp.modoTema) {
         var conectada by remember {
             mutableStateOf(
-                Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
+                Dependencias.conta.estado() != EstadoConta.DESCONECTADA ||
+                    Dependencias.contaGemini.conectada(),
             )
         }
         var rota by remember {
@@ -500,10 +501,12 @@ fun App() {
                         Rota.CONTA ->
                             TelaConta(
                                 conta = Dependencias.conta,
+                                contaGemini = Dependencias.contaGemini,
                                 onConcluido = {
                                     val estavaConectada = conectada
                                     val agoraConectada =
-                                        Dependencias.conta.estado() != EstadoConta.DESCONECTADA
+                                        Dependencias.conta.estado() != EstadoConta.DESCONECTADA ||
+                                            Dependencias.contaGemini.conectada()
                                     conectada = agoraConectada
                                     val pendente = acaoIaPendente
                                     acaoIaPendente = null
