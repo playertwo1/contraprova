@@ -218,7 +218,10 @@ internal fun DialogoAvisoCota(
 }
 
 @Composable
-fun App() {
+fun App(
+    destinoNotificacao: Rota? = null,
+    aoConsumirDestinoNotificacao: () -> Unit = {},
+) {
     val navegacao = viewModel<NavegacaoViewModel>()
     val estadoNavegacao by navegacao.estado.collectAsState()
     var configApp by remember { mutableStateOf(ConfigApp()) }
@@ -286,6 +289,15 @@ fun App() {
                     conversaSelecionada = null
                 }
                 restaurado = true
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(destinoNotificacao, restaurado) {
+            if (restaurado && destinoNotificacao != null) {
+                rota = resolverRotaParaEstadoConta(destinoNotificacao, conectada)
+                casoSelecionado = null
+                sessaoSelecionada = null
+                conversaSelecionada = null
+                aoConsumirDestinoNotificacao()
             }
         }
         androidx.compose.runtime.LaunchedEffect(
