@@ -1,8 +1,11 @@
 package contraprova.config
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,20 +24,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,14 +98,21 @@ import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
 import contraprova.dados.planejarImportacao
 import contraprova.ia.Papel
+import contraprova.lembretes.MINIMO_REVISOES_OPCOES
+import contraprova.lembretes.formatarHorarioLembrete
+import contraprova.lembretes.sincronizarLembretes
+import contraprova.lembretes.temPermissaoNotificacao
 import contraprova.progresso.ServicoProgresso
 import contraprova.treino.abrirRegistroTreino
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
+import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -208,6 +225,8 @@ internal fun TelaConfiguracoesInterna(
     val ditadoAutorizado = remember { consentimentoDitadoRegistrado(context) }
     var ditadoRetirado by rememberSaveable { mutableStateOf(false) }
     var ritmoGuardado by rememberSaveable { mutableStateOf(ritmoAutorizado(context)) }
+    var dialogoHorarioLembrete by rememberSaveable { mutableStateOf(false) }
+    var avisoPermissaoNotificacao by rememberSaveable { mutableStateOf<String?>(null) }
     val backupDisponivel =
         casos != null && sessoes != null && conversas != null && progresso != null
 
@@ -320,12 +339,16 @@ internal fun TelaConfiguracoesInterna(
     }
 
     LaunchedEffect(viewModel.versaoConfigImportada) {
-        viewModel.consumirConfigImportada()?.let(aoAlterarConfig)
+        viewModel.consumirConfigImportada()?.let { nova ->
+            aoAlterarConfig(nova)
+            sincronizarLembretes(appContext, nova)
+        }
     }
 
     fun persistirConfig(
         nova: ConfigApp,
         notificarTema: Boolean = false,
+        atualizarLembretes: Boolean = false,
     ) {
         scope.launch {
             try {
@@ -333,6 +356,7 @@ internal fun TelaConfiguracoesInterna(
                 viewModel.atualizarEstadoConfig(EstadoTela.Sucesso(nova))
                 erroSalvar = null
                 if (notificarTema) aoAlterarConfig(nova)
+                if (atualizarLembretes) sincronizarLembretes(context, nova)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -341,6 +365,20 @@ internal fun TelaConfiguracoesInterna(
             }
         }
     }
+
+    val pedirPermissaoNotificacao =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
+            val base = configCarregada ?: configAtual
+            if (concedida) {
+                avisoPermissaoNotificacao = null
+                persistirConfig(base.copy(lembretesAtivos = true), atualizarLembretes = true)
+            } else {
+                avisoPermissaoNotificacao =
+                    "Permissão de notificação negada. Ative as notificações nas configurações do aparelho para receber lembretes."
+                val desativada = base.copy(lembretesAtivos = false)
+                persistirConfig(desativada, atualizarLembretes = true)
+            }
+        }
 
     fun salvarConfigPapel(
         papel: Papel,
@@ -401,6 +439,45 @@ internal fun TelaConfiguracoesInterna(
                 onDispensar = { erroSalvar = null },
             )
         }
+        val configVisivel = configCarregada ?: configAtual
+        Spacer(Modifier.height(Espacamento.md))
+        SecaoLembretes(
+            config = configVisivel,
+            avisoPermissao = avisoPermissaoNotificacao,
+            aoAlternarAtivos = { ativar ->
+                if (ativar) {
+                    if (temPermissaoNotificacao(context)) {
+                        avisoPermissaoNotificacao = null
+                        persistirConfig(
+                            configVisivel.copy(lembretesAtivos = true),
+                            atualizarLembretes = true,
+                        )
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                } else {
+                    avisoPermissaoNotificacao = null
+                    persistirConfig(
+                        configVisivel.copy(lembretesAtivos = false),
+                        atualizarLembretes = true,
+                    )
+                }
+            },
+            aoAbrirHorario = { dialogoHorarioLembrete = true },
+            aoSelecionarMinimoRevisoes = { minimo ->
+                persistirConfig(
+                    configVisivel.copy(lembreteMinimoRevisoes = minimo),
+                    atualizarLembretes = true,
+                )
+            },
+            aoAlternarMetaSemanal = { ativo ->
+                persistirConfig(
+                    configVisivel.copy(lembreteMetaSemanal = ativo),
+                    atualizarLembretes = true,
+                )
+            },
+        )
+        Spacer(Modifier.height(Espacamento.md))
         Text(
             "Backup",
             style = MaterialTheme.typography.titleMedium,
@@ -638,6 +715,205 @@ internal fun TelaConfiguracoesInterna(
             )
         }
     }
+
+    if (dialogoHorarioLembrete) {
+        val baseHorario = configCarregada ?: configAtual
+        DialogoHorarioLembrete(
+            horaInicial = baseHorario.lembreteHora,
+            minutoInicial = baseHorario.lembreteMinuto,
+            onConfirmar = { hora, minuto ->
+                dialogoHorarioLembrete = false
+                persistirConfig(
+                    baseHorario.copy(lembreteHora = hora, lembreteMinuto = minuto),
+                    atualizarLembretes = true,
+                )
+            },
+            onCancelar = { dialogoHorarioLembrete = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SecaoLembretes(
+    config: ConfigApp,
+    avisoPermissao: String?,
+    aoAlternarAtivos: (Boolean) -> Unit,
+    aoAbrirHorario: () -> Unit,
+    aoSelecionarMinimoRevisoes: (Int) -> Unit,
+    aoAlternarMetaSemanal: (Boolean) -> Unit,
+) {
+    Text(
+        "Lembretes",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Espacamento.sm))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = config.lembretesAtivos,
+                        role = Role.Switch,
+                        onValueChange = aoAlternarAtivos,
+                    ).padding(Espacamento.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
+                    Text(
+                        "Lembretes diários de prática",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(Espacamento.xs))
+                    Text(
+                        "Avise quando houver revisões pendentes ou sessões restantes na semana.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = config.lembretesAtivos,
+                    onCheckedChange = null,
+                )
+            }
+            if (avisoPermissao != null) {
+                Text(
+                    text = avisoPermissao,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = Espacamento.lg, end = Espacamento.lg, bottom = Espacamento.md),
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(onClick = aoAbrirHorario)
+                    .padding(Espacamento.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "Horário preferido",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                ) {
+                    Text(
+                        formatarHorarioLembrete(config.lembreteHora, config.lembreteMinuto),
+                        style = MaterialTheme.typography.numero,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(
+                        imageVector = IconesContraprova.SetaDireita,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(Espacamento.lg),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+            ) {
+                Text(
+                    "Avisar a partir de",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                ) {
+                    MINIMO_REVISOES_OPCOES.forEach { minimo ->
+                        val selecionado = config.lembreteMinimoRevisoes == minimo
+                        val rotulo = if (minimo == 1) "1 revisão" else "$minimo revisões"
+                        FilterChip(
+                            selected = selecionado,
+                            onClick = { aoSelecionarMinimoRevisoes(minimo) },
+                            label = {
+                                Text(if (selecionado) "✓ $rotulo" else rotulo)
+                            },
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = config.lembreteMetaSemanal,
+                        role = Role.Switch,
+                        onValueChange = aoAlternarMetaSemanal,
+                    ).padding(Espacamento.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
+                    Text(
+                        "Lembrete da meta semanal",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(Espacamento.xs))
+                    Text(
+                        "Lembrar quando faltarem sessões para completar 3 por semana.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = config.lembreteMetaSemanal,
+                    onCheckedChange = null,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DialogoHorarioLembrete(
+    horaInicial: Int,
+    minutoInicial: Int,
+    onConfirmar: (Int, Int) -> Unit,
+    onCancelar: () -> Unit,
+) {
+    val estadoHorario =
+        rememberTimePickerState(
+            initialHour = horaInicial.coerceIn(0, 23),
+            initialMinute = minutoInicial.coerceIn(0, 59),
+            is24Hour = true,
+        )
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Horário preferido") },
+        text = {
+            TimePicker(state = estadoHorario)
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(estadoHorario.hour, estadoHorario.minute) }) {
+                Text("Salvar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) {
+                Text("Cancelar")
+            }
+        },
+    )
 }
 
 private fun modelosSugeridos(provedor: TipoProvedorIa): List<String> =

@@ -32,6 +32,11 @@ data class ConfigApp(
     val esforcos: Map<Papel, EsforcoRaciocinio> = ESFORCOS_PADRAO,
     val provedores: Map<Papel, TipoProvedorIa> = PROVEDORES_PADRAO,
     val modoTema: ModoTema = ModoTema.SISTEMA,
+    val lembretesAtivos: Boolean = false,
+    val lembreteHora: Int = 19,
+    val lembreteMinuto: Int = 0,
+    val lembreteMinimoRevisoes: Int = 1,
+    val lembreteMetaSemanal: Boolean = true,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }
