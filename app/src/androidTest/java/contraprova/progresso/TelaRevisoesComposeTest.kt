@@ -1,17 +1,22 @@
 package contraprova.progresso
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.ModoTema
 import contraprova.ui.ContraprovaTema
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -141,5 +146,73 @@ class TelaRevisoesComposeTest {
             assertEquals(3, servico.chamadasRetencao)
             assertEquals(0, retencaoDe(listOf(conversa)).total)
         }
+    }
+
+    @Test
+    fun telaRevisoesVirtualizaCemCartoesIsolaRecomposicoesERolaAteChave() {
+        val itens =
+            List(100) { indice ->
+                ItemRevisao(
+                    id = "rev-$indice",
+                    origem = OrigemRevisao.CONVERSA,
+                    referencia = "m-$indice",
+                    texto = "Explicação da revisão $indice.",
+                    etapa = indice % 4,
+                    proximaEm = 1_000L + indice,
+                    contexto = "Fala da revisão $indice",
+                )
+            }
+        val servico = ServicoRevisaoMemoria(itens)
+        val composicoes = mutableMapOf<String, Int>()
+
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalAoComporCartaoRevisao provides { id ->
+                    composicoes[id] = (composicoes[id] ?: 0) + 1
+                },
+            ) {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaRevisoes(progresso = servico, voltar = {})
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("“Fala da revisão 0”").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+
+        val composicoesIniciais = composicoes.toMap()
+        assertTrue(
+            "Esperava virtualização dos 100 cartões, mas foram compostos ${composicoesIniciais.size}",
+            composicoesIniciais.size < itens.size,
+        )
+        assertTrue("rev-0" in composicoesIniciais)
+        assertTrue("rev-1" in composicoesIniciais)
+        assertFalse("rev-99" in composicoesIniciais)
+        compose.onNodeWithText("“Fala da revisão 99”").assertDoesNotExist()
+
+        compose.onAllNodesWithText("Mostrar resposta")[0].performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Explicação da revisão 0.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+
+        assertTrue(
+            "Esperava recomposição do cartão revelado rev-0",
+            (composicoes["rev-0"] ?: 0) > (composicoesIniciais["rev-0"] ?: 0),
+        )
+        composicoesIniciais.keys
+            .filter { it != "rev-0" }
+            .forEach { id ->
+                assertEquals(
+                    "Cartão não alterado $id não deveria recompor ao revelar rev-0",
+                    composicoesIniciais[id],
+                    composicoes[id],
+                )
+            }
+
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("rev-99")
+        compose.onNodeWithText("“Fala da revisão 99”").assertIsDisplayed()
     }
 }
