@@ -344,9 +344,7 @@ fun TelaHistorico(
                                 FilterChip(
                                     selected = setorEfetivo == opcaoSetor,
                                     onClick = { alterarSetor(opcaoSetor) },
-                                    label = {
-                                        Text(opcaoSetor ?: "Todos os setores")
-                                    },
+                                    label = { Text(opcaoSetor ?: "Todos os setores") },
                                 )
                             }
                         }

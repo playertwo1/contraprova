@@ -24,6 +24,7 @@ import androidx.lifecycle.SavedStateHandle
 import contraprova.NavegacaoViewModel
 import contraprova.Rota
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.Avaliacao
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Balanco
@@ -35,6 +36,7 @@ import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.caso.TelaDossie
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.ModoTema
 import contraprova.ui.ContraprovaTema
@@ -60,12 +62,24 @@ class TelaHistoricoComposeTest {
                     arquivoCasos = CasosEmMemoria(casoAnalise, casoConversa, casoAmbos, casoSemPratica),
                     arquivoSessoes =
                         SessoesEmMemoria(
-                            SessaoAnalise("a-1", casoAnalise.id, criadaEm = 1L, atualizadaEm = 1L),
+                            SessaoAnalise(
+                                "a-1",
+                                casoAnalise.id,
+                                avaliacao = Avaliacao(emptyList(), 84, emptyList(), emptyList(), emptyList(), emptyList(), 2L),
+                                criadaEm = 1L,
+                                atualizadaEm = 2L,
+                            ),
                             SessaoAnalise("a-3", casoAmbos.id, criadaEm = 1L, atualizadaEm = 1L),
                         ),
                     arquivoConversas =
                         ConversasEmMemoria(
-                            SessaoConversa("v-2", casoConversa.id, criadaEm = 1L, atualizadaEm = 1L),
+                            SessaoConversa(
+                                "v-2",
+                                casoConversa.id,
+                                avaliacao = AvaliacaoConversa(emptyList(), 72, "", emptyList(), 2L),
+                                criadaEm = 1L,
+                                atualizadaEm = 2L,
+                            ),
                             SessaoConversa("v-3", casoAmbos.id, criadaEm = 1L, atualizadaEm = 1L),
                         ),
                     voltar = {},
@@ -82,8 +96,10 @@ class TelaHistoricoComposeTest {
         compose.onNodeWithText("Transporte · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Saúde · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Serviços · Iniciante", substring = true).assertIsDisplayed()
-        compose.onAllNodesWithText("Análise em andamento").fetchSemanticsNodes().let { assertEquals(2, it.size) }
-        compose.onAllNodesWithText("Conversa em andamento").fetchSemanticsNodes().let { assertEquals(2, it.size) }
+        compose.onNodeWithText("Análise 84/100").assertIsDisplayed()
+        compose.onNodeWithText("Conversa 72/100").assertIsDisplayed()
+        compose.onNodeWithText("Análise em andamento").assertIsDisplayed()
+        compose.onNodeWithText("Conversa em andamento").assertIsDisplayed()
         compose.onNodeWithText("Não praticado").assertIsDisplayed()
     }
 
