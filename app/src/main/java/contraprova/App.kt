@@ -326,6 +326,7 @@ fun App(
         }
         androidx.compose.runtime.LaunchedEffect(destinoNotificacao, restaurado) {
             if (restaurado && destinoNotificacao != null) {
+                navegacao.limparPilhaRetorno()
                 rota = resolverRotaParaEstadoConta(destinoNotificacao, conectada)
                 casoSelecionado = null
                 sessaoSelecionada = null
@@ -695,7 +696,10 @@ fun App(
                                         rota = Rota.EXERCICIOS_RAPIDOS
                                     },
                                     onVoltar = voltarInicio,
-                                    onAbrirAjustes = { rota = Rota.AJUSTES },
+                                    onAbrirAjustes = {
+                                        navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
+                                        rota = Rota.AJUSTES
+                                    },
                                     onAntesDeGerar = { nivel ->
                                         if (conectada) {
                                             true
