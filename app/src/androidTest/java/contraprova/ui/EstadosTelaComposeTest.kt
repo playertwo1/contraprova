@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -13,6 +14,7 @@ import contraprova.BarraNavegacaoPrincipal
 import contraprova.Rota
 import contraprova.TelaInicio
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.Avaliacao
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Balanco
@@ -24,6 +26,7 @@ import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.caso.TelaDossie
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.ModoTema
 import contraprova.progresso.EntradaDiario
@@ -170,12 +173,11 @@ class EstadosTelaComposeTest {
 
         compose.waitUntil(5_000) {
             compose
-                .onAllNodesWithText(
-                    "Metalúrgica Norte",
-                ).fetchSemanticsNodes()
+                .onAllNodesWithText("Metalúrgica Norte")
+                .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Indústria · Sem prática").assertIsDisplayed()
+        compose.onNodeWithText("Não praticado").assertIsDisplayed()
         // Filtra por Análise (sem sessões) -> estado vazio filtrado.
         compose.onNodeWithText("Análise").performClick()
         compose.onNodeWithText("Nenhum caso com estes filtros").assertIsDisplayed()
@@ -185,6 +187,120 @@ class EstadosTelaComposeTest {
         // Limpar filtros restaura o caso listado.
         compose.onNodeWithText("Limpar filtros").performClick()
         compose.onNodeWithText("Metalúrgica Norte").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaHistoricoExibeBuscaOrdenacaoESelosDeNotaEStatus() {
+        val casoHorizonte =
+            casoFicticio("c1", "Distribuidora Horizonte", "Comércio", Nivel.INTERMEDIARIO, criadoEm = 100L)
+        val casoClinica =
+            casoFicticio("c2", "Clínica Vida Plena", "Serviços", Nivel.AVANCADO, criadoEm = 200L)
+        val casoPadaria =
+            casoFicticio("c3", "Padaria São Bento", "Comércio", Nivel.INICIANTE, criadoEm = 300L)
+        val listaCasos = listOf(casoHorizonte, casoClinica, casoPadaria)
+        val casos =
+            object : ArquivoCasos {
+                override suspend fun salvar(caso: Caso) = Unit
+
+                override suspend fun buscar(id: String): Caso? = listaCasos.firstOrNull { it.id == id }
+
+                override suspend fun listar(): List<Caso> = listaCasos
+
+                override suspend fun marcarFraco(
+                    id: String,
+                    motivo: String,
+                    agora: Long,
+                ) = Unit
+            }
+        val listaSessoes =
+            listOf(
+                SessaoAnalise(
+                    "a1",
+                    "c1",
+                    avaliacao = Avaliacao(emptyList(), 68, emptyList(), emptyList(), emptyList(), emptyList(), 500L),
+                    criadaEm = 400L,
+                    atualizadaEm = 500L,
+                ),
+                SessaoAnalise(
+                    "a2",
+                    "c2",
+                    avaliacao = Avaliacao(emptyList(), 86, emptyList(), emptyList(), emptyList(), emptyList(), 450L),
+                    criadaEm = 400L,
+                    atualizadaEm = 450L,
+                ),
+            )
+        val listaConversas =
+            listOf(
+                SessaoConversa(
+                    "v1",
+                    "c1",
+                    avaliacao = AvaliacaoConversa(emptyList(), 54, "", emptyList(), 510L),
+                    criadaEm = 400L,
+                    atualizadaEm = 510L,
+                ),
+                SessaoConversa(
+                    "v2",
+                    "c2",
+                    avaliacao = null,
+                    criadaEm = 400L,
+                    atualizadaEm = 460L,
+                ),
+            )
+        val sessoes =
+            object : ArquivoSessoes {
+                override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                override suspend fun listar(): List<SessaoAnalise> = listaSessoes
+
+                override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+            }
+        val conversas =
+            object : ArquivoConversas {
+                override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                override suspend fun buscar(id: String): SessaoConversa? = null
+
+                override suspend fun listar(): List<SessaoConversa> = listaConversas
+
+                override suspend fun doCaso(casoId: String): SessaoConversa? = null
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaHistorico(
+                    arquivoCasos = casos,
+                    arquivoSessoes = sessoes,
+                    arquivoConversas = conversas,
+                    voltar = {},
+                    abrir = {},
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Distribuidora Horizonte").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Análise 68/100").assertIsDisplayed()
+        compose.onNodeWithText("Conversa 54/100").assertIsDisplayed()
+        compose.onNodeWithText("Análise 86/100").assertIsDisplayed()
+        compose.onNodeWithText("Conversa em andamento").assertIsDisplayed()
+
+        // Ordenar por Não praticados traz Padaria São Bento ao topo.
+        compose.onNodeWithText("Não praticados").performClick()
+        compose.onNodeWithText("Padaria São Bento").assertIsDisplayed()
+        compose.onNodeWithText("Não praticado").assertIsDisplayed()
+
+        // Ordenar por Menor nota e buscar por empresa.
+        compose.onNodeWithText("Menor nota").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("clinica")
+        compose.onNodeWithText("Clínica Vida Plena").assertIsDisplayed()
+        compose.onNodeWithText("Distribuidora Horizonte").assertDoesNotExist()
+
+        // Limpar busca restaura a lista completa.
+        compose.onNodeWithContentDescription("Limpar busca").performClick()
+        compose.onNodeWithText("Distribuidora Horizonte").assertIsDisplayed()
     }
 
     @Test
@@ -576,10 +692,12 @@ class EstadosTelaComposeTest {
         id: String,
         nome: String,
         setor: String,
+        nivel: Nivel = Nivel.INICIANTE,
+        criadoEm: Long = 1,
     ) = Caso(
         id = id,
         empresa = Empresa(nome, "$nome Ltda.", setor, "SP", 2010, 5, "Caso totalmente fictício"),
-        nivel = Nivel.INICIANTE,
+        nivel = nivel,
         incomum = false,
         pedido = Pedido("Giro", 1000, 12, "Estoque", 0),
         dre = Dre("2026", 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -589,6 +707,6 @@ class EstadosTelaComposeTest {
         garantias = emptyList(),
         documentosFaltantes = emptyList(),
         fatosOcultos = emptyList(),
-        criadoEm = 1,
+        criadoEm = criadoEm,
     )
 }
