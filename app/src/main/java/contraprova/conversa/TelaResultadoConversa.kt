@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -36,14 +37,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-private data class EstadoResultadoConversa(
+internal data class EstadoResultadoConversa(
     val sessao: SessaoConversa,
     val carregando: Boolean = false,
     val erro: ErroIa? = null,
     val cancelada: Boolean = false,
 )
 
-private class ResultadoConversaViewModel(
+internal fun sessaoEhMaisRecente(
+    atual: SessaoConversa,
+    candidata: SessaoConversa,
+): Boolean {
+    if (candidata.id != atual.id || candidata == atual) return false
+    if (candidata.atualizadaEm != atual.atualizadaEm) {
+        return candidata.atualizadaEm > atual.atualizadaEm
+    }
+    val perdeuAvaliacao = atual.avaliacao != null && candidata.avaliacao == null
+    val perdeuPersona = atual.persona != null && candidata.persona == null
+    if (perdeuAvaliacao || perdeuPersona) return false
+    return candidata.mensagens.size > atual.mensagens.size ||
+        candidata.fatosRevelados.size > atual.fatosRevelados.size ||
+        candidata.dicasUsadas > atual.dicasUsadas ||
+        (atual.encerramento == null && candidata.encerramento != null) ||
+        (atual.persona == null && candidata.persona != null) ||
+        (atual.avaliacao == null && candidata.avaliacao != null) ||
+        candidata.mensagens != atual.mensagens ||
+        candidata.humor != atual.humor
+}
+
+internal class ResultadoConversaViewModel(
     private val caso: Caso,
     inicial: SessaoConversa,
     private val avaliador: AvaliadorConversa,
@@ -53,9 +75,48 @@ private class ResultadoConversaViewModel(
     val estado: StateFlow<EstadoResultadoConversa> = _estado.asStateFlow()
     private var job: Job? = null
     private var aoSessao: ((SessaoConversa) -> Unit)? = null
+    private var sessaoPendenteEntrega: SessaoConversa? = null
 
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
         aoSessao = callback
+        if (callback != null) {
+            val pendente = sessaoPendenteEntrega
+            if (pendente != null) {
+                sessaoPendenteEntrega = null
+                callback(pendente)
+            }
+        }
+    }
+
+    private fun notificarSessao(sessao: SessaoConversa) {
+        val callback = aoSessao
+        if (callback != null) {
+            sessaoPendenteEntrega = null
+            callback(sessao)
+        } else {
+            sessaoPendenteEntrega = sessao
+        }
+    }
+
+    fun sincronizarEntrada(
+        inicial: SessaoConversa,
+        limparEstadoAnterior: Boolean,
+    ) {
+        val atual = _estado.value
+        val maisRecente = sessaoEhMaisRecente(atual.sessao, inicial)
+        val pendente = sessaoPendenteEntrega
+        if (pendente != null && (inicial == pendente || sessaoEhMaisRecente(pendente, inicial))) {
+            sessaoPendenteEntrega = null
+        }
+        val emAndamento = atual.carregando || job?.isActive == true
+        val limpar = (limparEstadoAnterior || maisRecente) && !emAndamento
+        if (!maisRecente && !limpar) return
+        _estado.value =
+            atual.copy(
+                sessao = if (maisRecente) inicial else atual.sessao,
+                erro = if (limpar) null else atual.erro,
+                cancelada = if (limpar) false else atual.cancelada,
+            )
     }
 
     fun avaliar() {
@@ -64,12 +125,21 @@ private class ResultadoConversaViewModel(
         job =
             viewModelScope.launch {
                 try {
-                    val atual = _estado.value.sessao
-                    val a = avaliador.avaliar(caso, atual)
-                    val atualizado = atual.copy(avaliacao = a, atualizadaEm = System.currentTimeMillis())
+                    val atualEmMemoria = _estado.value.sessao
+                    val baseAvaliacao = arquivo.buscar(atualEmMemoria.id) ?: atualEmMemoria
+                    if (baseAvaliacao != atualEmMemoria) {
+                        _estado.value = _estado.value.copy(sessao = baseAvaliacao)
+                    }
+                    val a = avaliador.avaliar(caso, baseAvaliacao)
+                    val maisRecente = arquivo.buscar(baseAvaliacao.id) ?: baseAvaliacao
+                    val atualizado =
+                        maisRecente.copy(
+                            avaliacao = a,
+                            atualizadaEm = maxOf(System.currentTimeMillis(), maisRecente.atualizadaEm),
+                        )
                     arquivo.salvar(atualizado)
                     _estado.value = _estado.value.copy(sessao = atualizado)
-                    aoSessao?.invoke(atualizado)
+                    notificarSessao(atualizado)
                 } catch (e: CancellationException) {
                     _estado.value = _estado.value.copy(cancelada = true)
                     throw e
@@ -169,8 +239,12 @@ fun TelaResultadoConversa(
             onVoltar()
         }
     }
+    var entradaRegistrada by rememberSaveable(inicial.id) { mutableStateOf(false) }
     BackHandler { voltarOuCancelar() }
-    LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
+    LaunchedEffect(modelo, inicial) {
+        val novaEntrada = !entradaRegistrada
+        entradaRegistrada = true
+        modelo.sincronizarEntrada(inicial, limparEstadoAnterior = novaEntrada)
         modelo.avaliarInicialSeNecessario()
     }
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {

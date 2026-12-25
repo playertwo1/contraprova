@@ -27,14 +27,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-private data class EstadoPersona(
+internal data class EstadoPersona(
     val sessao: SessaoConversa,
     val carregando: Boolean = false,
     val erro: ErroIa? = null,
     val cancelada: Boolean = false,
 )
 
-private class PersonaViewModel(
+internal class PersonaViewModel(
     private val caso: Caso,
     inicial: SessaoConversa,
     private val gerador: GeradorPersona,
@@ -44,9 +44,48 @@ private class PersonaViewModel(
     val estado: StateFlow<EstadoPersona> = _estado.asStateFlow()
     private var job: Job? = null
     private var aoSessao: ((SessaoConversa) -> Unit)? = null
+    private var sessaoPendenteEntrega: SessaoConversa? = null
 
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
         aoSessao = callback
+        if (callback != null) {
+            val pendente = sessaoPendenteEntrega
+            if (pendente != null) {
+                sessaoPendenteEntrega = null
+                callback(pendente)
+            }
+        }
+    }
+
+    private fun notificarSessao(sessao: SessaoConversa) {
+        val callback = aoSessao
+        if (callback != null) {
+            sessaoPendenteEntrega = null
+            callback(sessao)
+        } else {
+            sessaoPendenteEntrega = sessao
+        }
+    }
+
+    fun sincronizarEntrada(
+        inicial: SessaoConversa,
+        limparEstadoAnterior: Boolean,
+    ) {
+        val atual = _estado.value
+        val maisRecente = sessaoEhMaisRecente(atual.sessao, inicial)
+        val pendente = sessaoPendenteEntrega
+        if (pendente != null && (inicial == pendente || sessaoEhMaisRecente(pendente, inicial))) {
+            sessaoPendenteEntrega = null
+        }
+        val emAndamento = atual.carregando || job?.isActive == true
+        val limpar = (limparEstadoAnterior || maisRecente) && !emAndamento
+        if (!maisRecente && !limpar) return
+        _estado.value =
+            atual.copy(
+                sessao = if (maisRecente) inicial else atual.sessao,
+                erro = if (limpar) null else atual.erro,
+                cancelada = if (limpar) false else atual.cancelada,
+            )
     }
 
     fun gerar(parametros: ParametrosPersona = ParametrosPersona()) {
@@ -61,14 +100,16 @@ private class PersonaViewModel(
                         } else {
                             gerador.gerar(caso, parametros)
                         }
+                    val atualEmMemoria = _estado.value.sessao
+                    val base = arquivo.buscar(atualEmMemoria.id) ?: atualEmMemoria
                     val atual =
-                        _estado.value.sessao.copy(
+                        base.copy(
                             persona = p,
-                            atualizadaEm = System.currentTimeMillis(),
+                            atualizadaEm = maxOf(System.currentTimeMillis(), base.atualizadaEm),
                         )
                     arquivo.salvar(atual)
                     _estado.value = _estado.value.copy(sessao = atual)
-                    aoSessao?.invoke(atual)
+                    notificarSessao(atual)
                 } catch (e: CancellationException) {
                     _estado.value = _estado.value.copy(cancelada = true)
                     throw e
@@ -140,8 +181,12 @@ fun TelaPersona(
         )
     }
 
+    var entradaRegistrada by rememberSaveable(inicial.id) { mutableStateOf(false) }
     BackHandler { if (carregando) modelo.cancelar() else onVoltar() }
-    LaunchedEffect(sessao.id) {
+    LaunchedEffect(modelo, inicial) {
+        val novaEntrada = !entradaRegistrada
+        entradaRegistrada = true
+        modelo.sincronizarEntrada(inicial, limparEstadoAnterior = novaEntrada)
         modelo.gerarInicialSeNecessario()
     }
     Column(
