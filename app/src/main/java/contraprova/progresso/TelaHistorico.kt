@@ -321,7 +321,7 @@ fun TelaHistorico(
                             }
                         }
                     }
-                    item(key = "filtros_modo") {
+                    item(key = "filtros-modo") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
                             verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
@@ -335,7 +335,7 @@ fun TelaHistorico(
                             }
                         }
                     }
-                    item(key = "filtros_setor") {
+                    item(key = "filtros-setor") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
                             verticalArrangement = Arrangement.spacedBy(Espacamento.xs),

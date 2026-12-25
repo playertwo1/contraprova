@@ -92,6 +92,10 @@ class TelaHistoricoComposeTest {
             compose.onAllNodesWithText("Padaria Central").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasText("Casos") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Varejo · Iniciante", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Transporte · Iniciante", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Saúde · Iniciante", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Serviços · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Análise 84/100").assertIsDisplayed()
         compose.onNodeWithText("Conversa 72/100").assertIsDisplayed()
         compose.onNodeWithText("Análise em andamento").assertIsDisplayed()
