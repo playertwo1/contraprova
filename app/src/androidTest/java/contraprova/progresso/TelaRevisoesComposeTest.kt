@@ -1,14 +1,18 @@
 package contraprova.progresso
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.unit.Density
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
 import contraprova.conversa.SessaoConversa
@@ -214,5 +218,81 @@ class TelaRevisoesComposeTest {
 
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("rev-99")
         compose.onNodeWithText("“Fala da revisão 99”").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaRevisoesPreservaCartoesReveladosAposRestauracaoDeEstado() {
+        val item =
+            ItemRevisao(
+                id = "rev-rotacao",
+                origem = OrigemRevisao.CONVERSA,
+                referencia = "m-rot",
+                texto = "Explicação preservada após rotação.",
+                etapa = 1,
+                proximaEm = 1_000L,
+                contexto = "Fala preservada",
+            )
+        val servico = ServicoRevisaoMemoria(listOf(item))
+        val restauracao = StateRestorationTester(compose)
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = servico, voltar = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Mostrar resposta").performClick()
+        compose.onNodeWithText("Explicação preservada após rotação.").assertIsDisplayed()
+
+        restauracao.emulateSavedInstanceStateRestore()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Explicação preservada após rotação.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Explicação preservada após rotação.").assertIsDisplayed()
+        compose.onNodeWithText("Acertei").assertExists()
+    }
+
+    @Test
+    fun botoesDeNotaEmpilhamEmColunaUnicaComFonte200() {
+        val item =
+            ItemRevisao(
+                id = "rev-fonte",
+                origem = OrigemRevisao.CONVERSA,
+                referencia = "m-fonte",
+                texto = "Explicação para testar fonte 200%.",
+                etapa = 0,
+                proximaEm = 1_000L,
+                contexto = "Fala para fonte 200%",
+            )
+        val servico = ServicoRevisaoMemoria(listOf(item))
+
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaRevisoes(progresso = servico, voltar = {})
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Mostrar resposta").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Não lembrei").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val naoLembrei = compose.onNodeWithText("Não lembrei").performScrollTo().getUnclippedBoundsInRoot()
+        val parcial = compose.onNodeWithText("Parcial").performScrollTo().getUnclippedBoundsInRoot()
+        val acertei = compose.onNodeWithText("Acertei").performScrollTo().getUnclippedBoundsInRoot()
+        val facil = compose.onNodeWithText("Fácil").performScrollTo().getUnclippedBoundsInRoot()
+
+        assertTrue("Esperava Parcial abaixo de Não lembrei em fonte 200%", parcial.top >= naoLembrei.bottom)
+        assertTrue("Esperava Acertei abaixo de Parcial em fonte 200%", acertei.top >= parcial.bottom)
+        assertTrue("Esperava Fácil abaixo de Acertei em fonte 200%", facil.top >= acertei.bottom)
     }
 }
