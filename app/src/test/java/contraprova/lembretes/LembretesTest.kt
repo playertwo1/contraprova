@@ -1,8 +1,17 @@
 package contraprova.lembretes
 
 import contraprova.Rota
+import contraprova.analise.SessaoAnalise
+import contraprova.caso.Caso
+import contraprova.conversa.SessaoConversa
 import contraprova.dados.ConfigApp
 import contraprova.ia.FakeSharedPreferences
+import contraprova.progresso.EntradaDiario
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.MapaPontosCegos
+import contraprova.progresso.MetricasD9
+import contraprova.progresso.ServicoProgresso
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -165,4 +174,166 @@ class LembretesTest {
         assertTrue(jaNotificouNoDia(prefs, hoje))
         assertFalse(jaNotificouNoDia(prefs, amanha))
     }
+
+    private class ServicoProgressoEspiao(
+        private val pendentes: Int,
+        private val naSemana: Int,
+    ) : ServicoProgresso {
+        var chamadasContarPendentes = 0
+        var chamadasSessoesNaSemana = 0
+        var chamadasRevisoesPendentes = 0
+        var chamadasMetricas = 0
+
+        override suspend fun contarRevisoesPendentes(agora: Long): Int {
+            chamadasContarPendentes++
+            return pendentes
+        }
+
+        override suspend fun sessoesNaSemana(agora: Long): Int {
+            chamadasSessoesNaSemana++
+            return naSemana
+        }
+
+        override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> {
+            chamadasRevisoesPendentes++
+            error("não deve materializar revisões pendentes")
+        }
+
+        override suspend fun metricas(agora: Long): MetricasD9 {
+            chamadasMetricas++
+            error("não deve carregar métricas completas")
+        }
+
+        override suspend fun concluirRevisao(
+            id: String,
+            agora: Long,
+        ) = error("não usado")
+
+        override suspend fun registrarDiario(
+            texto: String,
+            pontoId: String?,
+            agora: Long,
+        ) = error("não usado")
+
+        override suspend fun diario(): List<EntradaDiario> = error("não usado")
+
+        override suspend fun aposAnalise(
+            caso: Caso,
+            sessao: SessaoAnalise,
+        ): MapaPontosCegos = error("não usado")
+
+        override suspend fun aposConversa(sessao: SessaoConversa) = error("não usado")
+
+        override suspend fun mapaDaSessao(
+            sessaoId: String,
+            sessaoAtualizadaEm: Long?,
+        ): MapaPontosCegos? = error("não usado")
+    }
+
+    @Test
+    fun decidirLembreteDoDiaPulaConsultaSemanalQuandoRevisoesAtingemLimite() =
+        runBlocking {
+            val progresso = ServicoProgressoEspiao(pendentes = 3, naSemana = 0)
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                )
+
+            val conteudo = decidirLembreteDoDia(config, progresso, agoraMs = 1_700_000_000_000L)
+
+            assertNotNull(conteudo)
+            assertEquals(DestinoLembrete.REVISOES, conteudo!!.destino)
+            assertEquals(1, progresso.chamadasContarPendentes)
+            assertEquals(0, progresso.chamadasSessoesNaSemana)
+            assertEquals(0, progresso.chamadasRevisoesPendentes)
+            assertEquals(0, progresso.chamadasMetricas)
+        }
+
+    @Test
+    fun decidirLembreteDoDiaPulaConsultaSemanalQuandoMetaSemanalDesligada() =
+        runBlocking {
+            val progresso = ServicoProgressoEspiao(pendentes = 1, naSemana = 0)
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = false,
+                )
+
+            val conteudo = decidirLembreteDoDia(config, progresso, agoraMs = 1_700_000_000_000L)
+
+            assertNull(conteudo)
+            assertEquals(1, progresso.chamadasContarPendentes)
+            assertEquals(0, progresso.chamadasSessoesNaSemana)
+            assertEquals(0, progresso.chamadasRevisoesPendentes)
+            assertEquals(0, progresso.chamadasMetricas)
+        }
+
+    @Test
+    fun decidirLembreteDoDiaRespeitaMinimoDeUmaRevisaoQuandoConfigInvalida() =
+        runBlocking {
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 0,
+                    lembreteMetaSemanal = true,
+                )
+
+            val semPendentes = ServicoProgressoEspiao(pendentes = 0, naSemana = 1)
+            val lembreteSemanal = decidirLembreteDoDia(config, semPendentes, agoraMs = 1_700_000_000_000L)
+            assertNotNull(lembreteSemanal)
+            assertEquals(DestinoLembrete.INICIO, lembreteSemanal!!.destino)
+            assertEquals(1, semPendentes.chamadasContarPendentes)
+            assertEquals(1, semPendentes.chamadasSessoesNaSemana)
+
+            val comUmaPendente = ServicoProgressoEspiao(pendentes = 1, naSemana = 0)
+            val lembreteRevisao = decidirLembreteDoDia(config, comUmaPendente, agoraMs = 1_700_000_000_000L)
+            assertNotNull(lembreteRevisao)
+            assertEquals(DestinoLembrete.REVISOES, lembreteRevisao!!.destino)
+            assertEquals(1, comUmaPendente.chamadasContarPendentes)
+            assertEquals(0, comUmaPendente.chamadasSessoesNaSemana)
+        }
+
+    @Test
+    fun decidirLembreteDoDiaConsultaApenasSessoesNaSemanaQuandoNecessario() =
+        runBlocking {
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                )
+
+            val pendenteMeta = ServicoProgressoEspiao(pendentes = 1, naSemana = 1)
+            val conteudo = decidirLembreteDoDia(config, pendenteMeta, agoraMs = 1_700_000_000_000L)
+            assertNotNull(conteudo)
+            assertEquals(DestinoLembrete.INICIO, conteudo!!.destino)
+            assertTrue(conteudo.mensagem.contains("Faltam 2 sessões"))
+            assertEquals(1, pendenteMeta.chamadasContarPendentes)
+            assertEquals(1, pendenteMeta.chamadasSessoesNaSemana)
+            assertEquals(0, pendenteMeta.chamadasRevisoesPendentes)
+            assertEquals(0, pendenteMeta.chamadasMetricas)
+
+            val metaCumprida = ServicoProgressoEspiao(pendentes = 1, naSemana = 3)
+            assertNull(decidirLembreteDoDia(config, metaCumprida, agoraMs = 1_700_000_000_000L))
+            assertEquals(1, metaCumprida.chamadasContarPendentes)
+            assertEquals(1, metaCumprida.chamadasSessoesNaSemana)
+            assertEquals(0, metaCumprida.chamadasRevisoesPendentes)
+            assertEquals(0, metaCumprida.chamadasMetricas)
+        }
+
+    @Test
+    fun decidirLembreteDoDiaNaoConsultaBancoQuandoLembretesDesligados() =
+        runBlocking {
+            val progresso = ServicoProgressoEspiao(pendentes = 5, naSemana = 0)
+            val config = ConfigApp(lembretesAtivos = false)
+
+            assertNull(decidirLembreteDoDia(config, progresso, agoraMs = 1_700_000_000_000L))
+            assertEquals(0, progresso.chamadasContarPendentes)
+            assertEquals(0, progresso.chamadasSessoesNaSemana)
+            assertEquals(0, progresso.chamadasRevisoesPendentes)
+            assertEquals(0, progresso.chamadasMetricas)
+        }
 }

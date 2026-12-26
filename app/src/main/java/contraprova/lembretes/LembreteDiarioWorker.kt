@@ -14,9 +14,38 @@ import androidx.work.WorkerParameters
 import contraprova.Dependencias
 import contraprova.MainActivity
 import contraprova.android.R
+import contraprova.dados.ConfigApp
 import contraprova.dados.RegistroFalhas
+import contraprova.progresso.META_SESSOES_SEMANA
+import contraprova.progresso.ServicoProgresso
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
+
+/**
+ * Consulta primeiro a contagem indexada de revisões pendentes e só lê as sessões da semana
+ * quando o lembrete de meta semanal está ativo e as revisões não atingem o limite configurado.
+ */
+internal suspend fun decidirLembreteDoDia(
+    config: ConfigApp,
+    progresso: ServicoProgresso,
+    agoraMs: Long,
+): ConteudoLembrete? {
+    if (!config.lembretesAtivos) return null
+    val pendentes = progresso.contarRevisoesPendentes(agoraMs)
+    val minimoRevisoes = config.lembreteMinimoRevisoes.coerceAtLeast(1)
+    val sessoesNaSemana =
+        if (config.lembreteMetaSemanal && pendentes < minimoRevisoes) {
+            progresso.sessoesNaSemana(agoraMs)
+        } else {
+            0
+        }
+    return decidirLembrete(
+        config = config,
+        revisoesPendentes = pendentes,
+        sessoesNaSemana = sessoesNaSemana,
+        metaSemanal = META_SESSOES_SEMANA,
+    )
+}
 
 class LembreteDiarioWorker(
     context: Context,
@@ -43,14 +72,11 @@ class LembreteDiarioWorker(
             if (jaNotificouNoDia(prefs, hoje)) return Result.success()
 
             val agoraMs = System.currentTimeMillis()
-            val pendentes = Dependencias.progresso.revisoesPendentes(agoraMs).size
-            val metricas = Dependencias.progresso.metricas(agoraMs)
             val conteudo =
-                decidirLembrete(
+                decidirLembreteDoDia(
                     config = config,
-                    revisoesPendentes = pendentes,
-                    sessoesNaSemana = metricas.sessoesNaSemana,
-                    metaSemanal = metricas.metaSemanal,
+                    progresso = Dependencias.progresso,
+                    agoraMs = agoraMs,
                 ) ?: return Result.success()
 
             criarCanalLembretes(appContext)

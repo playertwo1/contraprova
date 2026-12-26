@@ -340,6 +340,8 @@ class RegrasProgressoTest {
                     !it.concluido && it.proximaEm <= agora
                 }.sortedBy { it.proximaEm }
 
+        override suspend fun contarRevisoesPendentes(agora: Long) = revisoes.values.count { !it.concluido && it.proximaEm <= agora }
+
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
             diario[item.id] = item
         }

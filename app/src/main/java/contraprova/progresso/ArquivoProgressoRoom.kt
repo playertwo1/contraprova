@@ -127,6 +127,8 @@ class ArquivoProgressoRoom(
         }
     }
 
+    override suspend fun contarRevisoesPendentes(agora: Long): Int = dao.contarRevisoesPendentes(agora)
+
     override suspend fun salvarEntradaDiario(entrada: EntradaDiario) {
         val entidade =
             withContext(dispatcher) {
