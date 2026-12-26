@@ -124,6 +124,15 @@ class InicioCicloTest {
 
         override suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade> = emptyList()
 
+        override suspend fun revisoesProximas(
+            agora: Long,
+            ate: Long?,
+        ): List<RevisaoEntidade> = emptyList()
+
+        override suspend fun revisoesSuspensas(): List<RevisaoEntidade> = emptyList()
+
+        override suspend fun excluirRevisao(id: String) = Unit
+
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
             linhasDiario[item.id] =
                 item

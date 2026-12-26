@@ -3,10 +3,12 @@ package contraprova.progresso
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -14,13 +16,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
@@ -36,6 +42,7 @@ import contraprova.ui.EstadoVazio
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -43,10 +50,39 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.util.UUID
 
+private enum class FilaRevisao {
+    PENDENTES,
+    PROXIMAS,
+    SUSPENSAS,
+}
+
 private data class DadosRevisoes(
-    val itens: List<ItemRevisao>,
+    val pendentes: List<ItemRevisao>,
+    val proximas: List<ItemRevisao>,
+    val suspensas: List<ItemRevisao>,
     val retencao: RetencaoRevisao,
 )
+
+private fun List<ItemRevisao>.filtrarPorOrigem(origem: OrigemRevisao?): List<ItemRevisao> = if (origem == null) this else filter { it.origem == origem }
+
+private fun DadosRevisoes.removerItem(id: String): DadosRevisoes =
+    copy(
+        pendentes = pendentes.filterNot { it.id == id },
+        proximas = proximas.filterNot { it.id == id },
+        suspensas = suspensas.filterNot { it.id == id },
+    )
+
+private fun DadosRevisoes.inserirNaFila(
+    item: ItemRevisao,
+    fila: FilaRevisao,
+): DadosRevisoes {
+    val limpo = removerItem(item.id)
+    return when (fila) {
+        FilaRevisao.PENDENTES -> limpo.copy(pendentes = (limpo.pendentes + item).sortedBy { it.proximaEm })
+        FilaRevisao.PROXIMAS -> limpo.copy(proximas = (limpo.proximas + item).sortedBy { it.proximaEm })
+        FilaRevisao.SUSPENSAS -> limpo.copy(suspensas = (limpo.suspensas + item).sortedBy { it.proximaEm })
+    }
+}
 
 private val LINHAS_RESPOSTA_REVISAO = RespostaRevisao.entries.chunked(2)
 
@@ -172,12 +208,17 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
 
 @Composable fun TelaRevisoes(
     progresso: ServicoProgresso,
+    agora: () -> Long = System::currentTimeMillis,
     voltar: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val zona = remember { ZoneId.systemDefault() }
     var estadoTela by remember { mutableStateOf<EstadoTela<DadosRevisoes>>(EstadoTela.Carregando) }
     var tentativa by remember { mutableStateOf(0) }
+    var filaAtual by remember { mutableStateOf(FilaRevisao.PENDENTES) }
+    var filtroOrigem by remember { mutableStateOf<OrigemRevisao?>(null) }
+    var somenteProximosTresDias by remember { mutableStateOf(false) }
     var reveladas by remember { mutableStateOf(setOf<String>()) }
     var gravando by remember { mutableStateOf(setOf<String>()) }
     var erroAcao by remember { mutableStateOf<String?>(null) }
@@ -186,95 +227,196 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
         estadoTela = EstadoTela.Carregando
         estadoTela =
             executarEstadoTela("Não foi possível carregar as revisões pendentes.") {
-                DadosRevisoes(progresso.revisoesPendentes(), progresso.retencaoRevisoes())
+                val momento = agora()
+                DadosRevisoes(
+                    pendentes = progresso.revisoesPendentes(momento),
+                    proximas = progresso.revisoesProximas(momento),
+                    suspensas = progresso.revisoesSuspensas(),
+                    retencao = progresso.retencaoRevisoes(),
+                )
             }
     }
 
-    val aoResponder: (ItemRevisao, RespostaRevisao) -> Unit =
-        remember(progresso, scope, snackbarHostState) {
-            { item, resposta ->
-                if (item.id !in gravando) {
-                    val snapshot = item
-                    gravando = gravando + item.id
+    fun executarAcaoComDesfazer(
+        item: ItemRevisao,
+        filaOrigem: FilaRevisao,
+        nomeFalha: String,
+        mensagemErro: String,
+        mensagemErroDesfazer: String,
+        mensagemSnackbar: String,
+        atualizarRetencao: Boolean,
+        manterReveladaAoDesfazer: Boolean = false,
+        acaoServico: suspend (Long) -> Unit,
+        atualizarEstadoLocal: (DadosRevisoes, Long) -> DadosRevisoes,
+    ) {
+        if (item.id in gravando) return
+        val snapshot = item
+        gravando = gravando + item.id
+        erroAcao = null
+        scope.launch {
+            var gravado = false
+            try {
+                val momento = agora()
+                acaoServico(momento)
+                val novaRetencao = if (atualizarRetencao) progresso.retencaoRevisoes() else null
+                reveladas = reveladas - item.id
+                (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+                    val atualizado = atualizarEstadoLocal(sucesso.dados, momento)
+                    estadoTela =
+                        EstadoTela.Sucesso(
+                            if (novaRetencao != null) atualizado.copy(retencao = novaRetencao) else atualizado,
+                        )
+                }
+                gravado = true
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (erro: Exception) {
+                RegistroFalhas.registrar(nomeFalha, erro)
+                erroAcao = mensagemErro
+            } finally {
+                gravando = gravando - item.id
+            }
+            if (gravado) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val resultado =
+                    snackbarHostState.showSnackbar(
+                        message = mensagemSnackbar,
+                        actionLabel = "Desfazer",
+                        duration = SnackbarDuration.Short,
+                    )
+                if (resultado == SnackbarResult.ActionPerformed &&
+                    snapshot.id !in gravando
+                ) {
+                    gravando = gravando + snapshot.id
                     erroAcao = null
-                    scope.launch {
-                        var gravado = false
-                        try {
-                            progresso.responderRevisao(item.id, resposta)
-                            val novaRetencao = progresso.retencaoRevisoes()
-                            reveladas = reveladas - item.id
-                            (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                                estadoTela =
-                                    EstadoTela.Sucesso(
-                                        DadosRevisoes(
-                                            sucesso.dados.itens.filterNot { it.id == item.id },
-                                            novaRetencao,
-                                        ),
-                                    )
-                            }
-                            gravado = true
-                        } catch (cancelamento: CancellationException) {
-                            throw cancelamento
-                        } catch (erro: Exception) {
-                            RegistroFalhas.registrar(
-                                "salvar resposta da revisão",
-                                erro,
-                            )
-                            erroAcao =
-                                "Não foi possível salvar sua resposta. Tente novamente."
-                        } finally {
-                            gravando = gravando - item.id
+                    try {
+                        progresso.restaurarRevisao(snapshot)
+                        val retencaoRestaurada =
+                            if (atualizarRetencao) progresso.retencaoRevisoes() else null
+                        if (manterReveladaAoDesfazer) {
+                            reveladas = reveladas + snapshot.id
                         }
-                        if (gravado) {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            val resultado =
-                                snackbarHostState.showSnackbar(
-                                    message =
-                                        "Resposta registrada · ${rotuloResposta(resposta)}",
-                                    actionLabel = "Desfazer",
-                                    duration = SnackbarDuration.Short,
+                        (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+                            val restaurado = sucesso.dados.inserirNaFila(snapshot, filaOrigem)
+                            estadoTela =
+                                EstadoTela.Sucesso(
+                                    if (retencaoRestaurada != null) {
+                                        restaurado.copy(retencao = retencaoRestaurada)
+                                    } else {
+                                        restaurado
+                                    },
                                 )
-                            if (resultado == SnackbarResult.ActionPerformed &&
-                                snapshot.id !in gravando
-                            ) {
-                                gravando = gravando + snapshot.id
-                                erroAcao = null
-                                try {
-                                    progresso.restaurarRevisao(snapshot)
-                                    val retencaoRestaurada =
-                                        progresso.retencaoRevisoes()
-                                    reveladas = reveladas + snapshot.id
-                                    (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                                        val pendentesRestauradas =
-                                            (
-                                                sucesso.dados.itens.filterNot {
-                                                    it.id == snapshot.id
-                                                } + snapshot
-                                            ).sortedBy { it.proximaEm }
-                                        estadoTela =
-                                            EstadoTela.Sucesso(
-                                                DadosRevisoes(
-                                                    pendentesRestauradas,
-                                                    retencaoRestaurada,
-                                                ),
-                                            )
-                                    }
-                                } catch (cancelamento: CancellationException) {
-                                    throw cancelamento
-                                } catch (erro: Exception) {
-                                    RegistroFalhas.registrar(
-                                        "desfazer resposta da revisão",
-                                        erro,
-                                    )
-                                    erroAcao =
-                                        "Não foi possível desfazer a resposta. Tente novamente."
-                                } finally {
-                                    gravando = gravando - snapshot.id
-                                }
-                            }
                         }
+                    } catch (cancelamento: CancellationException) {
+                        throw cancelamento
+                    } catch (erro: Exception) {
+                        RegistroFalhas.registrar("desfazer $nomeFalha", erro)
+                        erroAcao = mensagemErroDesfazer
+                    } finally {
+                        gravando = gravando - snapshot.id
                     }
                 }
+            }
+        }
+    }
+
+    val aoResponder: (ItemRevisao, FilaRevisao, RespostaRevisao) -> Unit =
+        remember(progresso, scope, snackbarHostState, agora) {
+            { item, filaOrigem, resposta ->
+                executarAcaoComDesfazer(
+                    item = item,
+                    filaOrigem = filaOrigem,
+                    nomeFalha = "salvar resposta da revisão",
+                    mensagemErro = "Não foi possível salvar sua resposta. Tente novamente.",
+                    mensagemErroDesfazer = "Não foi possível desfazer a resposta. Tente novamente.",
+                    mensagemSnackbar = "Resposta registrada · ${rotuloResposta(resposta)}",
+                    atualizarRetencao = true,
+                    manterReveladaAoDesfazer = true,
+                    acaoServico = { momento ->
+                        progresso.responderRevisao(
+                            id = item.id,
+                            resposta = resposta,
+                            agora = momento,
+                            permitirAntecipada = filaOrigem == FilaRevisao.PROXIMAS,
+                            estadoEsperado = item.estadoEsperado(),
+                        )
+                    },
+                    atualizarEstadoLocal = { dados, momento ->
+                        val atualizada = responder(item, resposta, momento)
+                        if (atualizada.concluido) {
+                            dados.removerItem(item.id)
+                        } else {
+                            dados.inserirNaFila(atualizada, FilaRevisao.PROXIMAS)
+                        }
+                    },
+                )
+            }
+        }
+
+    val aoAdiar: (ItemRevisao, FilaRevisao) -> Unit =
+        remember(progresso, scope, snackbarHostState, agora, zona) {
+            { item, filaOrigem ->
+                executarAcaoComDesfazer(
+                    item = item,
+                    filaOrigem = filaOrigem,
+                    nomeFalha = "adiar revisão",
+                    mensagemErro = "Não foi possível adiar a revisão. Tente novamente.",
+                    mensagemErroDesfazer = "Não foi possível desfazer o adiamento. Tente novamente.",
+                    mensagemSnackbar = "Revisão adiada para amanhã",
+                    atualizarRetencao = false,
+                    acaoServico = { momento -> progresso.adiarRevisaoParaAmanha(item.id, momento) },
+                    atualizarEstadoLocal = { dados, momento ->
+                        dados.inserirNaFila(adiarParaAmanha(item, momento, zona), FilaRevisao.PROXIMAS)
+                    },
+                )
+            }
+        }
+
+    val aoAlternarSuspensao: (ItemRevisao, FilaRevisao, Boolean) -> Unit =
+        remember(progresso, scope, snackbarHostState, agora) {
+            { item, filaOrigem, suspender ->
+                executarAcaoComDesfazer(
+                    item = item,
+                    filaOrigem = filaOrigem,
+                    nomeFalha = if (suspender) "suspender revisão" else "reativar revisão",
+                    mensagemErro =
+                        if (suspender) {
+                            "Não foi possível suspender a revisão. Tente novamente."
+                        } else {
+                            "Não foi possível reativar a revisão. Tente novamente."
+                        },
+                    mensagemErroDesfazer = "Não foi possível desfazer a alteração. Tente novamente.",
+                    mensagemSnackbar = if (suspender) "Revisão suspensa" else "Revisão reativada",
+                    atualizarRetencao = false,
+                    acaoServico = { progresso.suspenderRevisao(item.id, suspender) },
+                    atualizarEstadoLocal = { dados, momento ->
+                        val atualizada = alternarSuspensao(item, suspender)
+                        val destino =
+                            when {
+                                suspender -> FilaRevisao.SUSPENSAS
+                                atualizada.proximaEm <= momento -> FilaRevisao.PENDENTES
+                                else -> FilaRevisao.PROXIMAS
+                            }
+                        dados.inserirNaFila(atualizada, destino)
+                    },
+                )
+            }
+        }
+
+    val aoExcluir: (ItemRevisao, FilaRevisao) -> Unit =
+        remember(progresso, scope, snackbarHostState, agora) {
+            { item, filaOrigem ->
+                executarAcaoComDesfazer(
+                    item = item,
+                    filaOrigem = filaOrigem,
+                    nomeFalha = "excluir revisão",
+                    mensagemErro = "Não foi possível excluir a revisão. Tente novamente.",
+                    mensagemErroDesfazer = "Não foi possível restaurar a revisão. Tente novamente.",
+                    mensagemSnackbar = "Revisão excluída",
+                    atualizarRetencao = true,
+                    acaoServico = { progresso.excluirRevisao(item.id) },
+                    atualizarEstadoLocal = { dados, _ -> dados.removerItem(item.id) },
+                )
             }
         }
 
@@ -326,6 +468,20 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                 }
                 is EstadoTela.Sucesso -> {
                     val dados = atual.dados
+                    val momentoAtual = agora()
+                    val pendentesFiltradas = dados.pendentes.filtrarPorOrigem(filtroOrigem)
+                    val proximasFiltradas = dados.proximas.filtrarPorOrigem(filtroOrigem)
+                    val suspensasFiltradas = dados.suspensas.filtrarPorOrigem(filtroOrigem)
+                    val proximasTresDias =
+                        proximasFiltradas.filter { it.proximaEm <= momentoAtual + JANELA_ESTUDAR_PROXIMAS_MS }
+                    val visiveis =
+                        when (filaAtual) {
+                            FilaRevisao.PENDENTES -> pendentesFiltradas
+                            FilaRevisao.PROXIMAS ->
+                                if (somenteProximosTresDias) proximasTresDias else proximasFiltradas
+                            FilaRevisao.SUSPENSAS -> suspensasFiltradas
+                        }
+
                     erroAcao?.let { mensagem ->
                         item(key = "revisoes_erro_acao") {
                             PainelErroLocal(
@@ -342,27 +498,188 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (dados.itens.isEmpty()) {
+                    item(key = "revisoes_filas") {
+                        BarraFilasRevisao(
+                            filaAtual = filaAtual,
+                            pendentes = pendentesFiltradas.size,
+                            proximas = proximasFiltradas.size,
+                            suspensas = suspensasFiltradas.size,
+                            onSelecionar = { novaFila ->
+                                filaAtual = novaFila
+                                somenteProximosTresDias = false
+                            },
+                        )
+                    }
+                    item(key = "revisoes_filtros") {
+                        LinhaFiltrosOrigem(
+                            filtroAtual = filtroOrigem,
+                            onSelecionar = { filtroOrigem = it },
+                        )
+                    }
+                    if (filaAtual == FilaRevisao.PROXIMAS && somenteProximosTresDias) {
+                        item(key = "revisoes_banner_janela") {
+                            OutlinedCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(Raios.padrao),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Estudando próximas (3 dias)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    TextButton(onClick = { somenteProximosTresDias = false }) {
+                                        Text("Ver todas")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (visiveis.isEmpty()) {
                         item(key = "revisoes_vazio") {
-                            EstadoVazio(
-                                titulo = "Você não tem revisões pendentes.",
-                                descricao = "Novas revisões aparecem automaticamente após concluir análises e conversas.",
-                            )
+                            when (filaAtual) {
+                                FilaRevisao.PENDENTES -> {
+                                    when {
+                                        proximasFiltradas.isNotEmpty() -> {
+                                            val qtd =
+                                                if (proximasTresDias.isNotEmpty()) {
+                                                    proximasTresDias.size
+                                                } else {
+                                                    proximasFiltradas.size
+                                                }
+                                            val periodo =
+                                                if (proximasTresDias.isNotEmpty()) {
+                                                    "nos próximos $DIAS_ESTUDAR_PROXIMAS dias"
+                                                } else {
+                                                    "para os próximos dias"
+                                                }
+                                            val descricaoProximas =
+                                                if (qtd == 1) {
+                                                    "Há 1 revisão programada $periodo."
+                                                } else {
+                                                    "Há $qtd revisões programadas $periodo."
+                                                }
+                                            EstadoVazio(
+                                                titulo = "Você não tem revisões pendentes.",
+                                                descricao = descricaoProximas,
+                                                acaoPrincipal = "Estudar próximas (3 dias)",
+                                                onAcaoPrincipal = {
+                                                    filaAtual = FilaRevisao.PROXIMAS
+                                                    somenteProximosTresDias = proximasTresDias.isNotEmpty()
+                                                },
+                                            )
+                                        }
+                                        filtroOrigem != null && dados.pendentes.isNotEmpty() -> {
+                                            EstadoVazio(
+                                                titulo = "Nenhuma revisão pendente neste filtro.",
+                                                descricao = "Limpe o filtro para ver todas as revisões pendentes.",
+                                                acaoPrincipal = "Mostrar todas",
+                                                onAcaoPrincipal = { filtroOrigem = null },
+                                            )
+                                        }
+                                        else -> {
+                                            EstadoVazio(
+                                                titulo = "Você não tem revisões pendentes.",
+                                                descricao = "Novas revisões aparecem automaticamente após concluir análises e conversas.",
+                                            )
+                                        }
+                                    }
+                                }
+                                FilaRevisao.PROXIMAS -> {
+                                    if (somenteProximosTresDias && proximasFiltradas.isNotEmpty()) {
+                                        EstadoVazio(
+                                            titulo = "Nenhuma revisão nos próximos 3 dias.",
+                                            descricao = "Ainda há revisões programadas para datas mais à frente.",
+                                            acaoPrincipal = "Ver todas as próximas",
+                                            onAcaoPrincipal = { somenteProximosTresDias = false },
+                                        )
+                                    } else {
+                                        EstadoVazio(
+                                            titulo = "Nenhuma revisão programada.",
+                                            descricao = "Quando você responder ou agendar revisões futuras, elas aparecerão aqui.",
+                                        )
+                                    }
+                                }
+                                FilaRevisao.SUSPENSAS -> {
+                                    EstadoVazio(
+                                        titulo = "Nenhuma revisão suspensa.",
+                                        descricao = "Cartões suspensos ficam guardados aqui até você decidir reativá-los.",
+                                    )
+                                }
+                            }
                         }
                     } else {
-                        items(dados.itens, key = { it.id }) { item ->
+                        val filaDaLista = filaAtual
+                        items(visiveis, key = { it.id }) { item ->
                             val onRevelar = remember(item.id) { { reveladas = reveladas + item.id } }
                             val onResponder =
-                                remember(item, aoResponder) {
-                                    { resposta: RespostaRevisao -> aoResponder(item, resposta) }
+                                remember(item, filaDaLista, aoResponder) {
+                                    { resposta: RespostaRevisao -> aoResponder(item, filaDaLista, resposta) }
+                                }
+                            val onAdiar =
+                                remember(item, filaDaLista, aoAdiar) {
+                                    { aoAdiar(item, filaDaLista) }
+                                }
+                            val onAlternarSuspensao =
+                                remember(item, filaDaLista, aoAlternarSuspensao) {
+                                    { suspender: Boolean -> aoAlternarSuspensao(item, filaDaLista, suspender) }
+                                }
+                            val onExcluir =
+                                remember(item, filaDaLista, aoExcluir) {
+                                    { aoExcluir(item, filaDaLista) }
                                 }
                             CartaoRevisao(
                                 item = item,
+                                fila = filaDaLista,
+                                zona = zona,
                                 revelada = item.id in reveladas,
                                 gravando = item.id in gravando,
                                 onRevelar = onRevelar,
                                 onResponder = onResponder,
+                                onAdiar = onAdiar,
+                                onAlternarSuspensao = onAlternarSuspensao,
+                                onExcluir = onExcluir,
                             )
+                        }
+                        if (filaAtual == FilaRevisao.PENDENTES && proximasFiltradas.isNotEmpty()) {
+                            item(key = "revisoes_estudar_proximas_banner") {
+                                OutlinedCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(Raios.padrao),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "Sem pressa?",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                filaAtual = FilaRevisao.PROXIMAS
+                                                somenteProximosTresDias = proximasTresDias.isNotEmpty()
+                                            },
+                                        ) {
+                                            Text("Estudar próximas (3 dias)")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -372,17 +689,111 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
 }
 
 @Composable
+private fun BarraFilasRevisao(
+    filaAtual: FilaRevisao,
+    pendentes: Int,
+    proximas: Int,
+    suspensas: Int,
+    onSelecionar: (FilaRevisao) -> Unit,
+) {
+    val estiloContador =
+        MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                Triple(FilaRevisao.PENDENTES, "Pendentes", pendentes),
+                Triple(FilaRevisao.PROXIMAS, "Próximas", proximas),
+                Triple(FilaRevisao.SUSPENSAS, "Suspensas", suspensas),
+            ).forEach { (fila, rotulo, contagem) ->
+                val selecionada = filaAtual == fila
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(Raios.sm))
+                            .background(
+                                if (selecionada) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                            ).selectable(
+                                selected = selecionada,
+                                role = Role.Tab,
+                                onClick = { onSelecionar(fila) },
+                            ).padding(horizontal = 6.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "$rotulo ($contagem)",
+                        style = estiloContador,
+                        color =
+                            if (selecionada) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaFiltrosOrigem(
+    filtroAtual: OrigemRevisao?,
+    onSelecionar: (OrigemRevisao?) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            null to "Todas",
+            OrigemRevisao.PONTO_CEGO to "Ponto cego",
+            OrigemRevisao.CONVERSA to "Conversa",
+        ).forEach { (origem, rotulo) ->
+            FilterChip(
+                selected = filtroAtual == origem,
+                onClick = { onSelecionar(origem) },
+                label = { Text(rotulo) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun CartaoRevisao(
     item: ItemRevisao,
+    fila: FilaRevisao,
+    zona: ZoneId,
     revelada: Boolean,
     gravando: Boolean,
     onRevelar: () -> Unit,
     onResponder: (RespostaRevisao) -> Unit,
+    onAdiar: () -> Unit,
+    onAlternarSuspensao: (Boolean) -> Unit,
+    onExcluir: () -> Unit,
 ) {
     val aoCompor = LocalAoComporCartaoRevisao.current
     if (aoCompor != null) {
         SideEffect { aoCompor(item.id) }
     }
+    var menuAberto by remember(item.id) { mutableStateOf(false) }
+
     Card(
         Modifier.fillMaxWidth(),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -391,15 +802,99 @@ private fun CartaoRevisao(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                if (item.origem == OrigemRevisao.PONTO_CEGO) {
-                    "Ponto cego"
-                } else {
-                    "Conversa"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        if (item.origem == OrigemRevisao.PONTO_CEGO) {
+                            "Ponto cego"
+                        } else {
+                            "Conversa"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    when (fila) {
+                        FilaRevisao.PROXIMAS -> {
+                            Text(
+                                "Vence em ${dataCurta(item.proximaEm, zona)}",
+                                style =
+                                    MaterialTheme.typography.labelSmall.copy(
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        FilaRevisao.SUSPENSAS -> {
+                            Text(
+                                "Suspensa",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        FilaRevisao.PENDENTES -> Unit
+                    }
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuAberto = true },
+                        enabled = !gravando,
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.MaisOpcoes,
+                            contentDescription = "Mais opções",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuAberto,
+                        onDismissRequest = { menuAberto = false },
+                    ) {
+                        if (!item.suspenso) {
+                            DropdownMenuItem(
+                                text = { Text("Adiar para amanhã") },
+                                onClick = {
+                                    menuAberto = false
+                                    onAdiar()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Suspender") },
+                                onClick = {
+                                    menuAberto = false
+                                    onAlternarSuspensao(true)
+                                },
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Reativar") },
+                                onClick = {
+                                    menuAberto = false
+                                    onAlternarSuspensao(false)
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Excluir",
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                menuAberto = false
+                                onExcluir()
+                            },
+                        )
+                    }
+                }
+            }
             Text(
                 perguntaDaRevisao(item),
                 style = MaterialTheme.typography.titleMedium,
@@ -439,7 +934,15 @@ private fun CartaoRevisao(
                     )
                 }
             }
-            if (!revelada) {
+            if (item.suspenso) {
+                OutlinedButton(
+                    enabled = !gravando,
+                    onClick = { onAlternarSuspensao(false) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("Reativar")
+                }
+            } else if (!revelada) {
                 Button(
                     onClick = onRevelar,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

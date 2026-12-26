@@ -337,8 +337,25 @@ class RegrasProgressoTest {
         override suspend fun revisoesPendentes(agora: Long) =
             revisoes.values
                 .filter {
-                    !it.concluido && it.proximaEm <= agora
+                    !it.concluido && !it.suspenso && it.proximaEm <= agora
                 }.sortedBy { it.proximaEm }
+
+        override suspend fun revisoesProximas(
+            agora: Long,
+            ate: Long?,
+        ) = revisoes.values
+            .filter {
+                !it.concluido && !it.suspenso && it.proximaEm > agora && (ate == null || it.proximaEm <= ate)
+            }.sortedBy { it.proximaEm }
+
+        override suspend fun revisoesSuspensas() =
+            revisoes.values
+                .filter { !it.concluido && it.suspenso }
+                .sortedBy { it.proximaEm }
+
+        override suspend fun excluirRevisao(id: String) {
+            revisoes.remove(id)
+        }
 
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
             diario[item.id] = item

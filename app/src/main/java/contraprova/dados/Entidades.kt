@@ -51,6 +51,7 @@ data class MapaEntidade(
         Index(value = ["proximaEm"]),
         Index(value = ["concluido", "proximaEm"]),
         Index(value = ["origem", "referencia"]),
+        Index(value = ["concluido", "suspenso", "proximaEm"]),
     ],
 )
 data class RevisaoEntidade(
@@ -64,6 +65,7 @@ data class RevisaoEntidade(
     @ColumnInfo(defaultValue = "0") val facil: Int = 0,
     @ColumnInfo(defaultValue = "") val origem: String = "",
     @ColumnInfo(defaultValue = "") val referencia: String = "",
+    @ColumnInfo(defaultValue = "0") val suspenso: Boolean = false,
 )
 
 /** Constrói [RevisaoEntidade] preenchendo os contadores de retenção e as chaves indexadas em uma única passagem. */
@@ -94,6 +96,7 @@ internal fun revisaoParaEntidade(
         facil = facil,
         origem = item.origem.name,
         referencia = item.referencia,
+        suspenso = item.suspenso,
     )
 }
 
