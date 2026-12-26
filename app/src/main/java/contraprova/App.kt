@@ -657,8 +657,12 @@ fun App(
                                 novoCaso = abrirNovoCaso,
                                 modoSelecionado = estadoNavegacao.filtroModoCasos,
                                 setorSelecionado = estadoNavegacao.filtroSetorCasos,
+                                buscaAtual = estadoNavegacao.buscaCasos,
+                                ordenacaoSelecionada = estadoNavegacao.ordenacaoCasos,
                                 onModoSelecionado = navegacao::definirFiltroModoCasos,
                                 onSetorSelecionado = navegacao::definirFiltroSetorCasos,
+                                onBuscaAlterada = navegacao::definirBuscaCasos,
+                                onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
                             ) {
                                 navegacao.empilharRetorno(Rota.CASOS)
                                 casoSelecionado = it

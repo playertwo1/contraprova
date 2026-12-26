@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -18,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -92,6 +92,11 @@ class TelaHistoricoComposeTest {
             compose.onAllNodesWithText("Padaria Central").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasText("Casos") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Buscar casos").assertIsDisplayed()
+        compose.onNode(hasText("Ordenar por") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Modo") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Setor") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("4 casos").assertIsDisplayed()
         compose.onNodeWithText("Varejo · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Transporte · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Saúde · Iniciante", substring = true).assertIsDisplayed()
@@ -130,8 +135,12 @@ class TelaHistoricoComposeTest {
                             voltar = { rota = Rota.INICIO },
                             modoSelecionado = estado.filtroModoCasos,
                             setorSelecionado = estado.filtroSetorCasos,
+                            buscaAtual = estado.buscaCasos,
+                            ordenacaoSelecionada = estado.ordenacaoCasos,
                             onModoSelecionado = navegacao::definirFiltroModoCasos,
                             onSetorSelecionado = navegacao::definirFiltroSetorCasos,
+                            onBuscaAlterada = navegacao::definirBuscaCasos,
+                            onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
                         ) { caso ->
                             navegacao.empilharRetorno(Rota.CASOS)
                             selecionado = caso
@@ -155,8 +164,11 @@ class TelaHistoricoComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Padaria Central").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Buscar casos").performTextInput("Padaria")
+        compose.onNodeWithText("Menor nota").performClick()
         compose.onNodeWithText("Análise").performClick()
         compose.onNodeWithText("Varejo").performClick()
+        compose.onNodeWithText("1 de 2 casos").assertIsDisplayed()
         compose.onNodeWithText("Metalúrgica Norte").assertDoesNotExist()
 
         compose.onNodeWithText("Padaria Central").performClick()
@@ -170,6 +182,9 @@ class TelaHistoricoComposeTest {
         }
         assertEquals(FiltroModo.ANALISE, navegacao.estado.value.filtroModoCasos)
         assertEquals("Varejo", navegacao.estado.value.filtroSetorCasos)
+        assertEquals("Padaria", navegacao.estado.value.buscaCasos)
+        assertEquals(OrdenacaoHistorico.MENOR_NOTA, navegacao.estado.value.ordenacaoCasos)
+        compose.onNodeWithText("1 de 2 casos").assertIsDisplayed()
         compose.onNodeWithText("Padaria Central").assertIsDisplayed()
         compose.onNodeWithText("Metalúrgica Norte").assertDoesNotExist()
     }
@@ -245,7 +260,7 @@ class TelaHistoricoComposeTest {
             val alvo = no.fetchSemanticsNode().touchBoundsInRoot
             assertTrue("Alvo menor que 48dp", alvo.width >= minimo && alvo.height >= minimo)
         }
-        compose.onNode(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Heading, Unit)).assertExists()
+        compose.onNode(hasText("Casos") and isHeading()).assertExists()
     }
 
     private class CasosEmMemoria(

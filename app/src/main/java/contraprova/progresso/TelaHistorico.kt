@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +46,17 @@ private fun rotuloOrdenacao(ordenacao: OrdenacaoHistorico) =
         OrdenacaoHistorico.MAIS_RECENTES -> "Mais recentes"
         OrdenacaoHistorico.MENOR_NOTA -> "Menor nota"
         OrdenacaoHistorico.NAO_PRATICADOS -> "Não praticados"
+    }
+
+private fun textoContagemCasos(
+    exibidos: Int,
+    total: Int,
+): String =
+    when {
+        exibidos == total && total == 1 -> "1 caso"
+        exibidos == total -> "$total casos"
+        exibidos == 1 -> "1 de $total casos"
+        else -> "$exibidos de $total casos"
     }
 
 private val IconeBusca: ImageVector by lazy {
@@ -142,25 +155,37 @@ fun TelaHistorico(
     novoCaso: (() -> Unit)? = null,
     modoSelecionado: FiltroModo? = null,
     setorSelecionado: String? = null,
+    buscaAtual: String? = null,
+    ordenacaoSelecionada: OrdenacaoHistorico? = null,
     onModoSelecionado: ((FiltroModo) -> Unit)? = null,
     onSetorSelecionado: ((String?) -> Unit)? = null,
+    onBuscaAlterada: ((String) -> Unit)? = null,
+    onOrdenacaoSelecionada: ((OrdenacaoHistorico) -> Unit)? = null,
     abrir: (Caso) -> Unit,
 ) {
     var estadoTela by remember { mutableStateOf<EstadoTela<DadosHistorico>>(EstadoTela.Carregando) }
     var tentativa by remember { mutableStateOf(0) }
     var modoLocal by rememberSaveable { mutableStateOf(FiltroModo.TODOS) }
     var setorLocal by rememberSaveable { mutableStateOf<String?>(null) }
-    var busca by rememberSaveable { mutableStateOf("") }
-    var ordenacao by rememberSaveable { mutableStateOf(OrdenacaoHistorico.MAIS_RECENTES) }
+    var buscaLocal by rememberSaveable { mutableStateOf("") }
+    var ordenacaoLocal by rememberSaveable { mutableStateOf(OrdenacaoHistorico.MAIS_RECENTES) }
     val zona = remember { ZoneId.systemDefault() }
 
     val modo = modoSelecionado ?: modoLocal
     val setor = if (onSetorSelecionado != null) setorSelecionado else setorLocal
+    val busca = if (onBuscaAlterada != null) buscaAtual.orEmpty() else buscaLocal
+    val ordenacao = ordenacaoSelecionada ?: ordenacaoLocal
     val alterarModo: (FiltroModo) -> Unit = { novo ->
         if (onModoSelecionado != null) onModoSelecionado(novo) else modoLocal = novo
     }
     val alterarSetor: (String?) -> Unit = { novo ->
         if (onSetorSelecionado != null) onSetorSelecionado(novo) else setorLocal = novo
+    }
+    val alterarBusca: (String) -> Unit = { nova ->
+        if (onBuscaAlterada != null) onBuscaAlterada(nova) else buscaLocal = nova
+    }
+    val alterarOrdenacao: (OrdenacaoHistorico) -> Unit = { nova ->
+        if (onOrdenacaoSelecionada != null) onOrdenacaoSelecionada(nova) else ordenacaoLocal = nova
     }
 
     BackHandler(onBack = voltar)
@@ -268,8 +293,9 @@ fun TelaHistorico(
                     item(key = "campo_busca") {
                         OutlinedTextField(
                             value = busca,
-                            onValueChange = { busca = it },
+                            onValueChange = alterarBusca,
                             modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Buscar casos") },
                             placeholder = { Text("Buscar por empresa ou setor") },
                             leadingIcon = {
                                 Icon(
@@ -280,7 +306,7 @@ fun TelaHistorico(
                             trailingIcon =
                                 if (busca.isNotEmpty()) {
                                     {
-                                        IconButton(onClick = { busca = "" }) {
+                                        IconButton(onClick = { alterarBusca("") }) {
                                             Icon(
                                                 imageVector = IconesContraprova.Fechar,
                                                 contentDescription = "Limpar busca",
@@ -295,59 +321,114 @@ fun TelaHistorico(
                         )
                     }
                     item(key = "filtros_ordenacao") {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                        ) {
-                            OrdenacaoHistorico.entries.forEach { opcao ->
-                                val selecionado = ordenacao == opcao
-                                FilterChip(
-                                    selected = selecionado,
-                                    onClick = { ordenacao = opcao },
-                                    leadingIcon =
-                                        if (selecionado) {
-                                            {
-                                                Icon(
-                                                    imageVector = IconeCheck,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    label = { Text(rotuloOrdenacao(opcao)) },
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+                            Text(
+                                "Ordenar por",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                            ) {
+                                OrdenacaoHistorico.entries.forEach { opcao ->
+                                    val selecionado = ordenacao == opcao
+                                    FilterChip(
+                                        selected = selecionado,
+                                        onClick = { alterarOrdenacao(opcao) },
+                                        leadingIcon =
+                                            if (selecionado) {
+                                                {
+                                                    Icon(
+                                                        imageVector = IconeCheck,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        label = { Text(rotuloOrdenacao(opcao)) },
+                                    )
+                                }
                             }
                         }
                     }
                     item(key = "filtros-modo") {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                        ) {
-                            FiltroModo.entries.forEach { opcao ->
-                                FilterChip(
-                                    selected = modo == opcao,
-                                    onClick = { alterarModo(opcao) },
-                                    label = { Text(rotuloModo(opcao)) },
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+                            Text(
+                                "Modo",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                            ) {
+                                FiltroModo.entries.forEach { opcao ->
+                                    val selecionado = modo == opcao
+                                    FilterChip(
+                                        selected = selecionado,
+                                        onClick = { alterarModo(opcao) },
+                                        leadingIcon =
+                                            if (selecionado) {
+                                                {
+                                                    Icon(
+                                                        imageVector = IconeCheck,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        label = { Text(rotuloModo(opcao)) },
+                                    )
+                                }
                             }
                         }
                     }
                     item(key = "filtros-setor") {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                        ) {
-                            (listOf<String?>(null) + setores).forEach { opcaoSetor ->
-                                FilterChip(
-                                    selected = setorEfetivo == opcaoSetor,
-                                    onClick = { alterarSetor(opcaoSetor) },
-                                    label = { Text(opcaoSetor ?: "Todos os setores") },
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+                            Text(
+                                "Setor",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                            ) {
+                                (listOf<String?>(null) + setores).forEach { opcaoSetor ->
+                                    val selecionado = setorEfetivo == opcaoSetor
+                                    FilterChip(
+                                        selected = selecionado,
+                                        onClick = { alterarSetor(opcaoSetor) },
+                                        leadingIcon =
+                                            if (selecionado) {
+                                                {
+                                                    Icon(
+                                                        imageVector = IconeCheck,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        label = { Text(opcaoSetor ?: "Todos os setores") },
+                                    )
+                                }
                             }
                         }
+                    }
+                    item(key = "contagem-resultados") {
+                        Text(
+                            text = textoContagemCasos(filtrados.size, casos.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     if (filtrados.isEmpty()) {
                         item(key = "vazio-filtrado") {
@@ -366,8 +447,8 @@ fun TelaHistorico(
                                     onAcaoPrincipal = {
                                         alterarModo(FiltroModo.TODOS)
                                         alterarSetor(null)
-                                        busca = ""
-                                        ordenacao = OrdenacaoHistorico.MAIS_RECENTES
+                                        alterarBusca("")
+                                        alterarOrdenacao(OrdenacaoHistorico.MAIS_RECENTES)
                                     },
                                     acaoSecundaria = if (novoCaso != null) "Novo caso" else null,
                                     onAcaoSecundaria = novoCaso,
