@@ -49,6 +49,64 @@ val MODELOS_SUGERIDOS_OPENAI = listOf("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1
 
 val MODELOS_SUGERIDOS_GEMINI = listOf("gemini-3.8-flash", "gemini-3.1-pro")
 
+fun modelosSugeridos(provedor: TipoProvedorIa): List<String> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> MODELOS_SUGERIDOS_OPENAI
+        TipoProvedorIa.GEMINI -> MODELOS_SUGERIDOS_GEMINI
+    }
+
+fun esforcosDisponiveis(provedor: TipoProvedorIa): List<EsforcoRaciocinio> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> EsforcoRaciocinio.entries
+        TipoProvedorIa.GEMINI -> listOf(EsforcoRaciocinio.BAIXO, EsforcoRaciocinio.MEDIO, EsforcoRaciocinio.ALTO)
+    }
+
+fun ConfigApp.aplicarProvedorEmTodos(
+    provedor: TipoProvedorIa,
+    esforcoPadrao: EsforcoRaciocinio? = null,
+): ConfigApp {
+    val disponiveis = esforcosDisponiveis(provedor)
+    val modeloPadrao = modelosSugeridos(provedor).first()
+    val novosEsforcos =
+        Papel.entries.associateWith { papel ->
+            val desejado = esforcoPadrao ?: (esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel))
+            if (desejado in disponiveis) {
+                desejado
+            } else if (EsforcoRaciocinio.ALTO in disponiveis) {
+                EsforcoRaciocinio.ALTO
+            } else {
+                disponiveis.first()
+            }
+        }
+    return copy(
+        provedores = Papel.entries.associateWith { provedor },
+        modelos = Papel.entries.associateWith { modeloPadrao },
+        esforcos = novosEsforcos,
+    )
+}
+
+fun alinharPapeisAoConectar(
+    atual: ConfigApp,
+    provedorConectado: TipoProvedorIa,
+    outroProvedorConectado: Boolean,
+): ConfigApp {
+    if (outroProvedorConectado) return atual
+    val outroProvedor =
+        when (provedorConectado) {
+            TipoProvedorIa.OPENAI -> TipoProvedorIa.GEMINI
+            TipoProvedorIa.GEMINI -> TipoProvedorIa.OPENAI
+        }
+    val todosNoOutroProvedor =
+        Papel.entries.all { papel ->
+            (atual.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)) == outroProvedor
+        }
+    return if (todosNoOutroProvedor) {
+        atual.aplicarProvedorEmTodos(provedorConectado, EsforcoRaciocinio.MEDIO)
+    } else {
+        atual
+    }
+}
+
 interface RepositorioConfig {
     suspend fun carregar(): ConfigApp
 

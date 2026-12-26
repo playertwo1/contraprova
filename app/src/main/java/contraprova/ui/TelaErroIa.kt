@@ -2,7 +2,8 @@ package contraprova.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ fun textoErro(tipo: TipoErroIa): TextoErro =
         TipoErroIa.OUTRO -> TextoErro("Não foi possível concluir", "Tentar de novo")
     }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PainelErroIa(
     erro: ErroIa,
@@ -56,27 +58,33 @@ fun PainelErroIa(
                         "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
                             (erro.message?.let { "\n$it" } ?: "")
                     TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
-                    TipoErroIa.AUTENTICACAO -> "A IA recusou o acesso. Entre de novo ou confira a chave em Conta."
+                    TipoErroIa.AUTENTICACAO ->
+                        "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
                     TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
                     TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
                     TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
                 }
             Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Button(onClick = onTentarDeNovo) { Text(texto.acao) }
-                // Cota leva a Ajustes (trocar modelo); sessão expirada leva à Conta. Os outros erros só repetem.
+                // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
                 val abrirConta = LocalAbrirConta.current
                 when (erro.tipo) {
                     TipoErroIa.COTA ->
-                        if (onSecundaria !=
-                            null
-                        ) {
-                            OutlinedButton(onClick = onSecundaria) { Text("Ajustes") }
+                        onSecundaria?.let {
+                            OutlinedButton(onClick = it) { Text("Ajustes") }
                         }
-                    TipoErroIa.AUTENTICACAO ->
-                        (abrirConta ?: onSecundaria)?.let {
-                            OutlinedButton(onClick = it) { Text("Entrar na conta") }
+                    TipoErroIa.AUTENTICACAO -> {
+                        abrirConta?.let {
+                            OutlinedButton(onClick = it) { Text("Abrir Conta") }
                         }
+                        onSecundaria?.let {
+                            OutlinedButton(onClick = it) { Text("Ajustes") }
+                        }
+                    }
                     else -> Unit
                 }
             }

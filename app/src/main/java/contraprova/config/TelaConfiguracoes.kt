@@ -80,8 +80,6 @@ import contraprova.dados.DadosBackup
 import contraprova.dados.ESFORCOS_PADRAO
 import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.ImportadorBackup
-import contraprova.dados.MODELOS_SUGERIDOS_GEMINI
-import contraprova.dados.MODELOS_SUGERIDOS_OPENAI
 import contraprova.dados.ModoTema
 import contraprova.dados.PROVEDORES_PADRAO
 import contraprova.dados.PlanoImportacao
@@ -91,11 +89,14 @@ import contraprova.dados.TAMANHO_MINIMO_SENHA
 import contraprova.dados.TipoProvedorIa
 import contraprova.dados.TrechoBackup
 import contraprova.dados.abrirBanco
+import contraprova.dados.aplicarProvedorEmTodos
 import contraprova.dados.decifrarBackup
 import contraprova.dados.ehBackupCifrado
+import contraprova.dados.esforcosDisponiveis
 import contraprova.dados.exportarBackup
 import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
+import contraprova.dados.modelosSugeridos
 import contraprova.dados.planejarImportacao
 import contraprova.ia.Papel
 import contraprova.lembretes.MINIMO_REVISOES_OPCOES
@@ -175,6 +176,8 @@ fun TelaConfiguracoes(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    openAiConectada: Boolean = true,
+    geminiConectada: Boolean = true,
 ) {
     val vm: ConfiguracoesViewModel = viewModel()
     TelaConfiguracoesInterna(
@@ -189,6 +192,8 @@ fun TelaConfiguracoes(
         progresso = progresso,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
+        openAiConectada = openAiConectada,
+        geminiConectada = geminiConectada,
         viewModel = vm,
     )
 }
@@ -207,6 +212,8 @@ internal fun TelaConfiguracoesInterna(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    openAiConectada: Boolean = true,
+    geminiConectada: Boolean = true,
     controleBackup: ControleBackupEmAndamento? = null,
     viewModel: ConfiguracoesViewModel = viewModel(),
 ) {
@@ -393,7 +400,12 @@ internal fun TelaConfiguracoesInterna(
                 modelos = atual.modelos + (papel to modelo),
                 esforcos = atual.esforcos + (papel to esforco),
             )
-        persistirConfig(nova)
+        persistirConfig(nova, notificarTema = true)
+    }
+
+    fun aplicarProvedorEmTodosPapeis(provedor: TipoProvedorIa) {
+        val atual = configCarregada ?: return
+        persistirConfig(atual.aplicarProvedorEmTodos(provedor), notificarTema = true)
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -596,6 +608,29 @@ internal fun TelaConfiguracoesInterna(
             }
             is EstadoTela.Sucesso -> {
                 val c = atual.dados
+                val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
+                val statusGemini = if (geminiConectada) "conectada" else "desconectada"
+                Text(
+                    "OpenAI: $statusOpenAi · Google AI Studio: $statusGemini",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Espacamento.sm))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                ) {
+                    OutlinedButton(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.OPENAI) }) {
+                        Text("Usar OpenAI em todos")
+                    }
+                    OutlinedButton(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.GEMINI) }) {
+                        Text("Usar Google AI Studio em todos")
+                    }
+                }
+                TextButton(onClick = abrirConta) {
+                    Text("Gerenciar chaves em Conta")
+                }
+                Spacer(Modifier.height(Espacamento.xs))
                 Papel.entries.forEach { papel ->
                     Row(
                         Modifier
@@ -614,11 +649,23 @@ internal fun TelaConfiguracoesInterna(
                             val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
                             val modelo = c.modelos[papel].orEmpty()
                             val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
+                            val provedorConectado =
+                                when (provedor) {
+                                    TipoProvedorIa.OPENAI -> openAiConectada
+                                    TipoProvedorIa.GEMINI -> geminiConectada
+                                }
                             Text(
                                 "${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (!provedorConectado) {
+                                Text(
+                                    "Sem credencial conectada",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                         Text(
                             "Alterar",
@@ -915,18 +962,6 @@ private fun DialogoHorarioLembrete(
         },
     )
 }
-
-private fun modelosSugeridos(provedor: TipoProvedorIa): List<String> =
-    when (provedor) {
-        TipoProvedorIa.OPENAI -> MODELOS_SUGERIDOS_OPENAI
-        TipoProvedorIa.GEMINI -> MODELOS_SUGERIDOS_GEMINI
-    }
-
-private fun esforcosDisponiveis(provedor: TipoProvedorIa): List<EsforcoRaciocinio> =
-    when (provedor) {
-        TipoProvedorIa.OPENAI -> EsforcoRaciocinio.entries
-        TipoProvedorIa.GEMINI -> listOf(EsforcoRaciocinio.BAIXO, EsforcoRaciocinio.MEDIO, EsforcoRaciocinio.ALTO)
-    }
 
 @Composable
 private fun DialogoModelo(

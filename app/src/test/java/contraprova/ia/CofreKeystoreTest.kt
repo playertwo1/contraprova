@@ -238,7 +238,7 @@ class CofreKeystoreTest {
                 fail("Esperava ErroIa quando nenhuma chave foi salva")
             } catch (e: ErroIa) {
                 assertEquals("Configure uma chave de API OpenAI", e.message)
-                assertEquals(TipoErroIa.OUTRO, e.tipo)
+                assertEquals(TipoErroIa.AUTENTICACAO, e.tipo)
             }
 
             conta.definirChaveApi("  sk-chave-valida  ")

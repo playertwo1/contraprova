@@ -70,6 +70,7 @@ fun TelaTesteIa(
                         provedor = configurada.provedores.getValue(Papel.GERADOR),
                         esforco = configurada.esforcos.getValue(Papel.GERADOR),
                     )
+                modelo = usado
                 val inicio = System.nanoTime()
                 val resposta =
                     provedorIa.gerarJson(
@@ -78,7 +79,6 @@ fun TelaTesteIa(
                         SCHEMA_EMPRESA,
                     )
                 tempoMs = (System.nanoTime() - inicio) / 1_000_000
-                modelo = usado
                 json =
                     resposta
             } catch (

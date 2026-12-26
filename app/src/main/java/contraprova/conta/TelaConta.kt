@@ -21,6 +21,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.dados.ConfigApp
+import contraprova.dados.RegistroFalhas
+import contraprova.dados.RepositorioConfig
+import contraprova.dados.TipoProvedorIa
+import contraprova.dados.alinharPapeisAoConectar
+import contraprova.dados.aplicarProvedorEmTodos
 import contraprova.ia.Conta
 import contraprova.ia.ContaGemini
 import contraprova.ia.ErroIa
@@ -124,12 +130,15 @@ internal class LoginContaViewModel(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaConta(
     conta: Conta,
     onConcluido: () -> Unit,
     onVoltar: (() -> Unit)? = null,
     contaGemini: ContaGemini? = null,
+    repositorioConfig: RepositorioConfig? = null,
+    aoAlterarConfig: (ConfigApp) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -183,6 +192,34 @@ fun TelaConta(
     var erroGemini by remember { mutableStateOf<String?>(null) }
     var revisaoGemini by remember { mutableIntStateOf(0) }
     val conectadaGemini = remember(revisaoGemini) { contaGemini?.conectada() ?: false }
+    var bannerSegundoProvedor by remember { mutableStateOf<TipoProvedorIa?>(null) }
+    var aplicandoProvedor by remember { mutableStateOf(false) }
+
+    suspend fun finalizarConexaoProvedor(
+        provedor: TipoProvedorIa,
+        outroProvedorConectado: Boolean,
+    ) {
+        val repo = repositorioConfig
+        if (outroProvedorConectado && repo != null) {
+            bannerSegundoProvedor = provedor
+            return
+        }
+        if (!outroProvedorConectado && repo != null) {
+            try {
+                val atual = repo.carregar()
+                val alinhada = alinharPapeisAoConectar(atual, provedor, outroProvedorConectado = false)
+                if (alinhada != atual) {
+                    repo.salvar(alinhada)
+                    aoAlterarConfig(alinhada)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RegistroFalhas.registrar("alinhar papéis de IA", e)
+            }
+        }
+        onConcluido()
+    }
     BackHandler(enabled = estadoLogin.ocupado || onVoltar != null) {
         loginVm.cancelarLogin()
         onVoltar?.invoke()
@@ -222,10 +259,13 @@ fun TelaConta(
         LaunchedEffect(estadoLogin.concluido) {
             if (loginVm.consumirConcluido()) {
                 revisao++
-                onConcluido()
+                finalizarConexaoProvedor(
+                    provedor = TipoProvedorIa.OPENAI,
+                    outroProvedorConectado = contaGemini?.conectada() ?: false,
+                )
             }
         }
-        val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini
+        val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini || aplicandoProvedor
         if (estadoLogin.ocupado) {
             Card(Modifier.fillMaxWidth()) {
                 Column(
@@ -255,6 +295,62 @@ fun TelaConta(
             )
         }
         aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        bannerSegundoProvedor?.let { novoProvedor ->
+            val rotuloBotao =
+                when (novoProvedor) {
+                    TipoProvedorIa.OPENAI -> "Usar OpenAI em todos"
+                    TipoProvedorIa.GEMINI -> "Usar Google AI Studio em todos"
+                }
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(Espacamento.lg),
+                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                ) {
+                    Text(
+                        "${novoProvedor.rotulo} conectado",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "Seus papéis atuais foram mantidos. Você pode aplicar ${novoProvedor.rotulo} em todos os papéis agora.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+                    ) {
+                        Button(
+                            enabled = !ocupado,
+                            onClick = {
+                                val repo = repositorioConfig ?: return@Button
+                                aplicandoProvedor = true
+                                scope.launch {
+                                    try {
+                                        val atual = repo.carregar()
+                                        val nova = atual.aplicarProvedorEmTodos(novoProvedor)
+                                        repo.salvar(nova)
+                                        aoAlterarConfig(nova)
+                                        bannerSegundoProvedor = null
+                                        aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        RegistroFalhas.registrar("aplicar provedor em todos", e)
+                                        aviso = "Não foi possível atualizar os papéis agora."
+                                    } finally {
+                                        aplicandoProvedor = false
+                                    }
+                                }
+                            },
+                        ) { Text(rotuloBotao) }
+                        TextButton(
+                            enabled = !aplicandoProvedor,
+                            onClick = { bannerSegundoProvedor = null },
+                        ) { Text("Manter como está") }
+                    }
+                }
+            }
+        }
         if (!conectada) {
             TextButton(enabled = !ocupado, onClick = {
                 mostrarChave = !mostrarChave
@@ -279,7 +375,10 @@ fun TelaConta(
                             conta.definirChaveApi(chave)
                             chave = ""
                             revisao++
-                            onConcluido()
+                            finalizarConexaoProvedor(
+                                provedor = TipoProvedorIa.OPENAI,
+                                outroProvedorConectado = contaGemini?.conectada() ?: false,
+                            )
                         } catch (
                             e: kotlinx.coroutines.CancellationException,
                         ) {
@@ -302,6 +401,9 @@ fun TelaConta(
                         val revogada = conta.sair()
                         aviso =
                             if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
+                        if (bannerSegundoProvedor == TipoProvedorIa.OPENAI) {
+                            bannerSegundoProvedor = null
+                        }
                         revisao++
                         onConcluido()
                     } catch (
@@ -334,6 +436,9 @@ fun TelaConta(
                         erroGemini = null
                         try {
                             contaGemini.removerChave()
+                            if (bannerSegundoProvedor == TipoProvedorIa.GEMINI) {
+                                bannerSegundoProvedor = null
+                            }
                             revisaoGemini++
                             onConcluido()
                         } catch (
@@ -381,7 +486,10 @@ fun TelaConta(
                                 chaveGemini = ""
                                 mostrarChaveGemini = false
                                 revisaoGemini++
-                                onConcluido()
+                                finalizarConexaoProvedor(
+                                    provedor = TipoProvedorIa.GEMINI,
+                                    outroProvedorConectado = conta.estado() != EstadoConta.DESCONECTADA,
+                                )
                             } catch (
                                 e: kotlinx.coroutines.CancellationException,
                             ) {

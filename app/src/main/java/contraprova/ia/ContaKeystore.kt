@@ -50,7 +50,7 @@ class ContaKeystore internal constructor(
                 cofre
                     .ler(CIPHER_PREF, "Não foi possível ler a chave salva")
                     ?.takeIf(String::isNotBlank)
-                    ?: throw ErroIa("Configure uma chave de API OpenAI")
+                    ?: throw ErroIa("Configure uma chave de API OpenAI", TipoErroIa.AUTENTICACAO)
             } catch (e: ErroIa) {
                 throw e
             } catch (_: Exception) {
