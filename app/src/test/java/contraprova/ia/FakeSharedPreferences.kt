@@ -6,9 +6,10 @@ internal class FakeSharedPreferences(
     private val permitirCommit: Boolean = true,
 ) : SharedPreferences {
     val dados = linkedMapOf<String, String>()
+    private val booleanos = linkedMapOf<String, Boolean>()
     var commits = 0
 
-    override fun getAll(): MutableMap<String, *> = dados.toMutableMap()
+    override fun getAll(): MutableMap<String, *> = (dados + booleanos).toMutableMap()
 
     override fun getString(
         key: String?,
@@ -38,9 +39,9 @@ internal class FakeSharedPreferences(
     override fun getBoolean(
         key: String?,
         defValue: Boolean,
-    ): Boolean = defValue
+    ): Boolean = booleanos[key] ?: defValue
 
-    override fun contains(key: String?): Boolean = dados.containsKey(key)
+    override fun contains(key: String?): Boolean = dados.containsKey(key) || booleanos.containsKey(key)
 
     override fun registerOnSharedPreferenceChangeListener(
         listener: SharedPreferences.OnSharedPreferenceChangeListener?,
@@ -53,6 +54,7 @@ internal class FakeSharedPreferences(
     override fun edit(): SharedPreferences.Editor =
         object : SharedPreferences.Editor {
             private val pendentes = linkedMapOf<String, String?>()
+            private val pendentesBooleanos = linkedMapOf<String, Boolean?>()
             private var limparTudo = false
 
             override fun putString(
@@ -86,11 +88,17 @@ internal class FakeSharedPreferences(
             override fun putBoolean(
                 key: String?,
                 value: Boolean,
-            ): SharedPreferences.Editor = this
+            ): SharedPreferences.Editor =
+                apply {
+                    if (key != null) pendentesBooleanos[key] = value
+                }
 
             override fun remove(key: String?): SharedPreferences.Editor =
                 apply {
-                    if (key != null) pendentes[key] = null
+                    if (key != null) {
+                        pendentes[key] = null
+                        pendentesBooleanos[key] = null
+                    }
                 }
 
             override fun clear(): SharedPreferences.Editor = apply { limparTudo = true }
@@ -98,9 +106,15 @@ internal class FakeSharedPreferences(
             override fun commit(): Boolean {
                 commits++
                 if (!permitirCommit) return false
-                if (limparTudo) dados.clear()
+                if (limparTudo) {
+                    dados.clear()
+                    booleanos.clear()
+                }
                 pendentes.forEach { (k, v) ->
                     if (v == null) dados.remove(k) else dados[k] = v
+                }
+                pendentesBooleanos.forEach { (k, v) ->
+                    if (v == null) booleanos.remove(k) else booleanos[k] = v
                 }
                 return true
             }

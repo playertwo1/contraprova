@@ -677,4 +677,73 @@ object IconesContraprova {
                 }
             }.build()
     }
+
+    val Alerta: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Alerta",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(1f, 21f)
+                    horizontalLineTo(23f)
+                    lineTo(12f, 2f)
+                    lineTo(1f, 21f)
+                    close()
+                    moveTo(13f, 18f)
+                    horizontalLineTo(11f)
+                    verticalLineTo(16f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(18f)
+                    close()
+                    moveTo(13f, 14f)
+                    horizontalLineTo(11f)
+                    verticalLineTo(10f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(14f)
+                    close()
+                }
+            }.build()
+    }
+
+    val Relogio: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Relogio",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(11.99f, 2f)
+                    curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
+                    curveTo(2f, 17.52f, 6.47f, 22f, 11.99f, 22f)
+                    curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+                    curveTo(22f, 6.48f, 17.52f, 2f, 11.99f, 2f)
+                    close()
+                    moveTo(12f, 20f)
+                    curveTo(7.58f, 20f, 4f, 16.42f, 4f, 12f)
+                    curveTo(4f, 7.58f, 7.58f, 4f, 12f, 4f)
+                    curveTo(16.42f, 4f, 20f, 7.58f, 20f, 12f)
+                    curveTo(20f, 16.42f, 16.42f, 20f, 12f, 20f)
+                    close()
+                    moveTo(12.5f, 7f)
+                    horizontalLineTo(11f)
+                    verticalLineTo(13f)
+                    lineTo(16.25f, 16.15f)
+                    lineTo(17f, 14.92f)
+                    lineTo(12.5f, 12.25f)
+                    verticalLineTo(7f)
+                    close()
+                }
+            }.build()
+    }
 }

@@ -734,4 +734,136 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Prévia da importação").assertIsDisplayed()
         compose.onNodeWithText("Nenhum conflito.").assertIsDisplayed()
     }
+
+    @Test
+    fun lembretesDesligadosRecolhemControlesEMostramResumoSalvo() {
+        val repo =
+            RepoConfigFalso(
+                ConfigApp(
+                    lembretesAtivos = false,
+                    lembreteHora = 20,
+                    lembreteMinuto = 0,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.AUTORIZADA },
+                )
+            }
+        }
+
+        compose
+            .onNodeWithText("Agendamento salvo: 20:00 · 3 revisões · Meta semanal")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Horário preferido").assertDoesNotExist()
+        compose.onNodeWithText("Avisar a partir de").assertDoesNotExist()
+        compose.onNodeWithText("Lembrete da meta semanal").assertDoesNotExist()
+        compose.onNodeWithText("Abrir configurações").assertDoesNotExist()
+    }
+
+    @Test
+    fun lembretesBloqueadosNoAndroidExibemBannerDeRecuperacaoERecolhemControles() {
+        val repo =
+            RepoConfigFalso(
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteHora = 19,
+                    lembreteMinuto = 30,
+                    lembreteMinimoRevisoes = 1,
+                    lembreteMetaSemanal = false,
+                ),
+            )
+        var statusAberto: contraprova.lembretes.StatusNotificacaoSistema? = null
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.BLOQUEADA_APP },
+                    aoAbrirConfiguracoesNotificacao = { _, status -> statusAberto = status },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Notificações bloqueadas no Android").performScrollTo().assertIsDisplayed()
+        val botao = compose.onNodeWithText("Abrir configurações").performScrollTo().assertIsDisplayed()
+        val limites = botao.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Botão 'Abrir configurações' deve ter altura mínima de 48dp",
+            (limites.bottom - limites.top) >= 48.dp,
+        )
+        botao.performClick()
+        assertEquals(contraprova.lembretes.StatusNotificacaoSistema.BLOQUEADA_APP, statusAberto)
+
+        compose
+            .onNodeWithText("Agendamento salvo: 19:30 · 1 revisão")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Horário preferido").assertDoesNotExist()
+        compose.onNodeWithText("Avisar a partir de").assertDoesNotExist()
+        compose.onNodeWithText("Lembrete da meta semanal").assertDoesNotExist()
+    }
+
+    @Test
+    fun canalDeLembretesSilenciadoExibeBannerEspecifico() {
+        val repo =
+            RepoConfigFalso(
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteHora = 20,
+                    lembreteMinuto = 0,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                ),
+            )
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.CANAL_SILENCIADO },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Canal de lembretes silenciado").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Abrir configurações").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Horário preferido").assertDoesNotExist()
+    }
+
+    @Test
+    fun lembretesAtivosAutorizadosExpandemControles() {
+        val repoAtivo =
+            RepoConfigFalso(
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteHora = 20,
+                    lembreteMinuto = 0,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repoAtivo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.AUTORIZADA },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Horário preferido").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Avisar a partir de").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Lembrete da meta semanal").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Abrir configurações").assertDoesNotExist()
+    }
 }
