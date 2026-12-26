@@ -1,8 +1,10 @@
 package contraprova.lembretes
 
+import androidx.work.ListenableWorker
 import contraprova.Rota
 import contraprova.dados.ConfigApp
 import contraprova.ia.FakeSharedPreferences
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -165,4 +167,243 @@ class LembretesTest {
         assertTrue(jaNotificouNoDia(prefs, hoje))
         assertFalse(jaNotificouNoDia(prefs, amanha))
     }
+
+    @Test
+    fun avaliarStatusNotificacaoDistingueQuatroEstadosEntreApi26E35() {
+        assertEquals(
+            StatusNotificacaoSistema.AUTORIZADA,
+            avaliarStatusNotificacao(
+                sdkInt = 35,
+                permissaoRuntimeConcedida = true,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = true,
+                canalSilenciado = false,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.SOLICITAR_PERMISSAO,
+            avaliarStatusNotificacao(
+                sdkInt = 33,
+                permissaoRuntimeConcedida = false,
+                podePedirPermissaoRuntime = true,
+                notificacoesAppAtivas = false,
+                canalSilenciado = false,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.BLOQUEADA_APP,
+            avaliarStatusNotificacao(
+                sdkInt = 34,
+                permissaoRuntimeConcedida = false,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = false,
+                canalSilenciado = false,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.BLOQUEADA_APP,
+            avaliarStatusNotificacao(
+                sdkInt = 26,
+                permissaoRuntimeConcedida = true,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = false,
+                canalSilenciado = false,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.BLOQUEADA_APP,
+            avaliarStatusNotificacao(
+                sdkInt = 32,
+                permissaoRuntimeConcedida = true,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = false,
+                canalSilenciado = true,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.CANAL_SILENCIADO,
+            avaliarStatusNotificacao(
+                sdkInt = 31,
+                permissaoRuntimeConcedida = true,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = true,
+                canalSilenciado = true,
+            ),
+        )
+        assertEquals(
+            StatusNotificacaoSistema.CANAL_SILENCIADO,
+            avaliarStatusNotificacao(
+                sdkInt = 35,
+                permissaoRuntimeConcedida = true,
+                podePedirPermissaoRuntime = false,
+                notificacoesAppAtivas = true,
+                canalSilenciado = true,
+            ),
+        )
+    }
+
+    @Test
+    fun ordemDestinosConfiguracoesPriorizaCanalQuandoSilenciadoECaiParaDetalhes() {
+        assertEquals(
+            listOf(
+                AcaoConfiguracoesNotificacao.CANAL,
+                AcaoConfiguracoesNotificacao.APP,
+                AcaoConfiguracoesNotificacao.DETALHES_APP,
+            ),
+            ordemDestinosConfiguracoesNotificacao(StatusNotificacaoSistema.CANAL_SILENCIADO),
+        )
+        assertEquals(
+            listOf(
+                AcaoConfiguracoesNotificacao.APP,
+                AcaoConfiguracoesNotificacao.DETALHES_APP,
+            ),
+            ordemDestinosConfiguracoesNotificacao(StatusNotificacaoSistema.BLOQUEADA_APP),
+        )
+    }
+
+    @Test
+    fun formatarResumoAgendamentoLembretePreservaCamposSalvos() {
+        assertEquals(
+            "Agendamento salvo: 20:00 · 3 revisões · Meta semanal",
+            formatarResumoAgendamentoLembrete(
+                ConfigApp(
+                    lembretesAtivos = false,
+                    lembreteHora = 20,
+                    lembreteMinuto = 0,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                ),
+            ),
+        )
+        assertEquals(
+            "Agendamento salvo: 08:05 · 1 revisão",
+            formatarResumoAgendamentoLembrete(
+                ConfigApp(
+                    lembretesAtivos = false,
+                    lembreteHora = 8,
+                    lembreteMinuto = 5,
+                    lembreteMinimoRevisoes = 1,
+                    lembreteMetaSemanal = false,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun registroDeSolicitacaoDePermissaoPersisteEmPreferencias() {
+        val prefs = FakeSharedPreferences()
+        assertFalse(permissaoNotificacaoJaSolicitada(prefs))
+        registrarPermissaoNotificacaoSolicitada(prefs)
+        assertTrue(permissaoNotificacaoJaSolicitada(prefs))
+    }
+
+    @Test
+    fun workerCancelaTrabalhoSemNotificarQuandoBloqueadoNoSistema() =
+        runTest {
+            var cancelou = false
+            var notificou = false
+            var registrouDia = false
+            val resultado =
+                executarLembreteDiario(
+                    podeNotificar = { false },
+                    cancelarTrabalho = { cancelou = true },
+                    carregarConfig = { ConfigApp(lembretesAtivos = true) },
+                    jaNotificouHoje = { false },
+                    decidirConteudo = {
+                        ConteudoLembrete("Hora de revisar", "1 revisão pendente", DestinoLembrete.REVISOES)
+                    },
+                    prepararCanal = {},
+                    exibirNotificacao = { notificou = true },
+                    registrarNotificacaoHoje = { registrouDia = true },
+                    registrarFalha = {},
+                )
+
+            assertEquals(ListenableWorker.Result.success(), resultado)
+            assertTrue(cancelou)
+            assertFalse(notificou)
+            assertFalse(registrouDia)
+        }
+
+    @Test
+    fun workerCancelaTrabalhoSemMarcarDiaQuandoBloqueiaAntesDeNotificar() =
+        runTest {
+            var chamadasPermissao = 0
+            var cancelou = false
+            var notificou = false
+            var registrouDia = false
+            val resultado =
+                executarLembreteDiario(
+                    podeNotificar = {
+                        chamadasPermissao++
+                        chamadasPermissao == 1
+                    },
+                    cancelarTrabalho = { cancelou = true },
+                    carregarConfig = { ConfigApp(lembretesAtivos = true) },
+                    jaNotificouHoje = { false },
+                    decidirConteudo = {
+                        ConteudoLembrete("Hora de revisar", "3 revisões pendentes", DestinoLembrete.REVISOES)
+                    },
+                    prepararCanal = {},
+                    exibirNotificacao = { notificou = true },
+                    registrarNotificacaoHoje = { registrouDia = true },
+                    registrarFalha = {},
+                )
+
+            assertEquals(ListenableWorker.Result.success(), resultado)
+            assertTrue(cancelou)
+            assertFalse(notificou)
+            assertFalse(registrouDia)
+        }
+
+    @Test
+    fun workerCancelaTrabalhoSemMarcarDiaQuandoSecurityExceptionOcorre() =
+        runTest {
+            var cancelou = false
+            var registrouDia = false
+            val resultado =
+                executarLembreteDiario(
+                    podeNotificar = { true },
+                    cancelarTrabalho = { cancelou = true },
+                    carregarConfig = { ConfigApp(lembretesAtivos = true) },
+                    jaNotificouHoje = { false },
+                    decidirConteudo = {
+                        ConteudoLembrete("Hora de revisar", "3 revisões pendentes", DestinoLembrete.REVISOES)
+                    },
+                    prepararCanal = {},
+                    exibirNotificacao = { throw SecurityException("bloqueado") },
+                    registrarNotificacaoHoje = { registrouDia = true },
+                    registrarFalha = {},
+                )
+
+            assertEquals(ListenableWorker.Result.success(), resultado)
+            assertTrue(cancelou)
+            assertFalse(registrouDia)
+        }
+
+    @Test
+    fun workerEnviaNotificacaoERegistraDiaQuandoAutorizado() =
+        runTest {
+            var cancelou = false
+            var notificou = false
+            var registrouDia = false
+            val resultado =
+                executarLembreteDiario(
+                    podeNotificar = { true },
+                    cancelarTrabalho = { cancelou = true },
+                    carregarConfig = { ConfigApp(lembretesAtivos = true) },
+                    jaNotificouHoje = { false },
+                    decidirConteudo = {
+                        ConteudoLembrete("Hora de revisar", "3 revisões pendentes", DestinoLembrete.REVISOES)
+                    },
+                    prepararCanal = {},
+                    exibirNotificacao = { notificou = true },
+                    registrarNotificacaoHoje = { registrouDia = true },
+                    registrarFalha = {},
+                )
+
+            assertEquals(ListenableWorker.Result.success(), resultado)
+            assertFalse(cancelou)
+            assertTrue(notificou)
+            assertTrue(registrouDia)
+        }
 }

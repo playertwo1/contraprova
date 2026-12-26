@@ -18,6 +18,85 @@ val MINIMO_REVISOES_OPCOES = listOf(1, 3, 5)
 
 internal const val PREFS_LEMBRETES = "contraprova_lembretes"
 private const val CHAVE_ULTIMO_DIA_NOTIFICADO = "ultimo_dia_notificado"
+private const val CHAVE_PERMISSAO_NOTIFICACAO_SOLICITADA = "permissao_notificacao_solicitada"
+private const val API_NOTIFICACOES_RUNTIME = 33
+
+enum class StatusNotificacaoSistema {
+    AUTORIZADA,
+    SOLICITAR_PERMISSAO,
+    BLOQUEADA_APP,
+    CANAL_SILENCIADO,
+    ;
+
+    val podeNotificar: Boolean
+        get() = this == AUTORIZADA
+
+    val bloqueadaNoSistema: Boolean
+        get() = this == BLOQUEADA_APP || this == CANAL_SILENCIADO
+}
+
+enum class AcaoConfiguracoesNotificacao {
+    CANAL,
+    APP,
+    DETALHES_APP,
+}
+
+/**
+ * Classifica o estado real de entrega de notificações no Android (API 26–35)
+ * combinando permissão em tempo de execução (API 33+), bloqueio do app e silenciamento do canal.
+ */
+fun avaliarStatusNotificacao(
+    sdkInt: Int,
+    permissaoRuntimeConcedida: Boolean,
+    podePedirPermissaoRuntime: Boolean,
+    notificacoesAppAtivas: Boolean,
+    canalSilenciado: Boolean,
+): StatusNotificacaoSistema {
+    if (sdkInt >= API_NOTIFICACOES_RUNTIME && !permissaoRuntimeConcedida) {
+        return if (podePedirPermissaoRuntime) {
+            StatusNotificacaoSistema.SOLICITAR_PERMISSAO
+        } else {
+            StatusNotificacaoSistema.BLOQUEADA_APP
+        }
+    }
+    if (!notificacoesAppAtivas) {
+        return StatusNotificacaoSistema.BLOQUEADA_APP
+    }
+    if (canalSilenciado) {
+        return StatusNotificacaoSistema.CANAL_SILENCIADO
+    }
+    return StatusNotificacaoSistema.AUTORIZADA
+}
+
+fun ordemDestinosConfiguracoesNotificacao(
+    status: StatusNotificacaoSistema,
+): List<AcaoConfiguracoesNotificacao> =
+    when (status) {
+        StatusNotificacaoSistema.CANAL_SILENCIADO ->
+            listOf(
+                AcaoConfiguracoesNotificacao.CANAL,
+                AcaoConfiguracoesNotificacao.APP,
+                AcaoConfiguracoesNotificacao.DETALHES_APP,
+            )
+        else ->
+            listOf(
+                AcaoConfiguracoesNotificacao.APP,
+                AcaoConfiguracoesNotificacao.DETALHES_APP,
+            )
+    }
+
+fun formatarResumoAgendamentoLembrete(config: ConfigApp): String {
+    val horario = formatarHorarioLembrete(config.lembreteHora, config.lembreteMinuto)
+    val minimo = config.lembreteMinimoRevisoes.coerceAtLeast(1)
+    val revisoes = if (minimo == 1) "1 revisão" else "$minimo revisões"
+    val partes =
+        buildList {
+            add(horario)
+            add(revisoes)
+            if (config.lembreteMetaSemanal) add("Meta semanal")
+        }
+    return "Agendamento salvo: ${partes.joinToString(" · ")}"
+}
 
 enum class DestinoLembrete(
     val rota: Rota,
@@ -126,4 +205,10 @@ internal fun registrarNotificacaoNoDia(
     dia: LocalDate,
 ) {
     prefs.edit().putString(CHAVE_ULTIMO_DIA_NOTIFICADO, dia.toString()).apply()
+}
+
+internal fun permissaoNotificacaoJaSolicitada(prefs: SharedPreferences): Boolean = prefs.getBoolean(CHAVE_PERMISSAO_NOTIFICACAO_SOLICITADA, false)
+
+internal fun registrarPermissaoNotificacaoSolicitada(prefs: SharedPreferences) {
+    prefs.edit().putBoolean(CHAVE_PERMISSAO_NOTIFICACAO_SOLICITADA, true).apply()
 }
