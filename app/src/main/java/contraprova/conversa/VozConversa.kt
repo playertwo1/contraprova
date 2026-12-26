@@ -17,6 +17,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
+import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
 import java.util.Locale
 
 private const val PREFS_VOZ = "contraprova_voz"
@@ -121,6 +122,7 @@ interface LeitorVoz {
         texto: String,
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
+        velocidade: Float = VELOCIDADE_LEITURA_PADRAO,
     )
 
     fun parar()
@@ -334,6 +336,8 @@ internal interface ControladorFocoLeitura {
 internal interface MotorTts {
     fun definirIdioma(locale: Locale): Int?
 
+    fun definirVelocidade(velocidade: Float): Int
+
     fun registrarProgresso(
         aoTerminar: (String?) -> Unit,
         aoErro: (String?) -> Unit,
@@ -459,6 +463,8 @@ private fun criarMotorTtsAndroid(
     return object : MotorTts {
         override fun definirIdioma(locale: Locale): Int = tts.setLanguage(locale)
 
+        override fun definirVelocidade(velocidade: Float): Int = tts.setSpeechRate(velocidade)
+
         override fun registrarProgresso(
             aoTerminar: (String?) -> Unit,
             aoErro: (String?) -> Unit,
@@ -516,6 +522,7 @@ internal class LeitorVozAndroid internal constructor(
         val texto: String,
         val aoTerminar: () -> Unit,
         val aoErro: (String) -> Unit,
+        val velocidade: Float = VELOCIDADE_LEITURA_PADRAO,
     )
 
     private enum class AcaoFala {
@@ -606,8 +613,9 @@ internal class LeitorVozAndroid internal constructor(
         texto: String,
         aoTerminar: () -> Unit,
         aoErro: (String) -> Unit,
+        velocidade: Float,
     ) {
-        val pedido = PedidoFala(mensagemId, texto, aoTerminar, aoErro)
+        val pedido = PedidoFala(mensagemId, texto, aoTerminar, aoErro, velocidade)
         val acao =
             synchronized(trava) {
                 when {
@@ -766,6 +774,7 @@ internal class LeitorVozAndroid internal constructor(
             return
         }
 
+        runCatching { motorAtual.definirVelocidade(pedido.velocidade) }
         val resultado = runCatching { motorAtual.falar(pedido.texto, idFala) }.getOrDefault(TextToSpeech.ERROR)
         if (resultado != TextToSpeech.SUCCESS) {
             encerrarFala(idFala, ERRO_LEITURA)

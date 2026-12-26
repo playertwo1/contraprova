@@ -90,12 +90,15 @@ import contraprova.dados.RepositorioConfig
 import contraprova.dados.TAMANHO_MINIMO_SENHA
 import contraprova.dados.TipoProvedorIa
 import contraprova.dados.TrechoBackup
+import contraprova.dados.VELOCIDADES_LEITURA
 import contraprova.dados.abrirBanco
 import contraprova.dados.decifrarBackup
 import contraprova.dados.ehBackupCifrado
 import contraprova.dados.exportarBackup
+import contraprova.dados.formatarVelocidadeLeitura
 import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
+import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.dados.planejarImportacao
 import contraprova.ia.Papel
 import contraprova.lembretes.MINIMO_REVISOES_OPCOES
@@ -517,6 +520,42 @@ internal fun TelaConfiguracoesInterna(
                         onDispensar = { viewModel.limparFeedbackBackup() },
                     )
                 }
+            }
+        }
+        Spacer(Modifier.height(Espacamento.md))
+        Text(
+            "Leitura em voz alta",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            "Velocidade padrão ao ouvir as falas do cliente nas conversas.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Espacamento.xs))
+        FlowRow(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+        ) {
+            val velocidadeAtual = normalizarVelocidadeLeitura(configVisivel.velocidadeLeitura)
+            VELOCIDADES_LEITURA.forEach { velocidade ->
+                FilterChip(
+                    selected = velocidadeAtual == velocidade,
+                    onClick = {
+                        persistirConfig(
+                            configVisivel.copy(velocidadeLeitura = velocidade),
+                            notificarTema = true,
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = formatarVelocidadeLeitura(velocidade),
+                            style = MaterialTheme.typography.numero,
+                        )
+                    },
+                )
             }
         }
         if (ditadoAutorizado) {

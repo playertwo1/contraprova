@@ -28,6 +28,7 @@ fun decodificarConfig(texto: String?): ConfigApp {
         lembreteHora = lida.lembreteHora.coerceIn(0, 23),
         lembreteMinuto = lida.lembreteMinuto.coerceIn(0, 59),
         lembreteMinimoRevisoes = lida.lembreteMinimoRevisoes.coerceAtLeast(1),
+        velocidadeLeitura = normalizarVelocidadeLeitura(lida.velocidadeLeitura),
     )
 }
 
