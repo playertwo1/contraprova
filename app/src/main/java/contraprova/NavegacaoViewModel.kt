@@ -11,6 +11,7 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.RegistroFalhas
 import contraprova.progresso.FiltroModo
+import contraprova.progresso.OrdenacaoHistorico
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -68,6 +69,8 @@ data class EstadoNavegacao(
     val acaoIaPendente: AcaoIaPendenteSalva? = null,
     val filtroModoCasos: FiltroModo = FiltroModo.TODOS,
     val filtroSetorCasos: String? = null,
+    val buscaCasos: String = "",
+    val ordenacaoCasos: OrdenacaoHistorico = OrdenacaoHistorico.MAIS_RECENTES,
     val carregando: Boolean = true,
     val erro: String? = null,
 )
@@ -94,6 +97,8 @@ class NavegacaoViewModel(
                     ),
                 filtroModoCasos = normalizarFiltroModo(salvo[CHAVE_FILTRO_MODO_CASOS]),
                 filtroSetorCasos = salvo[CHAVE_FILTRO_SETOR_CASOS],
+                buscaCasos = salvo[CHAVE_BUSCA_CASOS] ?: "",
+                ordenacaoCasos = normalizarOrdenacaoCasos(salvo[CHAVE_ORDENACAO_CASOS]),
             ),
         )
     val estado: StateFlow<EstadoNavegacao> = _estado.asStateFlow()
@@ -168,11 +173,21 @@ class NavegacaoViewModel(
         atualizar(_estado.value.copy(filtroSetorCasos = setor))
     }
 
+    fun definirBuscaCasos(busca: String) {
+        atualizar(_estado.value.copy(buscaCasos = busca))
+    }
+
+    fun definirOrdenacaoCasos(ordenacao: OrdenacaoHistorico) {
+        atualizar(_estado.value.copy(ordenacaoCasos = ordenacao))
+    }
+
     fun limparFiltrosCasos() {
         atualizar(
             _estado.value.copy(
                 filtroModoCasos = FiltroModo.TODOS,
                 filtroSetorCasos = null,
+                buscaCasos = "",
+                ordenacaoCasos = OrdenacaoHistorico.MAIS_RECENTES,
             ),
         )
     }
@@ -334,6 +349,8 @@ class NavegacaoViewModel(
         salvo[CHAVE_ACAO_IA_NIVEL] = novo.acaoIaPendente?.nivel?.name
         salvo[CHAVE_FILTRO_MODO_CASOS] = novo.filtroModoCasos.name
         salvo[CHAVE_FILTRO_SETOR_CASOS] = novo.filtroSetorCasos
+        salvo[CHAVE_BUSCA_CASOS] = novo.buscaCasos
+        salvo[CHAVE_ORDENACAO_CASOS] = novo.ordenacaoCasos.name
     }
 
     internal companion object {
@@ -350,6 +367,8 @@ class NavegacaoViewModel(
         const val CHAVE_ACAO_IA_NIVEL = "navegacao.acao_ia.nivel"
         const val CHAVE_FILTRO_MODO_CASOS = "navegacao.casos.filtro_modo"
         const val CHAVE_FILTRO_SETOR_CASOS = "navegacao.casos.filtro_setor"
+        const val CHAVE_BUSCA_CASOS = "navegacao.casos.busca"
+        const val CHAVE_ORDENACAO_CASOS = "navegacao.casos.ordenacao"
         val ROTAS_COM_CASO =
             setOf(
                 Rota.CASO_GERADO.name,
@@ -389,6 +408,10 @@ class NavegacaoViewModel(
         private fun normalizarFiltroModo(valor: String?): FiltroModo =
             valor?.let { nome -> FiltroModo.values().firstOrNull { it.name == nome } }
                 ?: FiltroModo.TODOS
+
+        private fun normalizarOrdenacaoCasos(valor: String?): OrdenacaoHistorico =
+            valor?.let { nome -> OrdenacaoHistorico.values().firstOrNull { it.name == nome } }
+                ?: OrdenacaoHistorico.MAIS_RECENTES
 
         private fun restaurarAcaoIaPendente(
             tipo: String?,

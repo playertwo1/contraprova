@@ -12,11 +12,14 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -27,7 +30,6 @@ import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
-import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioCiclo
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.EstadoCarregamento
@@ -49,6 +51,14 @@ private data class DadosRevisoes(
 )
 
 private val LINHAS_RESPOSTA_REVISAO = RespostaRevisao.entries.chunked(2)
+
+private val SaverConjuntoTexto =
+    listSaver<Set<String>, String>(
+        save = { it.toList() },
+        restore = { it.toSet() },
+    )
+
+private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.ciclo.fimMs}:${m.ciclo.iniciadoPeloUsuario}"
 
 internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
@@ -99,6 +109,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
 ) {
     val scope = rememberCoroutineScope()
     var mapa by remember(sessaoId) { mutableStateOf<MapaPontosCegos?>(null) }
+    var expandido by rememberSaveable(sessaoId) { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroIa?>(null) }
     var carregando by remember { mutableStateOf(true) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -138,14 +149,26 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
     }
     LaunchedEffect(sessaoId) { carregar() }
     Pagina("Pontos cegos deste caso", voltar) {
-        if (carregando) CircularProgressIndicator()
+        if (carregando) {
+            EstadoCarregamento(
+                "Carregando pontos cegos…",
+                Modifier.fillMaxWidth().padding(vertical = 32.dp),
+            )
+        }
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::carregar, onSecundaria = onSecundaria) }
         mapa?.let { m ->
             listOf(
                 TipoPonto.PERGUNTA to "Perguntas que você não fez",
                 TipoPonto.RISCO to "Riscos que você não citou",
             ).forEach { (tipo, titulo) ->
-                Text(titulo, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    titulo,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier =
+                        Modifier.semantics {
+                            heading()
+                        },
+                )
                 val itens =
                     m.esquecidos.filter {
                         tipoDoPonto(it) ==
@@ -159,13 +182,25 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                     }
                 }
             }
-            Text("Riscos deste caso", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Riscos deste caso",
+                style = MaterialTheme.typography.titleLarge,
+                modifier =
+                    Modifier.semantics {
+                        heading()
+                    },
+            )
             m.riscosDoCaso.forEach { Text("• $it") }
-            var expandido by remember { mutableStateOf(false) }
             TextButton(onClick = {
                 expandido = !expandido
             }) { Text(if (expandido) "Ocultar pontos cobertos" else "Ver pontos cobertos") }
-            if (expandido)m.cobertos.forEach { Text("• ${textoDoPonto(it)}") }
+            if (expandido) {
+                if (m.cobertos.isEmpty()) {
+                    Text("Nenhum ponto coberto registrado.")
+                } else {
+                    m.cobertos.forEach { Text("• ${textoDoPonto(it)}") }
+                }
+            }
         }
     }
 }
@@ -178,7 +213,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
     val snackbarHostState = remember { SnackbarHostState() }
     var estadoTela by remember { mutableStateOf<EstadoTela<DadosRevisoes>>(EstadoTela.Carregando) }
     var tentativa by remember { mutableStateOf(0) }
-    var reveladas by remember { mutableStateOf(setOf<String>()) }
+    var reveladas by rememberSaveable(stateSaver = SaverConjuntoTexto) { mutableStateOf(setOf<String>()) }
     var gravando by remember { mutableStateOf(setOf<String>()) }
     var erroAcao by remember { mutableStateOf<String?>(null) }
 
@@ -460,67 +495,102 @@ private fun CartaoRevisao(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                LINHAS_RESPOSTA_REVISAO.forEach { linha ->
-                    Row(
+                val empilharBotoes = LocalDensity.current.fontScale >= 1.5f
+                if (empilharBotoes) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        linha.forEach { resposta ->
-                            val intervalo = textoIntervalo(resposta, item.etapa)
-                            val containerColor =
-                                when (resposta) {
-                                    RespostaRevisao.NAO_LEMBREI ->
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                                    RespostaRevisao.PARCIAL ->
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
-                                    RespostaRevisao.ACERTEI ->
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                    RespostaRevisao.FACIL ->
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                                }
-                            val contentColor =
-                                when (resposta) {
-                                    RespostaRevisao.NAO_LEMBREI ->
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    RespostaRevisao.PARCIAL ->
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    RespostaRevisao.ACERTEI ->
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    RespostaRevisao.FACIL ->
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                }
-                            OutlinedButton(
-                                enabled = !gravando,
-                                onClick = { onResponder(resposta) },
-                                colors =
-                                    ButtonDefaults.outlinedButtonColors(
-                                        containerColor = containerColor,
-                                        contentColor = contentColor,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = rotuloResposta(resposta),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        text = intervalo,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                        RespostaRevisao.entries.forEach { resposta ->
+                            BotaoRespostaRevisao(
+                                resposta = resposta,
+                                etapa = item.etapa,
+                                gravando = gravando,
+                                onResponder = onResponder,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                } else {
+                    LINHAS_RESPOSTA_REVISAO.forEach { linha ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            linha.forEach { resposta ->
+                                BotaoRespostaRevisao(
+                                    resposta = resposta,
+                                    etapa = item.etapa,
+                                    gravando = gravando,
+                                    onResponder = onResponder,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BotaoRespostaRevisao(
+    resposta: RespostaRevisao,
+    etapa: Int,
+    gravando: Boolean,
+    onResponder: (RespostaRevisao) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val intervalo = textoIntervalo(resposta, etapa)
+    val containerColor =
+        when (resposta) {
+            RespostaRevisao.NAO_LEMBREI ->
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+            RespostaRevisao.PARCIAL ->
+                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+            RespostaRevisao.ACERTEI ->
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            RespostaRevisao.FACIL ->
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        }
+    val contentColor =
+        when (resposta) {
+            RespostaRevisao.NAO_LEMBREI ->
+                MaterialTheme.colorScheme.onErrorContainer
+            RespostaRevisao.PARCIAL ->
+                MaterialTheme.colorScheme.onTertiaryContainer
+            RespostaRevisao.ACERTEI ->
+                MaterialTheme.colorScheme.onPrimaryContainer
+            RespostaRevisao.FACIL ->
+                MaterialTheme.colorScheme.onSecondaryContainer
+        }
+    OutlinedButton(
+        enabled = !gravando,
+        onClick = { onResponder(resposta) },
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = containerColor,
+                contentColor = contentColor,
+            ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = rotuloResposta(resposta),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = intervalo,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -533,7 +603,7 @@ private fun CartaoRevisao(
     val scope = rememberCoroutineScope()
     var estadoTela by remember { mutableStateOf<EstadoTela<MetricasD9>>(EstadoTela.Carregando) }
     // Momento em que o diálogo foi aberto: a data confirmada é a data gravada.
-    var confirmarEm by remember { mutableStateOf<Long?>(null) }
+    var confirmarEm by rememberSaveable { mutableStateOf<Long?>(null) }
     var iniciando by remember { mutableStateOf(false) }
     var falhaAoIniciar by remember { mutableStateOf<Long?>(null) }
     var tentativa by remember { mutableStateOf(0) }
@@ -693,13 +763,19 @@ private fun CartaoRevisao(
     progresso: ServicoProgresso,
     zona: ZoneId,
 ) {
-    var expandido by remember { mutableStateOf(false) }
+    var expandido by rememberSaveable { mutableStateOf(false) }
+    var relatorioCicloChave by rememberSaveable { mutableStateOf<String?>(null) }
+    var relatorioCicloGeradoEm by rememberSaveable { mutableStateOf<Long?>(null) }
     var tentativa by remember { mutableStateOf(0) }
     var estado by remember {
         mutableStateOf<EstadoTela<List<MetricasCiclo>>>(EstadoTela.Carregando)
     }
     LaunchedEffect(expandido, tentativa) {
-        if (!expandido) return@LaunchedEffect
+        if (!expandido) {
+            relatorioCicloChave = null
+            relatorioCicloGeradoEm = null
+            return@LaunchedEffect
+        }
         estado = EstadoTela.Carregando
         estado =
             executarEstadoTela("Não foi possível carregar os ciclos anteriores.") {
@@ -731,7 +807,22 @@ private fun CartaoRevisao(
                 tentativa++
             })
         is EstadoTela.Sucesso -> {
-            var relatorioCicloAnterior by remember { mutableStateOf<RelatorioCoaching?>(null) }
+            val cicloSelecionado =
+                relatorioCicloChave?.let { chave ->
+                    atual.dados.firstOrNull { chaveCiclo(it) == chave }
+                }
+            LaunchedEffect(atual.dados, relatorioCicloChave) {
+                if (relatorioCicloChave != null && cicloSelecionado == null) {
+                    relatorioCicloChave = null
+                    relatorioCicloGeradoEm = null
+                }
+            }
+            val relatorioCicloAnterior =
+                remember(cicloSelecionado, relatorioCicloGeradoEm, zona) {
+                    cicloSelecionado?.let { ciclo ->
+                        montarRelatorioCiclo(ciclo, relatorioCicloGeradoEm ?: System.currentTimeMillis(), zona)
+                    }
+                }
             if (atual.dados.isEmpty()) Text("Nenhum ciclo anterior guardado.")
             val agora = System.currentTimeMillis()
             atual.dados.forEach { m ->
@@ -759,8 +850,8 @@ private fun CartaoRevisao(
                         }
                         OutlinedButton(
                             onClick = {
-                                relatorioCicloAnterior =
-                                    montarRelatorioCiclo(m, System.currentTimeMillis(), zona)
+                                relatorioCicloChave = chaveCiclo(m)
+                                relatorioCicloGeradoEm = System.currentTimeMillis()
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
@@ -778,7 +869,10 @@ private fun CartaoRevisao(
             relatorioCicloAnterior?.let { relatorio ->
                 FolhaExportarRelatorio(
                     relatorio = relatorio,
-                    onDispensar = { relatorioCicloAnterior = null },
+                    onDispensar = {
+                        relatorioCicloChave = null
+                        relatorioCicloGeradoEm = null
+                    },
                 )
             }
         }
@@ -790,8 +884,13 @@ private fun CartaoRevisao(
     zona: ZoneId,
     agora: Long,
 ) {
-    var resumo by remember(m) { mutableStateOf<String?>(null) }
-    var relatorioExportacao by remember(m) { mutableStateOf<RelatorioCoaching?>(null) }
+    val chave = chaveCiclo(m)
+    var resumo by rememberSaveable(chave) { mutableStateOf<String?>(null) }
+    var relatorioExportacaoEm by rememberSaveable(chave) { mutableStateOf<Long?>(null) }
+    val relatorioExportacao =
+        remember(m, relatorioExportacaoEm, zona) {
+            relatorioExportacaoEm?.let { montarRelatorioCiclo(m, it, zona) }
+        }
     Text(
         "Ciclo de 4 semanas · ${textoPeriodo(m, zona)}",
         style = MaterialTheme.typography.titleLarge,
@@ -832,7 +931,7 @@ private fun CartaoRevisao(
     )
     Button(
         onClick = {
-            relatorioExportacao = montarRelatorioCiclo(m, System.currentTimeMillis(), zona)
+            relatorioExportacaoEm = System.currentTimeMillis()
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
@@ -851,7 +950,7 @@ private fun CartaoRevisao(
     relatorioExportacao?.let { relatorio ->
         FolhaExportarRelatorio(
             relatorio = relatorio,
-            onDispensar = { relatorioExportacao = null },
+            onDispensar = { relatorioExportacaoEm = null },
         )
     }
 }
@@ -865,9 +964,10 @@ private fun CartaoRevisao(
         mutableStateOf<EstadoTela<List<EntradaDiario>>>(EstadoTela.Carregando)
     }
     var tentativa by remember { mutableStateOf(0) }
-    var texto by remember { mutableStateOf("") }
+    var texto by rememberSaveable { mutableStateOf("") }
     var registrando by remember { mutableStateOf(false) }
     var erroAcao by remember { mutableStateOf<String?>(null) }
+    val zona = remember { ZoneId.systemDefault() }
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
@@ -937,14 +1037,34 @@ private fun CartaoRevisao(
                             }
                         }
                     },
-                ) { Text("Registrar") }
+                ) { Text(if (registrando) "Registrando…" else "Registrar") }
                 if (atual.dados.isEmpty()) {
                     EstadoVazio(
                         titulo = "Nenhum registro no diário ainda",
                         descricao = "Anote acima um aprendizado ou pergunta que você levou para o trabalho.",
                     )
                 } else {
-                    atual.dados.forEach { Text(it.texto) }
+                    atual.dados.forEach { entrada ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = dataCurta(entrada.criadaEm, zona),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = entrada.texto,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
