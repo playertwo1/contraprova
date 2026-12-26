@@ -57,6 +57,7 @@ import contraprova.conta.TelaConta
 import contraprova.conversa.*
 import contraprova.dados.ConfigApp
 import contraprova.dados.RegistroFalhas
+import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
 import contraprova.laboratorio.CASO_PARES
@@ -861,16 +862,41 @@ fun App(
                                 s != null &&
                                 sessaoConversaPertenceAoCaso(c.id, s)
                             ) {
-                                TelaConversa(c, s, Dependencias.clienteVirtual, Dependencias.arquivoConversas, {
-                                    conversaSelecionada =
-                                        it
-                                }, {
-                                    conversaSelecionada = it
-                                    rota = Rota.RESULTADO_CONVERSA
-                                }, voltarInicio, {
-                                    rota =
-                                        Rota.AJUSTES
-                                }, Dependencias.treinadorConversa)
+                                TelaConversa(
+                                    caso = c,
+                                    inicial = s,
+                                    cliente = Dependencias.clienteVirtual,
+                                    arquivo = Dependencias.arquivoConversas,
+                                    onSessao = {
+                                        conversaSelecionada =
+                                            it
+                                    },
+                                    onAvaliar = {
+                                        conversaSelecionada = it
+                                        rota = Rota.RESULTADO_CONVERSA
+                                    },
+                                    onVoltar = voltarInicio,
+                                    onSecundaria = {
+                                        rota =
+                                            Rota.AJUSTES
+                                    },
+                                    treinadorIa = Dependencias.treinadorConversa,
+                                    velocidadeLeituraInicial = configApp.velocidadeLeitura,
+                                    onAlterarVelocidadeLeitura = { novaVelocidade ->
+                                        val normalizada = normalizarVelocidadeLeitura(novaVelocidade)
+                                        val atualizada = configApp.copy(velocidadeLeitura = normalizada)
+                                        configApp = atualizada
+                                        scope.launch {
+                                            try {
+                                                Dependencias.repositorioConfig.salvar(atualizada)
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                RegistroFalhas.registrar("salvar velocidade de leitura", e)
+                                            }
+                                        }
+                                    },
+                                )
                             } else {
                                 rota = Rota.INICIO
                             }

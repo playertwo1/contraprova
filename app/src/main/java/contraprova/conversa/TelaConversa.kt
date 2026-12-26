@@ -61,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +100,10 @@ import contraprova.caso.FatoOculto
 import contraprova.caso.LinhaContexto
 import contraprova.caso.SecaoContexto
 import contraprova.caso.formatarReais
+import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
+import contraprova.dados.formatarVelocidadeLeitura
+import contraprova.dados.normalizarVelocidadeLeitura
+import contraprova.dados.proximaVelocidadeLeitura
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.progresso.RegistrarTempoAtivo
@@ -129,6 +134,8 @@ fun TelaConversa(
     leitorVoz: LeitorVoz? = null,
     consentimentoVozInicial: Boolean? = null,
     permissaoAudioInicial: Boolean? = null,
+    velocidadeLeituraInicial: Float = VELOCIDADE_LEITURA_PADRAO,
+    onAlterarVelocidadeLeitura: (Float) -> Unit = {},
 ) {
     val fabrica =
         remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
@@ -205,6 +212,9 @@ fun TelaConversa(
     var avisoVoz by remember(inicial.id) { mutableStateOf<String?>(null) }
     var mensagemLendoId by remember(inicial.id) { mutableStateOf<String?>(null) }
     var leituraAutomatica by rememberSaveable(inicial.id) { mutableStateOf(false) }
+    var velocidadeLeitura by remember(inicial.id, velocidadeLeituraInicial) {
+        mutableFloatStateOf(normalizarVelocidadeLeitura(velocidadeLeituraInicial))
+    }
     var ultimaMensagemLidaAutoId by remember(inicial.id) {
         mutableStateOf(inicial.mensagens.lastOrNull()?.id)
     }
@@ -246,11 +256,10 @@ fun TelaConversa(
         mensagemLendoId = null
     }
 
-    fun lerMensagem(mensagem: Mensagem) {
-        if (mensagemLendoId == mensagem.id) {
-            pararLeitura()
-            return
-        }
+    fun iniciarLeitura(
+        mensagem: Mensagem,
+        velocidade: Float = velocidadeLeitura,
+    ) {
         avisoVoz = null
         mensagemLendoId = mensagem.id
         leitor.falar(
@@ -267,7 +276,27 @@ fun TelaConversa(
                     mensagemLendoId = null
                 }
             },
+            velocidade = velocidade,
         )
+    }
+
+    fun lerMensagem(mensagem: Mensagem) {
+        if (mensagemLendoId == mensagem.id) {
+            pararLeitura()
+            return
+        }
+        iniciarLeitura(mensagem)
+    }
+
+    fun alternarVelocidadeLeitura() {
+        val novaVelocidade = proximaVelocidadeLeitura(velocidadeLeitura)
+        velocidadeLeitura = novaVelocidade
+        onAlterarVelocidadeLeitura(novaVelocidade)
+        val mensagemAtiva = mensagemLendoId?.let { id -> estado.sessao.mensagens.find { it.id == id } }
+        if (mensagemAtiva != null) {
+            pararLeitura()
+            iniciarLeitura(mensagemAtiva, novaVelocidade)
+        }
     }
 
     /** Uma vez por ditado, e só com autorização; sem resultado final vale o último texto que já está no campo. */
@@ -469,6 +498,7 @@ fun TelaConversa(
                 mostrarDica = !fechado && !estado.carregando,
                 mostrarLeituraAutomatica = leitor.disponivel,
                 leituraAutomaticaAtiva = leituraAutomatica,
+                velocidadeLeitura = velocidadeLeitura,
                 onVoltar = voltarOuCancelar,
                 onAbrirDica = modelo::abrirDica,
                 onAbrirContexto = { mostrarContexto = true },
@@ -477,6 +507,7 @@ fun TelaConversa(
                     leituraAutomatica = novoEstado
                     if (!novoEstado) pararLeitura()
                 },
+                onAlternarVelocidadeLeitura = ::alternarVelocidadeLeitura,
             )
         }
 
@@ -518,7 +549,9 @@ fun TelaConversa(
                         mensagem = mensagem,
                         mostrarLeitura = leitor.disponivel && mensagem.autor == Autor.CLIENTE,
                         estaLendo = mensagemLendoId == mensagem.id,
+                        velocidadeLeitura = velocidadeLeitura,
                         onAlternarLeitura = { lerMensagem(mensagem) },
+                        onAlternarVelocidadeLeitura = ::alternarVelocidadeLeitura,
                     )
                 }
             }
@@ -831,10 +864,12 @@ private fun CabecalhoConversa(
     mostrarDica: Boolean,
     mostrarLeituraAutomatica: Boolean,
     leituraAutomaticaAtiva: Boolean,
+    velocidadeLeitura: Float,
     onVoltar: () -> Unit,
     onAbrirDica: () -> Unit,
     onAbrirContexto: () -> Unit,
     onAlternarLeituraAutomatica: () -> Unit,
+    onAlternarVelocidadeLeitura: () -> Unit,
 ) {
     // Os mesmos elementos aparecem em uma linha (celular deitado) ou em duas (em pé); só o contêiner muda.
     val identidade: @Composable RowScope.() -> Unit = {
@@ -916,6 +951,10 @@ private fun CabecalhoConversa(
                 selecionado = leituraAutomaticaAtiva,
                 alternavel = true,
                 onClick = onAlternarLeituraAutomatica,
+            )
+            PilulaVelocidadeLeitura(
+                velocidade = velocidadeLeitura,
+                onClick = onAlternarVelocidadeLeitura,
             )
         }
     }
@@ -1029,6 +1068,90 @@ private fun BotaoAcaoCabecalho(
             color = corConteudo,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun PilulaVelocidadeLeitura(
+    velocidade: Float,
+    onClick: () -> Unit,
+    compacta: Boolean = false,
+) {
+    val rotulo = formatarVelocidadeLeitura(velocidade)
+    val destaque = normalizarVelocidadeLeitura(velocidade) != VELOCIDADE_LEITURA_PADRAO
+    val corFundo =
+        if (destaque) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+    val corConteudo =
+        if (destaque) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    val corBorda =
+        if (destaque) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+    val descricao = "Velocidade de leitura $rotulo"
+    if (compacta) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = corFundo,
+            contentColor = corConteudo,
+            border = BorderStroke(1.dp, corBorda),
+            modifier =
+                Modifier.semantics {
+                    role = Role.Button
+                    contentDescription = descricao
+                },
+        ) {
+            Text(
+                text = rotulo,
+                style =
+                    MaterialTheme.typography.numero.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    ),
+                color = corConteudo,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            shape = CircleShape,
+            border = BorderStroke(1.dp, corBorda),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    containerColor = corFundo,
+                    contentColor = corConteudo,
+                ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            modifier =
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics {
+                        contentDescription = descricao
+                    },
+        ) {
+            Text(
+                text = rotulo,
+                style =
+                    MaterialTheme.typography.numero.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    ),
+                color = corConteudo,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1194,7 +1317,9 @@ private fun BolhaMensagem(
     mensagem: Mensagem,
     mostrarLeitura: Boolean = false,
     estaLendo: Boolean = false,
+    velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
     onAlternarLeitura: () -> Unit = {},
+    onAlternarVelocidadeLeitura: () -> Unit = {},
 ) {
     val ehGerente = mensagem.autor == Autor.GERENTE
     val forma =
@@ -1239,24 +1364,34 @@ private fun BolhaMensagem(
                     )
                 }
                 if (mostrarLeitura) {
-                    TextButton(
-                        onClick = onAlternarLeitura,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector =
-                                if (estaLendo) {
-                                    IconesContraprova.Parar
-                                } else {
-                                    IconesContraprova.AltoFalante
-                                },
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (estaLendo) "Parar áudio" else "Ouvir",
-                            style = MaterialTheme.typography.labelMedium,
+                        TextButton(
+                            onClick = onAlternarLeitura,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector =
+                                    if (estaLendo) {
+                                        IconesContraprova.Parar
+                                    } else {
+                                        IconesContraprova.AltoFalante
+                                    },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (estaLendo) "Parar áudio" else "Ouvir",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        PilulaVelocidadeLeitura(
+                            velocidade = velocidadeLeitura,
+                            compacta = true,
+                            onClick = onAlternarVelocidadeLeitura,
                         )
                     }
                 }

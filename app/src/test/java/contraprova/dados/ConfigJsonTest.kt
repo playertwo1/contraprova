@@ -118,4 +118,38 @@ class ConfigJsonTest {
         assertEquals(1, lida.lembreteMinimoRevisoes)
         assertEquals(false, lida.lembreteMetaSemanal)
     }
+
+    @Test
+    fun configAntigaSemVelocidadeLeituraUsaPadrao() {
+        val lida = decodificarConfig("""{"modelos":{"GERADOR":"gpt-6-luna"}}""")
+        assertEquals(VELOCIDADE_LEITURA_PADRAO, lida.velocidadeLeitura, 0.0001f)
+    }
+
+    @Test
+    fun velocidadesDeLeituraValidasFazemIdaEVolta() {
+        VELOCIDADES_LEITURA.forEach { velocidade ->
+            val config = ConfigApp(velocidadeLeitura = velocidade)
+            assertEquals(config, decodificarConfig(codificarConfig(config)))
+        }
+    }
+
+    @Test
+    fun velocidadeDeLeituraInvalidaVoltaParaPadrao() {
+        listOf("0.5", "2.0", "-1.0", "0.0", "99.0").forEach { invalida ->
+            val lida = decodificarConfig("""{"velocidadeLeitura":$invalida}""")
+            assertEquals(VELOCIDADE_LEITURA_PADRAO, lida.velocidadeLeitura, 0.0001f)
+        }
+    }
+
+    @Test
+    fun proximaVelocidadeLeituraCiclaPresetsEFormataRotulos() {
+        assertEquals(1.0f, proximaVelocidadeLeitura(0.75f), 0.0001f)
+        assertEquals(1.25f, proximaVelocidadeLeitura(1.0f), 0.0001f)
+        assertEquals(1.5f, proximaVelocidadeLeitura(1.25f), 0.0001f)
+        assertEquals(0.75f, proximaVelocidadeLeitura(1.5f), 0.0001f)
+        assertEquals("0,75x", formatarVelocidadeLeitura(0.75f))
+        assertEquals("1x", formatarVelocidadeLeitura(1.0f))
+        assertEquals("1,25x", formatarVelocidadeLeitura(1.25f))
+        assertEquals("1,5x", formatarVelocidadeLeitura(1.5f))
+    }
 }
