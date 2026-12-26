@@ -557,6 +557,8 @@ fun App(
                             TelaConta(
                                 conta = Dependencias.conta,
                                 contaGemini = Dependencias.contaGemini,
+                                repositorioConfig = Dependencias.repositorioConfig,
+                                aoAlterarConfig = { novo -> configApp = novo },
                                 onConcluido = {
                                     val estavaConectada = conectada
                                     val agoraConectada =
@@ -622,12 +624,21 @@ fun App(
                                 },
                             )
                         Rota.AJUSTES ->
-                            TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo ->
-                                configApp =
-                                    novo
-                            }, {
-                                abrirContaManual(Rota.AJUSTES)
-                            }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, abrirTesteIa, abrirLaboratorio)
+                            TelaConfiguracoes(
+                                repo = Dependencias.repositorioConfig,
+                                onVoltar = voltarInicio,
+                                configAtual = configApp,
+                                aoAlterarConfig = { novo -> configApp = novo },
+                                abrirConta = { abrirContaManual(Rota.AJUSTES) },
+                                casos = Dependencias.arquivoCasos,
+                                sessoes = Dependencias.arquivoSessoes,
+                                conversas = Dependencias.arquivoConversas,
+                                progresso = Dependencias.progresso,
+                                testarIa = abrirTesteIa,
+                                abrirLaboratorio = abrirLaboratorio,
+                                openAiConectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
+                                geminiConectada = Dependencias.contaGemini.conectada(),
+                            )
                         Rota.LABORATORIO ->
                             TelaLaboratorio(
                                 onVoltar = { rota = Rota.AJUSTES },

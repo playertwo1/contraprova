@@ -22,11 +22,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import contraprova.dados.ConfigApp
+import contraprova.dados.EsforcoRaciocinio
+import contraprova.dados.MODELOS_SUGERIDOS_GEMINI
 import contraprova.dados.ModoTema
+import contraprova.dados.RepositorioConfig
+import contraprova.dados.TipoProvedorIa
 import contraprova.ia.Conta
 import contraprova.ia.ContaGemini
 import contraprova.ia.CredencialIa
 import contraprova.ia.EstadoConta
+import contraprova.ia.Papel
 import contraprova.ui.ContraprovaTema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -300,6 +306,93 @@ class TelaContaComposeTest {
         compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Conectado com chave do Google AI Studio").assertDoesNotExist()
         assertEquals(2, concluidos)
+    }
+
+    @Test
+    fun salvarChaveGeminiSemOpenAiAlinhaTodosOsPapeisAntesDeConcluir() {
+        val gemini = ContaGeminiFicticia()
+        val repo = RepoConfigFalso()
+        var configNoConcluido: ConfigApp? = null
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConta(
+                    conta = ContaFicticia(estadoAtual = EstadoConta.DESCONECTADA),
+                    onConcluido = { configNoConcluido = repo.atual },
+                    onVoltar = {},
+                    contaGemini = gemini,
+                    repositorioConfig = repo,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Chave de API do Google AI Studio")
+            .performScrollTo()
+            .performTextInput("chave-gemini-ficticia")
+        compose.onNodeWithText("Salvar chave do Google AI Studio").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val salva = requireNotNull(configNoConcluido)
+        Papel.entries.forEach { papel ->
+            assertEquals(TipoProvedorIa.GEMINI, salva.provedores[papel])
+            assertEquals(MODELOS_SUGERIDOS_GEMINI.first(), salva.modelos[papel])
+            assertEquals(EsforcoRaciocinio.MEDIO, salva.esforcos[papel])
+        }
+    }
+
+    @Test
+    fun conectarSegundoProvedorMantemPapeisEMostraBannerDeTrocaEmUmToque() {
+        val gemini = ContaGeminiFicticia()
+        val repo = RepoConfigFalso()
+        var concluidos = 0
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConta(
+                    conta = ContaFicticia(estadoAtual = EstadoConta.CHAVE_API),
+                    onConcluido = { concluidos++ },
+                    onVoltar = {},
+                    contaGemini = gemini,
+                    repositorioConfig = repo,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Chave de API do Google AI Studio")
+            .performScrollTo()
+            .performTextInput("chave-gemini-ficticia")
+        compose.onNodeWithText("Salvar chave do Google AI Studio").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(0, concluidos)
+        Papel.entries.forEach { papel ->
+            assertEquals(TipoProvedorIa.OPENAI, repo.atual.provedores[papel])
+        }
+        compose
+            .onNodeWithText("Usar Google AI Studio em todos")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        compose.waitForIdle()
+
+        Papel.entries.forEach { papel ->
+            assertEquals(TipoProvedorIa.GEMINI, repo.atual.provedores[papel])
+            assertEquals(MODELOS_SUGERIDOS_GEMINI.first(), repo.atual.modelos[papel])
+        }
+    }
+
+    private class RepoConfigFalso(
+        var atual: ConfigApp = ConfigApp(),
+    ) : RepositorioConfig {
+        override suspend fun carregar(): ConfigApp = atual
+
+        override suspend fun salvar(c: ConfigApp) {
+            atual = c
+        }
     }
 
     private class ContaGeminiFicticia : ContaGemini {

@@ -28,6 +28,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -50,9 +51,12 @@ import contraprova.dados.PlanoImportacao
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.TipoProvedorIa
 import contraprova.diagnostico.TelaTesteIa
+import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
+import contraprova.ui.LocalAbrirConta
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -733,5 +737,84 @@ class TelaConfiguracoesETesteIaComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Prévia da importação").assertIsDisplayed()
         compose.onNodeWithText("Nenhum conflito.").assertIsDisplayed()
+    }
+
+    @Test
+    fun telaConfiguracoesMostraAvisoDeCredencialDesconectadaETrocaTodosEmUmToque() {
+        val repo = RepoConfigFalso()
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    openAiConectada = false,
+                    geminiConectada = true,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
+        assertEquals(
+            Papel.entries.size,
+            compose.onAllNodesWithText("Sem credencial conectada").fetchSemanticsNodes().size,
+        )
+
+        compose.onNodeWithText("Usar Google AI Studio em todos").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val salva = runBlocking { repo.carregar() }
+        Papel.entries.forEach { papel ->
+            assertEquals(TipoProvedorIa.GEMINI, salva.provedores[papel])
+            assertEquals("gemini-3.8-flash", salva.modelos[papel])
+        }
+        assertEquals(0, compose.onAllNodesWithText("Sem credencial conectada").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun telaTesteIaMostraModeloUsadoEBotoesDeRecuperacaoQuandoFalhaPorAutenticacao() {
+        var abriuConta = 0
+        var abriuAjustes = 0
+        val provedorComErro =
+            object : ProvedorIa {
+                override suspend fun gerarJson(
+                    papel: Papel,
+                    prompt: String,
+                    schema: String,
+                    timeoutSegundos: Long,
+                ): String = throw ErroIa("Configure uma chave de API OpenAI", TipoErroIa.AUTENTICACAO)
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                CompositionLocalProvider(LocalAbrirConta provides { abriuConta++ }) {
+                    TelaTesteIa(
+                        provedorIa = provedorComErro,
+                        repositorioConfig = RepoConfigFalso(),
+                        onVoltar = {},
+                        onSecundaria = { abriuAjustes++ },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Testar IA").performClick()
+        compose.waitForIdle()
+
+        compose
+            .onNodeWithText("Modelo usado: gpt-6.3-astra (OpenAI · Esforço: Médio)")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose
+            .onNodeWithText("Abrir Conta")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        compose
+            .onNodeWithText("Ajustes")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, abriuConta)
+        assertEquals(1, abriuAjustes)
     }
 }

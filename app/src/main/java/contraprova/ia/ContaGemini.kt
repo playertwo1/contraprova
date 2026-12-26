@@ -53,7 +53,7 @@ class ContaGeminiKeystore internal constructor(
                 cofre
                     .ler(CIPHER_PREF, "Não foi possível ler a chave salva")
                     ?.takeIf(String::isNotBlank)
-                    ?: throw ErroIa("Configure uma chave de API do Google AI Studio")
+                    ?: throw ErroIa("Configure uma chave de API do Google AI Studio", TipoErroIa.AUTENTICACAO)
             } catch (e: ErroIa) {
                 throw e
             } catch (_: Exception) {
