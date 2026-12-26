@@ -127,6 +127,25 @@ class ArquivoProgressoRoom(
         }
     }
 
+    override suspend fun revisoesProximas(
+        agora: Long,
+        ate: Long?,
+    ): List<ItemRevisao> {
+        val entidades = dao.revisoesProximas(agora, ate)
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("revisão", ItemRevisao.serializer(), it.dados) }
+        }
+    }
+
+    override suspend fun revisoesSuspensas(): List<ItemRevisao> {
+        val entidades = dao.revisoesSuspensas()
+        return withContext(dispatcher) {
+            entidades.mapNotNull { decodificar("revisão", ItemRevisao.serializer(), it.dados) }
+        }
+    }
+
+    override suspend fun excluirRevisao(id: String) = dao.excluirRevisao(id)
+
     override suspend fun salvarEntradaDiario(entrada: EntradaDiario) {
         val entidade =
             withContext(dispatcher) {

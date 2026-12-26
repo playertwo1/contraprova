@@ -126,7 +126,22 @@ data class RetencaoRevisao(
     val resposta: RespostaRevisao? = null,
     val respostas: List<RespostaRevisao> = emptyList(),
     val contexto: String? = null,
+    val suspenso: Boolean = false,
 )
+
+/** Estado esperado de uma revisão para manter idempotência em toque duplo, inclusive em revisão antecipada. */
+data class EstadoEsperadoRevisao(
+    val etapa: Int,
+    val proximaEm: Long,
+    val totalRespostas: Int,
+)
+
+fun ItemRevisao.estadoEsperado(): EstadoEsperadoRevisao =
+    EstadoEsperadoRevisao(
+        etapa = etapa,
+        proximaEm = proximaEm,
+        totalRespostas = respostas.size,
+    )
 
 @Serializable enum class OrigemRevisao { PONTO_CEGO, CONVERSA }
 
@@ -277,6 +292,15 @@ interface ArquivoProgresso {
 
     suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
 
+    suspend fun revisoesProximas(
+        agora: Long,
+        ate: Long? = null,
+    ): List<ItemRevisao> = proximas(revisoes(), agora, ate)
+
+    suspend fun revisoesSuspensas(): List<ItemRevisao> = suspensas(revisoes())
+
+    suspend fun excluirRevisao(id: String) = salvarRevisoes(revisoes().filterNot { it.id == id })
+
     /** Contagem agregada de respostas de revisão. O banco usa consulta SQLite; arquivos em memória usam [retencaoDe]. */
     suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(revisoes())
 
@@ -392,6 +416,13 @@ interface ServicoProgresso {
 
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
 
+    suspend fun revisoesProximas(
+        agora: Long = System.currentTimeMillis(),
+        ate: Long? = null,
+    ): List<ItemRevisao> = emptyList()
+
+    suspend fun revisoesSuspensas(): List<ItemRevisao> = emptyList()
+
     suspend fun concluirRevisao(
         id: String,
         agora: Long = System.currentTimeMillis(),
@@ -402,7 +433,24 @@ interface ServicoProgresso {
         id: String,
         resposta: RespostaRevisao,
         agora: Long = System.currentTimeMillis(),
+        permitirAntecipada: Boolean = false,
+        estadoEsperado: EstadoEsperadoRevisao? = null,
     ) {}
+
+    /** Adia a revisão para o início do próximo dia local sem alterar etapa ou histórico de retenção. */
+    suspend fun adiarRevisaoParaAmanha(
+        id: String,
+        agora: Long = System.currentTimeMillis(),
+    ) {}
+
+    /** Suspende ou reativa uma revisão. Itens suspensos saem das filas de estudo até serem reativados. */
+    suspend fun suspenderRevisao(
+        id: String,
+        suspenso: Boolean = true,
+    ) {}
+
+    /** Exclui definitivamente um item de revisão. */
+    suspend fun excluirRevisao(id: String) {}
 
     /** Restaura o estado anterior de uma revisão após desfazer uma resposta recente. */
     suspend fun restaurarRevisao(item: ItemRevisao) {}

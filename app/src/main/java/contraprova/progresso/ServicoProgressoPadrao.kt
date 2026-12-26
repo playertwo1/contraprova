@@ -166,10 +166,17 @@ class ServicoProgressoPadrao(
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = arquivo.revisoesPendentes(agora)
 
+    override suspend fun revisoesProximas(
+        agora: Long,
+        ate: Long?,
+    ): List<ItemRevisao> = arquivo.revisoesProximas(agora, ate)
+
+    override suspend fun revisoesSuspensas(): List<ItemRevisao> = arquivo.revisoesSuspensas()
+
     override suspend fun concluirRevisao(
         id: String,
         agora: Long,
-    ) = atualizarVencida(id, agora) {
+    ) = atualizarRevisaoAtiva(id, agora, permitirAntecipada = false, estadoEsperado = null) {
         concluir(it, agora)
     }
 
@@ -177,19 +184,55 @@ class ServicoProgressoPadrao(
         id: String,
         resposta: RespostaRevisao,
         agora: Long,
-    ) = atualizarVencida(id, agora) { responder(it, resposta, agora) }
+        permitirAntecipada: Boolean,
+        estadoEsperado: EstadoEsperadoRevisao?,
+    ) = atualizarRevisaoAtiva(id, agora, permitirAntecipada, estadoEsperado) {
+        responder(it, resposta, agora)
+    }
+
+    override suspend fun adiarRevisaoParaAmanha(
+        id: String,
+        agora: Long,
+    ) = arquivo.atualizarRevisao(id) {
+        if (it.concluido || it.suspenso) {
+            null
+        } else {
+            adiarParaAmanha(it, agora, zona)
+        }
+    }
+
+    override suspend fun suspenderRevisao(
+        id: String,
+        suspenso: Boolean,
+    ) = arquivo.atualizarRevisao(id) {
+        if (it.concluido || it.suspenso == suspenso) {
+            null
+        } else {
+            alternarSuspensao(it, suspenso)
+        }
+    }
+
+    override suspend fun excluirRevisao(id: String) = arquivo.excluirRevisao(id)
 
     override suspend fun restaurarRevisao(item: ItemRevisao) = arquivo.salvarRevisao(item)
 
-    /** Item concluído ou ainda não vencido fica como está: assim o toque repetido avança uma vez só. */
-    private suspend fun atualizarVencida(
+    /**
+     * Item concluído ou suspenso fica como está. Sem [permitirAntecipada], item ainda não vencido
+     * também é ignorado. Quando [estadoEsperado] é informado, garante idempotência em toque duplo
+     * mesmo em revisão antecipada.
+     */
+    private suspend fun atualizarRevisaoAtiva(
         id: String,
         agora: Long,
+        permitirAntecipada: Boolean,
+        estadoEsperado: EstadoEsperadoRevisao?,
         transformar: (ItemRevisao) -> ItemRevisao,
     ) = arquivo.atualizarRevisao(id) {
-        if (it.concluido ||
-            it.proximaEm > agora
-        ) {
+        if (it.concluido || it.suspenso) {
+            null
+        } else if (!permitirAntecipada && it.proximaEm > agora) {
+            null
+        } else if (estadoEsperado != null && it.estadoEsperado() != estadoEsperado) {
             null
         } else {
             transformar(it)

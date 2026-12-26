@@ -149,10 +149,39 @@ class ProgressoConsultasAlvoTest {
             val resultado =
                 revisoes.values
                     .filter {
-                        !it.concluido && it.proximaEm <= agora
+                        !it.concluido && !it.suspenso && it.proximaEm <= agora
                     }.sortedBy { it.proximaEm }
             linhasLidas += resultado.size
             return resultado
+        }
+
+        override suspend fun revisoesProximas(
+            agora: Long,
+            ate: Long?,
+        ): List<RevisaoEntidade> {
+            contar("revisoesProximas")
+            val resultado =
+                revisoes.values
+                    .filter {
+                        !it.concluido && !it.suspenso && it.proximaEm > agora && (ate == null || it.proximaEm <= ate)
+                    }.sortedBy { it.proximaEm }
+            linhasLidas += resultado.size
+            return resultado
+        }
+
+        override suspend fun revisoesSuspensas(): List<RevisaoEntidade> {
+            contar("revisoesSuspensas")
+            val resultado =
+                revisoes.values
+                    .filter { !it.concluido && it.suspenso }
+                    .sortedBy { it.proximaEm }
+            linhasLidas += resultado.size
+            return resultado
+        }
+
+        override suspend fun excluirRevisao(id: String) {
+            contar("excluirRevisao")
+            if (revisoes.remove(id) != null) linhasGravadas += 1
         }
 
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {

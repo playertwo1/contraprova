@@ -97,9 +97,25 @@ interface ProgressoDao {
     suspend fun revisaoPorId(id: String): RevisaoEntidade?
 
     @Query(
-        "SELECT * FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC",
+        "SELECT * FROM progresso_revisao WHERE concluido = 0 AND suspenso = 0 AND proximaEm <= :agora ORDER BY proximaEm ASC",
     )
     suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
+
+    @Query(
+        "SELECT * FROM progresso_revisao WHERE concluido = 0 AND suspenso = 0 AND proximaEm > :agora AND (:ate IS NULL OR proximaEm <= :ate) ORDER BY proximaEm ASC",
+    )
+    suspend fun revisoesProximas(
+        agora: Long,
+        ate: Long? = null,
+    ): List<RevisaoEntidade>
+
+    @Query(
+        "SELECT * FROM progresso_revisao WHERE concluido = 0 AND suspenso = 1 ORDER BY proximaEm ASC",
+    )
+    suspend fun revisoesSuspensas(): List<RevisaoEntidade>
+
+    @Query("DELETE FROM progresso_revisao WHERE id = :id")
+    suspend fun excluirRevisao(id: String)
 
     /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(

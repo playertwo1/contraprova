@@ -250,7 +250,40 @@ fun casosNovosIds(
 fun pendentes(
     itens: List<ItemRevisao>,
     agora: Long,
-): List<ItemRevisao> = itens.filter { !it.concluido && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+): List<ItemRevisao> = itens.filter { !it.concluido && !it.suspenso && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+
+/** Revisões agendadas para o futuro (não concluídas e não suspensas), opcionalmente limitadas até [ate]. */
+fun proximas(
+    itens: List<ItemRevisao>,
+    agora: Long,
+    ate: Long? = null,
+): List<ItemRevisao> =
+    itens
+        .filter { !it.concluido && !it.suspenso && it.proximaEm > agora && (ate == null || it.proximaEm <= ate) }
+        .sortedBy { it.proximaEm }
+
+/** Revisões suspensas ainda não concluídas, ordenadas pela próxima data agendada. */
+fun suspensas(itens: List<ItemRevisao>): List<ItemRevisao> =
+    itens
+        .filter { !it.concluido && it.suspenso }
+        .sortedBy { it.proximaEm }
+
+/** Adia [item] para o início do próximo dia local sem alterar etapa nem histórico de retenção. */
+fun adiarParaAmanha(
+    item: ItemRevisao,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): ItemRevisao {
+    if (item.concluido) return item
+    val amanha = inicioDoDia(dataLocal(agora, zona).plusDays(1), zona)
+    return item.copy(proximaEm = maxOf(item.proximaEm, amanha))
+}
+
+/** Marca ou desmarca um item como suspenso. Itens concluídos permanecem inalterados. */
+fun alternarSuspensao(
+    item: ItemRevisao,
+    suspenso: Boolean,
+): ItemRevisao = if (item.concluido) item else item.copy(suspenso = suspenso)
 
 /**
  * Tempo ativo de uma sessão a partir dos trechos em primeiro plano (B07).
@@ -508,4 +541,6 @@ private fun inicioDoDia(
     zona: ZoneId,
 ): Long = dia.atStartOfDay(zona).toInstant().toEpochMilli()
 
+const val DIAS_ESTUDAR_PROXIMAS = 3
 private const val DIA = 24L * 60 * 60 * 1000
+const val JANELA_ESTUDAR_PROXIMAS_MS = DIAS_ESTUDAR_PROXIMAS * DIA
