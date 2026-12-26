@@ -151,6 +151,51 @@ object Dependencias {
     }
 }
 
+private const val ESTADO_DESTINO_NOTIFICACAO = "contraprova.estado.destino_notificacao"
+
+internal data class ResultadoDestinoNotificacao(
+    val destino: Rota?,
+    val limparExtraIntent: Boolean,
+)
+
+internal fun resolverDestinoInicialNotificacao(
+    temEstadoSalvo: Boolean,
+    destinoEstadoSalvo: String?,
+    destinoIntent: String?,
+    flagsIntent: Int,
+): ResultadoDestinoNotificacao {
+    if (temEstadoSalvo) {
+        return ResultadoDestinoNotificacao(
+            destino = resolverDestinoNotificacao(destinoEstadoSalvo),
+            limparExtraIntent = destinoIntent != null,
+        )
+    }
+    val vindoDoHistorico = (flagsIntent and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    if (vindoDoHistorico) {
+        return ResultadoDestinoNotificacao(
+            destino = null,
+            limparExtraIntent = destinoIntent != null,
+        )
+    }
+    return ResultadoDestinoNotificacao(
+        destino = resolverDestinoNotificacao(destinoIntent),
+        limparExtraIntent = destinoIntent != null,
+    )
+}
+
+internal fun resolverDestinoNovoIntent(
+    destinoAtual: Rota?,
+    destinoIntent: String?,
+    flagsIntent: Int,
+): ResultadoDestinoNotificacao {
+    val vindoDoHistorico = (flagsIntent and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    val novoDestino = if (vindoDoHistorico) null else resolverDestinoNotificacao(destinoIntent)
+    return ResultadoDestinoNotificacao(
+        destino = novoDestino ?: destinoAtual,
+        limparExtraIntent = destinoIntent != null,
+    )
+}
+
 class MainActivity : ComponentActivity() {
     private var destinoNotificacao by mutableStateOf<Rota?>(null)
 
@@ -159,7 +204,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
         criarCanalLembretes(applicationContext)
-        destinoNotificacao = resolverDestinoNotificacao(intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))
+        val resultado =
+            resolverDestinoInicialNotificacao(
+                temEstadoSalvo = savedInstanceState != null,
+                destinoEstadoSalvo = savedInstanceState?.getString(ESTADO_DESTINO_NOTIFICACAO),
+                destinoIntent = intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO),
+                flagsIntent = intent?.flags ?: 0,
+            )
+        destinoNotificacao = resultado.destino
+        if (resultado.limparExtraIntent) {
+            intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
+        }
         if (savedInstanceState == null) {
             val pastaCache = applicationContext.cacheDir
             CoroutineScope(Dispatchers.IO).launch {
@@ -169,16 +224,33 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 destinoNotificacao = destinoNotificacao,
-                aoConsumirDestinoNotificacao = { destinoNotificacao = null },
+                aoConsumirDestinoNotificacao = {
+                    destinoNotificacao = null
+                    intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
+                },
             )
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        destinoNotificacao?.let { rota ->
+            outState.putString(ESTADO_DESTINO_NOTIFICACAO, rota.name)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        resolverDestinoNotificacao(intent.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))?.let {
-            destinoNotificacao = it
+        val resultado =
+            resolverDestinoNovoIntent(
+                destinoAtual = destinoNotificacao,
+                destinoIntent = intent.getStringExtra(EXTRA_DESTINO_NOTIFICACAO),
+                flagsIntent = intent.flags,
+            )
+        if (resultado.limparExtraIntent) {
+            intent.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
         }
+        setIntent(intent)
+        destinoNotificacao = resultado.destino
     }
 }
