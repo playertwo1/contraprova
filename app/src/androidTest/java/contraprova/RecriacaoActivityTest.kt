@@ -1,9 +1,11 @@
 package contraprova
 
+import android.content.Intent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.caso.*
+import contraprova.lembretes.EXTRA_DESTINO_NOTIFICACAO
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.fail
 import org.junit.Test
@@ -16,6 +18,42 @@ class RecriacaoActivityTest {
     private val instrumentacao = InstrumentationRegistry.getInstrumentation()
 
     @Test fun recriarActivityMantemODossieAberto() {
+        salvarCasoRecriacao()
+        ActivityScenario.launch(MainActivity::class.java).use { cenario ->
+            clicar("Casos")
+            achar("Todos os setores") // o Início também pode mostrar a empresa: espera a lista abrir
+            clicar("Padaria Recriação")
+            achar("Conversar com o cliente")
+
+            cenario.recreate()
+            Thread.sleep(2_000) // deixa a restauração terminar antes de olhar a tela
+
+            achar("Conversar com o cliente")
+        }
+    }
+
+    @Test fun recriarActivityAposNotificacaoMantemODossieAberto() {
+        salvarCasoRecriacao()
+        val intentNotificacao =
+            Intent(instrumentacao.targetContext, MainActivity::class.java).apply {
+                putExtra(EXTRA_DESTINO_NOTIFICACAO, Rota.REVISOES.name)
+            }
+        ActivityScenario.launch<MainActivity>(intentNotificacao).use { cenario ->
+            achar("Revisões pendentes")
+            clicar("Voltar")
+            clicar("Casos")
+            achar("Todos os setores")
+            clicar("Padaria Recriação")
+            achar("Conversar com o cliente")
+
+            cenario.recreate()
+            Thread.sleep(2_000) // deixa a restauração terminar antes de olhar a tela
+
+            achar("Conversar com o cliente")
+        }
+    }
+
+    private fun salvarCasoRecriacao() {
         Dependencias.inicializar(instrumentacao.targetContext)
         runBlocking {
             Dependencias.arquivoCasos.salvar(
@@ -35,17 +73,6 @@ class RecriacaoActivityTest {
                     criadoEm = 1,
                 ),
             )
-        }
-        ActivityScenario.launch(MainActivity::class.java).use { cenario ->
-            clicar("Casos")
-            achar("Todos os setores") // o Início também pode mostrar a empresa: espera a lista abrir
-            clicar("Padaria Recriação")
-            achar("Conversar com o cliente")
-
-            cenario.recreate()
-            Thread.sleep(2_000) // deixa a restauração terminar antes de olhar a tela
-
-            achar("Conversar com o cliente")
         }
     }
 
