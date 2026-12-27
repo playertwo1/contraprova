@@ -60,8 +60,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** Garante execução única com double-checked locking e permite nova tentativa se a inicialização falhar. */
+internal class GuardaInicializacao {
+    @Volatile
+    private var inicializado = false
+
+    fun garantir(acao: () -> Unit) {
+        if (inicializado) return
+        synchronized(this) {
+            if (inicializado) return
+            acao()
+            inicializado = true
+        }
+    }
+}
+
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
+    private val guardaInicializacao = GuardaInicializacao()
+
     lateinit var conta: ContaUnificada
         private set
     lateinit var contaGemini: ContaGemini
@@ -98,56 +115,57 @@ object Dependencias {
         private set
 
     fun inicializar(context: android.content.Context) {
-        if (::conta.isInitialized) return
-        val banco = abrirBanco(context)
-        val repo = RepositorioConfigRoom(banco.documentoDao())
-        val contaLocal = ContaKeystore(context.applicationContext)
-        val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
-        conta = contaUnificada
-        contaGemini = ContaGeminiKeystore(context.applicationContext)
-        repositorioConfig = repo
-        val registroCota = RegistroCota(context.applicationContext)
-        val provedorOpenAi =
-            ProvedorOpenAi(
-                contaUnificada,
-                registroCota::registrarFalhaCota,
-                { papel -> repo.carregar().modelos.getValue(papel) },
-                registroCota::limparFalhaCota,
-                esforcoDe = { papel -> repo.carregar().esforcos.getValue(papel) },
-            )
-        val provedorGemini =
-            ProvedorGemini(
-                contaGemini,
-                { papel -> repo.carregar().modelos.getValue(papel) },
-                { papel -> repo.carregar().esforcos.getValue(papel) },
-            )
-        provedorIa =
-            ProvedorIaRoteado(
-                { papel -> repo.carregar().provedores.getValue(papel) },
-                provedorOpenAi,
-                provedorGemini,
-            )
-        arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
-        geradorCaso = GeradorCasoIa(provedorIa)
-        investigador =
-            InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
-        arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
-        avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
-        contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
-        avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
-        geradorPersona = GeradorPersonaIa(provedorIa)
-        clienteVirtual = ClienteVirtualIa(provedorIa)
-        treinadorConversa = TreinadorConversaIa(provedorIa)
-        avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
-        arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
-        progresso =
-            ServicoProgressoPadrao(
-                ArquivoProgressoRoom(banco.progressoDao()),
-                arquivoCasos,
-                arquivoSessoes,
-                arquivoConversas,
-                MapeadorPontosCegosIa(provedorIa),
-            )
+        guardaInicializacao.garantir {
+            val banco = abrirBanco(context)
+            val repo = RepositorioConfigRoom(banco.documentoDao())
+            val contaLocal = ContaKeystore(context.applicationContext)
+            val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
+            conta = contaUnificada
+            contaGemini = ContaGeminiKeystore(context.applicationContext)
+            repositorioConfig = repo
+            val registroCota = RegistroCota(context.applicationContext)
+            val provedorOpenAi =
+                ProvedorOpenAi(
+                    contaUnificada,
+                    registroCota::registrarFalhaCota,
+                    { papel -> repo.carregar().modelos.getValue(papel) },
+                    registroCota::limparFalhaCota,
+                    esforcoDe = { papel -> repo.carregar().esforcos.getValue(papel) },
+                )
+            val provedorGemini =
+                ProvedorGemini(
+                    contaGemini,
+                    { papel -> repo.carregar().modelos.getValue(papel) },
+                    { papel -> repo.carregar().esforcos.getValue(papel) },
+                )
+            provedorIa =
+                ProvedorIaRoteado(
+                    { papel -> repo.carregar().provedores.getValue(papel) },
+                    provedorOpenAi,
+                    provedorGemini,
+                )
+            arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
+            geradorCaso = GeradorCasoIa(provedorIa)
+            investigador =
+                InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+            arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
+            avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
+            contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
+            avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
+            geradorPersona = GeradorPersonaIa(provedorIa)
+            clienteVirtual = ClienteVirtualIa(provedorIa)
+            treinadorConversa = TreinadorConversaIa(provedorIa)
+            avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
+            arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
+            progresso =
+                ServicoProgressoPadrao(
+                    ArquivoProgressoRoom(banco.progressoDao()),
+                    arquivoCasos,
+                    arquivoSessoes,
+                    arquivoConversas,
+                    MapeadorPontosCegosIa(provedorIa),
+                )
+        }
     }
 }
 
