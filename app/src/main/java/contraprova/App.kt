@@ -64,11 +64,14 @@ import contraprova.laboratorio.CASO_PARES
 import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
 import contraprova.treino.CartaoTreinoDeHoje
+import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
 import contraprova.treino.TelaTreino
+import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
+import contraprova.treino.carregarCasosReferenciaAssets
 import contraprova.treino.novaSessaoAnalise
 import contraprova.treino.novaSessaoConversa
 import contraprova.treino.recomendarTreino
@@ -696,8 +699,18 @@ fun App(
                             }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
                         Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
-                        Rota.TREINO ->
-                            recomendacao?.let { rec ->
+                        Rota.TREINO -> {
+                            val fabricaTreino =
+                                remember(Dependencias.geradorCaso, Dependencias.arquivoCasos) {
+                                    TreinoViewModel.Factory(Dependencias.geradorCaso, Dependencias.arquivoCasos)
+                                }
+                            val modeloTreino = viewModel<TreinoViewModel>(key = "treino", factory = fabricaTreino)
+                            val estadoTreino by modeloTreino.estado.collectAsState()
+                            androidx.compose.runtime.LaunchedEffect(recomendacao) {
+                                recomendacao?.let(modeloTreino::atualizarRecomendacao)
+                            }
+                            val recomendacaoAtual = recomendacao ?: estadoTreino.recomendacao
+                            recomendacaoAtual?.let { rec ->
                                 TelaTreino(
                                     rec,
                                     Dependencias.geradorCaso,
@@ -726,17 +739,33 @@ fun App(
                                     },
                                     nivelGeracaoAutomatica = gerarTreinoNivelPendente,
                                     onGeracaoAutomaticaIniciada = { gerarTreinoNivelPendente = null },
+                                    modelo = modeloTreino,
                                 )
                             }
                                 ?: EstadoCarregamento(
                                     "Calculando o treino…",
                                     Modifier.fillMaxSize().safeDrawingPadding(),
                                 )
-                        Rota.EXERCICIOS_RAPIDOS ->
+                        }
+                        Rota.EXERCICIOS_RAPIDOS -> {
+                            val fabricaExercicios =
+                                remember(registroTreino, contexto) {
+                                    ExerciciosRapidosViewModel.Factory(
+                                        registro = registroTreino,
+                                        carregar = { carregarCasosReferenciaAssets(contexto) },
+                                    )
+                                }
+                            val modeloExercicios =
+                                viewModel<ExerciciosRapidosViewModel>(
+                                    key = "exercicios-rapidos",
+                                    factory = fabricaExercicios,
+                                )
                             TelaExerciciosRapidos(
-                                registroTreino,
-                                { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
+                                registro = registroTreino,
+                                onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
+                                modelo = modeloExercicios,
                             )
+                        }
                         Rota.NOVO_CASO ->
                             TelaNovoCaso(
                                 Dependencias.geradorCaso,
