@@ -2,6 +2,7 @@ package contraprova.dados
 
 import contraprova.ia.Papel
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 @Serializable
 enum class ModoTema { SISTEMA, CLARO, ESCURO }
@@ -26,6 +27,28 @@ enum class TipoProvedorIa(
     GEMINI("Google AI Studio (Gemini)"),
 }
 
+const val VELOCIDADE_LEITURA_PADRAO: Float = 1.0f
+
+val VELOCIDADES_LEITURA: List<Float> = listOf(0.75f, 1.0f, 1.25f, 1.5f)
+
+fun normalizarVelocidadeLeitura(velocidade: Float): Float =
+    VELOCIDADES_LEITURA.firstOrNull { abs(it - velocidade) < 0.001f }
+        ?: VELOCIDADE_LEITURA_PADRAO
+
+fun proximaVelocidadeLeitura(atual: Float): Float {
+    val normalizada = normalizarVelocidadeLeitura(atual)
+    val indice = VELOCIDADES_LEITURA.indexOf(normalizada)
+    return VELOCIDADES_LEITURA[(indice + 1) % VELOCIDADES_LEITURA.size]
+}
+
+fun formatarVelocidadeLeitura(velocidade: Float): String =
+    when (normalizarVelocidadeLeitura(velocidade)) {
+        0.75f -> "0,75x"
+        1.25f -> "1,25x"
+        1.5f -> "1,5x"
+        else -> "1x"
+    }
+
 @Serializable
 data class ConfigApp(
     val modelos: Map<Papel, String> = MODELOS_PADRAO,
@@ -37,6 +60,7 @@ data class ConfigApp(
     val lembreteMinuto: Int = 0,
     val lembreteMinimoRevisoes: Int = 1,
     val lembreteMetaSemanal: Boolean = true,
+    val velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }
