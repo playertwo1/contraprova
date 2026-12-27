@@ -3,12 +3,16 @@ package contraprova.analise
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -16,9 +20,11 @@ import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
 import contraprova.ui.DialogoRascunhoPendente
+import contraprova.ui.EstadoCarregamento
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroIa
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaContraprova(
     caso: Caso,
@@ -36,7 +42,7 @@ fun TelaContraprova(
     val contraprova = estadoAnalise.sessao.contraprova ?: sessao.contraprova
     val carregando = estadoAnalise.carregandoContraprova
     val erro = estadoAnalise.erroContraprova
-    var folhaDossie by remember { mutableStateOf(false) }
+    var folhaDossie by rememberSaveable(sessao.id) { mutableStateOf(false) }
     var escolha by rememberSaveable(sessao.id) {
         mutableStateOf<Escolha?>(sessao.resposta?.escolha)
     }
@@ -176,8 +182,10 @@ fun TelaContraprova(
                 }
             }
             if (carregando) {
-                CircularProgressIndicator()
-                Text("Preparando a contraprova…")
+                EstadoCarregamento(
+                    mensagem = "Preparando a contraprova…",
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(onClick = ::cancelarGeracao) { Text("Cancelar") }
             }
             erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
@@ -221,19 +229,49 @@ fun TelaContraprova(
                         Text(cp.fatoNovo)
                     }
                 }
-                OutlinedButton(
-                    onClick = {
-                        naoTinhaPensado = !naoTinhaPensado
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (naoTinhaPensado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                        ),
+                Surface(
+                    shape = ButtonDefaults.outlinedShape,
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = true),
+                    color =
+                        if (naoTinhaPensado) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                    contentColor =
+                        if (naoTinhaPensado) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(ButtonDefaults.outlinedShape)
+                            .toggleable(
+                                value = naoTinhaPensado,
+                                role = Role.Checkbox,
+                                onValueChange = { naoTinhaPensado = it },
+                            ),
                 ) {
-                    Text(
-                        if (naoTinhaPensado) "✓ Não tinha pensado nisso" else "Não tinha pensado nisso",
-                    )
+                    Row(
+                        modifier = Modifier.padding(ButtonDefaults.ContentPadding),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (naoTinhaPensado) {
+                            Icon(
+                                imageVector = IconeCheckAnalise,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Text(
+                            "Não tinha pensado nisso",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
                 Text(
                     "Como você responde?",
@@ -243,15 +281,53 @@ fun TelaContraprova(
                             heading()
                         },
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = escolha == Escolha.SUSTENTO, onClick = {
-                        escolha =
-                            Escolha.SUSTENTO
-                    }, label = { Text("Sustento") })
-                    FilterChip(selected = escolha == Escolha.REVISO, onClick = {
-                        escolha =
-                            Escolha.REVISO
-                    }, label = { Text("Reviso") })
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val sustentoSelecionado = escolha == Escolha.SUSTENTO
+                    FilterChip(
+                        selected = sustentoSelecionado,
+                        onClick = {
+                            escolha =
+                                Escolha.SUSTENTO
+                        },
+                        leadingIcon =
+                            if (sustentoSelecionado) {
+                                {
+                                    Icon(
+                                        imageVector = IconeCheckAnalise,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        label = { Text("Sustento") },
+                    )
+                    val revisoSelecionado = escolha == Escolha.REVISO
+                    FilterChip(
+                        selected = revisoSelecionado,
+                        onClick = {
+                            escolha =
+                                Escolha.REVISO
+                        },
+                        leadingIcon =
+                            if (revisoSelecionado) {
+                                {
+                                    Icon(
+                                        imageVector = IconeCheckAnalise,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        label = { Text("Reviso") },
+                    )
                 }
                 OutlinedTextField(argumento, {
                     argumento = it
