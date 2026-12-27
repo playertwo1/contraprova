@@ -219,6 +219,24 @@ class BackupTest {
         assertEquals(dados, lerBackup(montarBackup(dados)))
     }
 
+    @Test fun revisaoLegadaSemCampoSuspensoImportaComoFalsoEPreservaSuspensa() {
+        val suspensa = revisaoFicticia("r-susp").copy(suspenso = true)
+        val ativa = revisaoFicticia("r-ativa").copy(suspenso = false)
+        val jsonComSuspensa = montarBackup(DadosBackup(revisoes = listOf(suspensa, ativa)))
+        val lido = lerBackup(jsonComSuspensa)
+        assertEquals(listOf(suspensa, ativa), lido.revisoes)
+
+        // Simula JSON legado gerado antes do campo `suspenso` existir em ItemRevisao.
+        val jsonLegado =
+            montarBackup(DadosBackup(revisoes = listOf(ativa)))
+                .replace(",\n            \"suspenso\": false", "")
+                .replace("\"suspenso\": false,", "")
+        assertFalse(jsonLegado.contains("\"suspenso\""))
+        val lidoLegado = lerBackup(jsonLegado)
+        assertEquals(1, lidoLegado.revisoes.size)
+        assertFalse(lidoLegado.revisoes.single().suspenso)
+    }
+
     @Test fun tipoDeExercicioDesconhecidoEhRecusadoNaLeitura() {
         val json =
             montarBackup(
