@@ -53,8 +53,7 @@ class ConversaViewModel(
     private var dicaIaPendente: Job? = null
     private val travaSalvar = Mutex()
     private var versaoSessao: Long = 0L
-    private var aoSessao: ((SessaoConversa) -> Unit)? = null
-    private var sessaoPendenteEntrega: SessaoConversa? = null
+    private val entregaSessao = EntregaSessaoPendente()
 
     // Ritmo dos ditados da fala em montagem: só em memória; some quando a fala é gravada ou o rascunho é descartado.
     private var ritmoAcumulado: RitmoFala? = null
@@ -65,24 +64,7 @@ class ConversaViewModel(
      * e entrega atualizações concluídas enquanto a tela estava desanexada.
      */
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
-        aoSessao = callback
-        if (callback != null) {
-            val pendente = sessaoPendenteEntrega
-            if (pendente != null) {
-                sessaoPendenteEntrega = null
-                callback(pendente)
-            }
-        }
-    }
-
-    private fun notificarSessao(sessao: SessaoConversa) {
-        val callback = aoSessao
-        if (callback != null) {
-            sessaoPendenteEntrega = null
-            callback(sessao)
-        } else {
-            sessaoPendenteEntrega = sessao
-        }
+        entregaSessao.definirCallback(callback)
     }
 
     fun editar(texto: String) {
@@ -218,7 +200,7 @@ class ConversaViewModel(
                         if (versao != versaoSessao) return@withLock
                         arquivo.salvar(atualizada)
                         if (versao != versaoSessao) return@withLock
-                        notificarSessao(atualizada)
+                        entregaSessao.notificar(atualizada)
                     }
                 }
             } catch (cancelamento: CancellationException) {
@@ -300,7 +282,7 @@ class ConversaViewModel(
                                     dicaIa = null,
                                     erroDicaIa = null,
                                 )
-                            notificarSessao(final)
+                            entregaSessao.notificar(final)
                         }
                     }
                 } catch (cancelamento: CancellationException) {
