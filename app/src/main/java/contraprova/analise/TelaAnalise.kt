@@ -18,6 +18,7 @@ import contraprova.caso.FolhaDossieAnalise
 import contraprova.caso.TelaDossie
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
+import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.launch

@@ -7,10 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -36,63 +33,6 @@ private val OPCOES_DECISAO =
         OpcaoDecisao.NEGAR to "Negar",
         OpcaoDecisao.PEDIR_MAIS_INFORMACOES to "Pedir mais informações",
     )
-
-@Composable
-internal fun DialogoRascunhoPendente(
-    titulo: String,
-    mensagem: String,
-    onDescartarEContinuar: () -> Unit,
-    onContinuarEditando: () -> Unit,
-    onSalvarEContinuar: (() -> Unit)? = null,
-    rotuloDescartar: String = "Descartar e continuar",
-    rotuloContinuarEditando: String = "Continuar editando",
-) {
-    AlertDialog(
-        onDismissRequest = onContinuarEditando,
-        title = { Text(titulo) },
-        text = { Text(mensagem) },
-        confirmButton = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (onSalvarEContinuar != null) {
-                    Button(
-                        onClick = onSalvarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Salvar e continuar")
-                    }
-                    OutlinedButton(
-                        onClick = onDescartarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloDescartar)
-                    }
-                    TextButton(
-                        onClick = onContinuarEditando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloContinuarEditando)
-                    }
-                } else {
-                    Button(
-                        onClick = onContinuarEditando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloContinuarEditando)
-                    }
-                    OutlinedButton(
-                        onClick = onDescartarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloDescartar)
-                    }
-                }
-            }
-        },
-    )
-}
 
 @Composable
 fun FormularioDecisao(

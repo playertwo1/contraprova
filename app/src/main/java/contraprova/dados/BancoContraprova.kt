@@ -11,7 +11,7 @@ import androidx.room.RoomDatabase
         MapaEntidade::class, RevisaoEntidade::class, DiarioEntidade::class,
         CicloEntidade::class, TrechoEntidade::class, ExercicioRapidoEntidade::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class BancoContraprova : RoomDatabase() {
@@ -33,7 +33,7 @@ private const val NOME_BANCO = "contraprova.db"
 @Volatile
 private var instancia: BancoContraprova? = null
 
-/** Devolve a instância única do banco. Sem consultas na thread principal e sem migração destrutiva (as versões 1 a 4 migram por [MIGRACAO_1_2], [MIGRACAO_2_3], [MIGRACAO_3_4] e [MIGRACAO_4_5]). */
+/** Devolve a instância única do banco. Sem consultas na thread principal e sem migração destrutiva (as versões 1 a 5 migram por [MIGRACAO_1_2], [MIGRACAO_2_3], [MIGRACAO_3_4], [MIGRACAO_4_5] e [MIGRACAO_5_6]). */
 fun abrirBanco(context: Context): BancoContraprova =
     instancia ?: synchronized(BancoContraprova::class.java) {
         instancia ?: Room
@@ -41,7 +41,7 @@ fun abrirBanco(context: Context): BancoContraprova =
                 context.applicationContext,
                 BancoContraprova::class.java,
                 NOME_BANCO,
-            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
+            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6)
             .build()
             .also { instancia = it }
     }

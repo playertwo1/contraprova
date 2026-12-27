@@ -353,6 +353,163 @@ class RevisaoAtivaTest {
             assertEquals(listOf(original), servico.revisoesPendentes(vencidaEm))
         }
 
+    @Test fun gestaoDeFilaAdiaSuspendeReativaExcluiEEstudaAntecipado() =
+        runBlocking {
+            val arquivo =
+                object : ArquivoProgresso {
+                    private var itens = listOf<ItemRevisao>()
+
+                    override suspend fun salvarMapa(mapa: MapaPontosCegos) = Unit
+
+                    override suspend fun mapas(): List<MapaPontosCegos> = emptyList()
+
+                    override suspend fun revisoes(): List<ItemRevisao> = itens
+
+                    override suspend fun salvarRevisoes(itens: List<ItemRevisao>) {
+                        this.itens = itens
+                    }
+
+                    override suspend fun diario(): List<EntradaDiario> = emptyList()
+
+                    override suspend fun salvarDiario(entradas: List<EntradaDiario>) = Unit
+
+                    override suspend fun ciclos(): List<CicloProgresso> = emptyList()
+
+                    override suspend fun salvarCiclos(itens: List<CicloProgresso>) = Unit
+
+                    override suspend fun trechos(): Map<String, List<TrechoAtivo>> = emptyMap()
+
+                    override suspend fun salvarTrecho(
+                        sessaoId: String,
+                        trecho: TrechoAtivo,
+                    ) = Unit
+                }
+            val hoje = em("2026-12-10")
+            val inicioAmanha =
+                LocalDateTime
+                    .parse("2026-12-11T00:00")
+                    .atZone(zona)
+                    .toInstant()
+                    .toEpochMilli()
+            val dia = 24L * 60 * 60 * 1000
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo = arquivo,
+                    casos =
+                        object : ArquivoCasos {
+                            override suspend fun salvar(caso: Caso) = Unit
+
+                            override suspend fun buscar(id: String): Caso? = null
+
+                            override suspend fun listar(): List<Caso> = emptyList()
+
+                            override suspend fun marcarFraco(
+                                id: String,
+                                motivo: String,
+                                agora: Long,
+                            ) = Unit
+                        },
+                    sessoes =
+                        object : ArquivoSessoes {
+                            override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                            override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                            override suspend fun listar(): List<SessaoAnalise> = emptyList()
+
+                            override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+                        },
+                    conversas =
+                        object : ArquivoConversas {
+                            override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                            override suspend fun buscar(id: String): SessaoConversa? = null
+
+                            override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+                            override suspend fun doCaso(casoId: String): SessaoConversa? = null
+                        },
+                    mapeador =
+                        object : MapeadorPontosCegos {
+                            override val catalogo = CATALOGO_PONTOS
+
+                            override suspend fun mapear(
+                                caso: Caso,
+                                sessao: SessaoAnalise,
+                            ): MapaPontosCegos = throw UnsupportedOperationException()
+                        },
+                    agora = { hoje },
+                    zona = zona,
+                )
+
+            val devida =
+                ItemRevisao(
+                    id = "r-devida",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s1:ciclo_caixa",
+                    texto = "Explicação 1",
+                    etapa = 1,
+                    proximaEm = hoje - 1_000L,
+                    respostas = listOf(RespostaRevisao.ACERTEI),
+                )
+            val futura =
+                ItemRevisao(
+                    id = "r-futura",
+                    origem = OrigemRevisao.CONVERSA,
+                    referencia = "m2",
+                    texto = "Explicação 2",
+                    etapa = 0,
+                    proximaEm = hoje + 2 * dia,
+                )
+            arquivo.salvarRevisoes(listOf(devida, futura))
+
+            // Adiar para amanhã move proximaEm para o início do próximo dia local sem alterar etapa ou retenção.
+            servico.adiarRevisaoParaAmanha(devida.id, hoje)
+            val aposAdiar = arquivo.revisaoPorId(devida.id)!!
+            assertEquals(inicioAmanha, aposAdiar.proximaEm)
+            assertEquals(1, aposAdiar.etapa)
+            assertEquals(listOf(RespostaRevisao.ACERTEI), aposAdiar.respostas)
+            assertTrue(servico.revisoesPendentes(hoje).isEmpty())
+            assertEquals(listOf(devida.id, futura.id), servico.revisoesProximas(hoje).map { it.id })
+
+            // Restaurar devolve para pendentes.
+            servico.restaurarRevisao(devida)
+            assertEquals(listOf(devida.id), servico.revisoesPendentes(hoje).map { it.id })
+            assertEquals(1, servico.resumoInicio(hoje).revisoesPendentes)
+
+            // Suspender remove das pendentes e do resumo da tela Início.
+            servico.suspenderRevisao(devida.id, true)
+            assertTrue(servico.revisoesPendentes(hoje).isEmpty())
+            assertEquals(0, servico.resumoInicio(hoje).revisoesPendentes)
+            assertEquals(listOf(devida.id), servico.revisoesSuspensas().map { it.id })
+
+            // Reativar devolve para pendentes.
+            servico.suspenderRevisao(devida.id, false)
+            assertEquals(listOf(devida.id), servico.revisoesPendentes(hoje).map { it.id })
+            assertTrue(servico.revisoesSuspensas().isEmpty())
+
+            // Revisão antecipada só avança quando permitirAntecipada = true.
+            servico.responderRevisao(futura.id, RespostaRevisao.ACERTEI, hoje, permitirAntecipada = false)
+            assertEquals(0, arquivo.revisaoPorId(futura.id)!!.etapa)
+
+            servico.responderRevisao(
+                id = futura.id,
+                resposta = RespostaRevisao.ACERTEI,
+                agora = hoje,
+                permitirAntecipada = true,
+                estadoEsperado = futura.estadoEsperado(),
+            )
+            val futuraRespondida = arquivo.revisaoPorId(futura.id)!!
+            assertEquals(1, futuraRespondida.etapa)
+            assertEquals(listOf(RespostaRevisao.ACERTEI), futuraRespondida.respostas)
+
+            // Excluir remove do banco e restaurar devolve o snapshot exato.
+            servico.excluirRevisao(devida.id)
+            assertNull(arquivo.revisaoPorId(devida.id))
+            servico.restaurarRevisao(devida)
+            assertEquals(devida, arquivo.revisaoPorId(devida.id))
+        }
+
     private fun em(data: String): Long =
         LocalDateTime
             .parse("${data}T12:00")

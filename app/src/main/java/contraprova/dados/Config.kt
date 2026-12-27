@@ -2,6 +2,7 @@ package contraprova.dados
 
 import contraprova.ia.Papel
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 @Serializable
 enum class ModoTema { SISTEMA, CLARO, ESCURO }
@@ -26,6 +27,28 @@ enum class TipoProvedorIa(
     GEMINI("Google AI Studio (Gemini)"),
 }
 
+const val VELOCIDADE_LEITURA_PADRAO: Float = 1.0f
+
+val VELOCIDADES_LEITURA: List<Float> = listOf(0.75f, 1.0f, 1.25f, 1.5f)
+
+fun normalizarVelocidadeLeitura(velocidade: Float): Float =
+    VELOCIDADES_LEITURA.firstOrNull { abs(it - velocidade) < 0.001f }
+        ?: VELOCIDADE_LEITURA_PADRAO
+
+fun proximaVelocidadeLeitura(atual: Float): Float {
+    val normalizada = normalizarVelocidadeLeitura(atual)
+    val indice = VELOCIDADES_LEITURA.indexOf(normalizada)
+    return VELOCIDADES_LEITURA[(indice + 1) % VELOCIDADES_LEITURA.size]
+}
+
+fun formatarVelocidadeLeitura(velocidade: Float): String =
+    when (normalizarVelocidadeLeitura(velocidade)) {
+        0.75f -> "0,75x"
+        1.25f -> "1,25x"
+        1.5f -> "1,5x"
+        else -> "1x"
+    }
+
 @Serializable
 data class ConfigApp(
     val modelos: Map<Papel, String> = MODELOS_PADRAO,
@@ -37,6 +60,7 @@ data class ConfigApp(
     val lembreteMinuto: Int = 0,
     val lembreteMinimoRevisoes: Int = 1,
     val lembreteMetaSemanal: Boolean = true,
+    val velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }
@@ -48,6 +72,64 @@ val PROVEDORES_PADRAO: Map<Papel, TipoProvedorIa> = Papel.entries.associateWith 
 val MODELOS_SUGERIDOS_OPENAI = listOf("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna")
 
 val MODELOS_SUGERIDOS_GEMINI = listOf("gemini-3.8-flash", "gemini-3.1-pro")
+
+fun modelosSugeridos(provedor: TipoProvedorIa): List<String> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> MODELOS_SUGERIDOS_OPENAI
+        TipoProvedorIa.GEMINI -> MODELOS_SUGERIDOS_GEMINI
+    }
+
+fun esforcosDisponiveis(provedor: TipoProvedorIa): List<EsforcoRaciocinio> =
+    when (provedor) {
+        TipoProvedorIa.OPENAI -> EsforcoRaciocinio.entries
+        TipoProvedorIa.GEMINI -> listOf(EsforcoRaciocinio.BAIXO, EsforcoRaciocinio.MEDIO, EsforcoRaciocinio.ALTO)
+    }
+
+fun ConfigApp.aplicarProvedorEmTodos(
+    provedor: TipoProvedorIa,
+    esforcoPadrao: EsforcoRaciocinio? = null,
+): ConfigApp {
+    val disponiveis = esforcosDisponiveis(provedor)
+    val modeloPadrao = modelosSugeridos(provedor).first()
+    val novosEsforcos =
+        Papel.entries.associateWith { papel ->
+            val desejado = esforcoPadrao ?: (esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel))
+            if (desejado in disponiveis) {
+                desejado
+            } else if (EsforcoRaciocinio.ALTO in disponiveis) {
+                EsforcoRaciocinio.ALTO
+            } else {
+                disponiveis.first()
+            }
+        }
+    return copy(
+        provedores = Papel.entries.associateWith { provedor },
+        modelos = Papel.entries.associateWith { modeloPadrao },
+        esforcos = novosEsforcos,
+    )
+}
+
+fun alinharPapeisAoConectar(
+    atual: ConfigApp,
+    provedorConectado: TipoProvedorIa,
+    outroProvedorConectado: Boolean,
+): ConfigApp {
+    if (outroProvedorConectado) return atual
+    val outroProvedor =
+        when (provedorConectado) {
+            TipoProvedorIa.OPENAI -> TipoProvedorIa.GEMINI
+            TipoProvedorIa.GEMINI -> TipoProvedorIa.OPENAI
+        }
+    val todosNoOutroProvedor =
+        Papel.entries.all { papel ->
+            (atual.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)) == outroProvedor
+        }
+    return if (todosNoOutroProvedor) {
+        atual.aplicarProvedorEmTodos(provedorConectado, EsforcoRaciocinio.MEDIO)
+    } else {
+        atual
+    }
+}
 
 interface RepositorioConfig {
     suspend fun carregar(): ConfigApp

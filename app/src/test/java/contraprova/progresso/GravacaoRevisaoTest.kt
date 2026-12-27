@@ -99,6 +99,36 @@ class GravacaoRevisaoTest {
             assertEquals(1, arquivo.escritas)
         }
 
+    @Test fun toqueDuploEmRevisaoAntecipadaUsaEstadoEsperadoEAvancaUmaVez() =
+        runBlocking {
+            val futura =
+                ItemRevisao(
+                    id = "r-futura",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s:ciclo_caixa",
+                    texto = "texto",
+                    etapa = 0,
+                    proximaEm = 100_000L,
+                )
+            val arquivo = ArquivoRevisao(futura)
+            arquivo.seguir.complete(Unit)
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo,
+                    CasosVazio,
+                    SessoesVazias,
+                    ConversasVazias,
+                    MapeadorParado,
+                )
+            val esperado = futura.estadoEsperado()
+            servico.responderRevisao("r-futura", RespostaRevisao.PARCIAL, 10L, permitirAntecipada = true, estadoEsperado = esperado)
+            servico.responderRevisao("r-futura", RespostaRevisao.PARCIAL, 11L, permitirAntecipada = true, estadoEsperado = esperado)
+            val salva = arquivo.salvas.single()
+            assertEquals(1, arquivo.escritas)
+            assertEquals(0, salva.etapa)
+            assertEquals(listOf(RespostaRevisao.PARCIAL), salva.respostas)
+        }
+
     private class ArquivoRevisao(
         inicial: ItemRevisao,
     ) : ArquivoProgresso {

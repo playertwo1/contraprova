@@ -207,3 +207,20 @@ val MIGRACAO_4_5: Migration =
             )
         }
     }
+
+/**
+ * Versão 5 → 6: adiciona a coluna `suspenso` em `progresso_revisao` e o índice composto
+ * `(concluido, suspenso, proximaEm)` para as filas de pendentes, próximas e suspensas.
+ * Não altera nem apaga nenhuma linha existente.
+ */
+val MIGRACAO_5_6: Migration =
+    object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `progresso_revisao` ADD COLUMN `suspenso` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_concluido_suspenso_proximaEm` ON `progresso_revisao` (`concluido`, `suspenso`, `proximaEm`)",
+            )
+        }
+    }

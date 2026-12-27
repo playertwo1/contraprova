@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
+import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroIa

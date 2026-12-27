@@ -1,9 +1,14 @@
 package contraprova.treino
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -291,6 +296,235 @@ class TelaTreinoComposeTest {
             compose.onAllNodesWithText("Dispensar").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithText("Uma leitura possível").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun telaTreinoExibeChipsDeNivelEmFlowRowESelecionaOpcao() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaTreino(
+                    recomendacao = recomendacaoExemplo(),
+                    gerador =
+                        object : GeradorCaso {
+                            override suspend fun gerar(nivel: Nivel): Caso = casoReferenciaExemplo().caso
+                        },
+                    arquivo = ArquivoCasosVazio,
+                    onCasoGerado = {},
+                    onLivre = {},
+                    onExercicios = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        val inicianteBounds = compose.onNodeWithText("Iniciante").getUnclippedBoundsInRoot()
+        val intermediarioBounds = compose.onNodeWithText("Intermediário").getUnclippedBoundsInRoot()
+        assertEquals(inicianteBounds.top.value, intermediarioBounds.top.value, 1f)
+        assertTrue(intermediarioBounds.left > inicianteBounds.right)
+
+        compose.onNodeWithText("Avançado").performClick()
+        compose.onNodeWithText("Avançado").assertIsSelected()
+    }
+
+    @Test
+    fun telaTreinoPreservaNivelEGeracaoEmAndamentoEEntregaCasoUmaVezAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val portao = CompletableDeferred<Caso>()
+        val casosRecebidos = mutableListOf<Caso>()
+        val gerador =
+            object : GeradorCaso {
+                override suspend fun gerar(nivel: Nivel): Caso = portao.await()
+            }
+        val modelo = TreinoViewModel(gerador, ArquivoCasosVazio)
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaTreino(
+                    recomendacao = recomendacaoExemplo(),
+                    gerador = gerador,
+                    arquivo = ArquivoCasosVazio,
+                    onCasoGerado = { casosRecebidos += it },
+                    onLivre = {},
+                    onExercicios = {},
+                    onVoltar = {},
+                    modelo = modelo,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Avançado").performClick()
+        compose.onNodeWithText("Gerar caso recomendado").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Avançado").assertIsSelected()
+        compose.onNodeWithText("Cancelar").performScrollTo().assertIsDisplayed()
+
+        val gerado = casoReferenciaExemplo().caso
+        portao.complete(gerado)
+        compose.waitUntil(5_000) { casosRecebidos.size == 1 }
+        assertEquals(listOf(gerado), casosRecebidos)
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(1, casosRecebidos.size)
+    }
+
+    @Test
+    fun exerciciosRapidosPreservaExercicioRespostaDevolutivaEErroDeRegistroAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val registro =
+            object : RegistroTreino {
+                override suspend fun listar(): List<RegistroExercicioRapido> = emptyList()
+
+                override suspend fun registrar(item: RegistroExercicioRapido) = throw IllegalStateException("erro")
+            }
+        val modelo =
+            ExerciciosRapidosViewModel(
+                registro = registro,
+                carregar = { listOf(casoReferenciaExemplo()) },
+            )
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaExerciciosRapidos(
+                    registro = registro,
+                    onVoltar = {},
+                    modelo = modelo,
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val rascunho = "EBITDA informado não fecha com receita menos custos."
+        compose.onNode(hasSetTextAction()).performTextInput(rascunho)
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithText(rascunho).assertIsDisplayed()
+
+        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithText("Uma leitura possível").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tentar de novo").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun exerciciosRapidosExibeDialogoRascunhoAoVoltarComTextoNaoSalvo() {
+        var despachanteVoltar: OnBackPressedDispatcher? = null
+        compose.setContent {
+            despachanteVoltar = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaExerciciosRapidos(
+                    registro = RegistroVazio,
+                    onVoltar = {},
+                    carregar = { listOf(casoReferenciaExemplo()) },
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val rascunho = "O EBITDA apresentado está acima da conta."
+        compose.onNode(hasSetTextAction()).performTextInput(rascunho)
+
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithText("Sair sem enviar a resposta?").assertIsDisplayed()
+        compose.onNodeWithText("Continuar editando").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Sair sem enviar a resposta?").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText(rascunho).assertIsDisplayed()
+
+        compose.runOnIdle { despachanteVoltar?.onBackPressed() }
+        compose.onNodeWithText("Sair sem enviar a resposta?").assertIsDisplayed()
+        compose.onNodeWithText("Descartar e sair").performClick()
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.PROXIMA_PERGUNTA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+    }
+
+    @Test
+    fun exerciciosRapidosFechaSemDialogoQuandoRespostaVaziaOuJaEnviada() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaExerciciosRapidos(
+                    registro = RegistroVazio,
+                    onVoltar = {},
+                    carregar = { listOf(casoReferenciaExemplo()) },
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithText("Voltar").performClick()
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.PROXIMA_PERGUNTA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertTrue(compose.onAllNodesWithText("Sair sem enviar a resposta?").fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithText(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA.rotulo).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("Resposta enviada.")
+        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Uma leitura possível").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithText("Voltar").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(TipoExercicioRapido.PROXIMA_PERGUNTA.rotulo)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertTrue(compose.onAllNodesWithText("Sair sem enviar a resposta?").fetchSemanticsNodes().isEmpty())
     }
 
     private fun recomendacaoExemplo() =

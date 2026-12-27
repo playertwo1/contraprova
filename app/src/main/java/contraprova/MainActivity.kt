@@ -60,8 +60,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** Garante execução única com double-checked locking e permite nova tentativa se a inicialização falhar. */
+internal class GuardaInicializacao {
+    @Volatile
+    private var inicializado = false
+
+    fun garantir(acao: () -> Unit) {
+        if (inicializado) return
+        synchronized(this) {
+            if (inicializado) return
+            acao()
+            inicializado = true
+        }
+    }
+}
+
 /** Dependências Android montadas uma vez com o contexto da aplicação. */
 object Dependencias {
+    private val guardaInicializacao = GuardaInicializacao()
+
     lateinit var conta: ContaUnificada
         private set
     lateinit var contaGemini: ContaGemini
@@ -98,57 +115,103 @@ object Dependencias {
         private set
 
     fun inicializar(context: android.content.Context) {
-        if (::conta.isInitialized) return
-        val banco = abrirBanco(context)
-        val repo = RepositorioConfigRoom(banco.documentoDao())
-        val contaLocal = ContaKeystore(context.applicationContext)
-        val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
-        conta = contaUnificada
-        contaGemini = ContaGeminiKeystore(context.applicationContext)
-        repositorioConfig = repo
-        val registroCota = RegistroCota(context.applicationContext)
-        val provedorOpenAi =
-            ProvedorOpenAi(
-                contaUnificada,
-                registroCota::registrarFalhaCota,
-                { papel -> repo.carregar().modelos.getValue(papel) },
-                registroCota::limparFalhaCota,
-                esforcoDe = { papel -> repo.carregar().esforcos.getValue(papel) },
-            )
-        val provedorGemini =
-            ProvedorGemini(
-                contaGemini,
-                { papel -> repo.carregar().modelos.getValue(papel) },
-                { papel -> repo.carregar().esforcos.getValue(papel) },
-            )
-        provedorIa =
-            ProvedorIaRoteado(
-                { papel -> repo.carregar().provedores.getValue(papel) },
-                provedorOpenAi,
-                provedorGemini,
-            )
-        arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
-        geradorCaso = GeradorCasoIa(provedorIa)
-        investigador =
-            InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
-        arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
-        avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
-        contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
-        avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
-        geradorPersona = GeradorPersonaIa(provedorIa)
-        clienteVirtual = ClienteVirtualIa(provedorIa)
-        treinadorConversa = TreinadorConversaIa(provedorIa)
-        avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
-        arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
-        progresso =
-            ServicoProgressoPadrao(
-                ArquivoProgressoRoom(banco.progressoDao()),
-                arquivoCasos,
-                arquivoSessoes,
-                arquivoConversas,
-                MapeadorPontosCegosIa(provedorIa),
-            )
+        guardaInicializacao.garantir {
+            val banco = abrirBanco(context)
+            val repo = RepositorioConfigRoom(banco.documentoDao())
+            val contaLocal = ContaKeystore(context.applicationContext)
+            val contaUnificada = ContaUnificada(contaLocal, ContaChatGpt(context.applicationContext))
+            conta = contaUnificada
+            contaGemini = ContaGeminiKeystore(context.applicationContext)
+            repositorioConfig = repo
+            val registroCota = RegistroCota(context.applicationContext)
+            val provedorOpenAi =
+                ProvedorOpenAi(
+                    contaUnificada,
+                    registroCota::registrarFalhaCota,
+                    { papel -> repo.carregar().modelos.getValue(papel) },
+                    registroCota::limparFalhaCota,
+                    esforcoDe = { papel -> repo.carregar().esforcos.getValue(papel) },
+                )
+            val provedorGemini =
+                ProvedorGemini(
+                    contaGemini,
+                    { papel -> repo.carregar().modelos.getValue(papel) },
+                    { papel -> repo.carregar().esforcos.getValue(papel) },
+                )
+            provedorIa =
+                ProvedorIaRoteado(
+                    { papel -> repo.carregar().provedores.getValue(papel) },
+                    provedorOpenAi,
+                    provedorGemini,
+                )
+            arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
+            geradorCaso = GeradorCasoIa(provedorIa)
+            investigador =
+                InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+            arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
+            avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
+            contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
+            avaliador = AvaliadorIa(provedorIa, System::currentTimeMillis)
+            geradorPersona = GeradorPersonaIa(provedorIa)
+            clienteVirtual = ClienteVirtualIa(provedorIa)
+            treinadorConversa = TreinadorConversaIa(provedorIa)
+            avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
+            arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
+            progresso =
+                ServicoProgressoPadrao(
+                    ArquivoProgressoRoom(banco.progressoDao()),
+                    arquivoCasos,
+                    arquivoSessoes,
+                    arquivoConversas,
+                    MapeadorPontosCegosIa(provedorIa),
+                )
+        }
     }
+}
+
+private const val ESTADO_DESTINO_NOTIFICACAO = "contraprova.estado.destino_notificacao"
+
+internal data class ResultadoDestinoNotificacao(
+    val destino: Rota?,
+    val limparExtraIntent: Boolean,
+)
+
+internal fun resolverDestinoInicialNotificacao(
+    temEstadoSalvo: Boolean,
+    destinoEstadoSalvo: String?,
+    destinoIntent: String?,
+    flagsIntent: Int,
+): ResultadoDestinoNotificacao {
+    if (temEstadoSalvo) {
+        return ResultadoDestinoNotificacao(
+            destino = resolverDestinoNotificacao(destinoEstadoSalvo),
+            limparExtraIntent = destinoIntent != null,
+        )
+    }
+    val vindoDoHistorico = (flagsIntent and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    if (vindoDoHistorico) {
+        return ResultadoDestinoNotificacao(
+            destino = null,
+            limparExtraIntent = destinoIntent != null,
+        )
+    }
+    return ResultadoDestinoNotificacao(
+        destino = resolverDestinoNotificacao(destinoIntent),
+        limparExtraIntent = destinoIntent != null,
+    )
+}
+
+internal fun resolverDestinoNovoIntent(
+    destinoAtual: Rota?,
+    destinoIntent: String?,
+    flagsIntent: Int,
+): ResultadoDestinoNotificacao {
+    val vindoDoHistorico = (flagsIntent and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+    val novoDestino = if (vindoDoHistorico) null else resolverDestinoNotificacao(destinoIntent)
+    return ResultadoDestinoNotificacao(
+        destino = novoDestino ?: destinoAtual,
+        limparExtraIntent = destinoIntent != null,
+    )
 }
 
 class MainActivity : ComponentActivity() {
@@ -159,7 +222,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
         criarCanalLembretes(applicationContext)
-        destinoNotificacao = resolverDestinoNotificacao(intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))
+        val resultado =
+            resolverDestinoInicialNotificacao(
+                temEstadoSalvo = savedInstanceState != null,
+                destinoEstadoSalvo = savedInstanceState?.getString(ESTADO_DESTINO_NOTIFICACAO),
+                destinoIntent = intent?.getStringExtra(EXTRA_DESTINO_NOTIFICACAO),
+                flagsIntent = intent?.flags ?: 0,
+            )
+        destinoNotificacao = resultado.destino
+        if (resultado.limparExtraIntent) {
+            intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
+        }
         if (savedInstanceState == null) {
             val pastaCache = applicationContext.cacheDir
             CoroutineScope(Dispatchers.IO).launch {
@@ -169,16 +242,33 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 destinoNotificacao = destinoNotificacao,
-                aoConsumirDestinoNotificacao = { destinoNotificacao = null },
+                aoConsumirDestinoNotificacao = {
+                    destinoNotificacao = null
+                    intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
+                },
             )
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        destinoNotificacao?.let { rota ->
+            outState.putString(ESTADO_DESTINO_NOTIFICACAO, rota.name)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        resolverDestinoNotificacao(intent.getStringExtra(EXTRA_DESTINO_NOTIFICACAO))?.let {
-            destinoNotificacao = it
+        val resultado =
+            resolverDestinoNovoIntent(
+                destinoAtual = destinoNotificacao,
+                destinoIntent = intent.getStringExtra(EXTRA_DESTINO_NOTIFICACAO),
+                flagsIntent = intent.flags,
+            )
+        if (resultado.limparExtraIntent) {
+            intent.removeExtra(EXTRA_DESTINO_NOTIFICACAO)
         }
+        setIntent(intent)
+        destinoNotificacao = resultado.destino
     }
 }

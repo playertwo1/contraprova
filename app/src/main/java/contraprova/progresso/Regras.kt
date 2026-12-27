@@ -250,7 +250,40 @@ fun casosNovosIds(
 fun pendentes(
     itens: List<ItemRevisao>,
     agora: Long,
-): List<ItemRevisao> = itens.filter { !it.concluido && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+): List<ItemRevisao> = itens.filter { !it.concluido && !it.suspenso && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+
+/** Revisões agendadas para o futuro (não concluídas e não suspensas), opcionalmente limitadas até [ate]. */
+fun proximas(
+    itens: List<ItemRevisao>,
+    agora: Long,
+    ate: Long? = null,
+): List<ItemRevisao> =
+    itens
+        .filter { !it.concluido && !it.suspenso && it.proximaEm > agora && (ate == null || it.proximaEm <= ate) }
+        .sortedBy { it.proximaEm }
+
+/** Revisões suspensas ainda não concluídas, ordenadas pela próxima data agendada. */
+fun suspensas(itens: List<ItemRevisao>): List<ItemRevisao> =
+    itens
+        .filter { !it.concluido && it.suspenso }
+        .sortedBy { it.proximaEm }
+
+/** Adia [item] para o início do próximo dia local sem alterar etapa nem histórico de retenção. */
+fun adiarParaAmanha(
+    item: ItemRevisao,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): ItemRevisao {
+    if (item.concluido) return item
+    val amanha = inicioDoDia(dataLocal(agora, zona).plusDays(1), zona)
+    return item.copy(proximaEm = maxOf(item.proximaEm, amanha))
+}
+
+/** Marca ou desmarca um item como suspenso. Itens concluídos permanecem inalterados. */
+fun alternarSuspensao(
+    item: ItemRevisao,
+    suspenso: Boolean,
+): ItemRevisao = if (item.concluido) item else item.copy(suspenso = suspenso)
 
 /**
  * Tempo ativo de uma sessão a partir dos trechos em primeiro plano (B07).
@@ -294,6 +327,37 @@ fun novoCiclo(
     )
 }
 
+/** Limites `[de, ate)` da semana civil (segunda a domingo) contendo [agora] na [zona] informada. */
+internal fun limitesSemanaCivil(
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Pair<Long, Long> {
+    val inicioSemana =
+        dataLocal(
+            agora,
+            zona,
+        ).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return inicioDoDia(inicioSemana, zona) to inicioDoDia(inicioSemana.plusDays(7), zona)
+}
+
+/**
+ * Conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo) contendo [agora].
+ * Sessões sem trecho medido não entram nessa contagem.
+ */
+fun sessoesNaSemana(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+): Int {
+    val (de, ate) = limitesSemanaCivil(agora, zona)
+    return sessoesAvaliadas(analises, conversas, tempos).count {
+        it.avaliadaEm in de until ate &&
+            it.tempoMs?.let(::naFaixaDeSessao) == true
+    }
+}
+
 /**
  * Calcula as métricas D9 em datas locais do aparelho; os limites são inclusivos no início e exclusivos no fim.
  * [sessoesNaSemana] conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo).
@@ -309,19 +373,7 @@ fun metricasD9(
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
     ciclo: CicloProgresso? = null,
 ): MetricasD9 {
-    val inicioSemana =
-        dataLocal(
-            agora,
-            zona,
-        ).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val de = inicioDoDia(inicioSemana, zona)
-    val ate = inicioDoDia(inicioSemana.plusDays(7), zona)
-    val naSemana =
-        sessoesAvaliadas(analises, conversas, tempos).count {
-            it.avaliadaEm in
-                de until ate &&
-                it.tempoMs?.let(::naFaixaDeSessao) == true
-        }
+    val naSemana = sessoesNaSemana(analises, conversas, agora, zona, tempos)
     return MetricasD9(
         naSemana,
         META_SESSOES_SEMANA,
@@ -508,4 +560,6 @@ private fun inicioDoDia(
     zona: ZoneId,
 ): Long = dia.atStartOfDay(zona).toInstant().toEpochMilli()
 
+const val DIAS_ESTUDAR_PROXIMAS = 3
 private const val DIA = 24L * 60 * 60 * 1000
+const val JANELA_ESTUDAR_PROXIMAS_MS = DIAS_ESTUDAR_PROXIMAS * DIA

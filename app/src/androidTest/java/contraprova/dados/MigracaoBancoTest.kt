@@ -177,13 +177,45 @@ class MigracaoBancoTest {
         db.close()
     }
 
+    /** Versão 5: com contadores de retenção e chaves `(origem, referencia)`, antes da coluna `suspenso`. */
+    private fun criarBancoV5(revisoesExtras: List<Triple<String, Long, Pair<Int, String>>> = emptyList()) {
+        criarBancoV4(revisoesExtras)
+        val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `naoLembrei` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `parcial` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `acertei` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `facil` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `origem` TEXT NOT NULL DEFAULT ''",
+        )
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `referencia` TEXT NOT NULL DEFAULT ''",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_concluido_proximaEm` ON `progresso_revisao` (`concluido`, `proximaEm`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_origem_referencia` ON `progresso_revisao` (`origem`, `referencia`)",
+        )
+        db.execSQL("PRAGMA user_version = 5")
+        db.close()
+    }
+
     private fun abrir() =
         Room
             .databaseBuilder(
                 context,
                 BancoContraprova::class.java,
                 nome,
-            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
+            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6)
             .build()
             .also {
                 banco =
@@ -267,13 +299,13 @@ class MigracaoBancoTest {
             assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
         }
 
-    @Test fun bancoDaVersaoUmAbreNaVersaoCinco() =
+    @Test fun bancoDaVersaoUmAbreNaVersaoSeis() =
         runTest {
             criarBancoV1(emptyMap())
             val db = abrir()
             assertTrue(db.progressoDao().ciclos().isEmpty())
             assertTrue(db.exercicioRapidoDao().listar().isEmpty())
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
         }
 
     /**
@@ -317,7 +349,7 @@ class MigracaoBancoTest {
             val db = abrir()
             val arquivo = ArquivoProgressoRoom(db.progressoDao())
 
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             // Todas as 4 linhas (r1 do v2 + respondida + legada + corrompida) permanecem no banco.
             val brutas = db.progressoDao().revisoes().associateBy { it.id }
             assertEquals(setOf("r1", "r-respondida", "r-legada", "r-corrompida"), brutas.keys)
@@ -350,6 +382,48 @@ class MigracaoBancoTest {
                 setOf(ChaveRevisao(OrigemRevisao.CONVERSA, "msg-42")),
                 arquivo.chavesExistentes(OrigemRevisao.CONVERSA, listOf("msg-42", "outra")),
             )
+        }
+
+    /**
+     * Versão 5 → 6: adiciona a coluna `suspenso` com padrão falso e o índice composto
+     * `(concluido, suspenso, proximaEm)` preservando todas as revisões existentes.
+     */
+    @Test fun migracao5para6PreservaRevisoesECriaColunaEIndiceSuspenso() =
+        runTest {
+            val futura =
+                ItemRevisao(
+                    id = "r-futura",
+                    origem = OrigemRevisao.CONVERSA,
+                    referencia = "msg-99",
+                    texto = "Revisão futura preservada",
+                    etapa = 1,
+                    proximaEm = 10_000L,
+                )
+            criarBancoV5(
+                listOf(
+                    Triple(
+                        futura.id,
+                        futura.proximaEm,
+                        0 to Json.encodeToString(ItemRevisao.serializer(), futura),
+                    ),
+                ),
+            )
+            val db = abrir()
+            val arquivo = ArquivoProgressoRoom(db.progressoDao())
+
+            assertEquals(6, db.openHelper.readableDatabase.version)
+            val pendentes = arquivo.revisoesPendentes(500L)
+            val proximas = arquivo.revisoesProximas(500L)
+            assertEquals(listOf("r1"), pendentes.map { it.id })
+            assertEquals(listOf("r-futura"), proximas.map { it.id })
+            assertTrue(arquivo.revisoesSuspensas().isEmpty())
+
+            // Suspender uma linha migrada e consultar filas confirma a coluna e o índice novos.
+            arquivo.salvarRevisao(revisao.copy(suspenso = true))
+            assertTrue(arquivo.revisoesPendentes(500L).isEmpty())
+            assertEquals(listOf("r1"), arquivo.revisoesSuspensas().map { it.id })
+            arquivo.excluirRevisao("r-futura")
+            assertTrue(arquivo.revisoesProximas(500L).isEmpty())
         }
 
     /**

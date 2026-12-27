@@ -57,17 +57,21 @@ import contraprova.conta.TelaConta
 import contraprova.conversa.*
 import contraprova.dados.ConfigApp
 import contraprova.dados.RegistroFalhas
+import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
 import contraprova.laboratorio.CASO_PARES
 import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
 import contraprova.treino.CartaoTreinoDeHoje
+import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
 import contraprova.treino.TelaTreino
+import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
+import contraprova.treino.carregarCasosReferenciaAssets
 import contraprova.treino.novaSessaoAnalise
 import contraprova.treino.novaSessaoConversa
 import contraprova.treino.recomendarTreino
@@ -557,6 +561,8 @@ fun App(
                             TelaConta(
                                 conta = Dependencias.conta,
                                 contaGemini = Dependencias.contaGemini,
+                                repositorioConfig = Dependencias.repositorioConfig,
+                                aoAlterarConfig = { novo -> configApp = novo },
                                 onConcluido = {
                                     val estavaConectada = conectada
                                     val agoraConectada =
@@ -622,12 +628,21 @@ fun App(
                                 },
                             )
                         Rota.AJUSTES ->
-                            TelaConfiguracoes(Dependencias.repositorioConfig, voltarInicio, configApp, { novo ->
-                                configApp =
-                                    novo
-                            }, {
-                                abrirContaManual(Rota.AJUSTES)
-                            }, Dependencias.arquivoCasos, Dependencias.arquivoSessoes, Dependencias.arquivoConversas, Dependencias.progresso, abrirTesteIa, abrirLaboratorio)
+                            TelaConfiguracoes(
+                                repo = Dependencias.repositorioConfig,
+                                onVoltar = voltarInicio,
+                                configAtual = configApp,
+                                aoAlterarConfig = { novo -> configApp = novo },
+                                abrirConta = { abrirContaManual(Rota.AJUSTES) },
+                                casos = Dependencias.arquivoCasos,
+                                sessoes = Dependencias.arquivoSessoes,
+                                conversas = Dependencias.arquivoConversas,
+                                progresso = Dependencias.progresso,
+                                testarIa = abrirTesteIa,
+                                abrirLaboratorio = abrirLaboratorio,
+                                openAiConectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
+                                geminiConectada = Dependencias.contaGemini.conectada(),
+                            )
                         Rota.LABORATORIO ->
                             TelaLaboratorio(
                                 onVoltar = { rota = Rota.AJUSTES },
@@ -657,8 +672,12 @@ fun App(
                                 novoCaso = abrirNovoCaso,
                                 modoSelecionado = estadoNavegacao.filtroModoCasos,
                                 setorSelecionado = estadoNavegacao.filtroSetorCasos,
+                                buscaAtual = estadoNavegacao.buscaCasos,
+                                ordenacaoSelecionada = estadoNavegacao.ordenacaoCasos,
                                 onModoSelecionado = navegacao::definirFiltroModoCasos,
                                 onSetorSelecionado = navegacao::definirFiltroSetorCasos,
+                                onBuscaAlterada = navegacao::definirBuscaCasos,
+                                onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
                             ) {
                                 navegacao.empilharRetorno(Rota.CASOS)
                                 casoSelecionado = it
@@ -680,8 +699,18 @@ fun App(
                             }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
                         Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
-                        Rota.TREINO ->
-                            recomendacao?.let { rec ->
+                        Rota.TREINO -> {
+                            val fabricaTreino =
+                                remember(Dependencias.geradorCaso, Dependencias.arquivoCasos) {
+                                    TreinoViewModel.Factory(Dependencias.geradorCaso, Dependencias.arquivoCasos)
+                                }
+                            val modeloTreino = viewModel<TreinoViewModel>(key = "treino", factory = fabricaTreino)
+                            val estadoTreino by modeloTreino.estado.collectAsState()
+                            androidx.compose.runtime.LaunchedEffect(recomendacao) {
+                                recomendacao?.let(modeloTreino::atualizarRecomendacao)
+                            }
+                            val recomendacaoAtual = recomendacao ?: estadoTreino.recomendacao
+                            recomendacaoAtual?.let { rec ->
                                 TelaTreino(
                                     rec,
                                     Dependencias.geradorCaso,
@@ -710,17 +739,33 @@ fun App(
                                     },
                                     nivelGeracaoAutomatica = gerarTreinoNivelPendente,
                                     onGeracaoAutomaticaIniciada = { gerarTreinoNivelPendente = null },
+                                    modelo = modeloTreino,
                                 )
                             }
                                 ?: EstadoCarregamento(
                                     "Calculando o treino…",
                                     Modifier.fillMaxSize().safeDrawingPadding(),
                                 )
-                        Rota.EXERCICIOS_RAPIDOS ->
+                        }
+                        Rota.EXERCICIOS_RAPIDOS -> {
+                            val fabricaExercicios =
+                                remember(registroTreino, contexto) {
+                                    ExerciciosRapidosViewModel.Factory(
+                                        registro = registroTreino,
+                                        carregar = { carregarCasosReferenciaAssets(contexto) },
+                                    )
+                                }
+                            val modeloExercicios =
+                                viewModel<ExerciciosRapidosViewModel>(
+                                    key = "exercicios-rapidos",
+                                    factory = fabricaExercicios,
+                                )
                             TelaExerciciosRapidos(
-                                registroTreino,
-                                { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
+                                registro = registroTreino,
+                                onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
+                                modelo = modeloExercicios,
                             )
+                        }
                         Rota.NOVO_CASO ->
                             TelaNovoCaso(
                                 Dependencias.geradorCaso,
@@ -861,16 +906,41 @@ fun App(
                                 s != null &&
                                 sessaoConversaPertenceAoCaso(c.id, s)
                             ) {
-                                TelaConversa(c, s, Dependencias.clienteVirtual, Dependencias.arquivoConversas, {
-                                    conversaSelecionada =
-                                        it
-                                }, {
-                                    conversaSelecionada = it
-                                    rota = Rota.RESULTADO_CONVERSA
-                                }, voltarInicio, {
-                                    rota =
-                                        Rota.AJUSTES
-                                }, Dependencias.treinadorConversa)
+                                TelaConversa(
+                                    caso = c,
+                                    inicial = s,
+                                    cliente = Dependencias.clienteVirtual,
+                                    arquivo = Dependencias.arquivoConversas,
+                                    onSessao = {
+                                        conversaSelecionada =
+                                            it
+                                    },
+                                    onAvaliar = {
+                                        conversaSelecionada = it
+                                        rota = Rota.RESULTADO_CONVERSA
+                                    },
+                                    onVoltar = voltarInicio,
+                                    onSecundaria = {
+                                        rota =
+                                            Rota.AJUSTES
+                                    },
+                                    treinadorIa = Dependencias.treinadorConversa,
+                                    velocidadeLeituraInicial = configApp.velocidadeLeitura,
+                                    onAlterarVelocidadeLeitura = { novaVelocidade ->
+                                        val normalizada = normalizarVelocidadeLeitura(novaVelocidade)
+                                        val atualizada = configApp.copy(velocidadeLeitura = normalizada)
+                                        configApp = atualizada
+                                        scope.launch {
+                                            try {
+                                                Dependencias.repositorioConfig.salvar(atualizada)
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                RegistroFalhas.registrar("salvar velocidade de leitura", e)
+                                            }
+                                        }
+                                    },
+                                )
                             } else {
                                 rota = Rota.INICIO
                             }

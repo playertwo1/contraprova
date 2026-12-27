@@ -30,6 +30,7 @@ import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.SessaoConversa
 import contraprova.dados.ModoTema
 import contraprova.progresso.EntradaDiario
+import contraprova.progresso.EstadoEsperadoRevisao
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.MetricasD9
@@ -374,6 +375,8 @@ class EstadosTelaComposeTest {
                     id: String,
                     resposta: RespostaRevisao,
                     agora: Long,
+                    permitirAntecipada: Boolean,
+                    estadoEsperado: EstadoEsperadoRevisao?,
                 ): Unit = throw IllegalStateException("Erro ao gravar revisão")
             }
 
@@ -426,6 +429,8 @@ class EstadosTelaComposeTest {
                     id: String,
                     resposta: RespostaRevisao,
                     agora: Long,
+                    permitirAntecipada: Boolean,
+                    estadoEsperado: EstadoEsperadoRevisao?,
                 ) {
                     pendentes.removeAll { it.id == id }
                 }
