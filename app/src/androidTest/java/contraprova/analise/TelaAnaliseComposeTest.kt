@@ -1,13 +1,23 @@
 package contraprova.analise
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,8 +25,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -692,6 +704,347 @@ class TelaAnaliseComposeTest {
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithText("Descartar e sair").performClick()
         assertEquals(2, saidas.get())
+    }
+
+    @Test fun investigacaoAtivaEErroSobrevivemRecriacaoSemDuplicarChamada() {
+        val restauracao = StateRestorationTester(compose)
+        val salva =
+            SessaoAnalise(
+                "sessao-investigacao-recriacao",
+                "caso-ficticio",
+                etapa = Etapa.INVESTIGACAO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+        val chamadas = AtomicInteger()
+        val bloqueio = CompletableDeferred<Pergunta>()
+        val investigador =
+            object : Investigador {
+                override suspend fun perguntar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                    texto: String,
+                ): Pergunta {
+                    val chamada = chamadas.incrementAndGet()
+                    if (chamada == 1) return bloqueio.await()
+                    throw ErroIa("Falha temporária na investigação", TipoErroIa.SEM_INTERNET)
+                }
+
+                override fun sugestoes(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ) = emptyList<String>()
+            }
+
+        restauracao.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigador,
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .performTextInput("Como está o fluxo de caixa?")
+        compose.onNodeWithText("Perguntar").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+
+        // Recriação durante chamada ativa mantém execução no ViewModel sem duplicar.
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+
+        bloqueio.complete(
+            Pergunta(
+                id = "p-rotacao",
+                texto = "Como está o fluxo de caixa?",
+                resposta = "O caixa ficou positivo após ajuste de estoque.",
+                fatosLiberados = emptyList(),
+                feitaEm = 30L,
+            ),
+        )
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText("O caixa ficou positivo após ajuste de estoque.")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(1, chamadas.get())
+        compose.onNodeWithText("Salvo").assertIsDisplayed()
+
+        // Erro da investigação também sobrevive à recriação sem disparar nova chamada.
+        compose
+            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .performTextInput("Há atraso com fornecedores?")
+        compose.onNodeWithText("Perguntar").performClick()
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText("Falha temporária na investigação", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(2, chamadas.get())
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithText("Falha temporária na investigação", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(2, chamadas.get())
+        compose.onNodeWithText("Há atraso com fornecedores?").assertExists()
+    }
+
+    @Test fun folhaDossieSobreviveRecriacaoNaAnalise() {
+        val restauracao = StateRestorationTester(compose)
+        val salva =
+            SessaoAnalise(
+                "sessao-dossie-recriacao",
+                "caso-ficticio",
+                etapa = Etapa.HIPOTESES,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+
+        restauracao.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = ArquivoMemoria(salva),
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Dossiê").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Dossiê").performClick()
+        compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Dossiê do caso").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun resultadoPreservaSliderEFolhaExportacaoAposRecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val sessao =
+            SessaoAnalise(
+                id = "sessao-resultado-recriacao",
+                casoId = "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                decisao =
+                    Decisao(
+                        opcao = OpcaoDecisao.APROVAR,
+                        justificativa = "Margem operacional consistente nos últimos trimestres.",
+                        confianca = 50,
+                    ),
+                confiancaAntes = 50,
+                avaliacao =
+                    Avaliacao(
+                        criterios = emptyList(),
+                        total = 82,
+                        observado = listOf("Margem estável"),
+                        inferencia = emptyList(),
+                        desconhecido = emptyList(),
+                        desfechosAlternativos = emptyList(),
+                        avaliadaEm = 20L,
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
+
+        restauracao.setContent {
+            TelaResultado(
+                caso = casoFicticio(),
+                sessao = sessao,
+                avaliador = avaliadorNaoEsperado(),
+                onSessao = {},
+                onConcluir = {},
+                onDossie = {},
+                modelo = modelo,
+            )
+        }
+
+        compose
+            .onNode(hasContentDescription("Confiança depois da contraprova: 50 por cento"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(80f) }
+        compose
+            .onNode(hasContentDescription("Confiança depois da contraprova: 80 por cento"))
+            .assertExists()
+
+        compose.onNodeWithText("Exportar relatório").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Seções incluídas").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Seções incluídas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(hasContentDescription("Confiança depois da contraprova: 80 por cento"))
+            .assertExists()
+    }
+
+    @Test fun acessibilidadeHipotesesContraprovaEResultadoExpoemSemanticaEsperada() {
+        val sessaoHipoteses =
+            SessaoAnalise(
+                id = "sessao-a11y-hipoteses",
+                casoId = "caso-ficticio",
+                etapa = Etapa.HIPOTESES,
+                perguntas =
+                    listOf(
+                        Pergunta("p1", "Qual o prazo de recebimento?", "30 dias.", emptyList(), 10L),
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = sessaoHipoteses,
+                investigador = investigadorNaoEsperado(),
+                arquivo = ArquivoMemoria(sessaoHipoteses),
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Perguntas relacionadas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Dossiê").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Perguntas relacionadas").assert(isHeading())
+    }
+
+    @Test fun contraprovaExibeToggleSemanticaECarregamentoComLiveRegionPolite() {
+        val sessaoCarregando =
+            SessaoAnalise(
+                id = "sessao-a11y-contraprova-load",
+                casoId = "caso-ficticio",
+                etapa = Etapa.CONTRAPROVA,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val bloqueio = CompletableDeferred<Contraprova>()
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessaoCarregando), sessaoCarregando)
+        val contraditor =
+            object : Contraditor {
+                override suspend fun gerar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ): Contraprova = bloqueio.await()
+            }
+
+        compose.setContent {
+            TelaContraprova(
+                caso = casoFicticio(),
+                sessao = sessaoCarregando,
+                contraditor = contraditor,
+                onSessao = {},
+                onResposta = {},
+                onInicio = {},
+                modelo = modelo,
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Preparando a contraprova…").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNodeWithText("Preparando a contraprova…")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText("Cancelar").assertIsDisplayed()
+
+        bloqueio.complete(
+            Contraprova(
+                teseOposta = "Risco de concentração.",
+                argumentos = listOf("Dois clientes concentram receita."),
+                fatoNovo = "Contrato em renegociação.",
+                geradaEm = 20L,
+            ),
+        )
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Não tinha pensado nisso").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNodeWithText("Não tinha pensado nisso")
+            .performScrollTo()
+            .assertIsToggleable()
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+    }
+
+    @Test fun resultadoExibeCarregamentoComLiveRegionPolite() {
+        val sessao =
+            SessaoAnalise(
+                id = "sessao-a11y-resultado-load",
+                casoId = "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val bloqueio = CompletableDeferred<Avaliacao>()
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
+        val avaliador =
+            object : Avaliador {
+                override suspend fun avaliar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ): Avaliacao = bloqueio.await()
+            }
+
+        compose.setContent {
+            TelaResultado(
+                caso = casoFicticio(),
+                sessao = sessao,
+                avaliador = avaliador,
+                onSessao = {},
+                onConcluir = {},
+                onDossie = {},
+                modelo = modelo,
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Avaliando sua análise…").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNodeWithText("Avaliando sua análise…")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText("Cancelar").assertIsDisplayed()
+        bloqueio.cancel()
     }
 
     private class ArquivoMemoria(

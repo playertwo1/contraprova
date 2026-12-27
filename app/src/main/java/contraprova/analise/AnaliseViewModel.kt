@@ -27,6 +27,8 @@ data class EstadoAnalise(
     val carregando: Boolean = false,
     val erro: String? = null,
     val erroRecuperacao: String? = null,
+    val carregandoInvestigacao: Boolean = false,
+    val erroInvestigacao: ErroIa? = null,
     val carregandoContraprova: Boolean = false,
     val erroContraprova: ErroIa? = null,
     val carregandoAvaliacao: Boolean = false,
@@ -54,6 +56,7 @@ class AnaliseViewModel(
         var geracao: Int = 0,
     )
 
+    private val slotInvestigacao = SlotTrabalhoIa()
     private val slotContraprova = SlotTrabalhoIa()
     private val slotAvaliacao = SlotTrabalhoIa()
 
@@ -232,6 +235,31 @@ class AnaliseViewModel(
             }
     }
 
+    fun investigar(
+        caso: Caso,
+        investigador: Investigador,
+        texto: String,
+    ) {
+        val textoLimpo = texto.trim()
+        if (textoLimpo.isBlank()) return
+        val perguntasAntes = _estado.value.sessao.perguntas.size
+        executarTrabalhoIa(
+            slot = slotInvestigacao,
+            estaCarregando = { it.carregandoInvestigacao },
+            definirCarregando = { estado, ativo -> estado.copy(carregandoInvestigacao = ativo) },
+            definirErro = { estado, erro -> estado.copy(erroInvestigacao = erro) },
+            temResultado = { it.perguntas.size > perguntasAntes },
+            mensagemCancelada = "A investigação foi cancelada. Tente de novo.",
+            mensagemErroPadrao = "Não foi possível responder. Tente novamente.",
+            executar = { sessao -> investigador.perguntar(caso, sessao, textoLimpo) },
+            aplicarResultado = { sessao, resposta -> sessao.copy(perguntas = sessao.perguntas + resposta) },
+        )
+    }
+
+    fun cancelarInvestigacao() {
+        slotInvestigacao.job?.cancel()
+    }
+
     fun gerarContraprova(
         caso: Caso,
         contraditor: Contraditor,
@@ -275,7 +303,12 @@ class AnaliseViewModel(
     }
 
     fun limparErrosIa() {
-        _estado.value = _estado.value.copy(erroContraprova = null, erroAvaliacao = null)
+        _estado.value =
+            _estado.value.copy(
+                erroInvestigacao = null,
+                erroContraprova = null,
+                erroAvaliacao = null,
+            )
     }
 
     class Factory(

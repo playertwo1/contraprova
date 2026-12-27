@@ -399,6 +399,207 @@ class AnaliseViewModelTest {
             )
         }
 
+    @Test fun investigarPersisteRespostaENaoDuplicaEnquantoAtiva() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            val bloqueio = CompletableDeferred<Pergunta>()
+            var chamadas = 0
+            val investigador =
+                object : Investigador {
+                    override suspend fun perguntar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                        texto: String,
+                    ): Pergunta {
+                        chamadas++
+                        return bloqueio.await()
+                    }
+
+                    override fun sugestoes(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ) = emptyList<String>()
+                }
+
+            modelo.investigar(casoTeste(), investigador, "   ")
+            runCurrent()
+            assertEquals(0, chamadas)
+            assertFalse(modelo.estado.value.carregandoInvestigacao)
+
+            modelo.investigar(casoTeste(), investigador, "  Como está o caixa?  ")
+            modelo.investigar(casoTeste(), investigador, "Outra pergunta simultânea")
+            runCurrent()
+            assertEquals(1, chamadas)
+            assertTrue(modelo.estado.value.carregandoInvestigacao)
+
+            bloqueio.complete(
+                Pergunta(
+                    id = "p1",
+                    texto = "Como está o caixa?",
+                    resposta = "Caixa pressionado por estoque alto.",
+                    fatosLiberados = emptyList(),
+                    feitaEm = 25L,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, chamadas)
+            assertFalse(modelo.estado.value.carregandoInvestigacao)
+            assertNull(modelo.estado.value.erroInvestigacao)
+            assertEquals(
+                "Caixa pressionado por estoque alto.",
+                modelo.estado.value.sessao.perguntas
+                    .single()
+                    .resposta,
+            )
+            assertEquals(
+                "Caixa pressionado por estoque alto.",
+                arquivo.salvas
+                    .last()
+                    .perguntas
+                    .single()
+                    .resposta,
+            )
+        }
+
+    @Test fun cancelarInvestigacaoRegistraErroSemPersistir() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            val bloqueio = CompletableDeferred<Pergunta>()
+            val investigador =
+                object : Investigador {
+                    override suspend fun perguntar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                        texto: String,
+                    ): Pergunta = bloqueio.await()
+
+                    override fun sugestoes(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ) = emptyList<String>()
+                }
+
+            modelo.investigar(casoTeste(), investigador, "Qual a inadimplência?")
+            runCurrent()
+            modelo.cancelarInvestigacao()
+            advanceUntilIdle()
+
+            assertFalse(modelo.estado.value.carregandoInvestigacao)
+            assertEquals(
+                "A investigação foi cancelada. Tente de novo.",
+                modelo.estado.value.erroInvestigacao
+                    ?.message,
+            )
+            assertTrue(
+                modelo.estado.value.sessao.perguntas
+                    .isEmpty(),
+            )
+            assertTrue(arquivo.salvas.isEmpty())
+        }
+
+    @Test fun investigarMantemErroAoFalharELimpaAoTentarNovamente() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            var chamadas = 0
+            val investigador =
+                object : Investigador {
+                    override suspend fun perguntar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                        texto: String,
+                    ): Pergunta {
+                        chamadas++
+                        if (chamadas == 1) throw ErroIa("Sem conexão", TipoErroIa.SEM_INTERNET)
+                        if (chamadas == 2) throw RuntimeException("erro interno")
+                        return Pergunta("p2", texto, "Resposta obtida.", emptyList(), 40L)
+                    }
+
+                    override fun sugestoes(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ) = emptyList<String>()
+                }
+
+            modelo.investigar(casoTeste(), investigador, "Qual o giro?")
+            advanceUntilIdle()
+            assertEquals(1, chamadas)
+            assertEquals(
+                "Sem conexão",
+                modelo.estado.value.erroInvestigacao
+                    ?.message,
+            )
+            assertEquals(
+                TipoErroIa.SEM_INTERNET,
+                modelo.estado.value.erroInvestigacao
+                    ?.tipo,
+            )
+            assertTrue(
+                modelo.estado.value.sessao.perguntas
+                    .isEmpty(),
+            )
+
+            modelo.investigar(casoTeste(), investigador, "Qual o giro?")
+            advanceUntilIdle()
+            assertEquals(2, chamadas)
+            assertEquals(
+                "Não foi possível responder. Tente novamente.",
+                modelo.estado.value.erroInvestigacao
+                    ?.message,
+            )
+            assertEquals(
+                TipoErroIa.OUTRO,
+                modelo.estado.value.erroInvestigacao
+                    ?.tipo,
+            )
+
+            modelo.investigar(casoTeste(), investigador, "Qual o giro?")
+            advanceUntilIdle()
+            assertEquals(3, chamadas)
+            assertNull(modelo.estado.value.erroInvestigacao)
+            assertEquals(1, modelo.estado.value.sessao.perguntas.size)
+            assertEquals(
+                "Resposta obtida.",
+                arquivo.salvas
+                    .last()
+                    .perguntas
+                    .single()
+                    .resposta,
+            )
+        }
+
+    @Test fun limparErrosIaTambemLimpaErroDeInvestigacao() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            val modelo = AnaliseViewModel(arquivo, sessao(1, "base"), dispatcher)
+            modelo.investigar(
+                casoTeste(),
+                object : Investigador {
+                    override suspend fun perguntar(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                        texto: String,
+                    ): Pergunta = throw ErroIa("Erro de investigação", TipoErroIa.OUTRO)
+
+                    override fun sugestoes(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ) = emptyList<String>()
+                },
+                "Pergunta teste",
+            )
+            advanceUntilIdle()
+            assertNotNull(modelo.estado.value.erroInvestigacao)
+
+            modelo.limparErrosIa()
+            assertNull(modelo.estado.value.erroInvestigacao)
+            assertNull(modelo.estado.value.erroContraprova)
+            assertNull(modelo.estado.value.erroAvaliacao)
+        }
+
     private fun casoTeste() =
         Caso(
             id = "c",

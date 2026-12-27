@@ -16,14 +16,10 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
 import contraprova.caso.TelaDossie
-import contraprova.ia.ErroIa
-import contraprova.ia.TipoErroIa
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.PainelErroIa
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -36,6 +32,7 @@ private enum class DestinoPendenteAnalise {
     CONCLUIR_DECISAO,
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaAnalise(
     caso: Caso,
@@ -63,18 +60,17 @@ fun TelaAnalise(
     val sessao = estado.sessao
     val scope = rememberCoroutineScope()
     var pergunta by rememberSaveable { mutableStateOf("") }
-    val carregando = estado.carregando
-    var investigacaoPendente by remember { mutableStateOf<Job?>(null) }
-    var rodadaInvestigacao by remember { mutableIntStateOf(0) }
-    var erro by remember { mutableStateOf<ErroIa?>(null) }
+    var perguntasAoEnviar by rememberSaveable(inicial.id) { mutableStateOf<Int?>(null) }
+    val carregando = estado.carregandoInvestigacao
+    val erroInvestigacao = estado.erroInvestigacao
     var textoNota by rememberSaveable { mutableStateOf("") }
     var tipoNotaNome by rememberSaveable { mutableStateOf(TipoNota.HIPOTESE.name) }
     var citadas by rememberSaveable { mutableStateOf(listOf<String>()) }
     var notaEmEdicaoId by rememberSaveable { mutableStateOf("") }
     var rascunhoCondicao by rememberSaveable(inicial.id) { mutableStateOf("") }
     var destinoPendente by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
-    var folhaDossie by remember { mutableStateOf(false) }
-    var dossieCompleto by remember { mutableStateOf(false) }
+    var folhaDossie by rememberSaveable(inicial.id) { mutableStateOf(false) }
+    var dossieCompleto by rememberSaveable(inicial.id) { mutableStateOf(false) }
     val tipoNota = TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE
     val editandoNota = notaEmEdicaoId.ifBlank { null }
     val temRascunhoCondicao =
@@ -82,6 +78,15 @@ fun TelaAnalise(
             sessao.decisao.opcao == OpcaoDecisao.APROVAR_COM_CONDICOES &&
             rascunhoCondicao.isNotBlank()
     LaunchedEffect(inicial.id) { modelo.restaurar(inicial.id, inicial) }
+    LaunchedEffect(sessao.perguntas.size, carregando, perguntasAoEnviar) {
+        val esperada = perguntasAoEnviar ?: return@LaunchedEffect
+        if (sessao.perguntas.size > esperada) {
+            pergunta = ""
+            perguntasAoEnviar = null
+        } else if (!carregando) {
+            perguntasAoEnviar = null
+        }
+    }
     RegistrarTempoAtivo(inicial.id)
 
     fun atualizar(
@@ -136,12 +141,11 @@ fun TelaAnalise(
             resolverVoltarAnalise(
                 sessao.etapa,
                 folhaAberta = folhaDossie,
-                iaAtiva =
-                    investigacaoPendente?.isActive == true,
+                iaAtiva = carregando,
             )
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
-            AcaoVoltarAnalise.CANCELAR_IA -> investigacaoPendente?.cancel()
+            AcaoVoltarAnalise.CANCELAR_IA -> modelo.cancelarInvestigacao()
             AcaoVoltarAnalise.ETAPA_HIPOTESES ->
                 if (temRascunhoCondicao) {
                     destinoPendente = DestinoPendenteAnalise.VOLTAR_HIPOTESES.name
@@ -305,56 +309,19 @@ fun TelaAnalise(
 
                     fun investigar() {
                         val texto = pergunta.trim()
-                        if (texto.isBlank() || investigacaoPendente?.isActive == true) return
-                        val minha = ++rodadaInvestigacao
-                        modelo.marcarOperacao(true)
-                        erro = null
-                        investigacaoPendente =
-                            scope.launch {
-                                try {
-                                    val resposta =
-                                        investigador.perguntar(
-                                            caso,
-                                            modelo.estado.value.sessao,
-                                            texto,
-                                        )
-                                    if (minha != rodadaInvestigacao) return@launch
-                                    val atual = modelo.estado.value.sessao
-                                    atualizar(atual.copy(perguntas = atual.perguntas + resposta))
-                                    if (minha != rodadaInvestigacao) return@launch
-                                    pergunta = ""
-                                    erro = null
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: ErroIa) {
-                                    if (minha == rodadaInvestigacao) erro = e
-                                } catch (_: Exception) {
-                                    if (minha ==
-                                        rodadaInvestigacao
-                                    ) {
-                                        erro =
-                                            ErroIa(
-                                                "Não foi possível responder. Tente novamente.",
-                                                TipoErroIa.OUTRO,
-                                            )
-                                    }
-                                } finally {
-                                    if (minha == rodadaInvestigacao) {
-                                        modelo.marcarOperacao(false)
-                                        investigacaoPendente = null
-                                    }
-                                }
-                            }
+                        if (texto.isBlank() || carregando) return
+                        perguntasAoEnviar = sessao.perguntas.size
+                        modelo.investigar(caso, investigador, texto)
                     }
                     Button(enabled = !carregando && pergunta.isNotBlank(), onClick = ::investigar) {
                         Text(if (carregando) "Investigando…" else "Perguntar")
                     }
                     if (carregando) {
                         TextButton(onClick = {
-                            investigacaoPendente?.cancel()
+                            modelo.cancelarInvestigacao()
                         }) { Text("Cancelar") }
                     }
-                    erro?.let {
+                    erroInvestigacao?.let {
                         PainelErroIa(it, onTentarDeNovo = ::investigar, onSecundaria = onSecundaria)
                     }
                     sessao.perguntas.forEach { p ->
@@ -399,28 +366,62 @@ fun TelaAnalise(
                                 heading()
                             },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val ehHipotese = tipoNota == TipoNota.HIPOTESE
                         FilterChip(
-                            tipoNota == TipoNota.HIPOTESE,
-                            {
+                            selected = ehHipotese,
+                            onClick = {
                                 tipoNotaNome = TipoNota.HIPOTESE.name
                             },
-                            { Text("Hipótese") },
+                            leadingIcon =
+                                if (ehHipotese) {
+                                    {
+                                        Icon(
+                                            imageVector = IconeCheckAnalise,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            label = { Text("Hipótese") },
                         )
+                        val ehContradicao = tipoNota == TipoNota.CONTRADICAO
                         FilterChip(
-                            tipoNota == TipoNota.CONTRADICAO,
-                            {
+                            selected = ehContradicao,
+                            onClick = {
                                 tipoNotaNome =
                                     TipoNota.CONTRADICAO.name
                             },
-                            { Text("Contradição") },
+                            leadingIcon =
+                                if (ehContradicao) {
+                                    {
+                                        Icon(
+                                            imageVector = IconeCheckAnalise,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            label = { Text("Contradição") },
                         )
                     }
                     OutlinedTextField(textoNota, {
                         textoNota = it
                     }, label = { Text("Anotação") }, modifier = Modifier.fillMaxWidth())
                     if (sessao.perguntas.isNotEmpty()) {
-                        Text("Perguntas relacionadas")
+                        Text(
+                            "Perguntas relacionadas",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.semantics { heading() },
+                        )
                         sessao.perguntas.forEach { p ->
                             FilterChip(p.id in citadas, {
                                 citadas =
