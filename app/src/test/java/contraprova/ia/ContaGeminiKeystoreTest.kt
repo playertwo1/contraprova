@@ -63,7 +63,7 @@ class ContaGeminiKeystoreTest {
                 fail("Esperava ErroIa quando nenhuma chave foi salva")
             } catch (e: ErroIa) {
                 assertEquals("Configure uma chave de API do Google AI Studio", e.message)
-                assertEquals(TipoErroIa.OUTRO, e.tipo)
+                assertEquals(TipoErroIa.AUTENTICACAO, e.tipo)
             }
 
             conta.definirChaveApi("  AIza-chave-ficticia  ")
@@ -79,6 +79,7 @@ class ContaGeminiKeystoreTest {
                 fail("Esperava ErroIa após remover a chave")
             } catch (e: ErroIa) {
                 assertEquals("Configure uma chave de API do Google AI Studio", e.message)
+                assertEquals(TipoErroIa.AUTENTICACAO, e.tipo)
             }
         }
 

@@ -16,126 +16,56 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
-import contraprova.ia.ErroIa
-import contraprova.ia.TipoErroIa
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-
-internal data class EstadoPersona(
-    val sessao: SessaoConversa,
-    val carregando: Boolean = false,
-    val erro: ErroIa? = null,
-    val cancelada: Boolean = false,
-)
 
 internal class PersonaViewModel(
     private val caso: Caso,
     inicial: SessaoConversa,
     private val gerador: GeradorPersona,
-    private val arquivo: ArquivoConversas,
+    arquivo: ArquivoConversas,
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(EstadoPersona(inicial))
-    val estado: StateFlow<EstadoPersona> = _estado.asStateFlow()
-    private var job: Job? = null
-    private var aoSessao: ((SessaoConversa) -> Unit)? = null
-    private var sessaoPendenteEntrega: SessaoConversa? = null
+    private val executor =
+        ExecutorOperacaoSessao(
+            inicial = inicial,
+            arquivo = arquivo,
+            scope = viewModelScope,
+            mensagemErroGenerico = "Não foi possível criar a persona.",
+            recarregarAntesDaOperacao = false,
+        )
+    val estado: StateFlow<EstadoOperacaoSessao> = executor.estado
 
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
-        aoSessao = callback
-        if (callback != null) {
-            val pendente = sessaoPendenteEntrega
-            if (pendente != null) {
-                sessaoPendenteEntrega = null
-                callback(pendente)
-            }
-        }
-    }
-
-    private fun notificarSessao(sessao: SessaoConversa) {
-        val callback = aoSessao
-        if (callback != null) {
-            sessaoPendenteEntrega = null
-            callback(sessao)
-        } else {
-            sessaoPendenteEntrega = sessao
-        }
+        executor.definirAoSessao(callback)
     }
 
     fun sincronizarEntrada(
         inicial: SessaoConversa,
         limparEstadoAnterior: Boolean,
     ) {
-        val atual = _estado.value
-        val maisRecente = sessaoEhMaisRecente(atual.sessao, inicial)
-        val pendente = sessaoPendenteEntrega
-        if (pendente != null && (inicial == pendente || sessaoEhMaisRecente(pendente, inicial))) {
-            sessaoPendenteEntrega = null
-        }
-        val emAndamento = atual.carregando || job?.isActive == true
-        val limpar = (limparEstadoAnterior || maisRecente) && !emAndamento
-        if (!maisRecente && !limpar) return
-        _estado.value =
-            atual.copy(
-                sessao = if (maisRecente) inicial else atual.sessao,
-                erro = if (limpar) null else atual.erro,
-                cancelada = if (limpar) false else atual.cancelada,
-            )
+        executor.sincronizarEntrada(inicial, limparEstadoAnterior)
     }
 
     fun gerar(parametros: ParametrosPersona = ParametrosPersona()) {
-        if (_estado.value.carregando || job?.isActive == true) return
-        _estado.value = _estado.value.copy(carregando = true, erro = null, cancelada = false)
-        job =
-            viewModelScope.launch {
-                try {
-                    val p =
-                        if (parametros == ParametrosPersona()) {
-                            gerador.gerar(caso)
-                        } else {
-                            gerador.gerar(caso, parametros)
-                        }
-                    val atualEmMemoria = _estado.value.sessao
-                    val base = arquivo.buscar(atualEmMemoria.id) ?: atualEmMemoria
-                    val atual =
-                        base.copy(
-                            persona = p,
-                            atualizadaEm = maxOf(System.currentTimeMillis(), base.atualizadaEm),
-                        )
-                    arquivo.salvar(atual)
-                    _estado.value = _estado.value.copy(sessao = atual)
-                    notificarSessao(atual)
-                } catch (e: CancellationException) {
-                    _estado.value = _estado.value.copy(cancelada = true)
-                    throw e
-                } catch (e: ErroIa) {
-                    _estado.value = _estado.value.copy(erro = e)
-                } catch (_: Exception) {
-                    _estado.value =
-                        _estado.value.copy(
-                            erro = ErroIa("Não foi possível criar a persona.", TipoErroIa.OUTRO),
-                        )
-                } finally {
-                    _estado.value = _estado.value.copy(carregando = false)
-                    job = null
+        executor.executar(
+            operacao = {
+                if (parametros == ParametrosPersona()) {
+                    gerador.gerar(caso)
+                } else {
+                    gerador.gerar(caso, parametros)
                 }
-            }
+            },
+            mesclar = { base, persona -> base.copy(persona = persona) },
+        )
     }
 
     fun gerarInicialSeNecessario() {
-        val atual = _estado.value
-        if (atual.sessao.persona == null && atual.erro == null && !atual.cancelada && !atual.carregando) {
-            gerar()
-        }
+        executor.executarInicialSeNecessario({ it.persona == null }) { gerar() }
     }
 
     fun cancelar() {
-        job?.cancel()
+        executor.cancelar()
     }
 }
 
@@ -159,10 +89,14 @@ fun TelaPersona(
             }
         }
     val modelo = viewModel<PersonaViewModel>(key = "persona-${inicial.id}", factory = fabrica)
-    DisposableEffect(modelo, onSessao) {
-        modelo.definirAoSessao(onSessao)
-        onDispose { modelo.definirAoSessao(null) }
-    }
+    EfeitoOperacaoSessao(
+        chave = modelo,
+        inicial = inicial,
+        onSessao = onSessao,
+        definirAoSessao = modelo::definirAoSessao,
+        sincronizarEntrada = modelo::sincronizarEntrada,
+        iniciarSeNecessario = modelo::gerarInicialSeNecessario,
+    )
     val estado by modelo.estado.collectAsState()
     val sessao = estado.sessao
     val carregando = estado.carregando
@@ -181,14 +115,7 @@ fun TelaPersona(
         )
     }
 
-    var entradaRegistrada by rememberSaveable(inicial.id) { mutableStateOf(false) }
     BackHandler { if (carregando) modelo.cancelar() else onVoltar() }
-    LaunchedEffect(modelo, inicial) {
-        val novaEntrada = !entradaRegistrada
-        entradaRegistrada = true
-        modelo.sincronizarEntrada(inicial, limparEstadoAnterior = novaEntrada)
-        modelo.gerarInicialSeNecessario()
-    }
     Column(
         Modifier
             .fillMaxSize()
