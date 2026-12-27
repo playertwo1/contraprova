@@ -9,6 +9,7 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EstadoDosCasos
 import contraprova.progresso.FiltroModo
+import contraprova.progresso.OrdenacaoHistorico
 import contraprova.progresso.rotuloEstadoCaso
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -271,6 +272,8 @@ class NavegacaoViewModelTest {
         val vm = NavegacaoViewModel(SavedStateHandle())
         vm.definirFiltroModoCasos(FiltroModo.ANALISE)
         vm.definirFiltroSetorCasos("Serviços")
+        vm.definirBuscaCasos("Padaria")
+        vm.definirOrdenacaoCasos(OrdenacaoHistorico.MENOR_NOTA)
         vm.definirVeioDeAjustesTeste(true)
         vm.empilharRetorno(Rota.CASOS)
         vm.empilharRetorno(Rota.ANALISE)
@@ -285,6 +288,8 @@ class NavegacaoViewModelTest {
         assertFalse(vm.estado.value.veioDeAjustesTeste)
         assertEquals(FiltroModo.ANALISE, vm.estado.value.filtroModoCasos)
         assertEquals("Serviços", vm.estado.value.filtroSetorCasos)
+        assertEquals("Padaria", vm.estado.value.buscaCasos)
+        assertEquals(OrdenacaoHistorico.MENOR_NOTA, vm.estado.value.ordenacaoCasos)
     }
 
     @Test fun recriacaoPreservaPilhaRetornoContaAcaoIaEFiltrosCasos() {
@@ -299,6 +304,8 @@ class NavegacaoViewModelTest {
         )
         vm.definirFiltroModoCasos(FiltroModo.CONVERSA)
         vm.definirFiltroSetorCasos("Varejo")
+        vm.definirBuscaCasos("Central")
+        vm.definirOrdenacaoCasos(OrdenacaoHistorico.NAO_PRATICADOS)
 
         val copia =
             SavedStateHandle(
@@ -315,6 +322,34 @@ class NavegacaoViewModelTest {
         )
         assertEquals(FiltroModo.CONVERSA, recriado.estado.value.filtroModoCasos)
         assertEquals("Varejo", recriado.estado.value.filtroSetorCasos)
+        assertEquals("Central", recriado.estado.value.buscaCasos)
+        assertEquals(OrdenacaoHistorico.NAO_PRATICADOS, recriado.estado.value.ordenacaoCasos)
+    }
+
+    @Test fun ordenacaoInvalidaSalvaRetornaParaMaisRecentesELimparFiltrosResetaTudo() {
+        val salvo =
+            SavedStateHandle(
+                mapOf(
+                    NavegacaoViewModel.CHAVE_ORDENACAO_CASOS to "ORDENACAO_DESCONHECIDA",
+                    NavegacaoViewModel.CHAVE_BUSCA_CASOS to "Logística",
+                ),
+            )
+        val vm = NavegacaoViewModel(salvo)
+
+        assertEquals(OrdenacaoHistorico.MAIS_RECENTES, vm.estado.value.ordenacaoCasos)
+        assertEquals("Logística", vm.estado.value.buscaCasos)
+
+        vm.definirFiltroModoCasos(FiltroModo.ANALISE)
+        vm.definirFiltroSetorCasos("Transporte")
+        vm.definirBuscaCasos("Sul")
+        vm.definirOrdenacaoCasos(OrdenacaoHistorico.MENOR_NOTA)
+
+        vm.limparFiltrosCasos()
+
+        assertEquals(FiltroModo.TODOS, vm.estado.value.filtroModoCasos)
+        assertNull(vm.estado.value.filtroSetorCasos)
+        assertEquals("", vm.estado.value.buscaCasos)
+        assertEquals(OrdenacaoHistorico.MAIS_RECENTES, vm.estado.value.ordenacaoCasos)
     }
 
     @Test fun acaoIaPendenteSalvaResolveParaTodasVariantes() =
