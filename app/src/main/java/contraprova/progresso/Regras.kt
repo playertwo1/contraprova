@@ -294,6 +294,37 @@ fun novoCiclo(
     )
 }
 
+/** Limites `[de, ate)` da semana civil (segunda a domingo) contendo [agora] na [zona] informada. */
+internal fun limitesSemanaCivil(
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Pair<Long, Long> {
+    val inicioSemana =
+        dataLocal(
+            agora,
+            zona,
+        ).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return inicioDoDia(inicioSemana, zona) to inicioDoDia(inicioSemana.plusDays(7), zona)
+}
+
+/**
+ * Conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo) contendo [agora].
+ * Sessões sem trecho medido não entram nessa contagem.
+ */
+fun sessoesNaSemana(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+): Int {
+    val (de, ate) = limitesSemanaCivil(agora, zona)
+    return sessoesAvaliadas(analises, conversas, tempos).count {
+        it.avaliadaEm in de until ate &&
+            it.tempoMs?.let(::naFaixaDeSessao) == true
+    }
+}
+
 /**
  * Calcula as métricas D9 em datas locais do aparelho; os limites são inclusivos no início e exclusivos no fim.
  * [sessoesNaSemana] conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo).
@@ -309,19 +340,7 @@ fun metricasD9(
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
     ciclo: CicloProgresso? = null,
 ): MetricasD9 {
-    val inicioSemana =
-        dataLocal(
-            agora,
-            zona,
-        ).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val de = inicioDoDia(inicioSemana, zona)
-    val ate = inicioDoDia(inicioSemana.plusDays(7), zona)
-    val naSemana =
-        sessoesAvaliadas(analises, conversas, tempos).count {
-            it.avaliadaEm in
-                de until ate &&
-                it.tempoMs?.let(::naFaixaDeSessao) == true
-        }
+    val naSemana = sessoesNaSemana(analises, conversas, agora, zona, tempos)
     return MetricasD9(
         naSemana,
         META_SESSOES_SEMANA,

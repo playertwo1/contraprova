@@ -51,6 +51,26 @@ class ServicoProgressoPadrao(
         )
 
     /**
+     * Lê apenas sessões e conversas e, somente se houver alguma avaliada na semana civil atual, os trechos ativos.
+     * Evita ler casos, mapas, diário, ciclos e rodar análises de ciclo para o lembrete diário.
+     */
+    override suspend fun sessoesNaSemana(agora: Long): Int {
+        val (de, ate) = limitesSemanaCivil(agora, zona)
+        val analisesDaSemana =
+            sessoes.listar().filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        val conversasDaSemana =
+            conversas.listar().filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        if (analisesDaSemana.isEmpty() && conversasDaSemana.isEmpty()) return 0
+        return sessoesNaSemana(
+            analises = analisesDaSemana,
+            conversas = conversasDaSemana,
+            agora = agora,
+            zona = zona,
+            tempos = arquivo.trechos(),
+        )
+    }
+
+    /**
      * Carrega em lote todos os dados da tela Início em 8 consultas fixas (casos, sessões, conversas, mapas,
      * revisões, diário, ciclos e trechos), sem consultas por caso nem leituras duplicadas (M05).
      */
@@ -165,6 +185,8 @@ class ServicoProgressoPadrao(
     }
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = arquivo.revisoesPendentes(agora)
+
+    override suspend fun contarRevisoesPendentes(agora: Long): Int = arquivo.contarRevisoesPendentes(agora)
 
     override suspend fun concluirRevisao(
         id: String,

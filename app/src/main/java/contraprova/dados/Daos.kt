@@ -101,6 +101,12 @@ interface ProgressoDao {
     )
     suspend fun revisoesPendentes(agora: Long): List<RevisaoEntidade>
 
+    /** Conta revisões pendentes usando o índice `(concluido, proximaEm)`, sem ordenar nem decodificar `dados`. */
+    @Query(
+        "SELECT COUNT(*) FROM progresso_revisao WHERE concluido = 0 AND proximaEm <= :agora",
+    )
+    suspend fun contarRevisoesPendentes(agora: Long): Int
+
     /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(
         "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " +
