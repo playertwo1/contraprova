@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -22,6 +23,7 @@ import contraprova.progresso.MapaPontosCegos
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioAnalise
+import contraprova.ui.EstadoCarregamento
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.launch
@@ -117,7 +119,8 @@ fun TelaResultado(
     modelo: AnaliseViewModel,
 ) {
     val scope = rememberCoroutineScope()
-    var foco by remember(sessao.id) { mutableStateOf<String?>(null) }
+    var foco by rememberSaveable(sessao.id) { mutableStateOf<String?>(null) }
+    var exibirFolhaExportacao by rememberSaveable(sessao.id) { mutableStateOf(false) }
     var relatorioExportacao by remember(sessao.id) { mutableStateOf<RelatorioCoaching?>(null) }
     val ancoras = remember(sessao.id) { mutableMapOf<String, BringIntoViewRequester>() }
 
@@ -139,6 +142,19 @@ fun TelaResultado(
         if (!somenteLeitura && avaliacao == null && erro == null && !carregando) {
             avaliar()
         }
+    }
+
+    LaunchedEffect(exibirFolhaExportacao, sessao.id, avaliacao) {
+        if (!exibirFolhaExportacao) {
+            relatorioExportacao = null
+            return@LaunchedEffect
+        }
+        val avaliacaoAtual = avaliacao ?: return@LaunchedEffect
+        val sessaoAtual = sessao.copy(avaliacao = avaliacaoAtual)
+        val mapa =
+            runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }
+                .getOrNull()
+        relatorioExportacao = montarRelatorioAnalise(caso, sessaoAtual, mapa)
     }
 
     fun voltarOuCancelar() {
@@ -186,8 +202,10 @@ fun TelaResultado(
                 }
             }
             if (carregando) {
-                CircularProgressIndicator()
-                Text("Avaliando sua análise…")
+                EstadoCarregamento(
+                    mensagem = "Avaliando sua análise…",
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
             }
             if (avaliacao == null && somenteLeitura) {
@@ -357,15 +375,7 @@ fun TelaResultado(
                 BlocoResultado("Desconhecido", a.desconhecido)
                 BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
                 OutlinedButton(
-                    onClick = {
-                        val sessaoAtual = sessao.copy(avaliacao = a)
-                        scope.launch {
-                            val mapa =
-                                runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }
-                                    .getOrNull()
-                            relatorioExportacao = montarRelatorioAnalise(caso, sessaoAtual, mapa)
-                        }
-                    },
+                    onClick = { exibirFolhaExportacao = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Icon(
@@ -391,11 +401,16 @@ fun TelaResultado(
             }
         }
     }
-    relatorioExportacao?.let { relatorio ->
-        FolhaExportarRelatorio(
-            relatorio = relatorio,
-            onDispensar = { relatorioExportacao = null },
-        )
+    if (exibirFolhaExportacao) {
+        relatorioExportacao?.let { relatorio ->
+            FolhaExportarRelatorio(
+                relatorio = relatorio,
+                onDispensar = {
+                    exibirFolhaExportacao = false
+                    relatorioExportacao = null
+                },
+            )
+        }
     }
 }
 
@@ -448,8 +463,8 @@ private fun BlocoConfianca(
     editavel: Boolean,
     onSessao: (SessaoAnalise) -> Unit,
 ) {
-    var valor by remember(sessao.id) {
-        mutableStateOf(
+    var valor by rememberSaveable(sessao.id) {
+        mutableFloatStateOf(
             (
                 sessao.confiancaDepois
                     ?: sessao.confiancaAntes
