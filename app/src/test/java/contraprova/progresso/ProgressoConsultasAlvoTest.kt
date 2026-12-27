@@ -34,6 +34,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
@@ -153,6 +155,12 @@ class ProgressoConsultasAlvoTest {
                     }.sortedBy { it.proximaEm }
             linhasLidas += resultado.size
             return resultado
+        }
+
+        override suspend fun contarRevisoesPendentes(agora: Long): Int {
+            contar("contarRevisoesPendentes")
+            linhasLidas += 1
+            return revisoes.values.count { !it.concluido && it.proximaEm <= agora }
         }
 
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
@@ -863,5 +871,235 @@ class ProgressoConsultasAlvoTest {
 
             assertEquals(lidas20, lidas2000)
             assertEquals(gravadas20, gravadas2000)
+        }
+
+    @Test
+    fun contarRevisoesPendentesUsaConsultaIndexadaSemLerNemDecodificarTabela() =
+        runBlocking {
+            val dao = DaoObservavel()
+            popular500Registros(dao)
+            val despachos = AtomicInteger(0)
+            val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "worker-contagem-teste") }
+            val base = executor.asCoroutineDispatcher()
+            val dispatcherObservado =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) {
+                        despachos.incrementAndGet()
+                        base.dispatch(context, block)
+                    }
+                }
+            try {
+                val arquivo = ArquivoProgressoRoom(dao, dispatcherObservado)
+                val servico =
+                    ServicoProgressoPadrao(
+                        arquivo,
+                        CasosNaoUsados,
+                        SessoesNaoUsadas,
+                        ConversasNaoUsadas,
+                        MapeadorFixo(emptyList()),
+                        { agora },
+                    )
+
+                dao.zerarContadores()
+                val total = servico.contarRevisoesPendentes(agora)
+
+                assertEquals(5, total)
+                assertEquals(1, dao["contarRevisoesPendentes"])
+                assertEquals(0, dao["revisoesPendentes"])
+                assertEquals(0, dao["revisoes"])
+                assertEquals(1, dao.linhasLidas)
+                assertEquals(0, despachos.get())
+                assertEquals(servico.revisoesPendentes(agora).size, total)
+            } finally {
+                executor.shutdown()
+            }
+        }
+
+    @Test
+    fun sessoesNaSemanaConfereComMetricasEPulaTabelasNaoUsadas() =
+        runBlocking {
+            val zona = ZoneId.of("America/Sao_Paulo")
+            val agoraSemana = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+            val semanaAnterior = Instant.parse("2026-12-02T15:00:00Z").toEpochMilli()
+            val avaliacaoSemana =
+                Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), agoraSemana - 60_000L)
+            val avaliacaoAnterior =
+                Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), semanaAnterior)
+            val analises =
+                listOf(
+                    SessaoAnalise("s-ok", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoSemana),
+                    SessaoAnalise("s-curta", "c2", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoSemana),
+                    SessaoAnalise("s-sem-trecho", "c3", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoSemana),
+                    SessaoAnalise("s-antiga", "c4", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoAnterior),
+                )
+            val conversas =
+                listOf(
+                    SessaoConversa(
+                        id = "v-ok",
+                        casoId = "c1",
+                        avaliacao = AvaliacaoConversa(emptyList(), 80, "", emptyList(), agoraSemana - 120_000L),
+                        criadaEm = 1,
+                        atualizadaEm = 10,
+                    ),
+                    SessaoConversa(id = "v-aberta", casoId = "c2", avaliacao = null, criadaEm = 1, atualizadaEm = 10),
+                )
+
+            val dao = DaoObservavel()
+            popularRegistros(dao, 10)
+            dao.ciclos["ciclo-1"] = CicloEntidade("ciclo-1", semanaAnterior, agoraSemana + 20 * 86_400_000L, true)
+            dao.trechos["s-ok@1"] = TrechoEntidade("s-ok@1", "s-ok", 0L, 15 * 60_000L)
+            dao.trechos["s-curta@1"] = TrechoEntidade("s-curta@1", "s-curta", 0L, 5 * 60_000L)
+            dao.trechos["s-antiga@1"] = TrechoEntidade("s-antiga@1", "s-antiga", 0L, 15 * 60_000L)
+            dao.trechos["v-ok@1"] = TrechoEntidade("v-ok@1", "v-ok", 0L, 12 * 60_000L)
+
+            var sessoesListagens = 0
+            var conversasListagens = 0
+            val arquivoSessoes =
+                object : ArquivoSessoes {
+                    override suspend fun salvar(sessao: SessaoAnalise) = error("não usado")
+
+                    override suspend fun buscar(id: String) = error("não usado")
+
+                    override suspend fun listar(): List<SessaoAnalise> {
+                        sessoesListagens++
+                        return analises
+                    }
+
+                    override suspend fun doCaso(casoId: String) = error("não usado")
+                }
+            val arquivoConversas =
+                object : ArquivoConversas {
+                    override suspend fun salvar(sessao: SessaoConversa) = error("não usado")
+
+                    override suspend fun buscar(id: String) = error("não usado")
+
+                    override suspend fun listar(): List<SessaoConversa> {
+                        conversasListagens++
+                        return conversas
+                    }
+
+                    override suspend fun doCaso(casoId: String) = error("não usado")
+                }
+            val arquivoCasos =
+                object : ArquivoCasos {
+                    override suspend fun salvar(caso: Caso) = error("não usado")
+
+                    override suspend fun buscar(id: String) = error("não usado")
+
+                    override suspend fun listar(): List<Caso> = listOf(casoFicticio("c1"))
+
+                    override suspend fun marcarFraco(
+                        id: String,
+                        motivo: String,
+                        agora: Long,
+                    ) = error("não usado")
+                }
+
+            val servicoAlvo =
+                ServicoProgressoPadrao(
+                    ArquivoProgressoRoom(dao),
+                    CasosNaoUsados,
+                    arquivoSessoes,
+                    arquivoConversas,
+                    MapeadorFixo(emptyList()),
+                    { agoraSemana },
+                    zona,
+                )
+            val servicoCompleto =
+                ServicoProgressoPadrao(
+                    ArquivoProgressoRoom(dao),
+                    arquivoCasos,
+                    arquivoSessoes,
+                    arquivoConversas,
+                    MapeadorFixo(emptyList()),
+                    { agoraSemana },
+                    zona,
+                )
+
+            dao.zerarContadores()
+            val naSemana = servicoAlvo.sessoesNaSemana(agoraSemana)
+
+            assertEquals(2, naSemana)
+            assertEquals(1, sessoesListagens)
+            assertEquals(1, conversasListagens)
+            assertEquals(1, dao["trechos"])
+            assertEquals(0, dao["mapas"])
+            assertEquals(0, dao["diario"])
+            assertEquals(0, dao["ciclos"])
+            assertEquals(0, dao["revisoes"])
+            assertEquals(0, dao["revisoesPendentes"])
+            assertEquals(servicoCompleto.metricas(agoraSemana).sessoesNaSemana, naSemana)
+        }
+
+    @Test
+    fun sessoesNaSemanaPulaTrechosQuandoNaoHaSessaoAvaliadaNaSemana() =
+        runBlocking {
+            val zona = ZoneId.of("America/Sao_Paulo")
+            val agoraSemana = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+            val semanaAnterior = Instant.parse("2026-12-02T15:00:00Z").toEpochMilli()
+            val analises =
+                listOf(
+                    SessaoAnalise(
+                        "s-antiga",
+                        "c1",
+                        criadaEm = 1,
+                        atualizadaEm = 10,
+                        avaliacao =
+                            Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), semanaAnterior),
+                    ),
+                )
+            val conversas =
+                listOf(
+                    SessaoConversa(id = "v-aberta", casoId = "c1", avaliacao = null, criadaEm = 1, atualizadaEm = 10),
+                )
+            val dao = DaoObservavel()
+            dao.trechos["s-antiga@1"] = TrechoEntidade("s-antiga@1", "s-antiga", 0L, 15 * 60_000L)
+
+            var sessoesListagens = 0
+            var conversasListagens = 0
+            val servico =
+                ServicoProgressoPadrao(
+                    ArquivoProgressoRoom(dao),
+                    CasosNaoUsados,
+                    object : ArquivoSessoes {
+                        override suspend fun salvar(sessao: SessaoAnalise) = error("não usado")
+
+                        override suspend fun buscar(id: String) = error("não usado")
+
+                        override suspend fun listar(): List<SessaoAnalise> {
+                            sessoesListagens++
+                            return analises
+                        }
+
+                        override suspend fun doCaso(casoId: String) = error("não usado")
+                    },
+                    object : ArquivoConversas {
+                        override suspend fun salvar(sessao: SessaoConversa) = error("não usado")
+
+                        override suspend fun buscar(id: String) = error("não usado")
+
+                        override suspend fun listar(): List<SessaoConversa> {
+                            conversasListagens++
+                            return conversas
+                        }
+
+                        override suspend fun doCaso(casoId: String) = error("não usado")
+                    },
+                    MapeadorFixo(emptyList()),
+                    { agoraSemana },
+                    zona,
+                )
+
+            dao.zerarContadores()
+            assertEquals(0, servico.sessoesNaSemana(agoraSemana))
+            assertEquals(1, sessoesListagens)
+            assertEquals(1, conversasListagens)
+            assertEquals(0, dao["trechos"])
+            assertEquals(0, dao["mapas"])
+            assertEquals(0, dao["diario"])
+            assertEquals(0, dao["ciclos"])
         }
 }

@@ -277,6 +277,9 @@ interface ArquivoProgresso {
 
     suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = pendentes(revisoes(), agora)
 
+    /** Contagem de revisões pendentes. O banco usa consulta SQLite indexada; arquivos em memória contam a lista. */
+    suspend fun contarRevisoesPendentes(agora: Long): Int = revisoesPendentes(agora).size
+
     /** Contagem agregada de respostas de revisão. O banco usa consulta SQLite; arquivos em memória usam [retencaoDe]. */
     suspend fun retencaoRevisoes(): RetencaoRevisao = retencaoDe(revisoes())
 
@@ -376,6 +379,9 @@ interface ServicoProgresso {
 
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
 
+    /** Conta sessões válidas na semana civil atual sem carregar tabelas usadas apenas pelo ciclo de quatro semanas. */
+    suspend fun sessoesNaSemana(agora: Long = System.currentTimeMillis()): Int = metricas(agora).sessoesNaSemana
+
     /** Começa o ciclo de quatro semanas por ação explícita; devolve o que já estiver em andamento. */
     suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso = throw UnsupportedOperationException("Este serviço não inicia ciclos.")
 
@@ -391,6 +397,9 @@ interface ServicoProgresso {
         )
 
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
+
+    /** Conta revisões pendentes sem materializar nem decodificar cada item. */
+    suspend fun contarRevisoesPendentes(agora: Long = System.currentTimeMillis()): Int = revisoesPendentes(agora).size
 
     suspend fun concluirRevisao(
         id: String,
