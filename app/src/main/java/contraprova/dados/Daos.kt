@@ -117,6 +117,12 @@ interface ProgressoDao {
     @Query("DELETE FROM progresso_revisao WHERE id = :id")
     suspend fun excluirRevisao(id: String)
 
+    /** Conta revisões pendentes usando o índice `(concluido, suspenso, proximaEm)`, sem ordenar nem decodificar `dados`. */
+    @Query(
+        "SELECT COUNT(*) FROM progresso_revisao WHERE concluido = 0 AND suspenso = 0 AND proximaEm <= :agora",
+    )
+    suspend fun contarRevisoesPendentes(agora: Long): Int
+
     /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(
         "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " +

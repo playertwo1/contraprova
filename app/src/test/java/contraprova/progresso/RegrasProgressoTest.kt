@@ -357,6 +357,8 @@ class RegrasProgressoTest {
             revisoes.remove(id)
         }
 
+        override suspend fun contarRevisoesPendentes(agora: Long) = revisoes.values.count { !it.concluido && !it.suspenso && it.proximaEm <= agora }
+
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
             diario[item.id] = item
         }

@@ -975,6 +975,7 @@ class TelaConversaTest {
         override val disponivel: Boolean = true,
     ) : LeitorVoz {
         var ultimoId: String? = null
+        var ultimaVelocidade: Float? = null
         var paradas = 0
 
         override fun falar(
@@ -982,8 +983,10 @@ class TelaConversaTest {
             texto: String,
             aoTerminar: () -> Unit,
             aoErro: (String) -> Unit,
+            velocidade: Float,
         ) {
             ultimoId = mensagemId
+            ultimaVelocidade = velocidade
         }
 
         override fun parar() {

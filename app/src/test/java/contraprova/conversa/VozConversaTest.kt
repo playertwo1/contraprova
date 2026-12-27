@@ -500,6 +500,76 @@ class VozConversaTest {
         }
     }
 
+    @Test fun falarAplicaVelocidadePadraoAntesDeFalar() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { it() },
+                criarMotor = { aoIniciar ->
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        leitor.falar("m1", "Bom dia", aoTerminar = {}, aoErro = {})
+
+        assertEquals(listOf(1.0f), motor.velocidades)
+        assertEquals(listOf("definirVelocidade:1.0", "falar:Bom dia"), motor.operacoesFala)
+    }
+
+    @Test fun falarAplicaVelocidadeSolicitadaAntesDeFalar() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso()
+        var aoIniciarCapturado: ((Int) -> Unit)? = null
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { it() },
+                criarMotor = { aoIniciar ->
+                    aoIniciarCapturado = aoIniciar
+                    motor
+                },
+            )
+
+        leitor.falar("m1", "Primeira", aoTerminar = {}, aoErro = {}, velocidade = 0.75f)
+        aoIniciarCapturado!!.invoke(TextToSpeech.SUCCESS)
+        leitor.falar("m2", "Segunda", aoTerminar = {}, aoErro = {}, velocidade = 1.5f)
+
+        assertEquals(listOf(0.75f, 1.5f), motor.velocidades)
+        assertEquals(
+            listOf(
+                "definirVelocidade:0.75",
+                "falar:Primeira",
+                "definirVelocidade:1.5",
+                "falar:Segunda",
+            ),
+            motor.operacoesFala,
+        )
+    }
+
+    @Test fun erroAoDefinirVelocidadeNaoImpedeFala() {
+        val foco = FocoFalso()
+        val motor = MotorTtsFalso(resultadoVelocidade = TextToSpeech.ERROR)
+        val leitor =
+            LeitorVozAndroid(
+                criarFoco = { foco },
+                despacharPrincipal = { it() },
+                criarMotor = { aoIniciar ->
+                    aoIniciar(TextToSpeech.SUCCESS)
+                    motor
+                },
+            )
+
+        var erroRecebido: String? = null
+        leitor.falar("m1", "Proposta", aoTerminar = {}, aoErro = { erroRecebido = it }, velocidade = 1.25f)
+
+        assertEquals(listOf(1.25f), motor.velocidades)
+        assertEquals(1, motor.falas.size)
+        assertEquals(null, erroRecebido)
+    }
+
     private class FocoFalso(
         var conceder: Boolean = true,
     ) : ControladorFocoLeitura {
@@ -537,10 +607,13 @@ class VozConversaTest {
 
     private class MotorTtsFalso(
         private val resultadoIdioma: Int? = TextToSpeech.LANG_AVAILABLE,
+        private val resultadoVelocidade: Int = TextToSpeech.SUCCESS,
         private val resultadoFalar: Int = TextToSpeech.SUCCESS,
         private val notificarStopAoParar: Boolean = false,
     ) : MotorTts {
         val eventos = CopyOnWriteArrayList<String>()
+        val velocidades = CopyOnWriteArrayList<Float>()
+        val operacoesFala = CopyOnWriteArrayList<String>()
         val falas = CopyOnWriteArrayList<Pair<String, String>>()
         val paradas = AtomicInteger(0)
         val encerramentos = AtomicInteger(0)
@@ -554,6 +627,12 @@ class VozConversaTest {
         override fun definirIdioma(locale: Locale): Int? {
             eventos.add("definirIdioma:${locale.toLanguageTag()}")
             return resultadoIdioma
+        }
+
+        override fun definirVelocidade(velocidade: Float): Int {
+            velocidades.add(velocidade)
+            operacoesFala.add("definirVelocidade:$velocidade")
+            return resultadoVelocidade
         }
 
         override fun registrarProgresso(
@@ -570,6 +649,7 @@ class VozConversaTest {
             utteranceId: String,
         ): Int {
             ultimaUtterance = utteranceId
+            operacoesFala.add("falar:$texto")
             falas.add(texto to utteranceId)
             return resultadoFalar
         }

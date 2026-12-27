@@ -133,6 +133,8 @@ class InicioCicloTest {
 
         override suspend fun excluirRevisao(id: String) = Unit
 
+        override suspend fun contarRevisoesPendentes(agora: Long): Int = 0
+
         override suspend fun salvarEntradaDiario(item: DiarioEntidade) {
             linhasDiario[item.id] =
                 item
