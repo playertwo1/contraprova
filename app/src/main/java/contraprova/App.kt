@@ -268,11 +268,10 @@ fun App(
 ) {
     val navegacao = viewModel<NavegacaoViewModel>()
     val estadoNavegacao by navegacao.estado.collectAsState()
-    var configApp by remember { mutableStateOf(ConfigApp()) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        configApp =
-            Dependencias.repositorioConfig.carregar()
-    }
+    val configApp by
+        remember(Dependencias.repositorioConfig) {
+            Dependencias.repositorioConfig.observar()
+        }.collectAsState(initial = ConfigApp())
     ContraprovaTema(configApp.modoTema) {
         var conectada by remember {
             mutableStateOf(
@@ -573,7 +572,6 @@ fun App(
                                 conta = Dependencias.conta,
                                 contaGemini = Dependencias.contaGemini,
                                 repositorioConfig = Dependencias.repositorioConfig,
-                                aoAlterarConfig = { novo -> configApp = novo },
                                 onConcluido = {
                                     val estavaConectada = conectada
                                     val agoraConectada =
@@ -643,7 +641,6 @@ fun App(
                                 repo = Dependencias.repositorioConfig,
                                 onVoltar = voltarInicio,
                                 configAtual = configApp,
-                                aoAlterarConfig = { novo -> configApp = novo },
                                 abrirConta = { abrirContaManual(Rota.AJUSTES) },
                                 casos = Dependencias.arquivoCasos,
                                 sessoes = Dependencias.arquivoSessoes,
@@ -948,11 +945,11 @@ fun App(
                                     velocidadeLeituraInicial = configApp.velocidadeLeitura,
                                     onAlterarVelocidadeLeitura = { novaVelocidade ->
                                         val normalizada = normalizarVelocidadeLeitura(novaVelocidade)
-                                        val atualizada = configApp.copy(velocidadeLeitura = normalizada)
-                                        configApp = atualizada
                                         scope.launch {
                                             try {
-                                                Dependencias.repositorioConfig.salvar(atualizada)
+                                                Dependencias.repositorioConfig.atualizar {
+                                                    it.copy(velocidadeLeitura = normalizada)
+                                                }
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (e: Exception) {

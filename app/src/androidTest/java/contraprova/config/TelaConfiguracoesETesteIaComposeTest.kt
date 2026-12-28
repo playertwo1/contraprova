@@ -57,6 +57,7 @@ import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
 import contraprova.ui.LocalAbrirConta
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1029,5 +1030,166 @@ class TelaConfiguracoesETesteIaComposeTest {
             .performClick()
         assertEquals(1, abriuConta)
         assertEquals(1, abriuAjustes)
+    }
+
+    @Test
+    fun retomadaAntesDoCarregamentoNaoSincronizaComConfigPadraoESincronizaAoCarregar() {
+        val carregamento = CompletableDeferred<ConfigApp>()
+        val repo =
+            object : RepositorioConfig {
+                private var atual = ConfigApp()
+
+                override suspend fun carregar(): ConfigApp {
+                    val carregada = carregamento.await()
+                    atual = carregada
+                    return carregada
+                }
+
+                override suspend fun salvar(c: ConfigApp) {
+                    atual = c
+                }
+            }
+        val sincronizacoes = mutableListOf<ConfigApp>()
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.AUTORIZADA },
+                    aoSincronizarLembretes = { _, config -> sincronizacoes += config },
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        assertTrue(
+            "ON_RESUME não deve sincronizar lembretes antes do carregamento concluir",
+            sincronizacoes.isEmpty(),
+        )
+
+        val salvaNoBanco =
+            ConfigApp(
+                lembretesAtivos = true,
+                lembreteHora = 21,
+                lembreteMinuto = 15,
+                lembreteMinimoRevisoes = 3,
+                lembreteMetaSemanal = false,
+            )
+        carregamento.complete(salvaNoBanco)
+        compose.waitUntil(5_000) { sincronizacoes.isNotEmpty() }
+
+        assertEquals(listOf(salvaNoBanco), sincronizacoes)
+    }
+
+    @Test
+    fun retornoDasConfiguracoesAntesDoCarregamentoAtivaLembretesAoCarregar() {
+        val restauracao = StateRestorationTester(compose)
+        val carregamentoPosRecriacao = CompletableDeferred<ConfigApp>()
+        var bloqueandoCarregamento = false
+        var statusAtual = contraprova.lembretes.StatusNotificacaoSistema.BLOQUEADA_APP
+        val sincronizacoes = mutableListOf<ConfigApp>()
+        var salvo =
+            ConfigApp(
+                lembretesAtivos = false,
+                lembreteHora = 20,
+                lembreteMinuto = 30,
+                lembreteMinimoRevisoes = 3,
+                lembreteMetaSemanal = true,
+            )
+        val repo =
+            object : RepositorioConfig {
+                override suspend fun carregar(): ConfigApp =
+                    if (bloqueandoCarregamento) {
+                        carregamentoPosRecriacao.await()
+                    } else {
+                        salvo
+                    }
+
+                override suspend fun salvar(c: ConfigApp) {
+                    salvo = c
+                }
+            }
+
+        var vmAtual by mutableStateOf(ConfiguracoesViewModel())
+
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    viewModel = vmAtual,
+                    consultarStatusNotificacao = { statusAtual },
+                    aoAbrirConfiguracoesNotificacao = { _, _ -> },
+                    aoSincronizarLembretes = { _, config -> sincronizacoes += config },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Abrir configurações").performScrollTo().performClick()
+        sincronizacoes.clear()
+        statusAtual = contraprova.lembretes.StatusNotificacaoSistema.AUTORIZADA
+        bloqueandoCarregamento = true
+        vmAtual = ConfiguracoesViewModel()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        assertTrue(
+            "ON_RESUME após recriação não deve sincronizar antes de configCarregada",
+            sincronizacoes.isEmpty(),
+        )
+        assertFalse(salvo.lembretesAtivos)
+
+        carregamentoPosRecriacao.complete(salvo)
+        compose.waitUntil(5_000) { sincronizacoes.isNotEmpty() }
+
+        assertTrue(salvo.lembretesAtivos)
+        assertEquals(20, salvo.lembreteHora)
+        assertEquals(30, salvo.lembreteMinuto)
+        assertEquals(3, salvo.lembreteMinimoRevisoes)
+        assertEquals(true, salvo.lembreteMetaSemanal)
+        assertEquals(true, sincronizacoes.last().lembretesAtivos)
+    }
+
+    @Test
+    fun ativarLembretesESalvarVelocidadeLeituraPreservaPreferenciasDeLembrete() {
+        val repo =
+            RepoConfigFalso(
+                ConfigApp(
+                    lembretesAtivos = false,
+                    lembreteHora = 21,
+                    lembreteMinuto = 30,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = false,
+                ),
+            )
+        val sincronizacoes = mutableListOf<ConfigApp>()
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = repo,
+                    onVoltar = {},
+                    consultarStatusNotificacao = { contraprova.lembretes.StatusNotificacaoSistema.AUTORIZADA },
+                    aoSincronizarLembretes = { _, config -> sincronizacoes += config },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Lembretes diários").performScrollTo().performClick()
+        compose.waitUntil(5_000) { runBlocking { repo.carregar().lembretesAtivos } }
+
+        runBlocking {
+            repo.atualizar { it.copy(velocidadeLeitura = 1.5f) }
+        }
+
+        val finalConfig = runBlocking { repo.carregar() }
+        assertTrue(finalConfig.lembretesAtivos)
+        assertEquals(21, finalConfig.lembreteHora)
+        assertEquals(30, finalConfig.lembreteMinuto)
+        assertEquals(3, finalConfig.lembreteMinimoRevisoes)
+        assertEquals(false, finalConfig.lembreteMetaSemanal)
+        assertEquals(1.5f, finalConfig.velocidadeLeitura, 0.0001f)
     }
 }

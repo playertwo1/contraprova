@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 // Todas as funções são suspend: o Room executa fora da thread principal.
 
@@ -56,6 +57,9 @@ interface DocumentoDao {
 
     @Query("SELECT * FROM documento WHERE chave = :chave")
     suspend fun buscar(chave: String): DocumentoEntidade?
+
+    @Query("SELECT * FROM documento WHERE chave = :chave")
+    fun observar(chave: String): Flow<DocumentoEntidade?>
 }
 
 /** Totais de respostas agregados no SQLite sem decodificar o JSON de cada revisão. */
