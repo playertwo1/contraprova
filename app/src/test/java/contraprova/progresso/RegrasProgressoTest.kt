@@ -648,6 +648,7 @@ class RegrasProgressoTest {
             val terca = emDataHora(2026, 12, 8, 10, 0, zonaSp)
             val quinta = emDataHora(2026, 12, 10, 12, 0, zonaSp)
             var salvamentos = 0
+            var atualizacoes = 0
             var configSalva = ConfigApp()
             val repoConfig =
                 object : RepositorioConfig {
@@ -656,6 +657,13 @@ class RegrasProgressoTest {
                     override suspend fun salvar(c: ConfigApp) {
                         salvamentos++
                         configSalva = c
+                    }
+
+                    override suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp {
+                        atualizacoes++
+                        val nova = transformar(configSalva)
+                        configSalva = nova
+                        return nova
                     }
                 }
             val dao = DaoFalso()
@@ -725,7 +733,8 @@ class RegrasProgressoTest {
             assertTrue(primeiraCarga.sequencia.protecaoUsadaNaSemana)
             assertEquals(DayOfWeek.WEDNESDAY, primeiraCarga.sequencia.diaProtecaoNaSemana)
             assertEquals(primeiraCarga.sequencia, segundaCarga.sequencia)
-            assertEquals(1, salvamentos)
+            assertEquals(0, salvamentos)
+            assertEquals(1, atualizacoes)
             assertEquals(listOf("2026-12-09"), configSalva.diasProtegidosSequencia)
         }
 

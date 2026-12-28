@@ -242,6 +242,14 @@ fun planejarImportacao(
         "exercício(s) rápido(s) com identificador, data ou caso de referência inválido",
     )
 
+    val configuracao =
+        recebido.configuracao.copy(
+            diasProtegidosSequencia =
+                normalizarDiasProtegidos(
+                    atual.configuracao.diasProtegidosSequencia +
+                        recebido.configuracao.diasProtegidosSequencia,
+                ),
+        )
     val pacote =
         DadosBackup(
             casos = casos.valores,
@@ -253,7 +261,7 @@ fun planejarImportacao(
             ciclos = ciclos.valores,
             trechos = trechosAtivos.valores,
             exerciciosRapidos = exercicios.valores,
-            configuracao = recebido.configuracao,
+            configuracao = configuracao,
         )
     val todos =
         listOf(

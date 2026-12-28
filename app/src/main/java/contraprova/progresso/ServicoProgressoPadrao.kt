@@ -25,7 +25,6 @@ class ServicoProgressoPadrao(
     private val config: RepositorioConfig? = null,
 ) : ServicoProgresso {
     private val travaCiclo = Mutex()
-    private val travaProtecao = Mutex()
 
     override suspend fun exportarMapas() = arquivo.mapas()
 
@@ -169,11 +168,15 @@ class ServicoProgressoPadrao(
                 diasProtegidosSalvos = diasSalvos,
             )
         if (resultado.houveNovaProtecao && config != null) {
-            travaProtecao.withLock {
-                val atual = config.carregar()
-                val mesclados = normalizarDiasProtegidos(atual.diasProtegidosSequencia + resultado.diasProtegidosAtualizados)
+            config.atualizar { atual ->
+                val mesclados =
+                    normalizarDiasProtegidos(
+                        atual.diasProtegidosSequencia + resultado.diasProtegidosAtualizados,
+                    )
                 if (mesclados != atual.diasProtegidosSequencia) {
-                    config.salvar(atual.copy(diasProtegidosSequencia = mesclados))
+                    atual.copy(diasProtegidosSequencia = mesclados)
+                } else {
+                    atual
                 }
             }
         }
