@@ -6,6 +6,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,6 +25,7 @@ import contraprova.ui.ContraprovaTema
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.ZoneId
 
 class TelasProgressoComposeTest {
@@ -165,16 +167,60 @@ class TelasProgressoComposeTest {
         compose.onNodeWithText("Nenhum ponto coberto registrado.").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun telaProgressoExibeCartaoSequenciaFaixaSemanalEStatusDeProtecao() {
+        val sequencia =
+            ResumoSequencia(
+                diasConsecutivos = 5,
+                melhorSequenciaDias = 12,
+                semanasConsecutivasNaMeta = 3,
+                praticouHoje = true,
+                protecaoUsadaNaSemana = true,
+                diaProtecaoNaSemana = DayOfWeek.WEDNESDAY,
+                diasDaSemana =
+                    listOf(
+                        DiaSemanaSequencia(DayOfWeek.MONDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.TUESDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.WEDNESDAY, EstadoDiaSequencia.PROTEGIDO),
+                        DiaSemanaSequencia(DayOfWeek.THURSDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.FRIDAY, EstadoDiaSequencia.PRATICADO, ehHoje = true),
+                        DiaSemanaSequencia(DayOfWeek.SATURDAY, EstadoDiaSequencia.VAZIO),
+                        DiaSemanaSequencia(DayOfWeek.SUNDAY, EstadoDiaSequencia.VAZIO),
+                    ),
+            )
+        val servico =
+            ServicoProgressoFicticio(
+                metricasFixas = MetricasD9(sessoesNaSemana = 2, metaSemanal = 3, sequencia = sequencia),
+            )
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaProgresso(progresso = servico, voltar = {}, abrirDiario = {})
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Sequência de prática").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Sequência de prática").assertIsDisplayed()
+        compose.onNodeWithText("5 dias seguidos").assertIsDisplayed()
+        compose.onNodeWithText("Melhor: 12 dias").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quarta-feira: protegido pela proteção semanal").assertIsDisplayed()
+        compose.onNodeWithText("Proteção semanal usada na quarta · Nova proteção na segunda").assertIsDisplayed()
+        compose.onNodeWithText("3 semanas seguidas na meta").assertIsDisplayed()
+    }
+
     private class ServicoProgressoFicticio(
         entradasIniciais: List<EntradaDiario> = emptyList(),
         private val travaRegistroDiario: CompletableDeferred<Unit>? = null,
         private val mapa: MapaPontosCegos? = null,
         private val travaMapa: CompletableDeferred<Unit>? = null,
+        private val metricasFixas: MetricasD9 = MetricasD9(1, 3, ciclo = null),
     ) : ServicoProgresso {
         private val zona = ZoneId.systemDefault()
         private val entradas = entradasIniciais.toMutableList()
 
-        override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(1, 3, ciclo = null)
+        override suspend fun metricas(agora: Long): MetricasD9 = metricasFixas
 
         override suspend fun ciclosAnteriores(agora: Long): List<MetricasCiclo> {
             val cicloAnterior = novoCiclo(agora - 40L * 86_400_000L, zona).copy(iniciadoPeloUsuario = false)

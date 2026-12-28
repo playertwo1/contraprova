@@ -1,8 +1,13 @@
 package contraprova
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -13,7 +18,9 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,7 +43,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -79,7 +88,9 @@ import contraprova.ui.ContraprovaTema
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -1241,6 +1252,7 @@ internal fun TelaInicio(
                     )} nesta semana",
                     style = MaterialTheme.typography.titleLarge,
                 )
+                ResumoSequenciaInicio(metricas.sequencia)
                 if (inicioOfflineVazio) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(
@@ -1430,3 +1442,103 @@ internal fun sessaoConversaPertenceAoCaso(
     casoId: String,
     sessao: SessaoConversa,
 ): Boolean = sessao.casoId == casoId
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ResumoSequenciaInicio(
+    sequencia: ResumoSequencia,
+    modifier: Modifier = Modifier,
+) {
+    val cores = LocalCoresContraprova.current
+    val textoDias = textoDiasSeguidos(sequencia.diasConsecutivos)
+    val textoProtecao =
+        if (sequencia.protecaoUsadaNaSemana) {
+            "Proteção usada"
+        } else {
+            "Proteção disponível"
+        }
+    val descricaoCompleta =
+        if (sequencia.protecaoUsadaNaSemana) {
+            "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
+        } else {
+            "Sequência atual: $textoDias. Proteção semanal disponível."
+        }
+    val fundoProtecao =
+        if (sequencia.protecaoUsadaNaSemana) {
+            cores.warningContainer
+        } else {
+            cores.successContainer
+        }
+    val bordaProtecao =
+        if (sequencia.protecaoUsadaNaSemana) {
+            cores.warning.copy(alpha = 0.6f)
+        } else {
+            cores.success.copy(alpha = 0.4f)
+        }
+    val corTextoProtecao =
+        if (sequencia.protecaoUsadaNaSemana) {
+            cores.onWarningContainer
+        } else {
+            cores.onSuccessContainer
+        }
+
+    FlowRow(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = descricaoCompleta
+                },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(Raios.sm))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = IconesContraprova.Chama,
+                contentDescription = null,
+                tint =
+                    if (sequencia.diasConsecutivos > 0) {
+                        cores.onSuccessContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = textoDias,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Row(
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(Raios.sm))
+                    .background(fundoProtecao)
+                    .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.sm))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = IconesContraprova.Escudo,
+                contentDescription = null,
+                tint = corTextoProtecao,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = textoProtecao,
+                style = MaterialTheme.typography.labelMedium,
+                color = corTextoProtecao,
+            )
+        }
+    }
+}

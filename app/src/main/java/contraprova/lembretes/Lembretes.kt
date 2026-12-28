@@ -136,7 +136,7 @@ fun calcularAtrasoInicialMs(
 
 /**
  * Decide qual notificação exibir no dia.
- * Revisões pendentes acima do limite têm prioridade sobre o lembrete da meta semanal.
+ * Prioridade: revisões pendentes acima do limite > sequência ativa em risco hoje > meta semanal.
  * Devolve nulo quando os lembretes estão desligados ou quando não há pendências.
  */
 fun decidirLembrete(
@@ -144,6 +144,8 @@ fun decidirLembrete(
     revisoesPendentes: Int,
     sessoesNaSemana: Int,
     metaSemanal: Int = META_SESSOES_SEMANA,
+    diasConsecutivos: Int = 0,
+    praticouHoje: Boolean = false,
 ): ConteudoLembrete? {
     if (!config.lembretesAtivos) return null
     val minimoRevisoes = config.lembreteMinimoRevisoes.coerceAtLeast(1)
@@ -158,6 +160,19 @@ fun decidirLembrete(
             titulo = "Hora de revisar",
             mensagem = mensagem,
             destino = DestinoLembrete.REVISOES,
+        )
+    }
+    if (diasConsecutivos > 0 && !praticouHoje) {
+        val mensagem =
+            if (diasConsecutivos == 1) {
+                "Você está há 1 dia seguido praticando. Faça uma sessão hoje para manter sua sequência."
+            } else {
+                "Você está há $diasConsecutivos dias seguidos praticando. Faça uma sessão hoje para manter sua sequência."
+            }
+        return ConteudoLembrete(
+            titulo = "Sua sequência está em risco",
+            mensagem = mensagem,
+            destino = DestinoLembrete.INICIO,
         )
     }
     if (config.lembreteMetaSemanal && sessoesNaSemana < metaSemanal) {

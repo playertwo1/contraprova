@@ -358,6 +358,195 @@ fun sessoesNaSemana(
     }
 }
 
+/** Resultado do cálculo da sequência junto à lista atualizada de datas protegidas (ISO YYYY-MM-DD). */
+data class ResultadoSequencia(
+    val resumo: ResumoSequencia,
+    val diasProtegidosAtualizados: List<String>,
+    val houveNovaProtecao: Boolean,
+)
+
+/**
+ * Calcula sequência diária atual, maior sequência histórica, semanas civis consecutivas na meta
+ * e aplica automaticamente até uma proteção semanal (segunda a domingo) quando um único dia
+ * interrompe uma sequência ativa.
+ */
+fun calcularSequencia(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+    diasProtegidosSalvos: List<String> = emptyList(),
+): ResultadoSequencia {
+    val hoje = dataLocal(agora, zona)
+    val avaliadas = sessoesAvaliadas(analises, conversas, tempos)
+    val diasPraticados =
+        avaliadas
+            .asSequence()
+            .map { dataLocal(it.avaliadaEm, zona) }
+            .filter { !it.isAfter(hoje) }
+            .toSet()
+
+    val protegidosExistentes =
+        diasProtegidosSalvos
+            .asSequence()
+            .mapNotNull { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+            .filter { !it.isAfter(hoje) && it !in diasPraticados }
+            .sorted()
+            .distinctBy { inicioSemanaCivil(it) }
+            .toCollection(linkedSetOf())
+
+    val semanasComProtecao = protegidosExistentes.mapTo(HashSet()) { inicioSemanaCivil(it) }
+    val diaCandidato = encontrarDiaParaProtecaoAutomatica(hoje, diasPraticados, protegidosExistentes)
+    val houveNovaProtecao =
+        if (diaCandidato != null && inicioSemanaCivil(diaCandidato) !in semanasComProtecao) {
+            protegidosExistentes.add(diaCandidato)
+            true
+        } else {
+            false
+        }
+
+    val diasProtegidosEfetivos: Set<LocalDate> = protegidosExistentes
+    val diasConsecutivos = contarSequenciaAtual(hoje, diasPraticados, diasProtegidosEfetivos)
+    val melhorSequencia = calcularMelhorSequencia(diasPraticados, diasProtegidosEfetivos)
+    val semanasNaMeta = contarSemanasConsecutivasNaMeta(avaliadas, hoje, zona)
+
+    val inicioSemanaAtual = inicioSemanaCivil(hoje)
+    val diasDaSemana =
+        (0L..6L).map { deslocamento ->
+            val dia = inicioSemanaAtual.plusDays(deslocamento)
+            val estado =
+                when {
+                    dia in diasPraticados -> EstadoDiaSequencia.PRATICADO
+                    dia in diasProtegidosEfetivos -> EstadoDiaSequencia.PROTEGIDO
+                    else -> EstadoDiaSequencia.VAZIO
+                }
+            DiaSemanaSequencia(
+                diaSemana = dia.dayOfWeek,
+                estado = estado,
+                ehHoje = dia == hoje,
+            )
+        }
+    val diaProtegidoNaSemana =
+        diasProtegidosEfetivos.firstOrNull { inicioSemanaCivil(it) == inicioSemanaAtual }
+
+    val resumo =
+        ResumoSequencia(
+            diasConsecutivos = diasConsecutivos,
+            melhorSequenciaDias = maxOf(melhorSequencia, diasConsecutivos),
+            semanasConsecutivasNaMeta = semanasNaMeta,
+            praticouHoje = hoje in diasPraticados,
+            protecaoUsadaNaSemana = diaProtegidoNaSemana != null,
+            diaProtecaoNaSemana = diaProtegidoNaSemana?.dayOfWeek,
+            diasDaSemana = diasDaSemana,
+        )
+    return ResultadoSequencia(
+        resumo = resumo,
+        diasProtegidosAtualizados = diasProtegidosEfetivos.sorted().map(LocalDate::toString),
+        houveNovaProtecao = houveNovaProtecao,
+    )
+}
+
+private fun inicioSemanaCivil(dia: LocalDate): LocalDate = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+/**
+ * Identifica um único dia sem prática que pode ser protegido automaticamente para preservar a sequência ativa:
+ * - Se hoje ainda não teve prática: verifica se ontem faltou e anteontem foi praticado.
+ * - Se hoje teve prática: percorre para trás até a primeira lacuna dentro da semana atual (ou ontem)
+ *   e só protege se o dia imediatamente anterior à lacuna tiver prática.
+ */
+private fun encontrarDiaParaProtecaoAutomatica(
+    hoje: LocalDate,
+    diasPraticados: Set<LocalDate>,
+    protegidos: Set<LocalDate>,
+): LocalDate? {
+    if (diasPraticados.isEmpty()) return null
+    val ontem = hoje.minusDays(1)
+    if (hoje !in diasPraticados) {
+        return if (ontem !in diasPraticados && ontem !in protegidos && hoje.minusDays(2) in diasPraticados) {
+            ontem
+        } else {
+            null
+        }
+    }
+    var cursor = ontem
+    val inicioSemanaAtual = inicioSemanaCivil(hoje)
+    while (cursor in diasPraticados || cursor in protegidos) {
+        cursor = cursor.minusDays(1)
+    }
+    val dentroDaJanelaElegivel = cursor == ontem || !cursor.isBefore(inicioSemanaAtual)
+    return if (dentroDaJanelaElegivel && cursor.minusDays(1) in diasPraticados) {
+        cursor
+    } else {
+        null
+    }
+}
+
+private fun contarSequenciaAtual(
+    hoje: LocalDate,
+    diasPraticados: Set<LocalDate>,
+    diasProtegidos: Set<LocalDate>,
+): Int {
+    var cursor = if (hoje in diasPraticados) hoje else hoje.minusDays(1)
+    var dias = 0
+    while (cursor in diasPraticados || cursor in diasProtegidos) {
+        if (cursor in diasPraticados) dias++
+        cursor = cursor.minusDays(1)
+    }
+    return dias
+}
+
+private fun calcularMelhorSequencia(
+    diasPraticados: Set<LocalDate>,
+    diasProtegidos: Set<LocalDate>,
+): Int {
+    if (diasPraticados.isEmpty()) return 0
+    val todosOrdenados = (diasPraticados + diasProtegidos).sorted()
+    var melhor = 0
+    var atual = 0
+    var anterior: LocalDate? = null
+    for (dia in todosOrdenados) {
+        val consecutivo = anterior != null && dia == anterior.plusDays(1)
+        atual =
+            if (consecutivo) {
+                if (dia in diasPraticados) atual + 1 else atual
+            } else {
+                if (dia in diasPraticados) 1 else 0
+            }
+        if (atual > melhor) melhor = atual
+        anterior = dia
+    }
+    return melhor
+}
+
+private fun contarSemanasConsecutivasNaMeta(
+    avaliadas: List<SessaoAvaliada>,
+    hoje: LocalDate,
+    zona: ZoneId,
+): Int {
+    val contagemPorSemana =
+        avaliadas
+            .asSequence()
+            .filter { it.tempoMs?.let(::naFaixaDeSessao) == true }
+            .map { dataLocal(it.avaliadaEm, zona) }
+            .filter { !it.isAfter(hoje) }
+            .groupingBy { inicioSemanaCivil(it) }
+            .eachCount()
+    val semanaAtual = inicioSemanaCivil(hoje)
+    var cursor =
+        if ((contagemPorSemana[semanaAtual] ?: 0) >= META_SESSOES_SEMANA) {
+            semanaAtual
+        } else {
+            semanaAtual.minusWeeks(1)
+        }
+    var consecutivas = 0
+    while ((contagemPorSemana[cursor] ?: 0) >= META_SESSOES_SEMANA) {
+        consecutivas++
+        cursor = cursor.minusWeeks(1)
+    }
+    return consecutivas
+}
+
 /**
  * Calcula as métricas D9 em datas locais do aparelho; os limites são inclusivos no início e exclusivos no fim.
  * [sessoesNaSemana] conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo).
@@ -372,14 +561,17 @@ fun metricasD9(
     zona: ZoneId = ZoneId.systemDefault(),
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
     ciclo: CicloProgresso? = null,
+    diasProtegidos: List<String> = emptyList(),
 ): MetricasD9 {
     val naSemana = sessoesNaSemana(analises, conversas, agora, zona, tempos)
+    val sequencia = calcularSequencia(analises, conversas, agora, zona, tempos, diasProtegidos).resumo
     return MetricasD9(
         naSemana,
         META_SESSOES_SEMANA,
         ciclo?.let {
             calcularCiclo(it, mapas, analises, diario, conversas, tempos, zona)
         },
+        sequencia,
     )
 }
 
