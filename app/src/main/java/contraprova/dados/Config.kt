@@ -1,6 +1,8 @@
 package contraprova.dados
 
 import contraprova.ia.Papel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
@@ -135,4 +137,12 @@ interface RepositorioConfig {
     suspend fun carregar(): ConfigApp
 
     suspend fun salvar(c: ConfigApp)
+
+    fun observar(): Flow<ConfigApp> = flow { emit(carregar()) }
+
+    suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp {
+        val nova = transformar(carregar())
+        salvar(nova)
+        return nova
+    }
 }

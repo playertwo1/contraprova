@@ -1,5 +1,10 @@
 package contraprova.dados
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -35,10 +40,28 @@ fun decodificarConfig(texto: String?): ConfigApp {
 class RepositorioConfigRoom(
     private val dao: DocumentoDao,
 ) : RepositorioConfig {
+    private val mutex = Mutex()
+
     // Ler nunca escreve: um JSON corrompido fica na linha até o próximo salvar().
     override suspend fun carregar(): ConfigApp = decodificarConfig(dao.buscar(CHAVE_CONFIG)?.dados)
 
     override suspend fun salvar(c: ConfigApp) {
-        dao.salvar(DocumentoEntidade(CHAVE_CONFIG, codificarConfig(c)))
+        mutex.withLock {
+            dao.salvar(DocumentoEntidade(CHAVE_CONFIG, codificarConfig(c)))
+        }
     }
+
+    override fun observar(): Flow<ConfigApp> =
+        dao
+            .observar(CHAVE_CONFIG)
+            .map { decodificarConfig(it?.dados) }
+            .distinctUntilChanged()
+
+    override suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp =
+        mutex.withLock {
+            val atual = decodificarConfig(dao.buscar(CHAVE_CONFIG)?.dados)
+            val nova = transformar(atual)
+            dao.salvar(DocumentoEntidade(CHAVE_CONFIG, codificarConfig(nova)))
+            nova
+        }
 }
