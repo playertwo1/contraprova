@@ -279,4 +279,259 @@ class EstadoProgressoTest {
             ).map { it.id },
         )
     }
+
+    @Test fun `menorNota cobre todas as combinacoes de notas nulas e preenchidas`() {
+        assertNull(ResumoHistoricoCaso(notaAnalise = null, notaConversa = null).menorNota)
+        assertEquals(72, ResumoHistoricoCaso(notaAnalise = 72, notaConversa = null).menorNota)
+        assertEquals(64, ResumoHistoricoCaso(notaAnalise = null, notaConversa = 64).menorNota)
+        assertEquals(54, ResumoHistoricoCaso(notaAnalise = 68, notaConversa = 54).menorNota)
+        assertEquals(48, ResumoHistoricoCaso(notaAnalise = 48, notaConversa = 81).menorNota)
+        assertEquals(70, ResumoHistoricoCaso(notaAnalise = 70, notaConversa = 70).menorNota)
+    }
+
+    @Test fun `filtrarEOrdenarHistoricoIndexado mantem paridade em acentos ordenacoes e empates`() {
+        val casos =
+            listOf(
+                caso("c1", "Comércio", "Açougue São João", "São João Carnes Ltda.", criadoEm = 100),
+                caso("c2", "Serviços", "Clínica Vida Plena", "Vida Plena Saúde Ltda.", criadoEm = 200),
+                caso("c3", "Indústria", "Metalúrgica Sul", "Sul Aços Industriais Ltda.", criadoEm = 200),
+                caso("c4", "Comércio", "Farmácia Estação", "Estação Saúde Comércio Ltda.", criadoEm = 300),
+                caso("c5", "Serviços", "Logística Rápida", "Rápida Soluções Ltda.", criadoEm = 300),
+                caso("c6", "Indústria", "Confecção Águia", "Águia Têxtil S.A.", criadoEm = 250),
+            )
+        val estado =
+            EstadoDosCasos(
+                comAnalise = setOf("c1", "c2", "c3", "c4"),
+                comConversa = setOf("c2", "c5"),
+                resumos =
+                    mapOf(
+                        "c1" to ResumoHistoricoCaso(notaAnalise = 60, ultimaAtividadeEm = 500),
+                        "c2" to ResumoHistoricoCaso(notaAnalise = 75, notaConversa = 60, ultimaAtividadeEm = 500),
+                        "c3" to ResumoHistoricoCaso(analiseEmAndamento = true, ultimaAtividadeEm = 500),
+                        "c4" to ResumoHistoricoCaso(notaAnalise = 90, ultimaAtividadeEm = 450),
+                        "c5" to ResumoHistoricoCaso(conversaEmAndamento = true, ultimaAtividadeEm = 450),
+                    ),
+            )
+        val indice = indexarHistorico(casos, estado)
+        val consultas = listOf("", "   ", "sao joao", "SAÚDE", "acos", "comercio", "solucoes", "inexistente")
+        val setores = listOf(null, "Comércio", "Serviços", "Indústria")
+
+        for (modo in FiltroModo.entries) {
+            for (setor in setores) {
+                for (consulta in consultas) {
+                    for (ordenacao in OrdenacaoHistorico.entries) {
+                        val esperado =
+                            filtrarEOrdenarHistorico(
+                                casos = casos,
+                                modo = modo,
+                                estado = estado,
+                                setor = setor,
+                                busca = consulta,
+                                ordenacao = ordenacao,
+                            ).map { it.id }
+                        val obtido =
+                            filtrarEOrdenarHistoricoIndexado(
+                                indice = indice,
+                                modo = modo,
+                                setor = setor,
+                                busca = consulta,
+                                ordenacao = ordenacao,
+                            ).map { it.id }
+                        assertEquals(
+                            "Divergencia para modo=$modo setor=$setor busca='$consulta' ordenacao=$ordenacao",
+                            esperado,
+                            obtido,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Verifica explicitamente ordenacao por menor nota com nulos no fim e desempate estavel por ultimaAtividadeEm
+        val porMenorNota =
+            filtrarEOrdenarHistoricoIndexado(
+                indice = indice,
+                modo = FiltroModo.TODOS,
+                setor = null,
+                busca = "",
+                ordenacao = OrdenacaoHistorico.MENOR_NOTA,
+            ).map { it.id }
+        assertEquals(listOf("c1", "c2", "c4", "c3", "c5", "c6"), porMenorNota)
+    }
+
+    @Test fun `benchmark filtrarEOrdenarHistoricoIndexado em mil casos com diacriticos`() {
+        val setores = listOf("Comércio", "Serviços", "Indústria", "Agronegócio", "Logística", "Saúde")
+        val prefixos =
+            listOf(
+                "Açougue",
+                "Clínica",
+                "Farmácia",
+                "Metalúrgica",
+                "Distribuidora",
+                "Panificação",
+                "Confecção",
+                "Logística",
+            )
+        val sufixos =
+            listOf(
+                "São João",
+                "Estação Central",
+                "Horizonte Ágil",
+                "Soluções Rápidas",
+                "Aços do Sul",
+                "Saúde Plena",
+                "União",
+                "Progresso",
+            )
+
+        val casos =
+            (0 until 1_000).map { i ->
+                val setor = setores[i % setores.size]
+                val nome = "${prefixos[i % prefixos.size]} ${sufixos[(i / prefixos.size) % sufixos.size]} #$i"
+                val razao = "$nome Participações & Comércio Ltda."
+                caso(
+                    id = "c-$i",
+                    setor = setor,
+                    nomeFantasia = nome,
+                    razaoSocial = razao,
+                    criadoEm = 1_000L + (i % 200),
+                )
+            }
+        val comAnalise = casos.filterIndexed { i, _ -> i % 3 != 0 }.map { it.id }.toSet()
+        val comConversa = casos.filterIndexed { i, _ -> i % 2 == 0 }.map { it.id }.toSet()
+        val resumos =
+            casos
+                .mapIndexedNotNull { i, c ->
+                    when (i % 5) {
+                        0 -> null
+                        1 ->
+                            c.id to
+                                ResumoHistoricoCaso(
+                                    notaAnalise = 40 + (i % 60),
+                                    notaConversa = 35 + ((i * 7) % 65),
+                                    ultimaAtividadeEm = 5_000L + (i % 150),
+                                )
+                        2 ->
+                            c.id to
+                                ResumoHistoricoCaso(
+                                    notaAnalise = 50 + (i % 50),
+                                    conversaEmAndamento = true,
+                                    ultimaAtividadeEm = 5_000L + (i % 150),
+                                )
+                        3 ->
+                            c.id to
+                                ResumoHistoricoCaso(
+                                    notaConversa = 45 + (i % 55),
+                                    analiseEmAndamento = true,
+                                    ultimaAtividadeEm = 5_000L + (i % 150),
+                                )
+                        else ->
+                            c.id to
+                                ResumoHistoricoCaso(
+                                    analiseEmAndamento = true,
+                                    ultimaAtividadeEm = 5_000L + (i % 150),
+                                )
+                    }
+                }.toMap()
+        val estado = EstadoDosCasos(comAnalise = comAnalise, comConversa = comConversa, resumos = resumos)
+        val indice = indexarHistorico(casos, estado)
+
+        val consultas =
+            listOf(
+                "a",
+                "ac",
+                "aco",
+                "acou",
+                "acoug",
+                "acougu",
+                "acougue",
+                "acougue ",
+                "acougue s",
+                "acougue sa",
+                "acougue sao",
+                "c",
+                "cl",
+                "cli",
+                "clin",
+                "clini",
+                "clinic",
+                "clinica",
+                "saude",
+                "solucoes",
+            )
+
+        // Warmup JVM JIT
+        repeat(5) {
+            for (q in consultas) {
+                filtrarEOrdenarHistorico(
+                    casos = casos,
+                    modo = FiltroModo.TODOS,
+                    estado = estado,
+                    setor = null,
+                    busca = q,
+                    ordenacao = OrdenacaoHistorico.MENOR_NOTA,
+                )
+                filtrarEOrdenarHistoricoIndexado(
+                    indice = indice,
+                    modo = FiltroModo.TODOS,
+                    setor = null,
+                    busca = q,
+                    ordenacao = OrdenacaoHistorico.MENOR_NOTA,
+                )
+            }
+        }
+
+        val temposBrutoNs = LongArray(consultas.size)
+        val temposIndexadoNs = LongArray(consultas.size)
+
+        consultas.forEachIndexed { idx, q ->
+            val t0 = System.nanoTime()
+            val bruto =
+                filtrarEOrdenarHistorico(
+                    casos = casos,
+                    modo = FiltroModo.TODOS,
+                    estado = estado,
+                    setor = null,
+                    busca = q,
+                    ordenacao = OrdenacaoHistorico.MENOR_NOTA,
+                )
+            temposBrutoNs[idx] = System.nanoTime() - t0
+
+            val t1 = System.nanoTime()
+            val indexado =
+                filtrarEOrdenarHistoricoIndexado(
+                    indice = indice,
+                    modo = FiltroModo.TODOS,
+                    setor = null,
+                    busca = q,
+                    ordenacao = OrdenacaoHistorico.MENOR_NOTA,
+                )
+            temposIndexadoNs[idx] = System.nanoTime() - t1
+
+            assertEquals(bruto.map { it.id }, indexado.map { it.id })
+        }
+
+        val medianaBrutoMs = medianaMs(temposBrutoNs)
+        val medianaIndexadoMs = medianaMs(temposIndexadoNs)
+        println(
+            "BENCHMARK_HISTORICO: bruto_mediana_ms=${"%.3f".format(medianaBrutoMs)} " +
+                "indexado_mediana_ms=${"%.3f".format(medianaIndexadoMs)}",
+        )
+        assertTrue(
+            "Esperado indexado (${"%.3f".format(medianaIndexadoMs)} ms) mais rapido que bruto (${"%.3f".format(medianaBrutoMs)} ms)",
+            medianaIndexadoMs < medianaBrutoMs,
+        )
+    }
+
+    private fun medianaMs(temposNs: LongArray): Double {
+        val ordenados = temposNs.sortedArray()
+        val meio = ordenados.size / 2
+        val ns =
+            if (ordenados.size % 2 == 0) {
+                (ordenados[meio - 1] + ordenados[meio]) / 2.0
+            } else {
+                ordenados[meio].toDouble()
+            }
+        return ns / 1_000_000.0
+    }
 }

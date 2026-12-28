@@ -30,6 +30,7 @@ data class EstadoTelaConversa(
     val dicaIa: DicaIaConversa? = null,
     val carregandoDicaIa: Boolean = false,
     val erroDicaIa: ErroIa? = null,
+    val editandoMensagemId: String? = null,
 )
 
 /** Mantém o rascunho e as operações da conversa enquanto a tela é recriada. */
@@ -45,9 +46,21 @@ class ConversaViewModel(
     init {
         // Resposta gravada em segundo plano: o estado salvo ainda traz como rascunho uma fala que já está na sessão.
         if (inicial.mensagens.any { it.id == salvo.get<String>(CHAVE_FALA_ENVIADA) }) esquecerRascunho()
+        val editandoSalvo = salvo.get<String>(CHAVE_EDITANDO_ID)
+        if (editandoSalvo != null && contextoEdicaoMensagem(inicial, editandoSalvo) == null) {
+            salvo.remove<String>(CHAVE_EDITANDO_ID)
+            salvo.remove<String>(CHAVE_RASCUNHO_PRE_EDICAO)
+        }
     }
 
-    private val _estado = MutableStateFlow(EstadoTelaConversa(inicial, texto = salvo.get<String>(CHAVE_RASCUNHO) ?: ""))
+    private val _estado =
+        MutableStateFlow(
+            EstadoTelaConversa(
+                sessao = inicial,
+                texto = salvo.get<String>(CHAVE_RASCUNHO) ?: "",
+                editandoMensagemId = salvo.get<String>(CHAVE_EDITANDO_ID),
+            ),
+        )
     val estado: StateFlow<EstadoTelaConversa> = _estado.asStateFlow()
     private var respostaPendente: Job? = null
     private var dicaIaPendente: Job? = null
@@ -57,6 +70,7 @@ class ConversaViewModel(
 
     // Ritmo dos ditados da fala em montagem: só em memória; some quando a fala é gravada ou o rascunho é descartado.
     private var ritmoAcumulado: RitmoFala? = null
+    private var ritmoAntesEdicao: RitmoFala? = null
 
     /**
      * A tela registra o callback atual ao entrar na composição e o solta ao sair.
@@ -71,6 +85,45 @@ class ConversaViewModel(
         salvo[CHAVE_RASCUNHO] = texto
         if (texto.isBlank()) ritmoAcumulado = null
         _estado.value = _estado.value.copy(texto = texto)
+    }
+
+    /** Entra no modo de edição inline de uma fala enviada do gerente, preservando o rascunho prévio. */
+    fun iniciarEdicao(mensagemId: String) {
+        val atual = _estado.value
+        if (atual.carregando || respostaPendente?.isActive == true) return
+        val contexto = contextoEdicaoMensagem(atual.sessao, mensagemId) ?: return
+        if (atual.editandoMensagemId == mensagemId) return
+        if (atual.editandoMensagemId == null) {
+            salvo[CHAVE_RASCUNHO_PRE_EDICAO] = atual.texto
+            ritmoAntesEdicao = ritmoAcumulado
+        }
+        ritmoAcumulado = null
+        salvo[CHAVE_EDITANDO_ID] = mensagemId
+        salvo[CHAVE_RASCUNHO] = contexto.textoOriginal
+        _estado.value =
+            atual.copy(
+                editandoMensagemId = mensagemId,
+                texto = contexto.textoOriginal,
+                erro = null,
+            )
+    }
+
+    /** Sai do modo de edição sem alterar a conversa e restaura o rascunho digitado antes da edição. */
+    fun cancelarEdicao() {
+        val atual = _estado.value
+        if (atual.editandoMensagemId == null || atual.carregando) return
+        val rascunhoPrevio = salvo.get<String>(CHAVE_RASCUNHO_PRE_EDICAO) ?: ""
+        ritmoAcumulado = ritmoAntesEdicao
+        ritmoAntesEdicao = null
+        salvo.remove<String>(CHAVE_EDITANDO_ID)
+        salvo.remove<String>(CHAVE_RASCUNHO_PRE_EDICAO)
+        salvo[CHAVE_RASCUNHO] = rascunhoPrevio
+        _estado.value =
+            atual.copy(
+                editandoMensagemId = null,
+                texto = rascunhoPrevio,
+                erro = null,
+            )
     }
 
     /** Soma o ritmo de um ditado ao da fala em montagem; ditados seguidos viram uma fala só. */
@@ -214,25 +267,34 @@ class ConversaViewModel(
     fun enviar() {
         val atual = _estado.value
         if (respostaPendente?.isActive == true) return
-        if (!podeEnviar(atual.sessao, cliente.limiteFalas, atual.texto, atual.carregando)) return
+        val editandoId = atual.editandoMensagemId
+        val emEdicao = editandoId != null
+        if (!podeEnviar(atual.sessao, cliente.limiteFalas, atual.texto, atual.carregando, editando = emEdicao)) return
+        val sessaoBase =
+            if (editandoId != null) {
+                retrocederAntesDe(atual.sessao, editandoId) ?: return
+            } else {
+                atual.sessao
+            }
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val fala = atual.texto.trim()
         val idFala = UUID.randomUUID().toString()
         val ritmoEnviado = ritmoAcumulado
         salvo[CHAVE_FALA_ENVIADA] = idFala
+        val agoraEnvio = System.currentTimeMillis()
         val base =
-            atual.sessao.copy(
+            sessaoBase.copy(
                 mensagens =
-                    atual.sessao.mensagens +
+                    sessaoBase.mensagens +
                         Mensagem(
                             idFala,
                             Autor.GERENTE,
                             fala,
-                            System.currentTimeMillis(),
+                            agoraEnvio,
                             ritmo = ritmoEnviado,
                         ),
-                atualizadaEm = System.currentTimeMillis(),
+                atualizadaEm = agoraEnvio,
             )
         _estado.value =
             atual.copy(
@@ -247,6 +309,7 @@ class ConversaViewModel(
             viewModelScope.launch {
                 try {
                     val turno = cliente.responder(caso, base, fala)
+                    val agoraResposta = System.currentTimeMillis()
                     val final =
                         base.copy(
                             mensagens =
@@ -255,13 +318,14 @@ class ConversaViewModel(
                                         UUID.randomUUID().toString(),
                                         Autor.CLIENTE,
                                         turno.resposta,
-                                        System.currentTimeMillis(),
+                                        agoraResposta,
                                         fatosRevelados = turno.fatosRevelados.distinct(),
+                                        humor = turno.humor,
                                     ),
                             fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
                             humor = turno.humor,
                             encerramento = turno.encerrar,
-                            atualizadaEm = System.currentTimeMillis(),
+                            atualizadaEm = agoraResposta,
                         )
                     // Cancelamento antes deste ponto não grava nada.
                     currentCoroutineContext().ensureActive()
@@ -272,12 +336,14 @@ class ConversaViewModel(
                             arquivo.salvar(final)
                             // Só com a resposta gravada a fala deixa de ser rascunho; antes disso ela volta se o processo cair.
                             esquecerRascunho()
+                            ritmoAntesEdicao = null
                             // Limpa só o ritmo que foi nesta fala; um ditado feito durante a espera fica para a próxima.
                             if (ritmoAcumulado === ritmoEnviado) ritmoAcumulado = null
                             _estado.value =
                                 _estado.value.copy(
                                     sessao = final,
                                     erro = null,
+                                    editandoMensagemId = null,
                                     dicaLocal = null,
                                     dicaIa = null,
                                     erroDicaIa = null,
@@ -315,16 +381,25 @@ class ConversaViewModel(
         erro: ErroIa?,
     ) {
         _estado.value =
-            _estado.value.copy(sessao = anterior.sessao, texto = anterior.texto, erro = erro)
+            _estado.value.copy(
+                sessao = anterior.sessao,
+                texto = anterior.texto,
+                erro = erro,
+                editandoMensagemId = anterior.editandoMensagemId,
+            )
     }
 
     private fun esquecerRascunho() {
         salvo.remove<String>(CHAVE_RASCUNHO)
         salvo.remove<String>(CHAVE_FALA_ENVIADA)
+        salvo.remove<String>(CHAVE_EDITANDO_ID)
+        salvo.remove<String>(CHAVE_RASCUNHO_PRE_EDICAO)
     }
 
     private companion object {
         const val CHAVE_RASCUNHO = "conversa.rascunho"
         const val CHAVE_FALA_ENVIADA = "conversa.falaEnviada"
+        const val CHAVE_EDITANDO_ID = "conversa.editandoMensagemId"
+        const val CHAVE_RASCUNHO_PRE_EDICAO = "conversa.rascunhoPreEdicao"
     }
 }

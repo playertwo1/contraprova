@@ -45,10 +45,61 @@ class NavegacaoOfflineTest {
             )
 
         rotasOffline.forEach { rota ->
-            assertEquals(rota, resolverRotaParaEstadoConta(rota, conectada = false))
-            assertEquals(rota, resolverRotaParaEstadoConta(rota, conectada = true))
+            assertEquals(
+                rota,
+                resolverRotaParaEstadoConta(rota, conectada = false, laboratorioDisponivel = true),
+            )
+            assertEquals(
+                rota,
+                resolverRotaParaEstadoConta(rota, conectada = true, laboratorioDisponivel = true),
+            )
         }
     }
+
+    @Test
+    fun laboratorioRedirecionaParaAjustesQuandoBuildRelease() {
+        assertEquals(
+            Rota.AJUSTES,
+            resolverRotaParaEstadoConta(Rota.LABORATORIO, conectada = true, laboratorioDisponivel = false),
+        )
+        assertEquals(
+            Rota.AJUSTES,
+            resolverRotaParaEstadoConta(Rota.LABORATORIO, conectada = false, laboratorioDisponivel = false),
+        )
+        assertEquals(
+            Rota.LABORATORIO,
+            resolverRotaParaEstadoConta(Rota.LABORATORIO, conectada = true, laboratorioDisponivel = true),
+        )
+        assertEquals(
+            Rota.LABORATORIO,
+            resolverRotaParaEstadoConta(Rota.LABORATORIO, conectada = false, laboratorioDisponivel = true),
+        )
+    }
+
+    @Test
+    fun restaurarRotaLaboratorioEmReleaseCaiParaAjustes() =
+        runTest {
+            val vm =
+                NavegacaoViewModel(
+                    SavedStateHandle(
+                        mapOf("navegacao.rota" to Rota.LABORATORIO.name),
+                    ),
+                )
+            var rotaEfetiva: Rota? = null
+
+            vm.restaurar(this, CasosFalsos(), SessoesFalsas(), ConversasFalsas()) { rota, _, _, _ ->
+                rotaEfetiva =
+                    resolverRotaParaEstadoConta(
+                        rota,
+                        conectada = true,
+                        laboratorioDisponivel = false,
+                    )
+            }
+            advanceUntilIdle()
+
+            assertEquals(Rota.AJUSTES, rotaEfetiva)
+            assertFalse(vm.estado.value.carregando)
+        }
 
     @Test
     fun rotasQueExigemIaVoltamParaInicioQuandoDesconectada() {

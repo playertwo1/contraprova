@@ -73,6 +73,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.analise.ArquivoSessoes
+import contraprova.android.BuildConfig
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.carregarCasosReferencia
 import contraprova.conversa.ArquivoConversas
@@ -189,6 +190,7 @@ fun TelaConfiguracoes(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    exibirLaboratorio: Boolean = BuildConfig.DEBUG,
     openAiConectada: Boolean = true,
     geminiConectada: Boolean = true,
 ) {
@@ -205,6 +207,7 @@ fun TelaConfiguracoes(
         progresso = progresso,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
+        exibirLaboratorio = exibirLaboratorio,
         openAiConectada = openAiConectada,
         geminiConectada = geminiConectada,
         viewModel = vm,
@@ -225,6 +228,7 @@ internal fun TelaConfiguracoesInterna(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    exibirLaboratorio: Boolean = BuildConfig.DEBUG,
     openAiConectada: Boolean = true,
     geminiConectada: Boolean = true,
     controleBackup: ControleBackupEmAndamento? = null,
@@ -232,6 +236,9 @@ internal fun TelaConfiguracoesInterna(
     consultarStatusNotificacao: (Context) -> StatusNotificacaoSistema = { verificarStatusNotificacao(it) },
     aoAbrirConfiguracoesNotificacao: (Context, StatusNotificacaoSistema) -> Unit = { ctx, status ->
         abrirConfiguracoesNotificacao(ctx, status)
+    },
+    aoSincronizarLembretes: (Context, ConfigApp) -> Unit = { ctx, config ->
+        sincronizarLembretes(ctx, config)
     },
 ) {
     val controle = controleBackup ?: viewModel.controleBackup
@@ -253,6 +260,7 @@ internal fun TelaConfiguracoesInterna(
     var statusNotificacao by remember { mutableStateOf(consultarStatusNotificacao(context)) }
     var permissaoNegadaNaSessao by rememberSaveable { mutableStateOf(false) }
     var aguardandoRetornoConfiguracoes by rememberSaveable { mutableStateOf(false) }
+    var sincronizacaoRetomadaPendente by remember { mutableStateOf(false) }
     val backupDisponivel =
         casos != null && sessoes != null && conversas != null && progresso != null
 
@@ -368,22 +376,21 @@ internal fun TelaConfiguracoesInterna(
         viewModel.consumirConfigImportada()?.let { nova ->
             aoAlterarConfig(nova)
             statusNotificacao = consultarStatusNotificacao(context)
-            sincronizarLembretes(appContext, nova)
+            aoSincronizarLembretes(appContext, nova)
         }
     }
 
     fun persistirConfig(
-        nova: ConfigApp,
-        notificarTema: Boolean = false,
         atualizarLembretes: Boolean = false,
+        transformar: (ConfigApp) -> ConfigApp,
     ) {
         scope.launch {
             try {
-                repo.salvar(nova)
-                viewModel.atualizarEstadoConfig(EstadoTela.Sucesso(nova))
+                val salva = repo.atualizar(transformar)
+                viewModel.atualizarEstadoConfig(EstadoTela.Sucesso(salva))
                 erroSalvar = null
-                if (notificarTema) aoAlterarConfig(nova)
-                if (atualizarLembretes) sincronizarLembretes(context, nova)
+                aoAlterarConfig(salva)
+                if (atualizarLembretes) aoSincronizarLembretes(appContext, salva)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -393,40 +400,59 @@ internal fun TelaConfiguracoesInterna(
         }
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    fun sincronizarAoRetomar(atual: ConfigApp) {
         val novoStatus = consultarStatusNotificacao(context)
         statusNotificacao = novoStatus
-        val atual = configCarregada ?: configAtual
         if (novoStatus.podeNotificar) {
             permissaoNegadaNaSessao = false
             if (aguardandoRetornoConfiguracoes) {
                 aguardandoRetornoConfiguracoes = false
                 if (!atual.lembretesAtivos) {
-                    persistirConfig(atual.copy(lembretesAtivos = true), atualizarLembretes = true)
+                    persistirConfig(atualizarLembretes = true) {
+                        it.copy(lembretesAtivos = true)
+                    }
                 } else {
-                    sincronizarLembretes(appContext, atual)
+                    aoSincronizarLembretes(appContext, atual)
                 }
             } else {
-                sincronizarLembretes(appContext, atual)
+                aoSincronizarLembretes(appContext, atual)
             }
         } else {
             aguardandoRetornoConfiguracoes = false
-            sincronizarLembretes(appContext, atual)
+            aoSincronizarLembretes(appContext, atual)
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val novoStatus = consultarStatusNotificacao(context)
+        statusNotificacao = novoStatus
+        val atual = configCarregada
+        if (atual == null) {
+            sincronizacaoRetomadaPendente = true
+        } else {
+            sincronizacaoRetomadaPendente = false
+            sincronizarAoRetomar(atual)
+        }
+    }
+
+    LaunchedEffect(configCarregada, sincronizacaoRetomadaPendente) {
+        val atual = configCarregada
+        if (atual != null && sincronizacaoRetomadaPendente) {
+            sincronizacaoRetomadaPendente = false
+            sincronizarAoRetomar(atual)
         }
     }
 
     val pedirPermissaoNotificacao =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
-            val base = configCarregada ?: configAtual
             val novoStatus = consultarStatusNotificacao(context)
             statusNotificacao = novoStatus
             if (concedida && novoStatus.podeNotificar) {
                 permissaoNegadaNaSessao = false
-                persistirConfig(base.copy(lembretesAtivos = true), atualizarLembretes = true)
+                persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = true) }
             } else {
                 permissaoNegadaNaSessao = !concedida
-                val desativada = base.copy(lembretesAtivos = false)
-                persistirConfig(desativada, atualizarLembretes = true)
+                persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = false) }
             }
         }
 
@@ -436,19 +462,19 @@ internal fun TelaConfiguracoesInterna(
         modelo: String,
         esforco: EsforcoRaciocinio,
     ) {
-        val atual = configCarregada ?: return
-        val nova =
+        if (configCarregada == null) return
+        persistirConfig { atual ->
             atual.copy(
                 provedores = atual.provedores + (papel to provedor),
                 modelos = atual.modelos + (papel to modelo),
                 esforcos = atual.esforcos + (papel to esforco),
             )
-        persistirConfig(nova, notificarTema = true)
+        }
     }
 
     fun aplicarProvedorEmTodosPapeis(provedor: TipoProvedorIa) {
-        val atual = configCarregada ?: return
-        persistirConfig(atual.aplicarProvedorEmTodos(provedor), notificarTema = true)
+        if (configCarregada == null) return
+        persistirConfig { it.aplicarProvedorEmTodos(provedor) }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -460,9 +486,12 @@ internal fun TelaConfiguracoesInterna(
                     heading()
                 },
         )
-        TextButton(onClick = abrirConta) { Text("Conta") }
-        TextButton(onClick = testarIa) { Text("Testar IA") }
-        TextButton(onClick = abrirLaboratorio) { Text("Laboratório de IA") }
+        Spacer(Modifier.height(Espacamento.md))
+        SecaoContaEConexao(
+            abrirConta = abrirConta,
+            testarIa = testarIa,
+        )
+        Spacer(Modifier.height(Espacamento.md))
         Text(
             "Aparência",
             style = MaterialTheme.typography.titleMedium,
@@ -479,8 +508,7 @@ internal fun TelaConfiguracoesInterna(
                 FilterChip(
                     selected = selecionado,
                     onClick = {
-                        val nova = (configCarregada ?: configAtual).copy(modoTema = modo)
-                        persistirConfig(nova, notificarTema = true)
+                        persistirConfig { it.copy(modoTema = modo) }
                     },
                     label = { Text(rotulo) },
                 )
@@ -507,32 +535,30 @@ internal fun TelaConfiguracoesInterna(
                     when (statusAtual) {
                         StatusNotificacaoSistema.AUTORIZADA -> {
                             permissaoNegadaNaSessao = false
-                            persistirConfig(
-                                configVisivel.copy(lembretesAtivos = true),
-                                atualizarLembretes = true,
-                            )
+                            persistirConfig(atualizarLembretes = true) {
+                                it.copy(lembretesAtivos = true)
+                            }
                         }
                         StatusNotificacaoSistema.SOLICITAR_PERMISSAO -> {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 marcarPermissaoNotificacaoSolicitada(context)
                                 pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
                             } else {
-                                sincronizarLembretes(appContext, configVisivel)
+                                aoSincronizarLembretes(appContext, configVisivel)
                             }
                         }
                         StatusNotificacaoSistema.BLOQUEADA_APP,
                         StatusNotificacaoSistema.CANAL_SILENCIADO,
                         -> {
-                            sincronizarLembretes(appContext, configVisivel)
+                            aoSincronizarLembretes(appContext, configVisivel)
                         }
                     }
                 } else {
                     permissaoNegadaNaSessao = false
                     aguardandoRetornoConfiguracoes = false
-                    persistirConfig(
-                        configVisivel.copy(lembretesAtivos = false),
-                        atualizarLembretes = true,
-                    )
+                    persistirConfig(atualizarLembretes = true) {
+                        it.copy(lembretesAtivos = false)
+                    }
                 }
             },
             aoAbrirConfiguracoesSistema = {
@@ -541,16 +567,14 @@ internal fun TelaConfiguracoesInterna(
             },
             aoAbrirHorario = { dialogoHorarioLembrete = true },
             aoSelecionarMinimoRevisoes = { minimo ->
-                persistirConfig(
-                    configVisivel.copy(lembreteMinimoRevisoes = minimo),
-                    atualizarLembretes = true,
-                )
+                persistirConfig(atualizarLembretes = true) {
+                    it.copy(lembreteMinimoRevisoes = minimo)
+                }
             },
             aoAlternarMetaSemanal = { ativo ->
-                persistirConfig(
-                    configVisivel.copy(lembreteMetaSemanal = ativo),
-                    atualizarLembretes = true,
-                )
+                persistirConfig(atualizarLembretes = true) {
+                    it.copy(lembreteMetaSemanal = ativo)
+                }
             },
         )
         Spacer(Modifier.height(Espacamento.md))
@@ -617,10 +641,7 @@ internal fun TelaConfiguracoesInterna(
                 FilterChip(
                     selected = velocidadeAtual == velocidade,
                     onClick = {
-                        persistirConfig(
-                            configVisivel.copy(velocidadeLeitura = velocidade),
-                            notificarTema = true,
-                        )
+                        persistirConfig { it.copy(velocidadeLeitura = velocidade) }
                     },
                     label = {
                         Text(
@@ -777,6 +798,10 @@ internal fun TelaConfiguracoesInterna(
                 }
             }
         }
+        if (exibirLaboratorio) {
+            Spacer(Modifier.height(Espacamento.lg))
+            SecaoDiagnosticoDebug(abrirLaboratorio = abrirLaboratorio)
+        }
     }
 
     if (dialogoExportar) {
@@ -870,12 +895,102 @@ internal fun TelaConfiguracoesInterna(
             minutoInicial = baseHorario.lembreteMinuto,
             onConfirmar = { hora, minuto ->
                 dialogoHorarioLembrete = false
-                persistirConfig(
-                    baseHorario.copy(lembreteHora = hora, lembreteMinuto = minuto),
-                    atualizarLembretes = true,
-                )
+                persistirConfig(atualizarLembretes = true) {
+                    it.copy(lembreteHora = hora, lembreteMinuto = minuto)
+                }
             },
             onCancelar = { dialogoHorarioLembrete = false },
+        )
+    }
+}
+
+@Composable
+private fun SecaoContaEConexao(
+    abrirConta: () -> Unit,
+    testarIa: () -> Unit,
+) {
+    Text(
+        "Conta e conexão",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Espacamento.sm))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            LinhaAcaoAjustes(
+                titulo = "Conta",
+                subtitulo = "OpenAI e Google AI Studio",
+                onClick = abrirConta,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            LinhaAcaoAjustes(
+                titulo = "Testar IA",
+                subtitulo = "Verificar conexão com o provedor",
+                onClick = testarIa,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecaoDiagnosticoDebug(abrirLaboratorio: () -> Unit) {
+    Text(
+        "Diagnóstico (debug)",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Espacamento.sm))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        LinhaAcaoAjustes(
+            titulo = "Laboratório de IA",
+            subtitulo = "Executar pares simulados de regressão",
+            onClick = abrirLaboratorio,
+        )
+    }
+}
+
+@Composable
+private fun LinhaAcaoAjustes(
+    titulo: String,
+    subtitulo: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics(mergeDescendants = true) {}
+                .padding(Espacamento.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(Espacamento.xs))
+            Text(
+                text = subtitulo,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = IconesContraprova.SetaDireita,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

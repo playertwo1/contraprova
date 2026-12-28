@@ -620,6 +620,212 @@ class ConversaViewModelTest {
             )
         }
 
+    @Test fun editarUltimaFalaSubstituiTurnoERegeneraResposta() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Pergunta com erro de digitação", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resposta antiga", 2, fatosRevelados = listOf("f1"), humor = "cauteloso"),
+                        ),
+                    fatosRevelados = listOf("f1"),
+                    humor = "cauteloso",
+                )
+            val cliente =
+                ClienteFalso(CompletableDeferred(TurnoCliente("Resposta regenerada.", listOf("f2"), "receptivo")))
+            val arquivo = ArquivoFalso()
+            val modelo = ConversaViewModel(caso(), inicial, cliente, arquivo)
+
+            modelo.iniciarEdicao("g1")
+            assertEquals("g1", modelo.estado.value.editandoMensagemId)
+            assertEquals("Pergunta com erro de digitação", modelo.estado.value.texto)
+
+            modelo.editar("Pergunta corrigida")
+            modelo.enviar()
+            advanceUntilIdle()
+
+            val final = modelo.estado.value.sessao
+            assertNull(modelo.estado.value.editandoMensagemId)
+            assertEquals("", modelo.estado.value.texto)
+            assertEquals(2, final.mensagens.size)
+            assertEquals("Pergunta corrigida", final.mensagens[0].texto)
+            assertEquals("Resposta regenerada.", final.mensagens[1].texto)
+            assertEquals("receptivo", final.mensagens[1].humor)
+            assertEquals(listOf("f2"), final.fatosRevelados)
+            assertEquals("receptivo", final.humor)
+            assertEquals(1, arquivo.salvas.size)
+            assertEquals(final, arquivo.salvas.single())
+        }
+
+    @Test fun retrocederFalaAnteriorTruncaTurnosRecalculaFatosRestauraHumorELimpaDicas() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2, fatosRevelados = listOf("f1"), humor = "cauteloso"),
+                            Mensagem("g2", Autor.GERENTE, "Fala 2 antiga", 3),
+                            Mensagem("c2", Autor.CLIENTE, "Resp 2 antiga", 4, fatosRevelados = listOf("f2"), humor = "defensivo"),
+                            Mensagem("g3", Autor.GERENTE, "Fala 3", 5),
+                            Mensagem("c3", Autor.CLIENTE, "Resp 3", 6, fatosRevelados = listOf("f3"), humor = "irritado"),
+                        ),
+                    fatosRevelados = listOf("f1", "f2", "f3"),
+                    humor = "irritado",
+                )
+            var sessaoRecebidaPelaIa: SessaoConversa? = null
+            val cliente =
+                object : ClienteVirtual {
+                    override val limiteFalas = 12
+
+                    override suspend fun responder(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                        texto: String,
+                    ): TurnoCliente {
+                        sessaoRecebidaPelaIa = sessao
+                        return TurnoCliente("Resp 2 nova", listOf("f4"), "colaborativo")
+                    }
+                }
+            val arquivo = ArquivoFalso()
+            val modelo = ConversaViewModel(caso(), inicial, cliente, arquivo)
+
+            modelo.abrirDica()
+            assertNotNull(modelo.estado.value.dicaLocal)
+
+            modelo.iniciarEdicao("g2")
+            modelo.editar("Fala 2 melhorada")
+            modelo.enviar()
+            advanceUntilIdle()
+
+            val enviada = requireNotNull(sessaoRecebidaPelaIa)
+            assertEquals(listOf("f1"), enviada.fatosRevelados)
+            assertEquals("cauteloso", enviada.humor)
+            assertEquals(3, enviada.mensagens.size)
+
+            val final = modelo.estado.value.sessao
+            assertEquals(4, final.mensagens.size)
+            assertEquals(listOf("Fala 1", "Resp 1", "Fala 2 melhorada", "Resp 2 nova"), final.mensagens.map { it.texto })
+            assertEquals(listOf("f1", "f4"), final.fatosRevelados)
+            assertEquals("colaborativo", final.humor)
+            assertNull(modelo.estado.value.dicaLocal)
+            assertNull(modelo.estado.value.dicaIa)
+            assertNull(modelo.estado.value.erroDicaIa)
+            assertEquals(1, arquivo.salvas.size)
+        }
+
+    @Test fun cancelarEdicaoAntesDoEnvioRestauraRascunhoPrevio() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2),
+                        ),
+                )
+            val salvo = SavedStateHandle()
+            val modelo =
+                ConversaViewModel(caso(), inicial, ClienteFalso(CompletableDeferred()), ArquivoFalso(), salvo = salvo)
+            modelo.editar("Rascunho ainda não enviado")
+            modelo.iniciarEdicao("g1")
+            assertEquals("Fala 1", modelo.estado.value.texto)
+            assertEquals("g1", modelo.estado.value.editandoMensagemId)
+
+            modelo.editar("Texto alterado")
+            modelo.cancelarEdicao()
+
+            assertNull(modelo.estado.value.editandoMensagemId)
+            assertEquals("Rascunho ainda não enviado", modelo.estado.value.texto)
+            assertEquals(inicial, modelo.estado.value.sessao)
+        }
+
+    @Test fun cancelarOuErroDuranteReenvioDeEdicaoRestauraSessaoCompletaEMantemRascunhoEditado() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2, fatosRevelados = listOf("f1"), humor = "cauteloso"),
+                            Mensagem("g2", Autor.GERENTE, "Fala 2", 3),
+                            Mensagem("c2", Autor.CLIENTE, "Resp 2", 4, fatosRevelados = listOf("f2"), humor = "irritado"),
+                        ),
+                    fatosRevelados = listOf("f1", "f2"),
+                    humor = "irritado",
+                )
+            // 1. Cancelamento em voo
+            val arquivoCancelado = ArquivoFalso()
+            val modeloCancel =
+                ConversaViewModel(caso(), inicial, ClienteFalso(CompletableDeferred()), arquivoCancelado)
+            modeloCancel.iniciarEdicao("g1")
+            modeloCancel.editar("Fala 1 editada")
+            modeloCancel.enviar()
+            advanceUntilIdle()
+            assertTrue(modeloCancel.estado.value.carregando)
+
+            modeloCancel.cancelar()
+            advanceUntilIdle()
+            assertFalse(modeloCancel.estado.value.carregando)
+            assertEquals(inicial, modeloCancel.estado.value.sessao)
+            assertEquals("Fala 1 editada", modeloCancel.estado.value.texto)
+            assertEquals("g1", modeloCancel.estado.value.editandoMensagemId)
+            assertNull(modeloCancel.estado.value.erro)
+            assertTrue(arquivoCancelado.salvas.isEmpty())
+
+            // 2. ErroIa
+            val turnoErro =
+                CompletableDeferred<TurnoCliente>().apply {
+                    completeExceptionally(ErroIa("Sem internet", TipoErroIa.SEM_INTERNET))
+                }
+            val arquivoErro = ArquivoFalso()
+            val modeloErro = ConversaViewModel(caso(), inicial, ClienteFalso(turnoErro), arquivoErro)
+            modeloErro.iniciarEdicao("g1")
+            modeloErro.editar("Fala 1 com erro")
+            modeloErro.enviar()
+            advanceUntilIdle()
+            assertFalse(modeloErro.estado.value.carregando)
+            assertEquals(inicial, modeloErro.estado.value.sessao)
+            assertEquals("Fala 1 com erro", modeloErro.estado.value.texto)
+            assertEquals("g1", modeloErro.estado.value.editandoMensagemId)
+            assertEquals(
+                TipoErroIa.SEM_INTERNET,
+                modeloErro.estado.value.erro
+                    ?.tipo,
+            )
+            assertTrue(arquivoErro.salvas.isEmpty())
+        }
+
+    @Test fun editarFalaEmSessaoEncerradaReabreAConversaLimpaEncerramento() =
+        runTest(dispatcher) {
+            val encerrada =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala que fechou a sessão", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Encerramos por aqui.", 2, humor = "irritado"),
+                        ),
+                    humor = "irritado",
+                    encerramento = "Pressão indevida",
+                )
+            val cliente =
+                ClienteFalso(CompletableDeferred(TurnoCliente("Agora faz sentido.", emptyList(), "neutro", encerrar = null)))
+            val arquivo = ArquivoFalso()
+            val modelo = ConversaViewModel(caso(), encerrada, cliente, arquivo)
+
+            modelo.iniciarEdicao("g1")
+            modelo.editar("Vamos revisar juntos o fluxo de caixa?")
+            modelo.enviar()
+            advanceUntilIdle()
+
+            val final = modelo.estado.value.sessao
+            assertNull(final.encerramento)
+            assertEquals("neutro", final.humor)
+            assertEquals("Agora faz sentido.", final.mensagens.last().texto)
+            assertEquals(1, arquivo.salvas.size)
+        }
+
     private class ClienteFalso(
         private val turno: CompletableDeferred<TurnoCliente>,
     ) : ClienteVirtual {

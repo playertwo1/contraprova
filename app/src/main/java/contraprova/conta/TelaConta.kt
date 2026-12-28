@@ -206,10 +206,14 @@ fun TelaConta(
         }
         if (!outroProvedorConectado && repo != null) {
             try {
-                val atual = repo.carregar()
-                val alinhada = alinharPapeisAoConectar(atual, provedor, outroProvedorConectado = false)
-                if (alinhada != atual) {
-                    repo.salvar(alinhada)
+                var mudou = false
+                val alinhada =
+                    repo.atualizar { atual ->
+                        val nova = alinharPapeisAoConectar(atual, provedor, outroProvedorConectado = false)
+                        mudou = nova != atual
+                        nova
+                    }
+                if (mudou) {
                     aoAlterarConfig(alinhada)
                 }
             } catch (e: CancellationException) {
@@ -326,9 +330,7 @@ fun TelaConta(
                                 aplicandoProvedor = true
                                 scope.launch {
                                     try {
-                                        val atual = repo.carregar()
-                                        val nova = atual.aplicarProvedorEmTodos(novoProvedor)
-                                        repo.salvar(nova)
+                                        val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
                                         aoAlterarConfig(nova)
                                         bannerSegundoProvedor = null
                                         aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
