@@ -37,6 +37,7 @@ import contraprova.progresso.MetricasD9
 import contraprova.progresso.OrigemRevisao
 import contraprova.progresso.RespostaRevisao
 import contraprova.progresso.ResumoInicio
+import contraprova.progresso.ResumoSequencia
 import contraprova.progresso.RetencaoRevisao
 import contraprova.progresso.ServicoProgresso
 import contraprova.progresso.TelaDiario
@@ -118,6 +119,43 @@ class EstadosTelaComposeTest {
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("Abrir caso").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun telaInicioExibeResumoCompactoDeSequenciaEProtecaoSemanal() {
+        val progresso =
+            object : ProgressoBase() {
+                override suspend fun resumoInicio(agora: Long): ResumoInicio =
+                    ResumoInicio(
+                        metricas =
+                            MetricasD9(
+                                sessoesNaSemana = 2,
+                                metaSemanal = 3,
+                                sequencia =
+                                    ResumoSequencia(
+                                        diasConsecutivos = 4,
+                                        melhorSequenciaDias = 7,
+                                        protecaoUsadaNaSemana = false,
+                                    ),
+                            ),
+                    )
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaInicio(progresso = progresso)
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("4 dias seguidos").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("4 dias seguidos").assertIsDisplayed()
+        compose.onNodeWithText("Proteção disponível").assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription(
+                "Sequência atual: 4 dias seguidos. Proteção semanal disponível.",
+            ).assertIsDisplayed()
     }
 
     @Test

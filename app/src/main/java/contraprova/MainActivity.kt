@@ -164,6 +164,7 @@ object Dependencias {
                     arquivoSessoes,
                     arquivoConversas,
                     MapeadorPontosCegosIa(provedorIa),
+                    config = repo,
                 )
         }
     }

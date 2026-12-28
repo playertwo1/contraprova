@@ -811,4 +811,203 @@ object IconesContraprova {
                 }
             }.build()
     }
+
+    val Chama: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Chama",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(13.5f, 0.67f)
+                    curveTo(13.5f, 0.67f, 14.24f, 3.32f, 14.24f, 5.47f)
+                    curveTo(14.24f, 7.53f, 12.89f, 9.2f, 10.83f, 9.2f)
+                    curveTo(8.76f, 9.2f, 7.2f, 7.53f, 7.2f, 5.47f)
+                    lineTo(7.23f, 5.11f)
+                    curveTo(5.21f, 7.51f, 4f, 10.62f, 4f, 14f)
+                    curveTo(4f, 18.42f, 7.58f, 22f, 12f, 22f)
+                    curveTo(16.42f, 22f, 20f, 18.42f, 20f, 14f)
+                    curveTo(20f, 8.61f, 17.41f, 3.8f, 13.5f, 0.67f)
+                    close()
+                    moveTo(11.71f, 19f)
+                    curveTo(9.93f, 19f, 8.49f, 17.6f, 8.49f, 15.86f)
+                    curveTo(8.49f, 14.24f, 9.54f, 13.1f, 11.3f, 12.74f)
+                    curveTo(13.07f, 12.38f, 14.9f, 11.53f, 15.92f, 10.16f)
+                    curveTo(16.31f, 11.45f, 16.51f, 12.81f, 16.51f, 14.2f)
+                    curveTo(16.51f, 16.85f, 14.36f, 19f, 11.71f, 19f)
+                    close()
+                }
+            }.build()
+    }
+
+    val Check: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Check",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(9f, 16.17f)
+                    lineTo(4.83f, 12f)
+                    lineTo(3.41f, 13.41f)
+                    lineTo(9f, 19f)
+                    lineTo(21f, 7f)
+                    lineTo(19.59f, 5.59f)
+                    lineTo(9f, 16.17f)
+                    close()
+                }
+            }.build()
+    }
+
+    val FlocoNeve: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "FlocoNeve",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(22f, 11f)
+                    horizontalLineTo(17.83f)
+                    lineTo(21.07f, 7.76f)
+                    lineTo(19.66f, 6.34f)
+                    lineTo(15f, 11f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(9f)
+                    lineTo(17.66f, 4.34f)
+                    lineTo(16.24f, 2.93f)
+                    lineTo(13f, 6.17f)
+                    verticalLineTo(2f)
+                    horizontalLineTo(11f)
+                    verticalLineTo(6.17f)
+                    lineTo(7.76f, 2.93f)
+                    lineTo(6.34f, 4.34f)
+                    lineTo(11f, 9f)
+                    verticalLineTo(11f)
+                    horizontalLineTo(9f)
+                    lineTo(4.34f, 6.34f)
+                    lineTo(2.93f, 7.76f)
+                    lineTo(6.17f, 11f)
+                    horizontalLineTo(2f)
+                    verticalLineTo(13f)
+                    horizontalLineTo(6.17f)
+                    lineTo(2.93f, 16.24f)
+                    lineTo(4.34f, 17.66f)
+                    lineTo(9f, 13f)
+                    horizontalLineTo(11f)
+                    verticalLineTo(15f)
+                    lineTo(6.34f, 19.66f)
+                    lineTo(7.76f, 21.07f)
+                    lineTo(11f, 17.83f)
+                    verticalLineTo(22f)
+                    horizontalLineTo(13f)
+                    verticalLineTo(17.83f)
+                    lineTo(16.24f, 21.07f)
+                    lineTo(17.66f, 19.66f)
+                    lineTo(13f, 15f)
+                    verticalLineTo(13f)
+                    horizontalLineTo(15f)
+                    lineTo(19.66f, 17.66f)
+                    lineTo(21.07f, 16.24f)
+                    lineTo(17.83f, 13f)
+                    horizontalLineTo(22f)
+                    verticalLineTo(11f)
+                    close()
+                }
+            }.build()
+    }
+
+    val Escudo: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "Escudo",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(12f, 2f)
+                    lineTo(4f, 5f)
+                    verticalLineTo(11.09f)
+                    curveTo(4f, 16.14f, 7.41f, 20.85f, 12f, 22f)
+                    curveTo(16.59f, 20.85f, 20f, 16.14f, 20f, 11.09f)
+                    verticalLineTo(5f)
+                    lineTo(12f, 2f)
+                    close()
+                    moveTo(18f, 11.09f)
+                    curveTo(18f, 15.09f, 15.45f, 18.79f, 12f, 19.92f)
+                    curveTo(8.55f, 18.79f, 6f, 15.1f, 6f, 11.09f)
+                    verticalLineTo(6.39f)
+                    lineTo(12f, 4.14f)
+                    lineTo(18f, 6.39f)
+                    verticalLineTo(11.09f)
+                    close()
+                }
+            }.build()
+    }
+
+    val SeloVerificado: ImageVector by lazy {
+        ImageVector
+            .Builder(
+                name = "SeloVerificado",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = SolidColor(Color.Black),
+                ) {
+                    moveTo(12f, 2f)
+                    lineTo(14.39f, 4.42f)
+                    lineTo(17.79f, 4.21f)
+                    lineTo(18.69f, 7.48f)
+                    lineTo(21.58f, 9.28f)
+                    lineTo(20.6f, 12.53f)
+                    lineTo(22f, 15.62f)
+                    lineTo(19.35f, 17.73f)
+                    lineTo(18.92f, 21.11f)
+                    lineTo(15.54f, 21.35f)
+                    lineTo(13.4f, 24f)
+                    lineTo(12f, 22.7f)
+                    lineTo(10.6f, 24f)
+                    lineTo(8.46f, 21.35f)
+                    lineTo(5.08f, 21.11f)
+                    lineTo(4.65f, 17.73f)
+                    lineTo(2f, 15.62f)
+                    lineTo(3.4f, 12.53f)
+                    lineTo(2.42f, 9.28f)
+                    lineTo(5.31f, 7.48f)
+                    lineTo(6.21f, 4.21f)
+                    lineTo(9.61f, 4.42f)
+                    lineTo(12f, 2f)
+                    close()
+                    moveTo(10.5f, 15.8f)
+                    lineTo(16.6f, 9.7f)
+                    lineTo(15.2f, 8.3f)
+                    lineTo(10.5f, 13f)
+                    lineTo(8.3f, 10.8f)
+                    lineTo(6.9f, 12.2f)
+                    lineTo(10.5f, 15.8f)
+                    close()
+                }
+            }.build()
+    }
 }

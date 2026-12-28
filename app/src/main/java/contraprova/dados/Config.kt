@@ -4,6 +4,9 @@ import contraprova.ia.Papel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
 
 @Serializable
@@ -51,6 +54,19 @@ fun formatarVelocidadeLeitura(velocidade: Float): String =
         else -> "1x"
     }
 
+/**
+ * Normaliza datas ISO (YYYY-MM-DD) de dias protegidos na sequência: remove entradas inválidas,
+ * mantém no máximo uma proteção por semana civil (segunda a domingo) e ordena da mais antiga à mais recente.
+ */
+fun normalizarDiasProtegidos(dias: List<String>): List<String> =
+    dias
+        .asSequence()
+        .mapNotNull { texto -> runCatching { LocalDate.parse(texto.trim()) }.getOrNull() }
+        .sorted()
+        .distinctBy { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+        .map(LocalDate::toString)
+        .toList()
+
 @Serializable
 data class ConfigApp(
     val modelos: Map<Papel, String> = MODELOS_PADRAO,
@@ -63,6 +79,7 @@ data class ConfigApp(
     val lembreteMinimoRevisoes: Int = 1,
     val lembreteMetaSemanal: Boolean = true,
     val velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
+    val diasProtegidosSequencia: List<String> = emptyList(),
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }

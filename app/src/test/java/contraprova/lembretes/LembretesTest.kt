@@ -11,6 +11,7 @@ import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.MetricasD9
+import contraprova.progresso.ResumoSequencia
 import contraprova.progresso.ServicoProgresso
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -180,9 +181,11 @@ class LembretesTest {
     private class ServicoProgressoEspiao(
         private val pendentes: Int,
         private val naSemana: Int,
+        private val sequencia: ResumoSequencia = ResumoSequencia(),
     ) : ServicoProgresso {
         var chamadasContarPendentes = 0
         var chamadasSessoesNaSemana = 0
+        var chamadasResumoSequencia = 0
         var chamadasRevisoesPendentes = 0
         var chamadasMetricas = 0
 
@@ -194,6 +197,11 @@ class LembretesTest {
         override suspend fun sessoesNaSemana(agora: Long): Int {
             chamadasSessoesNaSemana++
             return naSemana
+        }
+
+        override suspend fun resumoSequencia(agora: Long): ResumoSequencia {
+            chamadasResumoSequencia++
+            return sequencia
         }
 
         override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> {
@@ -576,5 +584,81 @@ class LembretesTest {
             assertFalse(cancelou)
             assertTrue(notificou)
             assertTrue(registrouDia)
+        }
+
+    @Test
+    fun decidirLembretePriorizaRevisoesDepoisSequenciaEmRiscoDepoisMetaSemanal() {
+        val config =
+            ConfigApp(
+                lembretesAtivos = true,
+                lembreteMinimoRevisoes = 2,
+                lembreteMetaSemanal = true,
+            )
+
+        // 1. Revisões pendentes vencem sequência em risco e meta semanal
+        val revisao =
+            decidirLembrete(
+                config = config,
+                revisoesPendentes = 2,
+                sessoesNaSemana = 0,
+                diasConsecutivos = 5,
+                praticouHoje = false,
+            )
+        assertNotNull(revisao)
+        assertEquals(DestinoLembrete.REVISOES, revisao!!.destino)
+
+        // 2. Sem revisões suficientes, sequência ativa sem prática hoje vence meta semanal
+        val sequenciaEmRisco =
+            decidirLembrete(
+                config = config,
+                revisoesPendentes = 1,
+                sessoesNaSemana = 0,
+                diasConsecutivos = 5,
+                praticouHoje = false,
+            )
+        assertNotNull(sequenciaEmRisco)
+        assertEquals(DestinoLembrete.INICIO, sequenciaEmRisco!!.destino)
+        assertEquals("Sua sequência está em risco", sequenciaEmRisco.titulo)
+        assertTrue(sequenciaEmRisco.mensagem.contains("5 dias seguidos"))
+
+        // 3. Se já praticou hoje, cai para lembrete de meta semanal
+        val metaSemanal =
+            decidirLembrete(
+                config = config,
+                revisoesPendentes = 0,
+                sessoesNaSemana = 1,
+                diasConsecutivos = 5,
+                praticouHoje = true,
+            )
+        assertNotNull(metaSemanal)
+        assertEquals(DestinoLembrete.INICIO, metaSemanal!!.destino)
+        assertEquals("Continue sua prática semanal", metaSemanal.titulo)
+    }
+
+    @Test
+    fun decidirLembreteDoDiaEnviaAlertaDeSequenciaSemConsultarSessoesNaSemana() =
+        runBlocking {
+            val progresso =
+                ServicoProgressoEspiao(
+                    pendentes = 0,
+                    naSemana = 0,
+                    sequencia = ResumoSequencia(diasConsecutivos = 3, praticouHoje = false),
+                )
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 1,
+                    lembreteMetaSemanal = true,
+                )
+
+            val conteudo = decidirLembreteDoDia(config, progresso, agoraMs = 1_700_000_000_000L)
+
+            assertNotNull(conteudo)
+            assertEquals("Sua sequência está em risco", conteudo!!.titulo)
+            assertEquals(DestinoLembrete.INICIO, conteudo.destino)
+            assertEquals(1, progresso.chamadasContarPendentes)
+            assertEquals(1, progresso.chamadasResumoSequencia)
+            assertEquals(0, progresso.chamadasSessoesNaSemana)
+            assertEquals(0, progresso.chamadasMetricas)
         }
 }

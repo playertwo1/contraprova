@@ -5,10 +5,12 @@ import contraprova.caso.*
 import contraprova.conversa.*
 import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
+import contraprova.dados.ConfigApp
 import contraprova.dados.ContagemRetencao
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
+import contraprova.dados.RepositorioConfig
 import contraprova.dados.RevisaoEntidade
 import contraprova.dados.TrechoEntidade
 import contraprova.ia.Papel
@@ -18,7 +20,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 class RegrasProgressoTest {
@@ -476,6 +481,277 @@ class RegrasProgressoTest {
             emptyList(),
             1,
         )
+
+    @Test
+    fun sequenciaDiariaContaDiasConsecutivosERecordeDeAnalisesEConversas() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        val analises =
+            listOf(
+                analise("a1", "c1", emDataHora(2026, 12, 1, 10, 0, zona), false),
+                analise("a2", "c2", emDataHora(2026, 12, 2, 14, 0, zona), false),
+                analise("a3", "c3", emDataHora(2026, 12, 3, 18, 0, zona), false),
+                analise("a4", "c4", emDataHora(2026, 12, 4, 9, 0, zona), false),
+                // Lacuna de 3 dias (5, 6, 7) quebra a sequência anterior
+                analise("a5", "c5", emDataHora(2026, 12, 8, 11, 0, zona), false),
+            )
+        val conversas =
+            listOf(
+                conversa("v1", "c5", emDataHora(2026, 12, 9, 15, 0, zona)),
+            )
+        val agora = emDataHora(2026, 12, 9, 20, 0, zona)
+
+        val resultado = calcularSequencia(analises, conversas, agora, zona)
+
+        assertEquals(2, resultado.resumo.diasConsecutivos)
+        assertEquals(4, resultado.resumo.melhorSequenciaDias)
+        assertTrue(resultado.resumo.praticouHoje)
+        assertFalse(resultado.resumo.protecaoUsadaNaSemana)
+        assertFalse(resultado.houveNovaProtecao)
+    }
+
+    @Test
+    fun protecaoSemanalAutomaticaPreservaSequenciaEmUmDiaPerdidoEMarcaFaixa() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        // Segunda 07/12, Terça 08/12, pula Quarta 09/12, Quinta 10/12 e Sexta 11/12
+        val analises =
+            listOf(
+                analise("a1", "c1", emDataHora(2026, 12, 7, 10, 0, zona), false),
+                analise("a2", "c2", emDataHora(2026, 12, 8, 10, 0, zona), false),
+                analise("a3", "c3", emDataHora(2026, 12, 10, 10, 0, zona), false),
+                analise("a4", "c4", emDataHora(2026, 12, 11, 10, 0, zona), false),
+            )
+        val agora = emDataHora(2026, 12, 11, 18, 0, zona)
+
+        val resultado = calcularSequencia(analises, emptyList(), agora, zona)
+
+        assertEquals(4, resultado.resumo.diasConsecutivos)
+        assertEquals(4, resultado.resumo.melhorSequenciaDias)
+        assertTrue(resultado.resumo.protecaoUsadaNaSemana)
+        assertEquals(DayOfWeek.WEDNESDAY, resultado.resumo.diaProtecaoNaSemana)
+        assertTrue(resultado.houveNovaProtecao)
+        assertEquals(listOf("2026-12-09"), resultado.diasProtegidosAtualizados)
+        assertEquals(
+            EstadoDiaSequencia.PROTEGIDO,
+            resultado.resumo.diasDaSemana
+                .first { it.diaSemana == DayOfWeek.WEDNESDAY }
+                .estado,
+        )
+        assertEquals(
+            EstadoDiaSequencia.PRATICADO,
+            resultado.resumo.diasDaSemana
+                .first { it.diaSemana == DayOfWeek.MONDAY }
+                .estado,
+        )
+        assertEquals(
+            EstadoDiaSequencia.VAZIO,
+            resultado.resumo.diasDaSemana
+                .first { it.diaSemana == DayOfWeek.SATURDAY }
+                .estado,
+        )
+    }
+
+    @Test
+    fun doisDiasPerdidosSemProtecaoZeramSequenciaENaoConsomemNovaProtecaoNaMesmaSemana() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        // Segunda 07/12, Terça 08/12; Quarta 09/12 protegida; Quinta 10/12 também perdida; hoje Sexta 11/12 sem prática
+        val analises =
+            listOf(
+                analise("a1", "c1", emDataHora(2026, 12, 7, 10, 0, zona), false),
+                analise("a2", "c2", emDataHora(2026, 12, 8, 10, 0, zona), false),
+            )
+        val agora = emDataHora(2026, 12, 11, 18, 0, zona)
+
+        val resultado =
+            calcularSequencia(
+                analises = analises,
+                conversas = emptyList(),
+                agora = agora,
+                zona = zona,
+                diasProtegidosSalvos = listOf("2026-12-09"),
+            )
+
+        assertEquals(0, resultado.resumo.diasConsecutivos)
+        assertEquals(2, resultado.resumo.melhorSequenciaDias)
+        assertTrue(resultado.resumo.protecaoUsadaNaSemana)
+        assertFalse(resultado.houveNovaProtecao)
+        assertEquals(listOf("2026-12-09"), resultado.diasProtegidosAtualizados)
+    }
+
+    @Test
+    fun semanasConsecutivasNaMetaContamApenasSessoesNaFaixaDeDezAVinteMinutos() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        // Semana 1: 30/11..06/12 (3 sessões de 15 min)
+        // Semana 2: 07/12..13/12 (3 sessões de 12 min)
+        // Semana atual (14/12..20/12): 2 sessões de 15 min + 1 sessão de 5 min (fora da faixa)
+        val analises =
+            listOf(
+                analise("w1-1", "c1", emDataHora(2026, 11, 30, 10, 0, zona), false),
+                analise("w1-2", "c2", emDataHora(2026, 12, 2, 10, 0, zona), false),
+                analise("w1-3", "c3", emDataHora(2026, 12, 4, 10, 0, zona), false),
+                analise("w2-1", "c4", emDataHora(2026, 12, 7, 10, 0, zona), false),
+                analise("w2-2", "c5", emDataHora(2026, 12, 9, 10, 0, zona), false),
+                analise("w2-3", "c6", emDataHora(2026, 12, 11, 10, 0, zona), false),
+                analise("w3-1", "c7", emDataHora(2026, 12, 14, 10, 0, zona), false),
+                analise("w3-2", "c8", emDataHora(2026, 12, 15, 10, 0, zona), false),
+                analise("w3-curta", "c9", emDataHora(2026, 12, 16, 10, 0, zona), false),
+            )
+        val tempos =
+            mapOf(
+                "w1-1" to listOf(TrechoAtivo(0, 15 * 60_000L)),
+                "w1-2" to listOf(TrechoAtivo(0, 15 * 60_000L)),
+                "w1-3" to listOf(TrechoAtivo(0, 15 * 60_000L)),
+                "w2-1" to listOf(TrechoAtivo(0, 12 * 60_000L)),
+                "w2-2" to listOf(TrechoAtivo(0, 12 * 60_000L)),
+                "w2-3" to listOf(TrechoAtivo(0, 12 * 60_000L)),
+                "w3-1" to listOf(TrechoAtivo(0, 15 * 60_000L)),
+                "w3-2" to listOf(TrechoAtivo(0, 15 * 60_000L)),
+                "w3-curta" to listOf(TrechoAtivo(0, 5 * 60_000L)),
+            )
+        val agora = emDataHora(2026, 12, 16, 18, 0, zona)
+
+        val d9 = metricasD9(emptyList(), analises, emptyList(), emptyList(), agora, zona, tempos)
+
+        assertEquals(2, d9.sessoesNaSemana)
+        assertEquals(2, d9.sequencia.semanasConsecutivasNaMeta)
+
+        // Ao completar a 3ª sessão válida na semana atual, sobe para 3 semanas seguidas
+        val comTerceira = analises + analise("w3-3", "c10", emDataHora(2026, 12, 16, 17, 0, zona), false)
+        val temposAtualizados = tempos + ("w3-3" to listOf(TrechoAtivo(0, 15 * 60_000L)))
+        val d9Atualizado = metricasD9(emptyList(), comTerceira, emptyList(), emptyList(), agora, zona, temposAtualizados)
+        assertEquals(3, d9Atualizado.sessoesNaSemana)
+        assertEquals(3, d9Atualizado.sequencia.semanasConsecutivasNaMeta)
+    }
+
+    @Test
+    fun fronteiraDeMeiaNoiteEFusoHorarioRespeitaZonaLocalENaoGastaProtecaoDuplicada() =
+        runBlocking {
+            val zonaSp = ZoneId.of("America/Sao_Paulo")
+            val zonaUtc = ZoneId.of("UTC")
+            // 2026-12-09T01:30Z = 08/12 22:30 em São Paulo, mas 09/12 01:30 em UTC
+            val sessaoNoiteSp = Instant.parse("2026-12-09T01:30:00Z").toEpochMilli()
+            // 2026-12-10T02:00Z = 09/12 23:00 em São Paulo, mas 10/12 02:00 em UTC
+            val agora = Instant.parse("2026-12-10T02:00:00Z").toEpochMilli()
+            val analises = listOf(analise("a1", "c1", sessaoNoiteSp, false))
+
+            val emSp = calcularSequencia(analises, emptyList(), agora, zonaSp)
+            val emUtc = calcularSequencia(analises, emptyList(), agora, zonaUtc)
+
+            // Em São Paulo: praticou 08/12 e agora é 09/12 -> 1 dia seguido, hoje em aberto
+            assertEquals(1, emSp.resumo.diasConsecutivos)
+            assertFalse(emSp.resumo.praticouHoje)
+            // Em UTC: praticou 09/12 e agora é 10/12 -> também 1 dia seguido, hoje em aberto
+            assertEquals(1, emUtc.resumo.diasConsecutivos)
+            assertFalse(emUtc.resumo.praticouHoje)
+
+            // Persistência idempotente em cargas repetidas via ServicoProgressoPadrao
+            val segunda = emDataHora(2026, 12, 7, 10, 0, zonaSp)
+            val terca = emDataHora(2026, 12, 8, 10, 0, zonaSp)
+            val quinta = emDataHora(2026, 12, 10, 12, 0, zonaSp)
+            var salvamentos = 0
+            var atualizacoes = 0
+            var configSalva = ConfigApp()
+            val repoConfig =
+                object : RepositorioConfig {
+                    override suspend fun carregar(): ConfigApp = configSalva
+
+                    override suspend fun salvar(c: ConfigApp) {
+                        salvamentos++
+                        configSalva = c
+                    }
+
+                    override suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp {
+                        atualizacoes++
+                        val nova = transformar(configSalva)
+                        configSalva = nova
+                        return nova
+                    }
+                }
+            val dao = DaoFalso()
+            val casosArquivo =
+                object : ArquivoCasos {
+                    override suspend fun salvar(caso: Caso) = Unit
+
+                    override suspend fun buscar(id: String): Caso? = null
+
+                    override suspend fun listar(): List<Caso> = emptyList()
+
+                    override suspend fun marcarFraco(
+                        id: String,
+                        motivo: String,
+                        agora: Long,
+                    ) = Unit
+                }
+            val sessoesArquivo =
+                object : ArquivoSessoes {
+                    override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                    override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                    override suspend fun listar(): List<SessaoAnalise> =
+                        listOf(
+                            analise("s1", "c1", segunda, false),
+                            analise("s2", "c2", terca, false),
+                        )
+
+                    override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+                }
+            val conversasArquivo =
+                object : ArquivoConversas {
+                    override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                    override suspend fun buscar(id: String): SessaoConversa? = null
+
+                    override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+                    override suspend fun doCaso(casoId: String): SessaoConversa? = null
+                }
+            val mapeador =
+                object : MapeadorPontosCegos {
+                    override val catalogo: List<PontoChave> = emptyList()
+
+                    override suspend fun mapear(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): MapaPontosCegos = error("não usado")
+                }
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo = ArquivoProgressoRoom(dao),
+                    casos = casosArquivo,
+                    sessoes = sessoesArquivo,
+                    conversas = conversasArquivo,
+                    mapeador = mapeador,
+                    agora = { quinta },
+                    zona = zonaSp,
+                    config = repoConfig,
+                )
+
+            val primeiraCarga = servico.metricas(quinta)
+            val segundaCarga = servico.metricas(quinta)
+
+            assertEquals(2, primeiraCarga.sequencia.diasConsecutivos)
+            assertTrue(primeiraCarga.sequencia.protecaoUsadaNaSemana)
+            assertEquals(DayOfWeek.WEDNESDAY, primeiraCarga.sequencia.diaProtecaoNaSemana)
+            assertEquals(primeiraCarga.sequencia, segundaCarga.sequencia)
+            assertEquals(0, salvamentos)
+            assertEquals(1, atualizacoes)
+            assertEquals(listOf("2026-12-09"), configSalva.diasProtegidosSequencia)
+        }
+
+    private fun emDataHora(
+        ano: Int,
+        mes: Int,
+        dia: Int,
+        hora: Int,
+        minuto: Int,
+        zona: ZoneId,
+    ): Long =
+        LocalDate
+            .of(ano, mes, dia)
+            .atTime(LocalTime.of(hora, minuto))
+            .atZone(zona)
+            .toInstant()
+            .toEpochMilli()
 
     companion object {
         private const val DIA_MS = 86_400_000L

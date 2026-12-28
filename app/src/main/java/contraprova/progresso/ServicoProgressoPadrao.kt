@@ -5,8 +5,10 @@ import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.dados.RepositorioConfig
 import contraprova.dados.mesclarDiario
 import contraprova.dados.mesclarRevisoes
+import contraprova.dados.normalizarDiasProtegidos
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
@@ -20,6 +22,7 @@ class ServicoProgressoPadrao(
     private val mapeador: MapeadorPontosCegos,
     private val agora: () -> Long = System::currentTimeMillis,
     private val zona: ZoneId = ZoneId.systemDefault(),
+    private val config: RepositorioConfig? = null,
 ) : ServicoProgresso {
     private val travaCiclo = Mutex()
 
@@ -70,6 +73,14 @@ class ServicoProgressoPadrao(
         )
     }
 
+    override suspend fun resumoSequencia(agora: Long): ResumoSequencia =
+        calcularEPersistirSequencia(
+            sessoesAtuais = sessoes.listar(),
+            conversasAtuais = conversas.listar(),
+            trechosAtuais = emptyMap(),
+            agora = agora,
+        )
+
     /**
      * Carrega em lote todos os dados da tela Início em 8 consultas fixas (casos, sessões, conversas, mapas,
      * revisões, diário, ciclos e trechos), sem consultas por caso nem leituras duplicadas (M05).
@@ -110,7 +121,7 @@ class ServicoProgressoPadrao(
         )
     }
 
-    private fun calcularMetricas(
+    private suspend fun calcularMetricas(
         casosAtuais: List<contraprova.caso.Caso>,
         sessoesAtuais: List<SessaoAnalise>,
         conversasAtuais: List<SessaoConversa>,
@@ -121,6 +132,13 @@ class ServicoProgressoPadrao(
         agora: Long,
     ): MetricasD9 {
         val mapas = mapasValidos(casosAtuais, sessoesAtuais, mapasAtuais)
+        val sequencia =
+            calcularEPersistirSequencia(
+                sessoesAtuais = sessoesAtuais,
+                conversasAtuais = conversasAtuais,
+                trechosAtuais = trechosAtuais,
+                agora = agora,
+            )
         return metricasD9(
             mapas,
             sessoesAtuais,
@@ -130,7 +148,39 @@ class ServicoProgressoPadrao(
             zona,
             trechosAtuais,
             cicloMostrado(ciclosAtuais, agora),
-        )
+        ).copy(sequencia = sequencia)
+    }
+
+    private suspend fun calcularEPersistirSequencia(
+        sessoesAtuais: List<SessaoAnalise>,
+        conversasAtuais: List<SessaoConversa>,
+        trechosAtuais: Map<String, List<TrechoAtivo>>,
+        agora: Long,
+    ): ResumoSequencia {
+        val diasSalvos = config?.carregar()?.diasProtegidosSequencia.orEmpty()
+        val resultado =
+            calcularSequencia(
+                analises = sessoesAtuais,
+                conversas = conversasAtuais,
+                agora = agora,
+                zona = zona,
+                tempos = trechosAtuais,
+                diasProtegidosSalvos = diasSalvos,
+            )
+        if (resultado.houveNovaProtecao && config != null) {
+            config.atualizar { atual ->
+                val mesclados =
+                    normalizarDiasProtegidos(
+                        atual.diasProtegidosSequencia + resultado.diasProtegidosAtualizados,
+                    )
+                if (mesclados != atual.diasProtegidosSequencia) {
+                    atual.copy(diasProtegidosSequencia = mesclados)
+                } else {
+                    atual
+                }
+            }
+        }
+        return resultado.resumo
     }
 
     private fun mapasValidos(

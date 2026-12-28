@@ -5,6 +5,7 @@ import contraprova.caso.Caso
 import contraprova.conversa.SessaoConversa
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.DayOfWeek
 
 /** Pergunta-chave ou risco do catálogo fixo; ids estáveis para contar recorrência entre casos (D6, D12). */
 @Serializable data class PontoChave(
@@ -250,12 +251,38 @@ data class MetricasCiclo(
     val casosSemMapa: Int,
 )
 
-/** As métricas da D9: sessões da semana civil atual (Início) e o ciclo de quatro semanas (Progresso). */
+/** Estado de um dia na faixa semanal (segunda a domingo) da sequência de prática. */
+enum class EstadoDiaSequencia {
+    PRATICADO,
+    PROTEGIDO,
+    VAZIO,
+}
+
+/** Dia individual exibido na faixa de segunda a domingo da sequência de prática. */
+data class DiaSemanaSequencia(
+    val diaSemana: DayOfWeek,
+    val estado: EstadoDiaSequencia,
+    val ehHoje: Boolean = false,
+)
+
+/** Resumo de sequência diária, recorde pessoal, semanas seguidas na meta e proteção semanal. */
+data class ResumoSequencia(
+    val diasConsecutivos: Int = 0,
+    val melhorSequenciaDias: Int = 0,
+    val semanasConsecutivasNaMeta: Int = 0,
+    val praticouHoje: Boolean = false,
+    val protecaoUsadaNaSemana: Boolean = false,
+    val diaProtecaoNaSemana: DayOfWeek? = null,
+    val diasDaSemana: List<DiaSemanaSequencia> = emptyList(),
+)
+
+/** As métricas da D9: sessões da semana civil atual (Início), sequência de prática e ciclo de quatro semanas (Progresso). */
 data class MetricasD9(
     val sessoesNaSemana: Int,
     val metaSemanal: Int = 3,
     /** Último ciclo iniciado pelo usuário, em andamento ou encerrado; nulo se não houver. */
     val ciclo: MetricasCiclo? = null,
+    val sequencia: ResumoSequencia = ResumoSequencia(),
 )
 
 /** Gera o mapa de pontos cegos depois da avaliação da análise. */
@@ -407,6 +434,9 @@ interface ServicoProgresso {
 
     /** Conta sessões válidas na semana civil atual sem carregar tabelas usadas apenas pelo ciclo de quatro semanas. */
     suspend fun sessoesNaSemana(agora: Long = System.currentTimeMillis()): Int = metricas(agora).sessoesNaSemana
+
+    /** Resumo leve da sequência de prática para o lembrete diário, sem carregar mapas, diário nem ciclos. */
+    suspend fun resumoSequencia(agora: Long = System.currentTimeMillis()): ResumoSequencia = ResumoSequencia()
 
     /** Começa o ciclo de quatro semanas por ação explícita; devolve o que já estiver em andamento. */
     suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso = throw UnsupportedOperationException("Este serviço não inicia ciclos.")

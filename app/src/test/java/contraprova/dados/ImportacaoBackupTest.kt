@@ -474,4 +474,40 @@ class ImportacaoBackupTest {
             ).pacote.trechos,
         )
     }
+
+    @Test fun importacaoDeBackupLegadoPreservaDiasProtegidosLocaisEUneComOsDoBackup() {
+        val atual =
+            DadosBackup(
+                configuracao =
+                    ConfigApp(
+                        modoTema = ModoTema.CLARO,
+                        diasProtegidosSequencia = listOf("2026-11-18", "2026-12-02"),
+                    ),
+            )
+        // Backup v3 anterior ao campo diasProtegidosSequencia
+        val v3Legado =
+            """{"formato":"contraprova-backup","versao":3,"casos":[],"analises":[],"conversas":[],"mapas":[],"revisoes":[],"diario":[],"ciclos":[],"trechos":[],"configuracao":{"modoTema":"ESCURO"}}"""
+        val planoLegado = planejarImportacao(lerBackup(v3Legado), atual, referencias)
+        assertEquals(ModoTema.ESCURO, planoLegado.pacote.configuracao.modoTema)
+        assertEquals(
+            listOf("2026-11-18", "2026-12-02"),
+            planoLegado.pacote.configuracao.diasProtegidosSequencia,
+        )
+
+        // Backup com proteções em semanas distintas e uma colisão na mesma semana civil (02/12 e 04/12)
+        val recebidoComProtecoes =
+            DadosBackup(
+                configuracao =
+                    ConfigApp(
+                        modoTema = ModoTema.ESCURO,
+                        diasProtegidosSequencia = listOf("2026-12-09", "2026-12-04", "data-invalida"),
+                    ),
+            )
+        val planoMesclado = planejarImportacao(recebidoComProtecoes, atual, referencias)
+        assertEquals(ModoTema.ESCURO, planoMesclado.pacote.configuracao.modoTema)
+        assertEquals(
+            listOf("2026-11-18", "2026-12-02", "2026-12-09"),
+            planoMesclado.pacote.configuracao.diasProtegidosSequencia,
+        )
+    }
 }

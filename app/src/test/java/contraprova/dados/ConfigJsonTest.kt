@@ -152,4 +152,25 @@ class ConfigJsonTest {
         assertEquals("1,25x", formatarVelocidadeLeitura(1.25f))
         assertEquals("1,5x", formatarVelocidadeLeitura(1.5f))
     }
+
+    @Test
+    fun diasProtegidosFazemIdaEVoltaENormalizamDuplicatasNaMesmaSemana() {
+        val config =
+            ConfigApp(
+                diasProtegidosSequencia = listOf("2026-12-02", "2026-12-09"),
+            )
+        assertEquals(config, decodificarConfig(codificarConfig(config)))
+
+        val lida =
+            decodificarConfig(
+                """{"diasProtegidosSequencia":["2026-12-10","invalida","2026-12-09","2026-12-02"]}""",
+            )
+        assertEquals(listOf("2026-12-02", "2026-12-09"), lida.diasProtegidosSequencia)
+    }
+
+    @Test
+    fun configAntigaSemDiasProtegidosUsaListaVazia() {
+        val lida = decodificarConfig("""{"modelos":{"GERADOR":"gpt-6-luna"}}""")
+        assertEquals(emptyList<String>(), lida.diasProtegidosSequencia)
+    }
 }

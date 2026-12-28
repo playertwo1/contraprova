@@ -282,4 +282,17 @@ class BackupTest {
         }
         assertTrue(lidos < 200_000)
     }
+
+    @Test fun historicoDeProtecaoSemanalVaiEVoltaNoBackupSemQuebrarVersoesLegadas() {
+        val cfg = ConfigApp(diasProtegidosSequencia = listOf("2026-12-02", "2026-12-09"))
+        val json = montarBackup(DadosBackup(configuracao = cfg))
+        val lido = lerBackup(json)
+        assertEquals(listOf("2026-12-02", "2026-12-09"), lido.configuracao.diasProtegidosSequencia)
+
+        val v4SemProtecao =
+            json
+                .replace(",\n        \"diasProtegidosSequencia\": [\n            \"2026-12-02\",\n            \"2026-12-09\"\n        ]", "")
+        val lidoLegado = lerBackup(v4SemProtecao)
+        assertEquals(emptyList<String>(), lidoLegado.configuracao.diasProtegidosSequencia)
+    }
 }
