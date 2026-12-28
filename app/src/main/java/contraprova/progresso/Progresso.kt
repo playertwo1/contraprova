@@ -386,6 +386,8 @@ data class ResumoInicio(
     val revisoes: List<ItemRevisao> = emptyList(),
     val metricas: MetricasD9 = MetricasD9(0, 3),
     val revisoesPendentes: Int = 0,
+    val revisoesProximas: Int = 0,
+    val revisoesSuspensas: Int = 0,
     val casoDoDia: Caso? = null,
 )
 
@@ -418,6 +420,8 @@ interface ServicoProgresso {
             revisoes = exportarRevisoes(),
             metricas = metricas(agora),
             revisoesPendentes = revisoesPendentes(agora).size,
+            revisoesProximas = revisoesProximas(agora).size,
+            revisoesSuspensas = revisoesSuspensas().size,
         )
 
     suspend fun revisoesPendentes(agora: Long = System.currentTimeMillis()): List<ItemRevisao>
