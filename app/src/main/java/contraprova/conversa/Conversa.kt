@@ -41,6 +41,8 @@ import kotlin.math.roundToInt
     val fatosRevelados: List<String> = emptyList(),
     /** Ritmo do ditado desta fala do gerente; nulo em falas digitadas, do cliente e em conversas antigas. */
     val ritmo: RitmoFala? = null,
+    /** Humor do cliente após esta fala; nulo em falas do gerente e em conversas antigas. */
+    val humor: String? = null,
 )
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */
