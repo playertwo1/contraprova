@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -715,7 +716,24 @@ fun App(
                                     Rota.DIARIO
                             }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
-                        Rota.REVISOES -> TelaRevisoes(Dependencias.progresso) { rota = Rota.INICIO }
+                        Rota.REVISOES -> {
+                            val fabricaRevisoes =
+                                remember(Dependencias.progresso) {
+                                    RevisoesViewModel.Factory(Dependencias.progresso)
+                                }
+                            val modeloRevisoes =
+                                viewModel<RevisoesViewModel>(
+                                    key = "revisoes",
+                                    factory = fabricaRevisoes,
+                                )
+                            TelaRevisoes(
+                                progresso = Dependencias.progresso,
+                                modelo = modeloRevisoes,
+                            ) {
+                                modeloRevisoes.invalidar()
+                                rota = Rota.INICIO
+                            }
+                        }
                         Rota.TREINO -> {
                             val fabricaTreino =
                                 remember(Dependencias.geradorCaso, Dependencias.arquivoCasos) {
@@ -1102,6 +1120,14 @@ fun App(
 
 internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
 
+internal fun rotuloEntradaRevisoes(resumo: ResumoInicio): String? =
+    when {
+        resumo.revisoesPendentes > 0 -> "Revisões pendentes (${resumo.revisoesPendentes})"
+        resumo.revisoesProximas > 0 -> "Revisões · ${resumo.revisoesProximas} próximas"
+        resumo.revisoesSuspensas > 0 -> "Revisões · ${resumo.revisoesSuspensas} suspensas"
+        else -> null
+    }
+
 @Composable
 private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
     Card(
@@ -1287,9 +1313,12 @@ internal fun TelaInicio(
                             }
                         }
                     }
-                    if (resumo.revisoesPendentes > 0) {
-                        TextButton(onClick = onAbrirRevisoes) {
-                            Text("Revisões pendentes (${resumo.revisoesPendentes})")
+                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
+                        TextButton(
+                            onClick = onAbrirRevisoes,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(rotuloRevisoes)
                         }
                     }
                 } else {
@@ -1301,9 +1330,12 @@ internal fun TelaInicio(
                     Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
                         Text("Novo caso")
                     }
-                    if (resumo.revisoesPendentes > 0) {
-                        TextButton(onClick = onAbrirRevisoes) {
-                            Text("Revisões pendentes (${resumo.revisoesPendentes})")
+                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
+                        TextButton(
+                            onClick = onAbrirRevisoes,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(rotuloRevisoes)
                         }
                     }
                     Text(

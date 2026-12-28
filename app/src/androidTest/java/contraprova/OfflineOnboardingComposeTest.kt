@@ -125,6 +125,64 @@ class OfflineOnboardingComposeTest {
     }
 
     @Test
+    fun telaInicioExibeEntradaDeRevisoesParaProximasESuspensasQuandoSemPendentes() {
+        var abriuProximas = 0
+        val progressoComProximas =
+            progressoCom(
+                casos = emptyList(),
+                casoDoDia = null,
+                revisoesPendentes = 0,
+                revisoesProximas = 2,
+                revisoesSuspensas = 1,
+            )
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaInicio(
+                    progresso = progressoComProximas,
+                    conectada = false,
+                    onAbrirRevisoes = { abriuProximas++ },
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Revisões · 2 próximas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Revisões · 2 próximas").performScrollTo().performClick()
+        assertEquals(1, abriuProximas)
+    }
+
+    @Test
+    fun telaInicioConectadaExibeEntradaDeRevisoesSuspensasQuandoSoHaSuspensas() {
+        var abriuSuspensas = 0
+        val progressoComSuspensas =
+            progressoCom(
+                casos = emptyList(),
+                casoDoDia = null,
+                revisoesPendentes = 0,
+                revisoesProximas = 0,
+                revisoesSuspensas = 1,
+            )
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaInicio(
+                    progresso = progressoComSuspensas,
+                    conectada = true,
+                    onAbrirRevisoes = { abriuSuspensas++ },
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Revisões · 1 suspensas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Revisões · 1 suspensas").performScrollTo().performClick()
+        assertEquals(1, abriuSuspensas)
+    }
+
+    @Test
     fun telaInicioDesconectadaComCasoReferenciaSalvoMantemConectarContaEConversarVinculado() {
         val casoSalvo = casoFicticio("ref-01", "Padaria Central", "Varejo alimentício")
         var abriuConta = 0
@@ -396,6 +454,8 @@ class OfflineOnboardingComposeTest {
         casos: List<Caso>,
         casoDoDia: Caso?,
         revisoesPendentes: Int,
+        revisoesProximas: Int = 0,
+        revisoesSuspensas: Int = 0,
     ): ServicoProgresso =
         object : ServicoProgresso {
             override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
@@ -434,6 +494,8 @@ class OfflineOnboardingComposeTest {
                     casos = casos,
                     metricas = MetricasD9(0, 3),
                     revisoesPendentes = revisoesPendentes,
+                    revisoesProximas = revisoesProximas,
+                    revisoesSuspensas = revisoesSuspensas,
                     casoDoDia = casoDoDia,
                 )
         }

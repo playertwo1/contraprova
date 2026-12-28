@@ -1,7 +1,13 @@
 package contraprova.progresso
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToKeyAction
@@ -318,16 +324,21 @@ class TelaRevisoesComposeTest {
         compose.onNodeWithText("“Fala pendente”").assertDoesNotExist()
         compose.onNodeWithText("O que você investigaria sobre concentração de clientes?").assertIsDisplayed()
 
-        // Suspender move o cartão para Suspensas e exibe estado vazio acionável com Estudar próximas (3 dias).
+        // Suspender o único cartão de Ponto cego mantendo Conversa pendente exibe estado vazio do filtro com "Mostrar todas".
         compose.onNodeWithContentDescription("Mais opções").performClick()
         compose.onNodeWithText("Suspender").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Estudar próximas (3 dias)").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Nenhuma revisão pendente neste filtro.").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Mostrar todas").assertIsDisplayed()
         compose.onNodeWithText("Suspensas (1)").assertIsDisplayed()
 
-        // Tocar em Estudar próximas (3 dias) carrega a fila Próximas para revisão antecipada.
-        compose.onNodeWithText("Estudar próximas (3 dias)").performClick()
+        // Limpar o filtro restaura a conversa pendente e mostra o banner Estudar próximas (3 dias).
+        compose.onNodeWithText("Mostrar todas").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("“Fala pendente”").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Estudar próximas (3 dias)").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("O que você investigaria sobre ciclo de caixa?").fetchSemanticsNodes().isNotEmpty()
         }
@@ -423,5 +434,245 @@ class TelaRevisoesComposeTest {
         assertTrue("Esperava Parcial abaixo de Não lembrei em fonte 200%", parcial.top >= naoLembrei.bottom)
         assertTrue("Esperava Acertei abaixo de Parcial em fonte 200%", acertei.top >= parcial.bottom)
         assertTrue("Esperava Fácil abaixo de Acertei em fonte 200%", facil.top >= acertei.bottom)
+    }
+
+    @Test
+    fun barraFilasEBannersEmpilhamEmFonte200EExpoemSelectableGroup() {
+        val dia = 24L * 60 * 60 * 1000
+        val pendente =
+            ItemRevisao(
+                id = "r-pend",
+                origem = OrigemRevisao.CONVERSA,
+                referencia = "m1",
+                texto = "Explicação pendente.",
+                etapa = 0,
+                proximaEm = 1_000L,
+                contexto = "Fala pendente",
+            )
+        val proxima =
+            ItemRevisao(
+                id = "r-prox",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s1:ciclo_caixa",
+                texto = "Explicação próxima.",
+                etapa = 0,
+                proximaEm = 10_000L + dia,
+            )
+        val suspensa =
+            ItemRevisao(
+                id = "r-susp",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s2:sazonalidade",
+                texto = "Explicação suspensa.",
+                etapa = 0,
+                proximaEm = 2_000L,
+                suspenso = true,
+            )
+        val servico = ServicoRevisaoMemoria(listOf(pendente, proxima, suspensa))
+
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaRevisoes(progresso = servico, voltar = {}, agora = { servico.agora })
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Pendentes (1)").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+            .assertExists()
+
+        val pendentesBounds = compose.onNodeWithText("Pendentes (1)").performScrollTo().getUnclippedBoundsInRoot()
+        val proximasBounds = compose.onNodeWithText("Próximas (1)").performScrollTo().getUnclippedBoundsInRoot()
+        val suspensasBounds = compose.onNodeWithText("Suspensas (1)").performScrollTo().getUnclippedBoundsInRoot()
+        assertTrue("Esperava Próximas abaixo de Pendentes em fonte 200%", proximasBounds.top >= pendentesBounds.bottom)
+        assertTrue("Esperava Suspensas abaixo de Próximas em fonte 200%", suspensasBounds.top >= proximasBounds.bottom)
+
+        val semPressaBounds = compose.onNodeWithText("Sem pressa?").performScrollTo().getUnclippedBoundsInRoot()
+        val estudarBounds =
+            compose.onNodeWithText("Estudar próximas (3 dias)").performScrollTo().getUnclippedBoundsInRoot()
+        assertTrue("Esperava botão abaixo do texto no banner inferior em fonte 200%", estudarBounds.top >= semPressaBounds.bottom)
+
+        compose.onNodeWithText("Estudar próximas (3 dias)").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Estudando próximas (3 dias)").fetchSemanticsNodes().isNotEmpty()
+        }
+        val janelaBounds = compose.onNodeWithText("Estudando próximas (3 dias)").performScrollTo().getUnclippedBoundsInRoot()
+        val verTodasBounds = compose.onNodeWithText("Ver todas").performScrollTo().getUnclippedBoundsInRoot()
+        assertTrue("Esperava Ver todas abaixo do texto no banner de janela em fonte 200%", verTodasBounds.top >= janelaBounds.bottom)
+    }
+
+    @Test
+    fun estadosVaziosFiltradosEmProximasESuspensasMostramMostrarTodas() {
+        val dia = 24L * 60 * 60 * 1000
+        val proxima =
+            ItemRevisao(
+                id = "r-prox",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s1:ciclo_caixa",
+                texto = "Explicação próxima.",
+                etapa = 0,
+                proximaEm = 10_000L + dia,
+            )
+        val suspensa =
+            ItemRevisao(
+                id = "r-susp",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s2:sazonalidade",
+                texto = "Explicação suspensa.",
+                etapa = 0,
+                proximaEm = 2_000L,
+                suspenso = true,
+            )
+        val servico = ServicoRevisaoMemoria(listOf(proxima, suspensa))
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = servico, voltar = {}, agora = { servico.agora })
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Próximas (1)").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithText("Próximas (1)").performClick()
+        compose.onNodeWithText("Próximas revisões").assertIsDisplayed()
+        compose.onNode(hasText("Conversa") and isSelectable()).performClick()
+        compose.onNodeWithText("Nenhuma revisão programada neste filtro.").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar todas").performClick()
+        compose.onNodeWithText("O que você investigaria sobre ciclo de caixa?").assertIsDisplayed()
+
+        compose.onNodeWithText("Suspensas (1)").performClick()
+        compose.onNodeWithText("Revisões suspensas").assertIsDisplayed()
+        compose.onNode(hasText("Conversa") and isSelectable()).performClick()
+        compose.onNodeWithText("Nenhuma revisão suspensa neste filtro.").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar todas").performClick()
+        compose.onNodeWithText("Reativar").assertIsDisplayed()
+    }
+
+    @Test
+    fun ctaEstudarProximasOmiteTresDiasQuandoCartoesEstaoAlemDeTresDias() {
+        val dia = 24L * 60 * 60 * 1000
+        val pendente =
+            ItemRevisao(
+                id = "r-pend",
+                origem = OrigemRevisao.CONVERSA,
+                referencia = "m1",
+                texto = "Explicação pendente.",
+                etapa = 0,
+                proximaEm = 1_000L,
+                contexto = "Fala pendente",
+            )
+        val proximaDistante =
+            ItemRevisao(
+                id = "r-prox-distante",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s1:ciclo_caixa",
+                texto = "Explicação distante.",
+                etapa = 0,
+                proximaEm = 10_000L + 5 * dia,
+            )
+        val servico = ServicoRevisaoMemoria(listOf(pendente, proximaDistante))
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = servico, voltar = {}, agora = { servico.agora })
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Estudar próximas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Estudar próximas (3 dias)").assertDoesNotExist()
+
+        // Suspender a única pendente leva ao estado vazio de PENDENTES com botão "Estudar próximas".
+        compose.onNodeWithContentDescription("Mais opções").performClick()
+        compose.onNodeWithText("Suspender").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Você não tem revisões pendentes.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Estudar próximas").assertIsDisplayed()
+        compose.onNodeWithText("Estudar próximas (3 dias)").assertDoesNotExist()
+    }
+
+    @Test
+    fun telaRevisoesSelecionaSuspensasAutomaticamenteQuandoSoHaSuspensas() {
+        val suspensa =
+            ItemRevisao(
+                id = "r-susp",
+                origem = OrigemRevisao.PONTO_CEGO,
+                referencia = "s2:sazonalidade",
+                texto = "Explicação suspensa.",
+                etapa = 0,
+                proximaEm = 2_000L,
+                suspenso = true,
+            )
+        val servico = ServicoRevisaoMemoria(listOf(suspensa))
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaRevisoes(progresso = servico, voltar = {}, agora = { servico.agora })
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Revisões suspensas").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Reativar").assertIsDisplayed()
+    }
+
+    @Test
+    fun desfazerSobreviveRecriacaoComMesmoViewModelSemRecarregar() {
+        val item =
+            ItemRevisao(
+                id = "rev-undo-rotacao",
+                origem = OrigemRevisao.CONVERSA,
+                referencia = "m-rot",
+                texto = "Explicação para testar desfazer após rotação.",
+                etapa = 1,
+                proximaEm = 1_000L,
+                contexto = "Fala para desfazer",
+            )
+        val servico = ServicoRevisaoMemoria(listOf(item))
+        val modelo = RevisoesViewModel(servico, agora = { servico.agora })
+        var geracao by mutableStateOf(0)
+
+        compose.setContent {
+            key(geracao) {
+                ContraprovaTema(ModoTema.CLARO) {
+                    TelaRevisoes(progresso = servico, agora = { servico.agora }, modelo = modelo, voltar = {})
+                }
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Mostrar resposta").performClick()
+        compose.onNodeWithText("Acertei").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Recria TelaRevisoes simulando rotação com o mesmo ViewModel.
+        compose.runOnIdle { geracao++ }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle {
+            assertEquals(1, servico.chamadasPendentes)
+        }
+
+        compose.onNodeWithText("Desfazer").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("“Fala para desfazer”").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle {
+            assertEquals(1, servico.chamadasPendentes)
+        }
     }
 }
