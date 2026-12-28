@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.TelaAnalise
+import contraprova.android.BuildConfig
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.Nivel
@@ -107,7 +108,13 @@ internal val ROTAS_QUE_EXIGEM_IA: Set<Rota> =
 internal fun resolverRotaParaEstadoConta(
     rota: Rota,
     conectada: Boolean,
-): Rota = if (!conectada && rota in ROTAS_QUE_EXIGEM_IA) Rota.INICIO else rota
+    laboratorioDisponivel: Boolean = BuildConfig.DEBUG,
+): Rota =
+    when {
+        rota == Rota.LABORATORIO && !laboratorioDisponivel -> Rota.AJUSTES
+        !conectada && rota in ROTAS_QUE_EXIGEM_IA -> Rota.INICIO
+        else -> rota
+    }
 
 internal sealed interface AcaoIaPendente {
     val titulo: String
@@ -378,7 +385,11 @@ fun App(
                 dialogoContaPendente = AcaoIaPendente.TestarIa
             }
         }
-        val abrirLaboratorio: () -> Unit = { rota = Rota.LABORATORIO }
+        val abrirLaboratorio: () -> Unit = {
+            if (BuildConfig.DEBUG) {
+                rota = Rota.LABORATORIO
+            }
+        }
         val abrirAnalise: (Caso) -> Unit = { caso ->
             if (!conectada) {
                 dialogoContaPendente = AcaoIaPendente.IniciarAnalise(caso)
@@ -640,14 +651,23 @@ fun App(
                                 progresso = Dependencias.progresso,
                                 testarIa = abrirTesteIa,
                                 abrirLaboratorio = abrirLaboratorio,
+                                exibirLaboratorio = BuildConfig.DEBUG,
                                 openAiConectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
                                 geminiConectada = Dependencias.contaGemini.conectada(),
                             )
                         Rota.LABORATORIO ->
-                            TelaLaboratorio(
-                                onVoltar = { rota = Rota.AJUSTES },
-                                carregarCaso = { carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES } },
-                            )
+                            if (BuildConfig.DEBUG) {
+                                TelaLaboratorio(
+                                    onVoltar = { rota = Rota.AJUSTES },
+                                    carregarCaso = {
+                                        carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES }
+                                    },
+                                )
+                            } else {
+                                androidx.compose.runtime.LaunchedEffect(Unit) {
+                                    rota = Rota.AJUSTES
+                                }
+                            }
                         Rota.TESTE_IA ->
                             TelaTesteIa(
                                 Dependencias.provedorIa,

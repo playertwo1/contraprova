@@ -411,7 +411,7 @@ class TelaConfiguracoesETesteIaComposeTest {
     }
 
     @Test
-    fun ajustesAbreOLaboratorioDeIaPeloBotaoLogoAposTestarIa() {
+    fun ajustesAbreOLaboratorioDeIaNaSecaoDiagnosticoQuandoExibirLaboratorioAtivo() {
         var abriu = 0
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -419,12 +419,93 @@ class TelaConfiguracoesETesteIaComposeTest {
                     repo = RepoConfigFalso(),
                     onVoltar = {},
                     abrirLaboratorio = { abriu++ },
+                    exibirLaboratorio = true,
                 )
             }
         }
 
-        compose.onNodeWithText("Laboratório de IA").performScrollTo().performClick()
+        val cabecalhoModelos =
+            compose
+                .onNode(hasText("Modelos por papel") and isHeading())
+                .performScrollTo()
+                .assertIsDisplayed()
+
+        val cabecalhoDiagnostico =
+            compose
+                .onNode(hasText("Diagnóstico (debug)") and isHeading())
+                .performScrollTo()
+                .assertIsDisplayed()
+        val limitesModelos = cabecalhoModelos.getUnclippedBoundsInRoot()
+        val limitesDiagnostico = cabecalhoDiagnostico.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Diagnóstico (debug) deve aparecer abaixo de Modelos por papel",
+            limitesDiagnostico.top > limitesModelos.top,
+        )
+
+        val botaoLaboratorio =
+            compose
+                .onNode(
+                    hasText("Laboratório de IA") and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+                ).performScrollTo()
+                .assertIsDisplayed()
+        val limitesLaboratorio = botaoLaboratorio.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Linha Laboratório de IA deve ter altura mínima de 48dp",
+            (limitesLaboratorio.bottom - limitesLaboratorio.top) >= 48.dp,
+        )
+        botaoLaboratorio.performClick()
         assertEquals(1, abriu)
+    }
+
+    @Test
+    fun ajustesAgrupaContaETestarIaEOcultaLaboratorioQuandoExibirLaboratorioDesativado() {
+        var abriuConta = 0
+        var testouIa = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConfiguracoesInterna(
+                    repo = RepoConfigFalso(),
+                    onVoltar = {},
+                    abrirConta = { abriuConta++ },
+                    testarIa = { testouIa++ },
+                    exibirLaboratorio = false,
+                )
+            }
+        }
+
+        compose.onNode(hasText("Conta e conexão") and isHeading()).assertIsDisplayed()
+
+        val botaoConta =
+            compose
+                .onNode(
+                    hasText("Conta") and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+                ).assertIsDisplayed()
+        val limitesConta = botaoConta.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Linha Conta deve ter altura mínima de 48dp",
+            (limitesConta.bottom - limitesConta.top) >= 48.dp,
+        )
+        botaoConta.performClick()
+
+        val botaoTestarIa =
+            compose
+                .onNode(
+                    hasText("Testar IA") and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+                ).assertIsDisplayed()
+        val limitesTestarIa = botaoTestarIa.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Linha Testar IA deve ter altura mínima de 48dp",
+            (limitesTestarIa.bottom - limitesTestarIa.top) >= 48.dp,
+        )
+        botaoTestarIa.performClick()
+
+        assertEquals(1, abriuConta)
+        assertEquals(1, testouIa)
+        compose.onNodeWithText("Laboratório de IA").assertDoesNotExist()
+        compose.onNodeWithText("Diagnóstico (debug)").assertDoesNotExist()
     }
 
     @Test
