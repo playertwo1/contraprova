@@ -73,6 +73,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.analise.ArquivoSessoes
+import contraprova.android.BuildConfig
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.carregarCasosReferencia
 import contraprova.conversa.ArquivoConversas
@@ -189,6 +190,7 @@ fun TelaConfiguracoes(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    exibirLaboratorio: Boolean = BuildConfig.DEBUG,
     openAiConectada: Boolean = true,
     geminiConectada: Boolean = true,
 ) {
@@ -205,6 +207,7 @@ fun TelaConfiguracoes(
         progresso = progresso,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
+        exibirLaboratorio = exibirLaboratorio,
         openAiConectada = openAiConectada,
         geminiConectada = geminiConectada,
         viewModel = vm,
@@ -225,6 +228,7 @@ internal fun TelaConfiguracoesInterna(
     progresso: ServicoProgresso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
+    exibirLaboratorio: Boolean = BuildConfig.DEBUG,
     openAiConectada: Boolean = true,
     geminiConectada: Boolean = true,
     controleBackup: ControleBackupEmAndamento? = null,
@@ -460,9 +464,12 @@ internal fun TelaConfiguracoesInterna(
                     heading()
                 },
         )
-        TextButton(onClick = abrirConta) { Text("Conta") }
-        TextButton(onClick = testarIa) { Text("Testar IA") }
-        TextButton(onClick = abrirLaboratorio) { Text("Laboratório de IA") }
+        Spacer(Modifier.height(Espacamento.md))
+        SecaoContaEConexao(
+            abrirConta = abrirConta,
+            testarIa = testarIa,
+        )
+        Spacer(Modifier.height(Espacamento.md))
         Text(
             "Aparência",
             style = MaterialTheme.typography.titleMedium,
@@ -777,6 +784,10 @@ internal fun TelaConfiguracoesInterna(
                 }
             }
         }
+        if (exibirLaboratorio) {
+            Spacer(Modifier.height(Espacamento.lg))
+            SecaoDiagnosticoDebug(abrirLaboratorio = abrirLaboratorio)
+        }
     }
 
     if (dialogoExportar) {
@@ -876,6 +887,97 @@ internal fun TelaConfiguracoesInterna(
                 )
             },
             onCancelar = { dialogoHorarioLembrete = false },
+        )
+    }
+}
+
+@Composable
+private fun SecaoContaEConexao(
+    abrirConta: () -> Unit,
+    testarIa: () -> Unit,
+) {
+    Text(
+        "Conta e conexão",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Espacamento.sm))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            LinhaAcaoAjustes(
+                titulo = "Conta",
+                subtitulo = "OpenAI e Google AI Studio",
+                onClick = abrirConta,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            LinhaAcaoAjustes(
+                titulo = "Testar IA",
+                subtitulo = "Verificar conexão com o provedor",
+                onClick = testarIa,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecaoDiagnosticoDebug(abrirLaboratorio: () -> Unit) {
+    Text(
+        "Diagnóstico (debug)",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Espacamento.sm))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.padrao),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        LinhaAcaoAjustes(
+            titulo = "Laboratório de IA",
+            subtitulo = "Executar pares simulados de regressão",
+            onClick = abrirLaboratorio,
+        )
+    }
+}
+
+@Composable
+private fun LinhaAcaoAjustes(
+    titulo: String,
+    subtitulo: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics(mergeDescendants = true) {}
+                .padding(Espacamento.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(Espacamento.xs))
+            Text(
+                text = subtitulo,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = IconesContraprova.SetaDireita,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
