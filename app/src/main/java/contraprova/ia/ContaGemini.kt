@@ -1,8 +1,6 @@
 package contraprova.ia
 
 import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Chave de API do Google AI Studio (Gemini), separada da conta OpenAI. */
 interface ContaGemini {
@@ -16,50 +14,27 @@ interface ContaGemini {
 }
 
 class ContaGeminiKeystore internal constructor(
-    private val cofre: CofreKeystore,
+    cofre: CofreKeystore,
 ) : ContaGemini {
     constructor(context: Context) : this(
-        CofreKeystore(
-            context.applicationContext.getSharedPreferences(
-                "contraprova_conta_gemini",
-                Context.MODE_PRIVATE,
-            ),
-            ALIAS,
-        ),
+        cofreKeystorePrivado(context, "contraprova_conta_gemini", ALIAS),
     )
 
-    override fun conectada(): Boolean = cofre.contem(CIPHER_PREF)
+    private val delegate =
+        ContaChaveUnicaKeystore(
+            cofre = cofre,
+            cipherPref = CIPHER_PREF,
+            erroChaveEmBranco = "Informe uma chave de API do Google AI Studio",
+            erroChaveAusente = "Configure uma chave de API do Google AI Studio",
+        )
 
-    override suspend fun definirChaveApi(chave: String) =
-        withContext(Dispatchers.IO) {
-            if (chave.isBlank()) throw ErroIa("Informe uma chave de API do Google AI Studio")
-            try {
-                cofre.gravar(mapOf(CIPHER_PREF to chave.trim()), "Não foi possível salvar a chave")
-            } catch (e: ErroIa) {
-                throw e
-            } catch (_: Exception) {
-                throw ErroIa("Não foi possível salvar a chave com segurança")
-            }
-        }
+    override fun conectada(): Boolean = delegate.contem()
 
-    override suspend fun removerChave() =
-        withContext(Dispatchers.IO) {
-            cofre.limpar(listOf(CIPHER_PREF))
-        }
+    override suspend fun definirChaveApi(chave: String) = delegate.definirChaveApi(chave)
 
-    override suspend fun chaveParaUso(): String =
-        withContext(Dispatchers.IO) {
-            try {
-                cofre
-                    .ler(CIPHER_PREF, "Não foi possível ler a chave salva")
-                    ?.takeIf(String::isNotBlank)
-                    ?: throw ErroIa("Configure uma chave de API do Google AI Studio", TipoErroIa.AUTENTICACAO)
-            } catch (e: ErroIa) {
-                throw e
-            } catch (_: Exception) {
-                throw ErroIa("Não foi possível ler a chave salva com segurança")
-            }
-        }
+    override suspend fun removerChave() = delegate.removerChave()
+
+    override suspend fun chaveParaUso(): String = delegate.chaveParaUso()
 
     internal companion object {
         const val ALIAS = "contraprova_gemini_api_aes_gcm"
