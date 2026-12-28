@@ -1,10 +1,7 @@
 package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,9 +22,18 @@ import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioConversa
+import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.BotaoExportarRelatorio
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.CabecalhoCriterioResultado
+import contraprova.ui.CartaoAncoradoResultado
+import contraprova.ui.CartaoItemCitadoResultado
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
+import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.VinculoCriterioResultado
+import contraprova.ui.formatarAjusteNota
+import contraprova.ui.rememberEstadoAncorasResultado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -76,7 +81,6 @@ internal class ResultadoConversaViewModel(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelaResultadoConversa(
     caso: Caso,
@@ -117,9 +121,8 @@ fun TelaResultadoConversa(
     val cancelada = estado.cancelada
     var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
-    var foco by remember(inicial.id) { mutableStateOf<String?>(null) }
     var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
-    val ancoras = remember(inicial.id) { mutableMapOf<String, BringIntoViewRequester>() }
+    val estadoAncoras = rememberEstadoAncorasResultado(inicial.id)
 
     suspend fun agendar() {
         try {
@@ -135,11 +138,6 @@ fun TelaResultadoConversa(
             erroAgenda =
                 ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)
         }
-    }
-
-    fun irPara(id: String) {
-        foco = id
-        ancoras[id]?.let { alvo -> scope.launch { alvo.bringIntoView() } }
     }
 
     fun voltarOuCancelar() {
@@ -201,15 +199,7 @@ fun TelaResultadoConversa(
         }
         s.avaliacao?.let { a ->
             val vinculos = vinculosConversa(a)
-            Text(
-                "${a.total}/100",
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier.semantics {
-                        contentDescription = "Pontuação total: ${a.total} de 100"
-                    },
-            )
+            PontuacaoTotalResultado(total = a.total)
             textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(
@@ -299,70 +289,35 @@ fun TelaResultadoConversa(
             a.criterios.forEach { n ->
                 val c = avaliador.criterios.firstOrNull { it.id == n.criterioId }
                 val idCriterio = "criterio:${n.criterioId}"
-                val ancora = remember(idCriterio) { BringIntoViewRequester() }
-                DisposableEffect(idCriterio) {
-                    ancoras[idCriterio] = ancora
-                    onDispose { ancoras.remove(idCriterio) }
-                }
                 val lacuna = lacunaDoCriterio(n, avaliador.criterios)
-                Card(
-                    Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor =
-                                if (foco ==
-                                    idCriterio
-                                ) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                        ),
+                CartaoAncoradoResultado(
+                    id = idCriterio,
+                    estadoAncoras = estadoAncoras,
                 ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                c?.nome ?: n.criterioId,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                "${n.nota}/${c?.maximo ?: 0}",
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier =
-                                    Modifier.semantics {
-                                        contentDescription =
-                                            "${c?.nome ?: n.criterioId}: ${n.nota} de ${c?.maximo ?: 0} pontos"
-                                    },
-                            )
-                        }
-                        Text(n.justificativa)
-                        textoAjusteConversa(n)?.let {
-                            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("O que ficou incerto", style = MaterialTheme.typography.labelLarge)
-                        Text(lacuna.incerto)
-                        Text("Por que importa", style = MaterialTheme.typography.labelLarge)
-                        Text(lacuna.porqueImporta)
-                        Text("Pergunta alternativa", style = MaterialTheme.typography.labelLarge)
-                        Text(lacuna.perguntaAlternativa)
-                        mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
-                            val mensagem = s.mensagens.firstOrNull { it.id == id }
-                            Text(
-                                "“${mensagem?.texto ?: id}”",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (mensagem != null) {
-                                TextButton(onClick = {
-                                    irPara("mensagem:$id")
-                                }) { Text("Ver a fala citada") }
-                            }
+                    CabecalhoCriterioResultado(
+                        rotulo = c?.nome ?: n.criterioId,
+                        pontos = n.nota,
+                        maximo = c?.maximo ?: 0,
+                    )
+                    Text(n.justificativa)
+                    textoAjusteConversa(n)?.let {
+                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    BlocoLacunaResultado(
+                        incerto = lacuna.incerto,
+                        porqueImporta = lacuna.porqueImporta,
+                        perguntaAlternativa = lacuna.perguntaAlternativa,
+                    )
+                    mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
+                        val mensagem = s.mensagens.firstOrNull { it.id == id }
+                        Text(
+                            "“${mensagem?.texto ?: id}”",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (mensagem != null) {
+                            TextButton(onClick = {
+                                estadoAncoras.irPara("mensagem:$id")
+                            }) { Text("Ver a fala citada") }
                         }
                     }
                 }
@@ -381,67 +336,29 @@ fun TelaResultadoConversa(
                     modifier = Modifier.semantics { heading() },
                 )
                 citadas.forEach { m ->
-                    val idMensagem = "mensagem:${m.id}"
-                    val ancora = remember(idMensagem) { BringIntoViewRequester() }
-                    DisposableEffect(idMensagem) {
-                        ancoras[idMensagem] = ancora
-                        onDispose { ancoras.remove(idMensagem) }
-                    }
-                    Card(
-                        Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    if (foco ==
-                                        idMensagem
-                                    ) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                            ),
-                    ) {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                if (m.autor ==
-                                    Autor.GERENTE
-                                ) {
-                                    "Gerente"
-                                } else {
-                                    "Cliente"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(m.texto)
-                            criteriosDaMensagem(vinculos, m.id).forEach { criterioId ->
+                    CartaoItemCitadoResultado(
+                        id = "mensagem:${m.id}",
+                        rotulo = if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
+                        texto = m.texto,
+                        criteriosVinculados =
+                            criteriosDaMensagem(vinculos, m.id).map { criterioId ->
                                 val nome =
                                     avaliador.criterios.firstOrNull { it.id == criterioId }?.nome
                                         ?: criterioId
-                                TextButton(onClick = {
-                                    irPara("criterio:$criterioId")
-                                }) { Text("Ver critério $nome") }
-                            }
-                        }
-                    }
+                                VinculoCriterioResultado(
+                                    idAncora = "criterio:$criterioId",
+                                    rotuloCriterio = nome,
+                                )
+                            },
+                        estadoAncoras = estadoAncoras,
+                    )
                 }
             }
-            OutlinedButton(
+            BotaoExportarRelatorio(
                 onClick = {
                     relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios)
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Exportar,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Exportar relatório")
-            }
+            )
             Button(onClick = {
                 onReplay(s)
             }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
@@ -527,9 +444,10 @@ private fun ComparacaoCard(
 private fun notaOuSem(total: Int?): String = total?.let { "$it/100" } ?: "sem nota"
 
 /** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */
-internal fun textoAjusteConversa(n: NotaCriterioConversa): String? {
-    val razao = n.razaoAjuste ?: return null
-    val original = n.notaOriginal?.let { "de $it para ${n.nota}" } ?: "para ${n.nota}"
-    val teto = n.teto?.let { " (teto $it)" }.orEmpty()
-    return "Ajuste do app: nota reduzida $original$teto: $razao."
-}
+internal fun textoAjusteConversa(n: NotaCriterioConversa): String? =
+    formatarAjusteNota(
+        notaFinal = n.nota,
+        notaOriginal = n.notaOriginal,
+        teto = n.teto,
+        razaoAjuste = n.razaoAjuste,
+    )
