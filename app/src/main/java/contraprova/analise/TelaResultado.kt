@@ -1,10 +1,7 @@
 package contraprova.analise
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -23,10 +20,17 @@ import contraprova.progresso.MapaPontosCegos
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioAnalise
+import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.BotaoExportarRelatorio
+import contraprova.ui.CabecalhoCriterioResultado
+import contraprova.ui.CartaoAncoradoResultado
+import contraprova.ui.CartaoItemCitadoResultado
 import contraprova.ui.EstadoCarregamento
-import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
-import kotlinx.coroutines.launch
+import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.VinculoCriterioResultado
+import contraprova.ui.formatarAjusteNota
+import contraprova.ui.rememberEstadoAncorasResultado
 
 /** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
 internal data class AlvoAnalise(
@@ -103,7 +107,6 @@ internal fun contemCitacao(
     return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelaResultado(
     caso: Caso,
@@ -118,16 +121,9 @@ fun TelaResultado(
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
     modelo: AnaliseViewModel,
 ) {
-    val scope = rememberCoroutineScope()
-    var foco by rememberSaveable(sessao.id) { mutableStateOf<String?>(null) }
+    val estadoAncoras = rememberEstadoAncorasResultado(sessao.id)
     var exibirFolhaExportacao by rememberSaveable(sessao.id) { mutableStateOf(false) }
     var relatorioExportacao by remember(sessao.id) { mutableStateOf<RelatorioCoaching?>(null) }
-    val ancoras = remember(sessao.id) { mutableMapOf<String, BringIntoViewRequester>() }
-
-    fun irPara(id: String) {
-        foco = id
-        ancoras[id]?.let { alvo -> scope.launch { alvo.bringIntoView() } }
-    }
 
     val estadoAnalise by modelo.estado.collectAsState()
     val avaliacao = estadoAnalise.sessao.avaliacao ?: sessao.avaliacao
@@ -218,16 +214,7 @@ fun TelaResultado(
                 PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
             }
             avaliacao?.let { a ->
-                Text(
-                    "${a.total}/100",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier =
-                        Modifier.semantics {
-                            contentDescription =
-                                "Pontuação total: ${a.total} de 100"
-                        },
-                )
+                PontuacaoTotalResultado(total = a.total)
                 Text(
                     "Avaliação com evidências da sua análise",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -243,11 +230,6 @@ fun TelaResultado(
                 val citacoes = citacoesDaAnalise(sessao.copy(avaliacao = a))
                 a.criterios.forEach { n ->
                     val idCriterio = "criterio:${n.criterio.name}"
-                    val ancora = remember(idCriterio) { BringIntoViewRequester() }
-                    DisposableEffect(idCriterio) {
-                        ancoras[idCriterio] = ancora
-                        onDispose { ancoras.remove(idCriterio) }
-                    }
                     val lacuna = lacunaDaNota(n)
                     val alvos =
                         citacoes
@@ -255,73 +237,37 @@ fun TelaResultado(
                                 it.criterio == n.criterio
                             }.map { it.alvo }
                             .distinctBy { it.id }
-                    Card(
-                        Modifier
-                            .fillMaxWidth()
-                            .bringIntoViewRequester(ancora),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    if (foco ==
-                                        idCriterio
-                                    ) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                            ),
+                    CartaoAncoradoResultado(
+                        id = idCriterio,
+                        estadoAncoras = estadoAncoras,
                     ) {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    n.criterio.rotulo,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    "${n.pontos}/${n.criterio.maximo}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier =
-                                        Modifier.semantics {
-                                            contentDescription =
-                                                "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos"
-                                        },
-                                )
-                            }
+                        CabecalhoCriterioResultado(
+                            rotulo = n.criterio.rotulo,
+                            pontos = n.pontos,
+                            maximo = n.criterio.maximo,
+                        )
+                        Text(
+                            "“${n.evidencia}”",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(n.comentario)
+                        textoAjusteNota(n)?.let {
                             Text(
-                                "“${n.evidencia}”",
+                                it,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(n.comentario)
-                            textoAjusteNota(n)?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text("O que ficou incerto", style = MaterialTheme.typography.labelLarge)
-                            Text(lacuna.incerto)
-                            Text("Por que importa", style = MaterialTheme.typography.labelLarge)
-                            Text(lacuna.porqueImporta)
-                            Text(
-                                "Pergunta alternativa",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(lacuna.perguntaAlternativa)
-                            alvos.forEach { alvo ->
-                                TextButton(onClick = {
-                                    irPara(alvo.id)
-                                }) { Text("Ver ${alvo.rotulo.lowercase()}") }
-                            }
+                        }
+                        BlocoLacunaResultado(
+                            incerto = lacuna.incerto,
+                            porqueImporta = lacuna.porqueImporta,
+                            perguntaAlternativa = lacuna.perguntaAlternativa,
+                        )
+                        alvos.forEach { alvo ->
+                            TextButton(onClick = {
+                                estadoAncoras.irPara(alvo.id)
+                            }) { Text("Ver ${alvo.rotulo.lowercase()}") }
                         }
                     }
                 }
@@ -336,56 +282,26 @@ fun TelaResultado(
                             },
                     )
                     citados.forEach { alvo ->
-                        val ancora = remember(alvo.id) { BringIntoViewRequester() }
-                        DisposableEffect(alvo.id) {
-                            ancoras[alvo.id] = ancora
-                            onDispose { ancoras.remove(alvo.id) }
-                        }
-                        Card(
-                            Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
-                            colors =
-                                CardDefaults.cardColors(
-                                    containerColor =
-                                        if (foco ==
-                                            alvo.id
-                                        ) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surface
-                                        },
-                                ),
-                        ) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(alvo.rotulo, style = MaterialTheme.typography.labelLarge)
-                                Text(alvo.texto)
-                                criteriosDoAlvo(citacoes, alvo.id).forEach { criterio ->
-                                    TextButton(onClick = {
-                                        irPara("criterio:${criterio.name}")
-                                    }) { Text("Ver critério ${criterio.rotulo}") }
-                                }
-                            }
-                        }
+                        CartaoItemCitadoResultado(
+                            id = alvo.id,
+                            rotulo = alvo.rotulo,
+                            texto = alvo.texto,
+                            criteriosVinculados =
+                                criteriosDoAlvo(citacoes, alvo.id).map { criterio ->
+                                    VinculoCriterioResultado(
+                                        idAncora = "criterio:${criterio.name}",
+                                        rotuloCriterio = criterio.rotulo,
+                                    )
+                                },
+                            estadoAncoras = estadoAncoras,
+                        )
                     }
                 }
                 BlocoResultado("Observado", a.observado)
                 BlocoResultado("Inferência", a.inferencia)
                 BlocoResultado("Desconhecido", a.desconhecido)
                 BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
-                OutlinedButton(
-                    onClick = { exibirFolhaExportacao = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = IconesContraprova.Exportar,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Exportar relatório")
-                }
+                BotaoExportarRelatorio(onClick = { exibirFolhaExportacao = true })
                 if (!somenteLeitura) {
                     Button(
                         enabled = !carregando,
@@ -415,13 +331,14 @@ fun TelaResultado(
 }
 
 /** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */
-internal fun textoAjusteNota(n: NotaCriterio): String? {
-    val razao = n.razaoAjuste ?: return null
-    val original =
-        n.pontosOriginais?.let { "de $it para ${n.pontos} pontos" } ?: "para ${n.pontos} pontos"
-    val teto = n.teto?.let { " (teto $it)" }.orEmpty()
-    return "Ajuste do app: nota reduzida $original$teto: $razao."
-}
+internal fun textoAjusteNota(n: NotaCriterio): String? =
+    formatarAjusteNota(
+        notaFinal = n.pontos,
+        notaOriginal = n.pontosOriginais,
+        teto = n.teto,
+        razaoAjuste = n.razaoAjuste,
+        sufixoUnidade = " pontos",
+    )
 
 /** Aviso fixo junto da mudança de confiança (M11): a variação não é probabilidade de acerto. */
 internal const val AVISO_CONFIANCA = "Indicador exploratório: mostra só como a sua confiança mudou depois da contraprova. Não é a probabilidade de a decisão estar certa e não mede a nota da IA."
