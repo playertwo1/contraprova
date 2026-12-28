@@ -5,10 +5,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import contraprova.ia.Papel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +63,40 @@ class BancoContraprovaTest {
             val lida = RepositorioConfigRoom(dao).carregar()
             assertEquals("x", lida.modelos[Papel.GERADOR])
             assertEquals(MODELOS_PADRAO[Papel.AVALIADOR], lida.modelos[Papel.AVALIADOR])
+        }
+
+    @Test
+    fun configObservarEAtualizarPreservamCamposEmRoom() =
+        runTest {
+            val repo = RepositorioConfigRoom(banco.documentoDao())
+            assertEquals(ConfigApp(), repo.observar().first())
+
+            val lembrete =
+                async {
+                    repo.atualizar {
+                        it.copy(
+                            lembretesAtivos = true,
+                            lembreteHora = 20,
+                            lembreteMinuto = 45,
+                            lembreteMinimoRevisoes = 3,
+                            lembreteMetaSemanal = false,
+                        )
+                    }
+                }
+            val velocidade =
+                async {
+                    repo.atualizar { it.copy(velocidadeLeitura = 1.25f) }
+                }
+            lembrete.await()
+            velocidade.await()
+
+            val observada = repo.observar().first()
+            assertTrue(observada.lembretesAtivos)
+            assertEquals(20, observada.lembreteHora)
+            assertEquals(45, observada.lembreteMinuto)
+            assertEquals(3, observada.lembreteMinimoRevisoes)
+            assertEquals(false, observada.lembreteMetaSemanal)
+            assertEquals(1.25f, observada.velocidadeLeitura, 0.0001f)
         }
 
     @Test

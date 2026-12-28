@@ -116,6 +116,8 @@ class ServicoProgressoPadrao(
             revisoes = revisoesAtuais,
             metricas = metricas,
             revisoesPendentes = pendentes(revisoesAtuais, agora).size,
+            revisoesProximas = proximas(revisoesAtuais, agora).size,
+            revisoesSuspensas = suspensas(revisoesAtuais).size,
             casoDoDia = escolherCasoDoDia(casosAtuais, estado.comAnalise, estado.comConversa),
         )
     }

@@ -14,13 +14,76 @@ fun podeEnviar(
     limite: Int,
     texto: String,
     aguardando: Boolean = false,
+    editando: Boolean = false,
 ): Boolean =
     !aguardando &&
-        sessao.encerramento == null &&
-        falasDoGerente(sessao) < limite &&
-        texto.isNotBlank()
+        sessao.avaliacao == null &&
+        texto.isNotBlank() &&
+        (
+            editando ||
+                (sessao.encerramento == null && falasDoGerente(sessao) < limite)
+        )
 
 fun podeAvaliar(sessao: SessaoConversa): Boolean = falasDoGerente(sessao) > 0
+
+/** Metadados derivados da fala do gerente selecionada para edição inline e retrocesso. */
+data class ContextoEdicaoMensagem(
+    val mensagemId: String,
+    val indice: Int,
+    val numeroFala: Int,
+    val turnosSeguintesDescartados: Int,
+    val textoOriginal: String,
+)
+
+/** Calcula posição e impacto de retrocesso para uma fala enviada do gerente; nulo se não editável. */
+fun contextoEdicaoMensagem(
+    sessao: SessaoConversa,
+    mensagemId: String,
+): ContextoEdicaoMensagem? {
+    if (sessao.avaliacao != null) return null
+    val indice = sessao.mensagens.indexOfFirst { it.id == mensagemId && it.autor == Autor.GERENTE }
+    if (indice < 0) return null
+    val numeroFala = sessao.mensagens.take(indice + 1).count { it.autor == Autor.GERENTE }
+    val turnosSeguintes = sessao.mensagens.drop(indice + 1).count { it.autor == Autor.GERENTE }
+    return ContextoEdicaoMensagem(
+        mensagemId = mensagemId,
+        indice = indice,
+        numeroFala = numeroFala,
+        turnosSeguintesDescartados = turnosSeguintes,
+        textoOriginal = sessao.mensagens[indice].texto,
+    )
+}
+
+/**
+ * Retrocede [sessao] para o estado imediatamente anterior à fala [mensagemId] do gerente:
+ * trunca mensagens a partir dela, recalcula [SessaoConversa.fatosRevelados] das falas mantidas do cliente,
+ * restaura o humor anterior (ou "neutro" em sessões legadas) e limpa [SessaoConversa.encerramento].
+ */
+fun retrocederAntesDe(
+    sessao: SessaoConversa,
+    mensagemId: String,
+): SessaoConversa? {
+    val indice = sessao.mensagens.indexOfFirst { it.id == mensagemId && it.autor == Autor.GERENTE }
+    if (indice < 0) return null
+    val mantidas = sessao.mensagens.take(indice)
+    val fatosMantidos =
+        mantidas
+            .filter { it.autor == Autor.CLIENTE }
+            .flatMap { it.fatosRevelados }
+            .distinct()
+    val humorAnterior =
+        mantidas
+            .lastOrNull { it.autor == Autor.CLIENTE }
+            ?.humor
+            ?.takeIf(String::isNotBlank)
+            ?: "neutro"
+    return sessao.copy(
+        mensagens = mantidas,
+        fatosRevelados = fatosMantidos,
+        humor = humorAnterior,
+        encerramento = null,
+    )
+}
 
 private val localePtBr = Locale.forLanguageTag("pt-BR")
 

@@ -93,4 +93,89 @@ class EstadoConversaTest {
         assertEquals(0, ultimoIndiceRolagemConversa(1))
         assertEquals(4, ultimoIndiceRolagemConversa(5))
     }
+
+    @Test fun podeEnviarEmModoEdicaoPermiteMesmoComSessaoFechadaOuNoLimite() {
+        val encerrada =
+            sessao(Autor.GERENTE, Autor.CLIENTE).copy(encerramento = "Objetivo alcançado")
+        assertFalse(podeEnviar(encerrada, 12, "Nova fala"))
+        assertTrue(podeEnviar(encerrada, 12, "Nova fala", editando = true))
+
+        val noLimite = sessao(Autor.GERENTE, Autor.CLIENTE, Autor.GERENTE, Autor.CLIENTE)
+        assertFalse(podeEnviar(noLimite, 2, "Nova fala"))
+        assertTrue(podeEnviar(noLimite, 2, "Nova fala", editando = true))
+
+        val avaliada =
+            noLimite.copy(
+                avaliacao = AvaliacaoConversa(emptyList(), 80, "Resumo", emptyList(), 10L),
+            )
+        assertFalse(podeEnviar(avaliada, 2, "Nova fala", editando = true))
+    }
+
+    @Test fun contextoEdicaoMensagemCalculaNumeroFalaETurnosSeguintes() {
+        val s =
+            SessaoConversa(
+                "s",
+                "c",
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Resp 1", 2),
+                        Mensagem("g2", Autor.GERENTE, "Fala 2", 3),
+                        Mensagem("c2", Autor.CLIENTE, "Resp 2", 4),
+                        Mensagem("g3", Autor.GERENTE, "Fala 3", 5),
+                        Mensagem("c3", Autor.CLIENTE, "Resp 3", 6),
+                    ),
+                criadaEm = 0,
+                atualizadaEm = 6,
+            )
+        val ctx1 = contextoEdicaoMensagem(s, "g1")!!
+        assertEquals(1, ctx1.numeroFala)
+        assertEquals(2, ctx1.turnosSeguintesDescartados)
+        assertEquals("Fala 1", ctx1.textoOriginal)
+
+        val ctx3 = contextoEdicaoMensagem(s, "g3")!!
+        assertEquals(3, ctx3.numeroFala)
+        assertEquals(0, ctx3.turnosSeguintesDescartados)
+
+        assertNull(contextoEdicaoMensagem(s, "c1"))
+        assertNull(contextoEdicaoMensagem(s, "inexistente"))
+    }
+
+    @Test fun retrocederAntesDeTruncaRecalculaFatosRestauraHumorELimpaEncerramento() {
+        val s =
+            SessaoConversa(
+                "s",
+                "c",
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Resp 1", 2, fatosRevelados = listOf("f1"), humor = "cauteloso"),
+                        Mensagem("g2", Autor.GERENTE, "Fala 2", 3),
+                        Mensagem("c2", Autor.CLIENTE, "Resp 2", 4, fatosRevelados = listOf("f2"), humor = "irritado"),
+                    ),
+                fatosRevelados = listOf("f1", "f2"),
+                humor = "irritado",
+                encerramento = "Cliente encerrou",
+                criadaEm = 0,
+                atualizadaEm = 4,
+            )
+        val retrocedidaG2 = retrocederAntesDe(s, "g2")!!
+        assertEquals(listOf("g1", "c1"), retrocedidaG2.mensagens.map { it.id })
+        assertEquals(listOf("f1"), retrocedidaG2.fatosRevelados)
+        assertEquals("cauteloso", retrocedidaG2.humor)
+        assertNull(retrocedidaG2.encerramento)
+
+        // Sessao legada sem humor na mensagem do cliente cai para "neutro".
+        val legada =
+            s.copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Resp 1", 2, fatosRevelados = listOf("f1"), humor = null),
+                        Mensagem("g2", Autor.GERENTE, "Fala 2", 3),
+                    ),
+            )
+        val retrocedidaLegada = retrocederAntesDe(legada, "g2")!!
+        assertEquals("neutro", retrocedidaLegada.humor)
+    }
 }
