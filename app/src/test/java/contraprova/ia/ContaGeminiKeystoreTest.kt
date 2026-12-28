@@ -109,12 +109,23 @@ class ContaGeminiKeystoreTest {
                 assertEquals("Não foi possível salvar a chave", e.message)
             }
 
-            val semKeystore = novaConta(FakeSharedPreferences(), { error("keystore indisponível") })
+            val prefsSemKeystore = FakeSharedPreferences()
+            val semKeystore = novaConta(prefsSemKeystore, { error("keystore indisponível") })
             try {
                 semKeystore.definirChaveApi("AIza-123")
                 fail("Esperava ErroIa para exceção de cifra ao salvar")
             } catch (e: ErroIa) {
                 assertEquals("Não foi possível salvar a chave com segurança", e.message)
+                assertEquals(TipoErroIa.OUTRO, e.tipo)
+            }
+
+            prefsSemKeystore.dados[ContaGeminiKeystore.CIPHER_PREF] = Base64.getEncoder().encodeToString(ByteArray(32))
+            try {
+                semKeystore.chaveParaUso()
+                fail("Esperava ErroIa para exceção de cifra ao ler")
+            } catch (e: ErroIa) {
+                assertEquals("Não foi possível ler a chave salva com segurança", e.message)
+                assertEquals(TipoErroIa.OUTRO, e.tipo)
             }
         }
 }
