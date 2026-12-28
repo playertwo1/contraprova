@@ -905,6 +905,168 @@ class TelaConversaTest {
         }
     }
 
+    @Test fun editarUltimaFalaExibeBannerParaLeituraEReenviaSemDialogoDeDescarte() {
+        val leitor = LeitorFalso()
+        val arquivo = ArquivoEmMemoria()
+        val inicial =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala com typo", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Resposta antiga.", 2),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = inicial,
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = leitor,
+            )
+        }
+        compose.onNodeWithText("Ouvir").performClick()
+        val paradasAntes = leitor.paradas
+
+        compose
+            .onNodeWithContentDescription("Editar fala 1")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        compose.runOnIdle { assertTrue(leitor.paradas > paradasAntes) }
+        compose.onNodeWithText("Editando fala 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancelar edição").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Reenviar").assertIsDisplayed()
+
+        compose.onNode(hasSetTextAction()).performTextInput(" corrigido")
+        compose.onNodeWithText("Reenviar").performClick()
+
+        compose.onNodeWithText("Reenviar fala 1?").assertDoesNotExist()
+        compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
+        compose.runOnIdle {
+            val salva = arquivo.sessao
+            val primeiraFala = salva?.mensagens?.firstOrNull()
+            assertEquals(2, salva?.mensagens?.size)
+            assertTrue(primeiraFala?.texto?.contains("corrigido") == true)
+        }
+    }
+
+    @Test fun editarFalaAnteriorExibeConfirmacaoTruncaTurnosSeguintesERecalculaFatos() {
+        val fato1 = FatoOculto("f1", "Fato mantido do turno 1", "g1", "alto")
+        val fato2 = FatoOculto("f2", "Fato descartado do turno 2", "g2", "alto")
+        val arquivo = ArquivoEmMemoria()
+        val inicial =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Primeira pergunta", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Primeira resposta", 2, fatosRevelados = listOf("f1"), humor = "cauteloso"),
+                        Mensagem("g2", Autor.GERENTE, "Segunda pergunta", 3),
+                        Mensagem("c2", Autor.CLIENTE, "Segunda resposta", 4, fatosRevelados = listOf("f2"), humor = "irritado"),
+                    ),
+                fatosRevelados = listOf("f1", "f2"),
+                humor = "irritado",
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(fatosOcultos = listOf(fato1, fato2)),
+                inicial = inicial,
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Fatos (2)").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Editar fala 1").performClick()
+
+        compose.onNodeWithText("Editando fala 1 · 1 turno seguinte será descartado").assertIsDisplayed()
+        compose.onNodeWithText("Reenviar").performClick()
+
+        compose.onNodeWithText("Reenviar fala 1?").assertIsDisplayed()
+        compose.onAllNodesWithText("Reenviar")[1].performClick()
+
+        compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
+        compose.onNodeWithText("Segunda pergunta").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(2, arquivo.sessao?.mensagens?.size)
+            assertEquals(emptyList<String>(), arquivo.sessao?.fatosRevelados)
+        }
+    }
+
+    @Test fun cancelarEdicaoRestauraRascunhoAnterior() {
+        val inicial =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala enviada", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Resposta.", 2),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = inicial,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Sua fala").performTextInput("Rascunho anterior")
+        compose.onNodeWithContentDescription("Editar fala 1").performClick()
+        compose.onNodeWithText("Cancelar edição").performClick()
+
+        compose.onNodeWithText("Rascunho anterior").assertIsDisplayed()
+        compose.onNodeWithText("Enviar").assertIsDisplayed()
+    }
+
+    @Test fun editarFalaEmSessaoEncerradaReabreCompositorEReenvia() {
+        val arquivo = ArquivoEmMemoria()
+        val encerrada =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala que encerrou", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Encerramos por hoje.", 2),
+                    ),
+                encerramento = "Objetivo alcançado",
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = encerrada,
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Sua fala").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Editar fala 1").performClick()
+
+        compose.onNodeWithText("Sua fala").assertIsDisplayed()
+        compose.onNodeWithText("Reenviar").performClick()
+
+        compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
+        compose.onNodeWithText("Enviar").assertIsDisplayed()
+        compose.runOnIdle { assertNull(arquivo.sessao?.encerramento) }
+    }
+
     private class ReconhecedorFalso(
         override val disponivel: Boolean = true,
         override val reconhecimentoLocalDisponivel: Boolean = true,

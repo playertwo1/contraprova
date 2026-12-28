@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -209,6 +210,7 @@ fun TelaConversa(
         )
     }
     var confirmarAvaliacao by rememberSaveable(inicial.id) { mutableStateOf(false) }
+    var confirmarReenvioEdicao by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var avisoVoz by remember(inicial.id) { mutableStateOf<String?>(null) }
     var mensagemLendoId by remember(inicial.id) { mutableStateOf<String?>(null) }
     var leituraAutomatica by rememberSaveable(inicial.id) { mutableStateOf(false) }
@@ -243,6 +245,24 @@ fun TelaConversa(
         }
     val fechado =
         estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
+    val infoEdicao =
+        remember(estado.sessao, estado.editandoMensagemId) {
+            estado.editandoMensagemId?.let { id -> contextoEdicaoMensagem(estado.sessao, id) }
+        }
+    val emEdicao = infoEdicao != null
+    val mostrarCompositor = !fechado || emEdicao
+    val numerosFalasGerente =
+        remember(estado.sessao.mensagens) {
+            var contador = 0
+            buildMap {
+                estado.sessao.mensagens.forEach { msg ->
+                    if (msg.autor == Autor.GERENTE) {
+                        contador++
+                        put(msg.id, contador)
+                    }
+                }
+            }
+        }
     // Celular deitado tem pouca altura: cabeçalho e ações ficam em uma linha só para sobrar espaço para as mensagens.
     val telaBaixa = LocalConfiguration.current.screenHeightDp < 480
 
@@ -426,6 +446,29 @@ fun TelaConversa(
         modelo.enviar()
     }
 
+    fun iniciarEdicaoMensagem(mensagemId: String) {
+        interromperDitado()
+        pararLeitura()
+        confirmarReenvioEdicao = false
+        modelo.iniciarEdicao(mensagemId)
+    }
+
+    fun cancelarEdicaoMensagem() {
+        interromperDitado()
+        confirmarReenvioEdicao = false
+        modelo.cancelarEdicao()
+    }
+
+    fun acionarEnvioOuReenvio() {
+        val contextoEdicao = infoEdicao
+        if (contextoEdicao != null && contextoEdicao.turnosSeguintesDescartados > 0) {
+            interromperDitado()
+            confirmarReenvioEdicao = true
+        } else {
+            enviarMensagem()
+        }
+    }
+
     fun cancelarTurno() {
         pararLeitura()
         modelo.cancelar()
@@ -440,6 +483,9 @@ fun TelaConversa(
             estado.carregando -> {
                 pararLeitura()
                 modelo.cancelar()
+            }
+            emEdicao -> {
+                cancelarEdicaoMensagem()
             }
             else -> {
                 interromperDitado()
@@ -544,7 +590,10 @@ fun TelaConversa(
                     )
                 }
             } else {
-                items(estado.sessao.mensagens, key = { it.id }) { mensagem ->
+                val podeEditarFalas = estado.sessao.avaliacao == null && !estado.carregando
+                itemsIndexed(estado.sessao.mensagens, key = { _, it -> it.id }) { indice, mensagem ->
+                    val estaEditando = infoEdicao?.mensagemId == mensagem.id && !estado.carregando
+                    val esmaecida = infoEdicao != null && !estado.carregando && indice > infoEdicao.indice
                     BolhaMensagem(
                         mensagem = mensagem,
                         mostrarLeitura = leitor.disponivel && mensagem.autor == Autor.CLIENTE,
@@ -552,6 +601,11 @@ fun TelaConversa(
                         velocidadeLeitura = velocidadeLeitura,
                         onAlternarLeitura = { lerMensagem(mensagem) },
                         onAlternarVelocidadeLeitura = ::alternarVelocidadeLeitura,
+                        mostrarEditar = podeEditarFalas && mensagem.autor == Autor.GERENTE,
+                        editando = estaEditando,
+                        esmaecida = esmaecida,
+                        numeroFalaGerente = numerosFalasGerente[mensagem.id],
+                        onEditar = { iniciarEdicaoMensagem(mensagem.id) },
                     )
                 }
             }
@@ -569,17 +623,18 @@ fun TelaConversa(
         ) {
             val botaoEnviar: @Composable (Modifier) -> Unit = { modificador ->
                 Button(
-                    onClick = ::enviarMensagem,
+                    onClick = ::acionarEnvioOuReenvio,
                     enabled =
                         podeEnviar(
                             estado.sessao,
                             cliente.limiteFalas,
                             estado.texto,
                             estado.carregando,
+                            editando = emEdicao,
                         ),
                     modifier = modificador,
                 ) {
-                    Text("Enviar")
+                    Text(if (emEdicao) "Reenviar" else "Enviar")
                 }
             }
             // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
@@ -692,7 +747,13 @@ fun TelaConversa(
                     TextButton(onClick = ::cancelarTurno) { Text("Cancelar") }
                 }
             }
-            if (!fechado) {
+            if (infoEdicao != null && !estado.carregando) {
+                BannerEdicaoFala(
+                    contexto = infoEdicao,
+                    onCancelar = ::cancelarEdicaoMensagem,
+                )
+            }
+            if (mostrarCompositor) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -734,7 +795,7 @@ fun TelaConversa(
                 }
             }
             // Sem espaço, Enviar já está ao lado do campo e Encerrar, no alto desta parte rolável.
-            if (telaBaixa && !fechado && mostrarAvaliar && !semEspaco) {
+            if (telaBaixa && mostrarCompositor && mostrarAvaliar && !semEspaco) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -743,13 +804,47 @@ fun TelaConversa(
                     botaoAvaliar(Modifier.weight(1f))
                 }
             } else {
-                if (!fechado && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
+                if (mostrarCompositor && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
                 estado.sessao.encerramento?.let {
                     Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium)
                 }
                 if (mostrarAvaliar && !semEspaco) botaoAvaliar(Modifier.fillMaxWidth())
             }
         }
+    }
+
+    if (confirmarReenvioEdicao && infoEdicao != null) {
+        val descartados = infoEdicao.turnosSeguintesDescartados
+        AlertDialog(
+            onDismissRequest = { confirmarReenvioEdicao = false },
+            title = { Text("Reenviar fala ${infoEdicao.numeroFala}?") },
+            text = {
+                Text(
+                    text =
+                        if (descartados == 1) {
+                            "1 turno seguinte será descartado e o cliente responderá novamente a partir desta fala."
+                        } else {
+                            "$descartados turnos seguintes serão descartados e o cliente responderá novamente a partir desta fala."
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmarReenvioEdicao = false
+                        enviarMensagem()
+                    },
+                ) {
+                    Text("Reenviar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarReenvioEdicao = false }) {
+                    Text("Voltar")
+                }
+            },
+        )
     }
 
     if (confirmarAvaliacao) {
@@ -1313,6 +1408,62 @@ private fun CartaoAberturaConversa(
 }
 
 @Composable
+private fun BannerEdicaoFala(
+    contexto: ContextoEdicaoMensagem,
+    onCancelar: () -> Unit,
+) {
+    val texto =
+        when (contexto.turnosSeguintesDescartados) {
+            0 -> "Editando fala ${contexto.numeroFala} · A resposta será refeita"
+            1 -> "Editando fala ${contexto.numeroFala} · 1 turno seguinte será descartado"
+            else ->
+                "Editando fala ${contexto.numeroFala} · ${contexto.turnosSeguintesDescartados} turnos seguintes serão descartados"
+        }
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(Raios.sm),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = texto
+                },
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = IconesContraprova.Editar,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = texto,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onCancelar,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Cancelar edição")
+            }
+        }
+    }
+}
+
+@Composable
 private fun BolhaMensagem(
     mensagem: Mensagem,
     mostrarLeitura: Boolean = false,
@@ -1320,6 +1471,11 @@ private fun BolhaMensagem(
     velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
     onAlternarLeitura: () -> Unit = {},
     onAlternarVelocidadeLeitura: () -> Unit = {},
+    mostrarEditar: Boolean = false,
+    editando: Boolean = false,
+    esmaecida: Boolean = false,
+    numeroFalaGerente: Int? = null,
+    onEditar: () -> Unit = {},
 ) {
     val ehGerente = mensagem.autor == Autor.GERENTE
     val forma =
@@ -1328,7 +1484,12 @@ private fun BolhaMensagem(
         } else {
             RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
         }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .alpha(if (esmaecida) 0.5f else 1f),
+    ) {
         val larguraMaxima = maxWidth * 0.85f
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1342,13 +1503,14 @@ private fun BolhaMensagem(
                     color = if (ehGerente) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                     contentColor = if (ehGerente) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     border =
-                        if (ehGerente) {
-                            null
-                        } else {
-                            BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant,
-                            )
+                        when {
+                            ehGerente && editando -> BorderStroke(2.dp, MaterialTheme.colorScheme.primaryContainer)
+                            ehGerente -> null
+                            else ->
+                                BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                )
                         },
                     modifier =
                         Modifier
@@ -1357,11 +1519,71 @@ private fun BolhaMensagem(
                                 contentDescription = "${if (ehGerente) "Gerente" else "Cliente"}: ${mensagem.texto}"
                             },
                 ) {
-                    Text(
-                        text = mensagem.texto,
-                        style = MaterialTheme.typography.bodyMedium,
+                    Column(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (ehGerente && editando) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = IconesContraprova.Editar,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Text(
+                                        text = "Editando",
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = mensagem.texto,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                if (ehGerente && mostrarEditar) {
+                    val descricaoEditar = numeroFalaGerente?.let { "Editar fala $it" } ?: "Editar fala"
+                    TextButton(
+                        onClick = onEditar,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                contentColor =
+                                    if (editando) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            ),
+                        modifier =
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    contentDescription = descricaoEditar
+                                },
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Editar,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Editar",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
                 if (mostrarLeitura) {
                     Row(
