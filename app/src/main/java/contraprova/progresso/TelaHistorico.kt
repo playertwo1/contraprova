@@ -32,7 +32,12 @@ import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
 import contraprova.ui.numero
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
+
+private const val DEBOUNCE_BUSCA_MS = 150L
 
 private fun rotuloModo(modo: FiltroModo) =
     when (modo) {
@@ -139,6 +144,27 @@ private val IconeSetaDireita: ImageVector by lazy {
 private data class DadosHistorico(
     val casos: List<Caso>,
     val estado: EstadoDosCasos,
+    val indice: List<CasoHistoricoIndexado>,
+)
+
+private class ChaveFiltroHistorico(
+    val dados: DadosHistorico,
+    val modo: FiltroModo,
+    val setor: String?,
+    val busca: String,
+    val ordenacao: OrdenacaoHistorico,
+) {
+    fun corresponde(outra: ChaveFiltroHistorico?): Boolean =
+        outra != null &&
+            dados === outra.dados &&
+            modo == outra.modo &&
+            setor == outra.setor &&
+            busca == outra.busca &&
+            ordenacao == outra.ordenacao
+}
+
+private class ReferenciaFiltroHistorico(
+    var atual: ChaveFiltroHistorico? = null,
 )
 
 /**
@@ -190,13 +216,45 @@ fun TelaHistorico(
 
     BackHandler(onBack = voltar)
 
+    var filtrados by remember { mutableStateOf<List<Caso>>(emptyList()) }
+    val ultimoFiltroAplicado = remember { ReferenciaFiltroHistorico() }
+
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
+        filtrados = emptyList()
+        ultimoFiltroAplicado.atual = null
         estadoTela =
             executarEstadoTela("Não foi possível carregar o histórico de casos.") {
                 val casos = arquivoCasos.listar()
                 val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
-                DadosHistorico(casos, estado)
+                val modoInicial = modo
+                val setorInicial = setor?.takeIf { s -> casos.any { it.empresa.setor == s } }
+                val buscaInicial = busca
+                val ordenacaoInicial = ordenacao
+                val (indice, iniciais) =
+                    withContext(Dispatchers.Default) {
+                        val idx = indexarHistorico(casos, estado)
+                        val lista =
+                            filtrarEOrdenarHistoricoIndexado(
+                                indice = idx,
+                                modo = modoInicial,
+                                setor = setorInicial,
+                                busca = buscaInicial,
+                                ordenacao = ordenacaoInicial,
+                            )
+                        idx to lista
+                    }
+                val dados = DadosHistorico(casos, estado, indice)
+                filtrados = iniciais
+                ultimoFiltroAplicado.atual =
+                    ChaveFiltroHistorico(
+                        dados = dados,
+                        modo = modoInicial,
+                        setor = setorInicial,
+                        busca = buscaInicial,
+                        ordenacao = ordenacaoInicial,
+                    )
+                dados
             }
     }
 
@@ -215,20 +273,49 @@ fun TelaHistorico(
         }
     }
     val setorEfetivo = setor?.takeIf { it in setores }
-    val filtrados =
-        remember(dadosSucesso, modo, setorEfetivo, busca, ordenacao) {
-            dadosSucesso
-                ?.let { dados ->
-                    filtrarEOrdenarHistorico(
-                        casos = dados.casos,
-                        modo = modo,
-                        estado = dados.estado,
-                        setor = setorEfetivo,
-                        busca = busca,
-                        ordenacao = ordenacao,
-                    )
-                }.orEmpty()
+    LaunchedEffect(dadosSucesso, modo, setorEfetivo, busca, ordenacao) {
+        val dados = dadosSucesso
+        if (dados == null) {
+            filtrados = emptyList()
+            ultimoFiltroAplicado.atual = null
+            return@LaunchedEffect
         }
+        val chaveAtual =
+            ChaveFiltroHistorico(
+                dados = dados,
+                modo = modo,
+                setor = setorEfetivo,
+                busca = busca,
+                ordenacao = ordenacao,
+            )
+        val anterior = ultimoFiltroAplicado.atual
+        if (chaveAtual.corresponde(anterior)) {
+            return@LaunchedEffect
+        }
+        val deveAplicarDebounce =
+            anterior != null &&
+                anterior.dados === dados &&
+                anterior.modo == modo &&
+                anterior.setor == setorEfetivo &&
+                anterior.ordenacao == ordenacao &&
+                anterior.busca != busca &&
+                busca.isNotEmpty()
+        if (deveAplicarDebounce) {
+            delay(DEBOUNCE_BUSCA_MS)
+        }
+        val resultado =
+            withContext(Dispatchers.Default) {
+                filtrarEOrdenarHistoricoIndexado(
+                    indice = dados.indice,
+                    modo = modo,
+                    setor = setorEfetivo,
+                    busca = busca,
+                    ordenacao = ordenacao,
+                )
+            }
+        filtrados = resultado
+        ultimoFiltroAplicado.atual = chaveAtual
+    }
 
     LazyColumn(
         modifier =
