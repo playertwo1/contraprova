@@ -23,9 +23,9 @@ import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 /**
- * Consulta primeiro a contagem indexada de revisões pendentes, depois o resumo leve da sequência
- * e só lê as sessões da semana quando o lembrete de meta semanal está ativo e nenhum alerta
- * prioritário (revisões ou sequência em risco) disparou.
+ * Consulta primeiro a contagem indexada de revisões pendentes e depois o resumo consolidado do
+ * lembrete diário (sequência e, somente quando a meta semanal está ativa e não há sequência em
+ * risco, as sessões válidas na semana em uma única leitura de sessões e conversas).
  */
 internal suspend fun decidirLembreteDoDia(
     config: ConfigApp,
@@ -43,21 +43,18 @@ internal suspend fun decidirLembreteDoDia(
             metaSemanal = META_SESSOES_SEMANA,
         )
     }
-    val sequencia = progresso.resumoSequencia(agoraMs)
-    val sequenciaEmRisco = sequencia.diasConsecutivos > 0 && !sequencia.praticouHoje
-    val sessoesNaSemana =
-        if (!sequenciaEmRisco && config.lembreteMetaSemanal) {
-            progresso.sessoesNaSemana(agoraMs)
-        } else {
-            0
-        }
+    val resumo =
+        progresso.resumoLembreteDiario(
+            agora = agoraMs,
+            incluirSessoesNaSemana = config.lembreteMetaSemanal,
+        )
     return decidirLembrete(
         config = config,
         revisoesPendentes = pendentes,
-        sessoesNaSemana = sessoesNaSemana,
+        sessoesNaSemana = resumo.sessoesNaSemana,
         metaSemanal = META_SESSOES_SEMANA,
-        diasConsecutivos = sequencia.diasConsecutivos,
-        praticouHoje = sequencia.praticouHoje,
+        diasConsecutivos = resumo.sequencia.diasConsecutivos,
+        praticouHoje = resumo.sequencia.praticouHoje,
     )
 }
 

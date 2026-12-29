@@ -418,6 +418,12 @@ data class ResumoInicio(
     val casoDoDia: Caso? = null,
 )
 
+/** Resumo consolidado para o lembrete diário: sequência e contagem semanal em uma só leitura. */
+data class ResumoLembreteDiario(
+    val sequencia: ResumoSequencia = ResumoSequencia(),
+    val sessoesNaSemana: Int = 0,
+)
+
 /** Junta casos, sessões e progresso para Início, Progresso e Histórico. */
 interface ServicoProgresso {
     suspend fun exportarMapas(): List<MapaPontosCegos> = emptyList()
@@ -437,6 +443,22 @@ interface ServicoProgresso {
 
     /** Resumo leve da sequência de prática para o lembrete diário, sem carregar mapas, diário nem ciclos. */
     suspend fun resumoSequencia(agora: Long = System.currentTimeMillis()): ResumoSequencia = ResumoSequencia()
+
+    /** Resumo consolidado para o lembrete diário: sequência e, quando necessário, sessões válidas na semana. */
+    suspend fun resumoLembreteDiario(
+        agora: Long = System.currentTimeMillis(),
+        incluirSessoesNaSemana: Boolean = true,
+    ): ResumoLembreteDiario {
+        val sequencia = resumoSequencia(agora)
+        val sequenciaEmRisco = sequencia.diasConsecutivos > 0 && !sequencia.praticouHoje
+        val naSemana =
+            if (incluirSessoesNaSemana && !sequenciaEmRisco) {
+                sessoesNaSemana(agora)
+            } else {
+                0
+            }
+        return ResumoLembreteDiario(sequencia = sequencia, sessoesNaSemana = naSemana)
+    }
 
     /** Começa o ciclo de quatro semanas por ação explícita; devolve o que já estiver em andamento. */
     suspend fun iniciarCiclo(agora: Long = System.currentTimeMillis()): CicloProgresso = throw UnsupportedOperationException("Este serviço não inicia ciclos.")
