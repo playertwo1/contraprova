@@ -33,9 +33,8 @@ internal fun ConteinerPrincipalApp(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .entrarNaTela(rotaAtual),
-        ) {
-            conteudo()
-        }
+            content = { conteudo() },
+        )
     }
 }
 

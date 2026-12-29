@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,8 +32,12 @@ import contraprova.dados.TAMANHO_MINIMO_SENHA
 import contraprova.ui.Apoio
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
-import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.LocalTintas
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.Registrando
+import contraprova.ui.Secao
 
 internal const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
 
@@ -75,38 +75,71 @@ internal class ControleBackupEmAndamento(
 }
 
 @Composable
+internal fun SecaoBackup(
+    controle: ControleBackupEmAndamento,
+    feedbackBackup: FeedbackBackup?,
+    aoExportar: () -> Unit,
+    aoImportar: () -> Unit,
+    aoDispensarFeedback: () -> Unit,
+) {
+    Secao("Backup")
+    Apoio(AVISO_BACKUP, estilo = MaterialTheme.typography.bodySmall)
+    BotaoTexto(
+        enabled = !controle.ocupado,
+        onClick = { if (!controle.ocupado) aoExportar() },
+    ) { Text("Exportar backup") }
+    BotaoTexto(
+        enabled = !controle.ocupado,
+        onClick = { if (!controle.ocupado) aoImportar() },
+    ) { Text("Importar backup") }
+    controle.statusEmAndamento?.let { status ->
+        IndicadorBackupEmAndamento(status)
+    }
+    feedbackBackup?.let { feedback ->
+        Spacer(Modifier.height(Espacamento.sm))
+        when (feedback) {
+            is FeedbackBackup.Erro -> {
+                PainelErroLocal(
+                    titulo = feedback.titulo,
+                    mensagem = feedback.mensagem,
+                    onDispensar = aoDispensarFeedback,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+
+            is FeedbackBackup.Sucesso -> {
+                PainelConfirmacaoBackup(
+                    titulo = feedback.titulo,
+                    mensagem = feedback.mensagem,
+                    onDispensar = aoDispensarFeedback,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun PainelConfirmacaoBackup(
     titulo: String,
     mensagem: String,
     onDispensar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cores = LocalCoresContraprova.current
-    Card(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        colors =
-            CardDefaults.cardColors(
-                containerColor = cores.successContainer,
-                contentColor = cores.onSuccessContainer,
-            ),
+    val tintas = LocalTintas.current
+    Cartao(
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        cor = tintas.azulClaro,
+        recuo = Espacamento.xl,
+        espaco = Espacamento.md,
     ) {
-        Column(
-            modifier = Modifier.padding(Espacamento.xl),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleLarge,
-                color = cores.onSuccessContainer,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = mensagem,
-                style = MaterialTheme.typography.bodyMedium,
-                color = cores.onSuccessContainer,
-            )
-            BotaoContorno(onDispensar) { Text("Dispensar") }
-        }
+        Text(
+            text = titulo,
+            style = MaterialTheme.typography.titleLarge,
+            color = tintas.azulTexto,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(mensagem, style = MaterialTheme.typography.bodyMedium, color = tintas.azulTexto)
+        BotaoContorno(onDispensar) { Text("Dispensar") }
     }
 }
 
@@ -124,10 +157,7 @@ internal fun IndicadorBackupEmAndamento(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
     ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp,
-        )
+        Registrando(Modifier.size(18.dp))
         Apoio(mensagem)
     }
 }
@@ -144,73 +174,69 @@ internal fun DialogoExportar(
     val senhaCurta = senha.isNotEmpty() && senha.length < TAMANHO_MINIMO_SENHA
     val confirmacaoDivergente = confirmacao.isNotEmpty() && senha != confirmacao
     val senhaValida = senha.length >= TAMANHO_MINIMO_SENHA && senha == confirmacao
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Exportar backup") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
-                )
-                Column(Modifier.selectableGroup()) {
-                    listOf(
-                        false to "Sem senha",
-                        true to "Com senha (recomendado)",
-                    ).forEach { (valor, rotulo) ->
-                        OpcaoRadioDialogo(
-                            texto = rotulo,
-                            selecionada = comSenha == valor,
-                            enabled = !ocupado,
-                            onSelecionar = { comSenha = valor },
-                        )
-                    }
-                }
-                if (comSenha) {
-                    OutlinedTextField(
-                        value = senha,
-                        onValueChange = { senha = it },
+    DialogoComAcoesTexto(
+        titulo = "Exportar backup",
+        confirmar = "Exportar",
+        onConfirmar = { onConfirmar(if (comSenha) senha else null) },
+        onDispensar = onCancelar,
+        ocupado = ocupado,
+        podeConfirmar = !comSenha || senhaValida,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
+            )
+            Column(Modifier.selectableGroup()) {
+                listOf(
+                    false to "Sem senha",
+                    true to "Com senha (recomendado)",
+                ).forEach { (valor, rotulo) ->
+                    OpcaoRadioDialogo(
+                        texto = rotulo,
+                        selecionada = comSenha == valor,
                         enabled = !ocupado,
-                        singleLine = true,
-                        isError = senhaCurta,
-                        label = { Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)") },
-                        supportingText = {
-                            if (senhaCurta) {
-                                Text("Use pelo menos $TAMANHO_MINIMO_SENHA caracteres.")
-                            }
-                        },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = confirmacao,
-                        onValueChange = { confirmacao = it },
-                        enabled = !ocupado,
-                        singleLine = true,
-                        isError = confirmacaoDivergente,
-                        label = { Text("Repita a senha") },
-                        supportingText = {
-                            if (confirmacaoDivergente) {
-                                Text("As senhas não conferem.")
-                            }
-                        },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        "Sem a senha não há como recuperar o arquivo.",
-                        style = MaterialTheme.typography.bodySmall,
+                        onSelecionar = { comSenha = valor },
                     )
                 }
             }
-        },
-        confirmButton = {
-            BotaoTexto(
-                onClick = { onConfirmar(if (comSenha) senha else null) },
-                enabled = !ocupado && (!comSenha || senhaValida),
-            ) { Text("Exportar") }
-        },
-        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
+            if (comSenha) {
+                OutlinedTextField(
+                    value = senha,
+                    onValueChange = { senha = it },
+                    enabled = !ocupado,
+                    singleLine = true,
+                    isError = senhaCurta,
+                    label = { Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)") },
+                    supportingText = {
+                        if (senhaCurta) {
+                            Text("Use pelo menos $TAMANHO_MINIMO_SENHA caracteres.")
+                        }
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = confirmacao,
+                    onValueChange = { confirmacao = it },
+                    enabled = !ocupado,
+                    singleLine = true,
+                    isError = confirmacaoDivergente,
+                    label = { Text("Repita a senha") },
+                    supportingText = {
+                        if (confirmacaoDivergente) {
+                            Text("As senhas não conferem.")
+                        }
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Sem a senha não há como recuperar o arquivo.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -222,33 +248,33 @@ internal fun DialogoSenhaImportacao(
     statusOcupado: String? = null,
 ) {
     var senha by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Backup protegido por senha") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            ) {
-                OutlinedTextField(value = senha, onValueChange = {
-                    senha = it
-                }, enabled = !ocupado, singleLine = true, label = {
-                    Text("Senha")
-                }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                if (ocupado) {
-                    IndicadorBackupEmAndamento(statusOcupado ?: "Abrindo backup…")
-                }
-                erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    DialogoComAcoesTexto(
+        titulo = "Backup protegido por senha",
+        confirmar = "Abrir",
+        onConfirmar = { onConfirmar(senha) },
+        onDispensar = onCancelar,
+        ocupado = ocupado,
+        podeConfirmar = senha.isNotEmpty(),
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+        ) {
+            OutlinedTextField(
+                value = senha,
+                onValueChange = { senha = it },
+                enabled = !ocupado,
+                singleLine = true,
+                label = { Text("Senha") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (ocupado) {
+                IndicadorBackupEmAndamento(statusOcupado ?: "Abrindo backup…")
             }
-        },
-        confirmButton = {
-            BotaoTexto(
-                onClick = { onConfirmar(senha) },
-                enabled = !ocupado && senha.isNotEmpty(),
-            ) { Text("Abrir") }
-        },
-        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
+            erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
 }
 
 @Composable
@@ -258,48 +284,48 @@ internal fun DialogoPrevia(
     onCancelar: () -> Unit,
     ocupado: Boolean = false,
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Prévia da importação") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                plano.resumos.forEach { r ->
-                    Text(
-                        "${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                if (plano.conflitos.isEmpty()) {
-                    Text("Nenhum conflito.")
-                } else {
-                    Text(
-                        "Conflitos (vale o registro mais recente):",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    plano.conflitos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
-                        Text(
-                            "• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) {
-                        Text(
-                            "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+    DialogoComAcoesTexto(
+        titulo = "Prévia da importação",
+        confirmar = "Importar",
+        onConfirmar = onConfirmar,
+        onDispensar = onCancelar,
+        ocupado = ocupado,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            plano.resumos.forEach { r ->
                 Text(
-                    "Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
-        },
-        confirmButton = { BotaoTexto(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
-        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
+            Spacer(Modifier.height(8.dp))
+            if (plano.conflitos.isEmpty()) {
+                Text("Nenhum conflito.")
+            } else {
+                Text(
+                    "Conflitos (vale o registro mais recente):",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                plano.conflitos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
+                    Text(
+                        "• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) {
+                    Text(
+                        "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 private const val LIMITE_CONFLITOS_VISIVEIS = 20

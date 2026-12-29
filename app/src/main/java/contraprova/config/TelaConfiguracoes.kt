@@ -21,16 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -95,20 +87,18 @@ import contraprova.lembretes.verificarStatusNotificacao
 import contraprova.progresso.ServicoProgresso
 import contraprova.treino.abrirRegistroTreino
 import contraprova.ui.Apoio
-import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
-import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LinhaLigaDesliga
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Raios
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
-import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -347,22 +337,12 @@ internal fun TelaConfiguracoesInterna(
     fun sincronizarAoRetomar(atual: ConfigApp) {
         val novoStatus = consultarStatusNotificacao(context)
         statusNotificacao = novoStatus
-        if (novoStatus.podeNotificar) {
-            permissaoNegadaNaSessao = false
-            if (aguardandoRetornoConfiguracoes) {
-                aguardandoRetornoConfiguracoes = false
-                if (!atual.lembretesAtivos) {
-                    persistirConfig(atualizarLembretes = true) {
-                        it.copy(lembretesAtivos = true)
-                    }
-                } else {
-                    aoSincronizarLembretes(appContext, atual)
-                }
-            } else {
-                aoSincronizarLembretes(appContext, atual)
-            }
+        if (novoStatus.podeNotificar) permissaoNegadaNaSessao = false
+        val ativarAposRetorno = novoStatus.podeNotificar && aguardandoRetornoConfiguracoes && !atual.lembretesAtivos
+        aguardandoRetornoConfiguracoes = false
+        if (ativarAposRetorno) {
+            persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = true) }
         } else {
-            aguardandoRetornoConfiguracoes = false
             aoSincronizarLembretes(appContext, atual)
         }
     }
@@ -391,13 +371,9 @@ internal fun TelaConfiguracoesInterna(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
             val novoStatus = consultarStatusNotificacao(context)
             statusNotificacao = novoStatus
-            if (concedida && novoStatus.podeNotificar) {
-                permissaoNegadaNaSessao = false
-                persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = true) }
-            } else {
-                permissaoNegadaNaSessao = !concedida
-                persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = false) }
-            }
+            permissaoNegadaNaSessao = !concedida
+            val ativar = concedida && novoStatus.podeNotificar
+            persistirConfig(atualizarLembretes = true) { it.copy(lembretesAtivos = ativar) }
         }
 
     fun salvarConfigPapel(
@@ -462,6 +438,7 @@ internal fun TelaConfiguracoesInterna(
                                 it.copy(lembretesAtivos = true)
                             }
                         }
+
                         StatusNotificacaoSistema.SOLICITAR_PERMISSAO -> {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 marcarPermissaoNotificacaoSolicitada(context)
@@ -470,6 +447,7 @@ internal fun TelaConfiguracoesInterna(
                                 aoSincronizarLembretes(appContext, configVisivel)
                             }
                         }
+
                         StatusNotificacaoSistema.BLOQUEADA_APP,
                         StatusNotificacaoSistema.CANAL_SILENCIADO,
                         -> {
@@ -501,183 +479,42 @@ internal fun TelaConfiguracoesInterna(
             },
         )
         Spacer(Modifier.height(Espacamento.md))
-        Secao("Backup")
-        Apoio(AVISO_BACKUP, estilo = MaterialTheme.typography.bodySmall)
-        BotaoTexto(
-            enabled = !controle.ocupado,
-            onClick = { if (!controle.ocupado) dialogoExportar = true },
-        ) { Text("Exportar backup") }
-        BotaoTexto(
-            enabled = !controle.ocupado,
-            onClick = { if (!controle.ocupado) importar.launch(arrayOf("application/json")) },
-        ) { Text("Importar backup") }
-        controle.statusEmAndamento?.let { status ->
-            IndicadorBackupEmAndamento(status)
-        }
-        viewModel.feedbackBackup?.let { feedback ->
-            Spacer(Modifier.height(Espacamento.sm))
-            when (feedback) {
-                is FeedbackBackup.Erro -> {
-                    PainelErroLocal(
-                        titulo = feedback.titulo,
-                        mensagem = feedback.mensagem,
-                        onDispensar = { viewModel.limparFeedbackBackup() },
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                is FeedbackBackup.Sucesso -> {
-                    PainelConfirmacaoBackup(
-                        titulo = feedback.titulo,
-                        mensagem = feedback.mensagem,
-                        onDispensar = { viewModel.limparFeedbackBackup() },
-                    )
-                }
-            }
-        }
+        SecaoBackup(
+            controle = controle,
+            feedbackBackup = viewModel.feedbackBackup,
+            aoExportar = { dialogoExportar = true },
+            aoImportar = { importar.launch(arrayOf("application/json")) },
+            aoDispensarFeedback = viewModel::limparFeedbackBackup,
+        )
         Spacer(Modifier.height(Espacamento.md))
-        Secao("Leitura em voz alta")
-        Apoio("Velocidade padrão ao ouvir as falas do cliente nas conversas.", estilo = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(Espacamento.xs))
-        Fileira(Modifier.selectableGroup()) {
-            val velocidadeAtual = normalizarVelocidadeLeitura(configVisivel.velocidadeLeitura)
-            VELOCIDADES_LEITURA.forEach { velocidade ->
-                FilterChip(
-                    selected = velocidadeAtual == velocidade,
-                    onClick = { persistirConfig { it.copy(velocidadeLeitura = velocidade) } },
-                    label = {
-                        Text(
-                            text = formatarVelocidadeLeitura(velocidade),
-                            style = MaterialTheme.typography.numero,
-                        )
-                    },
-                )
-            }
+        SecaoLeitura(configVisivel.velocidadeLeitura) { velocidade ->
+            persistirConfig { it.copy(velocidadeLeitura = velocidade) }
         }
         if (ditadoAutorizado) {
             Spacer(Modifier.height(8.dp))
-            Secao("Ditado por voz")
-            if (ditadoRetirado) {
-                Text("Autorização retirada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Apoio(
-                    "Você autorizou o ditado nas conversas. Se retirar a autorização, o app pergunta de novo antes de usar o microfone.",
-                    estilo = MaterialTheme.typography.bodySmall,
-                )
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .toggleable(
-                            value = ritmoGuardado,
-                            role = Role.Switch,
-                            onValueChange = {
-                                ritmoGuardado = it
-                                definirRitmoAutorizado(context, it)
-                            },
-                        ).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            "Guardar o ritmo das falas ditadas",
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Apoio(
-                            "Duração, pausas e palavras por minuto, só neste aparelho e no seu backup. Não muda a nota e não vai para a IA.",
-                            estilo = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(
-                        checked = ritmoGuardado,
-                        onCheckedChange = null,
-                    )
-                }
-                BotaoTexto(
-                    onClick = {
-                        retirarConsentimentoDitado(context)
-                        ditadoRetirado = true
-                    },
-                ) { Text("Retirar autorização") }
-            }
+            SecaoDitado(
+                ditadoRetirado = ditadoRetirado,
+                ritmoGuardado = ritmoGuardado,
+                aoAlterarRitmo = {
+                    ritmoGuardado = it
+                    definirRitmoAutorizado(context, it)
+                },
+                aoRetirarAutorizacao = {
+                    retirarConsentimentoDitado(context)
+                    ditadoRetirado = true
+                },
+            )
         }
         Spacer(Modifier.height(8.dp))
-        Secao("Modelos por papel")
-        Spacer(Modifier.height(8.dp))
-
-        when (val atual = estadoConfig) {
-            EstadoTela.Carregando -> {
-                EstadoCarregamento(
-                    mensagem = "Carregando configurações…",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            is EstadoTela.Erro -> {
-                PainelErroLocal(
-                    titulo = atual.titulo,
-                    mensagem = "Não foi possível carregar as configurações.",
-                    onTentarDeNovo = { chaveRecarga++ },
-                )
-            }
-            is EstadoTela.Sucesso -> {
-                val c = atual.dados
-                val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
-                val statusGemini = if (geminiConectada) "conectada" else "desconectada"
-                Apoio("OpenAI: $statusOpenAi · Google AI Studio: $statusGemini", estilo = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(Espacamento.sm))
-                Fileira {
-                    BotaoContorno(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.OPENAI) }) {
-                        Text("Usar OpenAI em todos")
-                    }
-                    BotaoContorno(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.GEMINI) }) {
-                        Text("Usar Google AI Studio em todos")
-                    }
-                }
-                BotaoTexto(onClick = abrirConta) {
-                    Text("Gerenciar chaves em Conta")
-                }
-                Spacer(Modifier.height(Espacamento.xs))
-                Papel.entries.forEach { papel ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClick = { papelEditando = papel })
-                            .semantics(mergeDescendants = true) {}
-                            .padding(vertical = Espacamento.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
-                            val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
-                            val modelo = c.modelos[papel].orEmpty()
-                            val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
-                            val provedorConectado =
-                                when (provedor) {
-                                    TipoProvedorIa.OPENAI -> openAiConectada
-                                    TipoProvedorIa.GEMINI -> geminiConectada
-                                }
-                            Apoio("${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}")
-                            if (!provedorConectado) {
-                                Text(
-                                    "Sem credencial conectada",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                        Text(
-                            "Alterar",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = Espacamento.sm),
-                        )
-                    }
-                }
-            }
-        }
+        SecaoModelos(
+            estadoConfig = estadoConfig,
+            openAiConectada = openAiConectada,
+            geminiConectada = geminiConectada,
+            abrirConta = abrirConta,
+            aoRecarregar = { chaveRecarga++ },
+            aoAplicarProvedor = ::aplicarProvedorEmTodosPapeis,
+            aoEditarPapel = { papelEditando = it },
+        )
         if (exibirLaboratorio) {
             Spacer(Modifier.height(Espacamento.lg))
             SecaoDiagnosticoDebug(abrirLaboratorio = abrirLaboratorio)
@@ -779,30 +616,65 @@ internal fun TelaConfiguracoesInterna(
 }
 
 @Composable
+private fun SecaoLeitura(
+    velocidadeLeitura: Float,
+    aoAlterarVelocidade: (Float) -> Unit,
+) {
+    Secao("Leitura em voz alta")
+    Apoio("Velocidade padrão ao ouvir as falas do cliente nas conversas.", estilo = MaterialTheme.typography.bodySmall)
+    Spacer(Modifier.height(Espacamento.xs))
+    Fileira(Modifier.selectableGroup()) {
+        val velocidadeAtual = normalizarVelocidadeLeitura(velocidadeLeitura)
+        VELOCIDADES_LEITURA.forEach { velocidade ->
+            ChipEscolha(
+                rotulo = formatarVelocidadeLeitura(velocidade),
+                marcado = velocidadeAtual == velocidade,
+                onClick = { aoAlterarVelocidade(velocidade) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecaoDitado(
+    ditadoRetirado: Boolean,
+    ritmoGuardado: Boolean,
+    aoAlterarRitmo: (Boolean) -> Unit,
+    aoRetirarAutorizacao: () -> Unit,
+) {
+    Secao("Ditado por voz")
+    if (ditadoRetirado) {
+        Text("Autorização retirada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        Apoio(
+            "Você autorizou o ditado nas conversas. Se retirar a autorização, o app pergunta de novo antes de usar o microfone.",
+            estilo = MaterialTheme.typography.bodySmall,
+        )
+        LinhaLigaDesliga(
+            titulo = "Guardar o ritmo das falas ditadas",
+            ligado = ritmoGuardado,
+            onMudar = aoAlterarRitmo,
+            apoio = "Duração, pausas e palavras por minuto, só neste aparelho e no seu backup. Não muda a nota e não vai para a IA.",
+        )
+        BotaoTexto(onClick = aoRetirarAutorizacao) { Text("Retirar autorização") }
+    }
+}
+
+@Composable
 private fun SecaoContaEConexao(
     abrirConta: () -> Unit,
     testarIa: () -> Unit,
 ) {
     Secao("Conta e conexão")
     Spacer(Modifier.height(Espacamento.sm))
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.papel),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Cartao(
+        borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        recuo = 0.dp,
+        espaco = 0.dp,
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            LinhaAcaoAjustes(
-                titulo = "Conta",
-                subtitulo = "OpenAI e Google AI Studio",
-                onClick = abrirConta,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            LinhaAcaoAjustes(
-                titulo = "Testar IA",
-                subtitulo = "Verificar conexão com o provedor",
-                onClick = testarIa,
-            )
-        }
+        LinhaAcaoAjustes("Conta", "OpenAI e Google AI Studio", abrirConta)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        LinhaAcaoAjustes("Testar IA", "Verificar conexão com o provedor", testarIa)
     }
 }
 
@@ -810,16 +682,8 @@ private fun SecaoContaEConexao(
 private fun SecaoDiagnosticoDebug(abrirLaboratorio: () -> Unit) {
     Secao("Diagnóstico (debug)")
     Spacer(Modifier.height(Espacamento.sm))
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.papel),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        LinhaAcaoAjustes(
-            titulo = "Laboratório de IA",
-            subtitulo = "Executar pares simulados de regressão",
-            onClick = abrirLaboratorio,
-        )
+    Cartao(borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), recuo = 0.dp) {
+        LinhaAcaoAjustes("Laboratório de IA", "Executar pares simulados de regressão", abrirLaboratorio)
     }
 }
 

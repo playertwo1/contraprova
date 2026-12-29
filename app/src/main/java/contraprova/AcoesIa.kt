@@ -1,14 +1,12 @@
 package contraprova
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import contraprova.android.BuildConfig
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.Nivel
-import contraprova.conversa.*
-import contraprova.progresso.*
+import contraprova.config.DialogoComAcoesTexto
 
 internal enum class ModoInicioAviso { ANALISE, CONVERSA }
 
@@ -79,34 +77,26 @@ internal sealed interface AcaoIaPendente {
 internal fun AcaoIaPendente.paraSalva(): AcaoIaPendenteSalva =
     when (this) {
         AcaoIaPendente.NovoCaso -> AcaoIaPendenteSalva(TipoAcaoIaPendente.NOVO_CASO)
-        is AcaoIaPendente.GerarCasoTreino ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.GERAR_CASO_TREINO, nivel = nivel)
-        is AcaoIaPendente.IniciarAnalise ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = caso.id)
-        is AcaoIaPendente.IniciarConversa ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_CONVERSA, casoId = caso.id)
+        is AcaoIaPendente.GerarCasoTreino -> AcaoIaPendenteSalva(TipoAcaoIaPendente.GERAR_CASO_TREINO, nivel = nivel)
+        is AcaoIaPendente.IniciarAnalise -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = caso.id)
+        is AcaoIaPendente.IniciarConversa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_CONVERSA, casoId = caso.id)
         AcaoIaPendente.TestarIa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.TESTAR_IA)
     }
 
 internal suspend fun AcaoIaPendenteSalva.resolver(
     casoAtual: Caso?,
     arquivoCasos: ArquivoCasos,
-): AcaoIaPendente? =
-    when (tipo) {
+): AcaoIaPendente? {
+    suspend fun resolverCaso(): Caso? = casoId?.let { id -> casoAtual?.takeIf { it.id == id } ?: arquivoCasos.buscar(id) }
+
+    return when (tipo) {
         TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendente.NovoCaso
         TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendente.TestarIa
         TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivel?.let { AcaoIaPendente.GerarCasoTreino(it) }
-        TipoAcaoIaPendente.INICIAR_ANALISE ->
-            casoId?.let { id ->
-                (casoAtual?.takeIf { it.id == id } ?: arquivoCasos.buscar(id))
-                    ?.let { AcaoIaPendente.IniciarAnalise(it) }
-            }
-        TipoAcaoIaPendente.INICIAR_CONVERSA ->
-            casoId?.let { id ->
-                (casoAtual?.takeIf { it.id == id } ?: arquivoCasos.buscar(id))
-                    ?.let { AcaoIaPendente.IniciarConversa(it) }
-            }
+        TipoAcaoIaPendente.INICIAR_ANALISE -> resolverCaso()?.let { AcaoIaPendente.IniciarAnalise(it) }
+        TipoAcaoIaPendente.INICIAR_CONVERSA -> resolverCaso()?.let { AcaoIaPendente.IniciarConversa(it) }
     }
+}
 
 internal sealed interface RetornoConta {
     data class Navegar(
@@ -136,30 +126,24 @@ internal fun resolverAoVoltarDaConta(
     conectada: Boolean,
 ): Rota = resolverRotaParaEstadoConta(rotaAnterior, conectada)
 
-@androidx.compose.runtime.Composable
+@Composable
 internal fun DialogoContaNecessaria(
     acao: AcaoIaPendente?,
     aoContinuarOffline: () -> Unit,
     aoConectar: (AcaoIaPendente) -> Unit,
 ) {
     if (acao != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = aoContinuarOffline,
-            title = { Text(acao.titulo) },
-            text = { Text(acao.descricao) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { aoConectar(acao) }) { Text("Conectar conta") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = aoContinuarOffline) {
-                    Text("Continuar offline")
-                }
-            },
-        )
+        DialogoComAcoesTexto(
+            titulo = acao.titulo,
+            confirmar = "Conectar conta",
+            dispensar = "Continuar offline",
+            onConfirmar = { aoConectar(acao) },
+            onDispensar = aoContinuarOffline,
+        ) { Text(acao.descricao) }
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 internal fun DialogoAvisoCota(
     texto: String,
     acao: AcaoAvisoPendente?,
@@ -167,14 +151,12 @@ internal fun DialogoAvisoCota(
     aoConfirmar: (AcaoAvisoPendente) -> Unit,
 ) {
     if (acao != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = aoDispensar,
-            title = { Text("Aviso de cota") },
-            text = { Text(texto) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { aoConfirmar(acao) }) { Text("Começar mesmo assim") }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = aoDispensar) { Text("Voltar") } },
-        )
+        DialogoComAcoesTexto(
+            titulo = "Aviso de cota",
+            confirmar = "Começar mesmo assim",
+            dispensar = "Voltar",
+            onConfirmar = { aoConfirmar(acao) },
+            onDispensar = aoDispensar,
+        ) { Text(texto) }
     }
 }

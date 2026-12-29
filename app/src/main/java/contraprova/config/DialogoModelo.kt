@@ -1,5 +1,7 @@
 package contraprova.config
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,16 +27,118 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.dados.ConfigApp
+import contraprova.dados.ESFORCOS_PADRAO
 import contraprova.dados.EsforcoRaciocinio
+import contraprova.dados.PROVEDORES_PADRAO
 import contraprova.dados.TipoProvedorIa
 import contraprova.dados.esforcosDisponiveis
 import contraprova.dados.modelosSugeridos
 import contraprova.ia.Papel
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Espacamento
+import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EstadoTela
+import contraprova.ui.Fileira
+import contraprova.ui.PainelErroLocal
+import contraprova.ui.Secao
 
 private const val OUTRO = "__outro__"
+
+@Composable
+internal fun SecaoModelos(
+    estadoConfig: EstadoTela<ConfigApp>,
+    openAiConectada: Boolean,
+    geminiConectada: Boolean,
+    abrirConta: () -> Unit,
+    aoRecarregar: () -> Unit,
+    aoAplicarProvedor: (TipoProvedorIa) -> Unit,
+    aoEditarPapel: (Papel) -> Unit,
+) {
+    Secao("Modelos por papel")
+    Spacer(Modifier.height(8.dp))
+
+    when (val atual = estadoConfig) {
+        EstadoTela.Carregando -> {
+            EstadoCarregamento(
+                mensagem = "Carregando configurações…",
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        is EstadoTela.Erro -> {
+            PainelErroLocal(
+                titulo = atual.titulo,
+                mensagem = "Não foi possível carregar as configurações.",
+                onTentarDeNovo = aoRecarregar,
+            )
+        }
+
+        is EstadoTela.Sucesso -> {
+            val c = atual.dados
+            val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
+            val statusGemini = if (geminiConectada) "conectada" else "desconectada"
+            Apoio("OpenAI: $statusOpenAi · Google AI Studio: $statusGemini", estilo = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(Espacamento.sm))
+            Fileira {
+                BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.OPENAI) }) {
+                    Text("Usar OpenAI em todos")
+                }
+                BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.GEMINI) }) {
+                    Text("Usar Google AI Studio em todos")
+                }
+            }
+            BotaoTexto(onClick = abrirConta) {
+                Text("Gerenciar chaves em Conta")
+            }
+            Spacer(Modifier.height(Espacamento.xs))
+            Papel.entries.forEach { papel ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = { aoEditarPapel(papel) })
+                        .semantics(mergeDescendants = true) {}
+                        .padding(vertical = Espacamento.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
+                        val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
+                        val modelo = c.modelos[papel].orEmpty()
+                        val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
+                        val provedorConectado =
+                            when (provedor) {
+                                TipoProvedorIa.OPENAI -> openAiConectada
+                                TipoProvedorIa.GEMINI -> geminiConectada
+                            }
+                        Apoio("${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}")
+                        if (!provedorConectado) {
+                            Text(
+                                "Sem credencial conectada",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                    Text(
+                        "Alterar",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = Espacamento.sm),
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun DialogoModelo(
@@ -64,61 +168,46 @@ internal fun DialogoModelo(
         if (esforco !in esforcosDisponiveis(novo)) esforco = EsforcoRaciocinio.ALTO
     }
 
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(rotuloPapel(papel)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Provedor", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    TipoProvedorIa.entries.forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = opcao.rotulo,
-                            selecionada = provedor == opcao,
-                            onSelecionar = { trocarProvedor(opcao) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Modelo", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    (modelosSugeridos(provedor) + OUTRO).forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = if (opcao == OUTRO) "Outro ID" else opcao,
-                            selecionada = selecao == opcao,
-                            onSelecionar = { selecao = opcao },
-                        )
-                    }
-                }
-                if (selecao == OUTRO) {
-                    OutlinedTextField(
-                        value = outroId,
-                        onValueChange = { outroId = it },
-                        singleLine = true,
-                        label = { Text("ID do modelo") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Esforço de raciocínio", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    esforcosDisponiveis(provedor).forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = opcao.rotulo,
-                            selecionada = esforco == opcao,
-                            onSelecionar = { esforco = opcao },
-                        )
-                    }
-                }
+    DialogoComAcoesTexto(
+        titulo = rotuloPapel(papel),
+        confirmar = "Salvar",
+        onConfirmar = { onConfirmar(provedor, valorFinal, esforco) },
+        onDispensar = onCancelar,
+        podeConfirmar = valorFinal.isNotBlank(),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            GrupoRadioModelo("Provedor", TipoProvedorIa.entries, provedor, { it.rotulo }, ::trocarProvedor)
+            Spacer(Modifier.height(12.dp))
+            GrupoRadioModelo("Modelo", modelosSugeridos(provedor) + OUTRO, selecao, { if (it == OUTRO) "Outro ID" else it }, { selecao = it })
+            if (selecao == OUTRO) {
+                OutlinedTextField(
+                    value = outroId,
+                    onValueChange = { outroId = it },
+                    singleLine = true,
+                    label = { Text("ID do modelo") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        },
-        confirmButton = {
-            BotaoTexto(onClick = { onConfirmar(provedor, valorFinal, esforco) }, enabled = valorFinal.isNotBlank()) {
-                Text("Salvar")
-            }
-        },
-        dismissButton = { BotaoTexto(onClick = onCancelar) { Text("Cancelar") } },
-    )
+            Spacer(Modifier.height(12.dp))
+            GrupoRadioModelo("Esforço de raciocínio", esforcosDisponiveis(provedor), esforco, { it.rotulo }, { esforco = it })
+        }
+    }
+}
+
+@Composable
+private fun <T> GrupoRadioModelo(
+    titulo: String,
+    opcoes: List<T>,
+    selecao: T,
+    rotulo: (T) -> String,
+    aoSelecionar: (T) -> Unit,
+) {
+    Text(titulo, style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.selectableGroup()) {
+        opcoes.forEach { opcao ->
+            OpcaoRadioDialogo(rotulo(opcao), opcao == selecao, { aoSelecionar(opcao) })
+        }
+    }
 }
 
 @Composable
@@ -145,3 +234,21 @@ internal fun OpcaoRadioDialogo(
         Text(texto)
     }
 }
+
+@Composable
+internal fun DialogoComAcoesTexto(
+    titulo: String,
+    confirmar: String,
+    onConfirmar: () -> Unit,
+    onDispensar: () -> Unit,
+    dispensar: String = "Cancelar",
+    podeConfirmar: Boolean = true,
+    ocupado: Boolean = false,
+    corpo: @Composable () -> Unit,
+) = AlertDialog(
+    onDismissRequest = { if (!ocupado) onDispensar() },
+    title = { Text(titulo) },
+    text = corpo,
+    confirmButton = { BotaoTexto(onConfirmar, enabled = podeConfirmar && !ocupado) { Text(confirmar) } },
+    dismissButton = { BotaoTexto(onDispensar, enabled = !ocupado) { Text(dispensar) } },
+)

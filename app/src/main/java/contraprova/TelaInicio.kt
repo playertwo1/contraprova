@@ -1,27 +1,20 @@
 package contraprova
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +28,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
-import contraprova.conversa.*
-import contraprova.progresso.*
+import contraprova.progresso.ResumoInicio
+import contraprova.progresso.ResumoSequencia
+import contraprova.progresso.ServicoProgresso
+import contraprova.progresso.textoDiasSeguidos
+import contraprova.progresso.textoMetaSemanal
 import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.calcularPerfil
@@ -46,15 +42,18 @@ import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
+import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.Etiqueta
 import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.LocalTintas
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
+import contraprova.ui.pagina
 
 internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
 
@@ -68,26 +67,15 @@ internal fun rotuloEntradaRevisoes(resumo: ResumoInicio): String? =
 
 @Composable
 private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
-    Cartao(cor = MaterialTheme.colorScheme.primaryContainer, espaco = 12.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                imageVector = IconesContraprova.ModoOffline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Modo offline",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Apoio("Conecte uma conta para gerar novos casos e conversar com clientes")
-            }
-        }
+    val tintas = LocalTintas.current
+    Cartao(cor = tintas.azulClaro, espaco = 12.dp) {
+        Etiqueta(
+            "Modo offline",
+            modifier = Modifier.semantics { heading() },
+            cor = tintas.papel,
+            corTexto = tintas.azulTexto,
+        )
+        Apoio("Conecte uma conta para gerar novos casos e conversar com clientes")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -123,7 +111,7 @@ internal fun TelaInicio(
     }
     var tentativa by remember { mutableStateOf(0) }
 
-    androidx.compose.runtime.LaunchedEffect(tentativa) {
+    LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
         estadoTela =
             executarEstadoTela("Não foi possível carregar o resumo inicial.") {
@@ -135,11 +123,7 @@ internal fun TelaInicio(
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+        Modifier.pagina(Espacamento.xxl),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Titulo("Início")
@@ -164,6 +148,7 @@ internal fun TelaInicio(
                     Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 )
             }
+
             is EstadoTela.Erro -> {
                 PainelErroLocal(
                     titulo = atual.titulo,
@@ -171,6 +156,7 @@ internal fun TelaInicio(
                     onTentarDeNovo = { tentativa++ },
                 )
             }
+
             is EstadoTela.Sucesso -> {
                 val (resumo, recomendacao) = atual.dados
                 val metricas = resumo.metricas
@@ -192,32 +178,7 @@ internal fun TelaInicio(
                     onAbrirProgresso = onAbrirProgresso,
                 )
                 if (inicioOfflineVazio) {
-                    Cartao(recuo = 20.dp, espaco = 10.dp) {
-                        Titulo("Pratique offline antes de conectar", estilo = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Botao(
-                            onClick = onAbrirCasosReferencia,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Explorar 12 casos de referência")
-                        }
-                        BotaoContorno(
-                            onClick = onAbrirExerciciosRapidos,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Fazer exercício de 5 minutos")
-                        }
-                    }
-                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        BotaoTexto(
-                            onClick = onAbrirRevisoes,
-                        ) {
-                            Text(rotuloRevisoes)
-                        }
-                    }
+                    CartaoPraticaOffline(onAbrirCasosReferencia, onAbrirExerciciosRapidos)
                 } else {
                     CartaoTreinoDeHoje(
                         recomendacao,
@@ -227,51 +188,86 @@ internal fun TelaInicio(
                     Botao(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
                         Text("Novo caso")
                     }
-                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        BotaoTexto(
-                            onClick = onAbrirRevisoes,
-                        ) {
-                            Text(rotuloRevisoes)
-                        }
-                    }
-                    Titulo("Casos recentes", estilo = MaterialTheme.typography.titleLarge)
-                    if (casoDestaque == null) {
-                        Text(
-                            "Seus casos gerados aparecerão aqui.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Cartao(recuo = 20.dp, espaco = 12.dp) {
-                            Text(
-                                "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Botao(onClick = { onAbrirCaso(casoDestaque) }) {
-                                    Text("Abrir caso")
-                                }
-                                BotaoContorno(onClick = { onConversar(casoDestaque) }) {
-                                    Text("Conversar")
-                                }
-                            }
-                        }
-                        recentes
-                            .filter { it.id != casoDestaque.id }
-                            .forEach { caso ->
-                                BotaoTexto(onClick = { onAbrirCaso(caso) }) {
-                                    Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
-                                }
-                            }
-                    }
-                    BotaoContorno(
-                        onClick = onAbrirCasosReferencia,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Casos de referência")
-                    }
+                }
+                rotuloEntradaRevisoes(resumo)?.let { rotulo ->
+                    BotaoTexto(onAbrirRevisoes) { Text(rotulo) }
+                }
+                if (!inicioOfflineVazio) {
+                    SecaoCasosRecentes(casoDestaque, recentes, onAbrirCaso, onConversar, onAbrirCasosReferencia)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CartaoPraticaOffline(
+    onAbrirCasosReferencia: () -> Unit,
+    onAbrirExerciciosRapidos: () -> Unit,
+) {
+    Cartao(recuo = 20.dp, espaco = 10.dp) {
+        Titulo("Pratique offline antes de conectar", estilo = MaterialTheme.typography.titleLarge)
+        Text(
+            "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Botao(
+            onClick = onAbrirCasosReferencia,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Explorar 12 casos de referência")
+        }
+        BotaoContorno(
+            onClick = onAbrirExerciciosRapidos,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Fazer exercício de 5 minutos")
+        }
+    }
+}
+
+@Composable
+private fun SecaoCasosRecentes(
+    casoDestaque: Caso?,
+    recentes: List<Caso>,
+    onAbrirCaso: (Caso) -> Unit,
+    onConversar: (Caso) -> Unit,
+    onAbrirCasosReferencia: () -> Unit,
+) {
+    Titulo("Casos recentes", estilo = MaterialTheme.typography.titleLarge)
+    if (casoDestaque == null) {
+        Text(
+            "Seus casos gerados aparecerão aqui.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Cartao(recuo = 20.dp, espaco = 12.dp) {
+            Text(
+                "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Botao(onClick = { onAbrirCaso(casoDestaque) }) {
+                    Text("Abrir caso")
+                }
+                BotaoContorno(onClick = { onConversar(casoDestaque) }) {
+                    Text("Conversar")
+                }
+            }
+        }
+        recentes
+            .filter { it.id != casoDestaque.id }
+            .forEach { caso ->
+                BotaoTexto(onClick = { onAbrirCaso(caso) }) {
+                    Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
+                }
+            }
+    }
+    BotaoContorno(
+        onClick = onAbrirCasosReferencia,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Casos de referência")
     }
 }
 
@@ -282,7 +278,7 @@ internal fun ResumoSequenciaInicio(
     onAbrirProgresso: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val cores = LocalCoresContraprova.current
+    val tintas = LocalTintas.current
     val textoDias = textoDiasSeguidos(sequencia.diasConsecutivos)
     val textoProtecao =
         when {
@@ -292,17 +288,11 @@ internal fun ResumoSequenciaInicio(
         }
     val descricaoCompleta =
         when {
-            sequencia.protecaoUsadaNaSemana ->
-                "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
-            sequencia.protecaoPendenteHoje ->
-                "Sequência atual: $textoDias. Pratique hoje para ativar a proteção semanal."
-            else ->
-                "Sequência atual: $textoDias. Proteção semanal disponível."
+            sequencia.protecaoUsadaNaSemana -> "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
+            sequencia.protecaoPendenteHoje -> "Sequência atual: $textoDias. Pratique hoje para ativar a proteção semanal."
+            else -> "Sequência atual: $textoDias. Proteção semanal disponível."
         }
-    val destaqueAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
-    val fundoProtecao = if (destaqueAviso) cores.warningContainer else cores.successContainer
-    val bordaProtecao = if (destaqueAviso) cores.warning.copy(alpha = 0.6f) else cores.success.copy(alpha = 0.4f)
-    val corTextoProtecao = if (destaqueAviso) cores.onWarningContainer else cores.onSuccessContainer
+    val protecaoDisponivel = !sequencia.protecaoUsadaNaSemana && !sequencia.protecaoPendenteHoje
 
     Row(
         modifier =
@@ -322,54 +312,12 @@ internal fun ResumoSequenciaInicio(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Fileira(Modifier.weight(1f)) {
-            Row(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(Raios.papel))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Chama,
-                    contentDescription = null,
-                    tint =
-                        if (sequencia.diasConsecutivos > 0) {
-                            cores.success
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = textoDias,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Row(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(Raios.papel))
-                        .background(fundoProtecao)
-                        .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.papel))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Escudo,
-                    contentDescription = null,
-                    tint = corTextoProtecao,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = textoProtecao,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = corTextoProtecao,
-                )
-            }
+            Etiqueta(textoDias, corTexto = tintas.tinta)
+            Etiqueta(
+                textoProtecao,
+                cor = if (protecaoDisponivel) tintas.azulClaro else tintas.fio,
+                corTexto = if (protecaoDisponivel) tintas.azulTexto else tintas.tinta,
+            )
         }
         Icon(
             imageVector = IconesContraprova.SetaDireita,

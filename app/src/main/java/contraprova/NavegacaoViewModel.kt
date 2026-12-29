@@ -388,9 +388,7 @@ class NavegacaoViewModel(
             when (valor) {
                 "HISTORICO" -> Rota.CASOS.name
                 "CONFIGURACOES" -> Rota.AJUSTES.name
-                else ->
-                    valor?.takeIf { nome -> Rota.values().any { it.name == nome } }
-                        ?: Rota.INICIO.name
+                else -> Rota.entries.firstOrNull { it.name == valor }?.name ?: Rota.INICIO.name
             }
 
         private fun restaurarPilhaRetorno(valores: List<*>?): List<String> =
@@ -401,11 +399,11 @@ class NavegacaoViewModel(
                 .orEmpty()
 
         private fun normalizarFiltroModo(valor: String?): FiltroModo =
-            valor?.let { nome -> FiltroModo.values().firstOrNull { it.name == nome } }
+            valor?.let { nome -> FiltroModo.entries.firstOrNull { it.name == nome } }
                 ?: FiltroModo.TODOS
 
         private fun normalizarOrdenacaoCasos(valor: String?): OrdenacaoHistorico =
-            valor?.let { nome -> OrdenacaoHistorico.values().firstOrNull { it.name == nome } }
+            valor?.let { nome -> OrdenacaoHistorico.entries.firstOrNull { it.name == nome } }
                 ?: OrdenacaoHistorico.MAIS_RECENTES
 
         private fun restaurarAcaoIaPendente(
@@ -414,17 +412,15 @@ class NavegacaoViewModel(
             nivel: String?,
         ): AcaoIaPendenteSalva? {
             val tipoResolvido =
-                tipo?.let { nome -> TipoAcaoIaPendente.values().firstOrNull { it.name == nome } }
+                tipo?.let { nome -> TipoAcaoIaPendente.entries.firstOrNull { it.name == nome } }
                     ?: return null
-            val nivelResolvido = nivel?.let { nome -> Nivel.values().firstOrNull { it.name == nome } }
+            val nivelResolvido = Nivel.entries.firstOrNull { it.name == nivel }
             return when (tipoResolvido) {
-                TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendenteSalva(tipoResolvido)
-                TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendenteSalva(tipoResolvido)
-                TipoAcaoIaPendente.GERAR_CASO_TREINO ->
-                    nivelResolvido?.let { AcaoIaPendenteSalva(tipoResolvido, nivel = it) }
-                TipoAcaoIaPendente.INICIAR_ANALISE,
-                TipoAcaoIaPendente.INICIAR_CONVERSA,
-                -> casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it) }
+                TipoAcaoIaPendente.NOVO_CASO, TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendenteSalva(tipoResolvido)
+                TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivelResolvido?.let { AcaoIaPendenteSalva(tipoResolvido, nivel = it) }
+                TipoAcaoIaPendente.INICIAR_ANALISE, TipoAcaoIaPendente.INICIAR_CONVERSA -> {
+                    casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it) }
+                }
             }
         }
     }
