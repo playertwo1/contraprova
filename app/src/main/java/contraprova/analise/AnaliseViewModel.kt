@@ -163,13 +163,6 @@ class AnaliseViewModel(
         fallback: SessaoAnalise,
     ) = restaurar(id, fallback)
 
-    fun marcarOperacao(
-        carregando: Boolean,
-        erro: String? = null,
-    ) {
-        _estado.value = _estado.value.copy(carregando = carregando, erro = erro)
-    }
-
     private fun <T> executarTrabalhoIa(
         slot: SlotTrabalhoIa,
         estaCarregando: (EstadoAnalise) -> Boolean,

@@ -27,7 +27,7 @@ import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.LocalTintas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
@@ -57,11 +57,7 @@ fun TelaContraprova(
     var argumento by rememberSaveable(sessao.id) {
         mutableStateOf(sessao.resposta?.argumento.orEmpty())
     }
-    var naoTinhaPensado by rememberSaveable(sessao.id) {
-        mutableStateOf(
-            sessao.resposta?.naoTinhaPensado == true,
-        )
-    }
+    var naoTinhaPensado by rememberSaveable(sessao.id) { mutableStateOf(sessao.resposta?.naoTinhaPensado == true) }
     val decisaoInicial = sessao.resposta?.novaDecisao ?: sessao.decisao
     var opcaoDecisaoNome by rememberSaveable(sessao.id) {
         mutableStateOf(decisaoInicial.opcao?.name.orEmpty())
@@ -138,12 +134,13 @@ fun TelaContraprova(
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
             AcaoVoltarAnalise.CANCELAR_IA -> cancelarGeracao()
-            else ->
+            else -> {
                 if (temRascunho) {
                     confirmarSaida = true
                 } else {
                     onInicio()
                 }
+            }
         }
     }
     BackHandler { voltarOuCancelar() }
@@ -185,67 +182,7 @@ fun TelaContraprova(
             }
             erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
             contraprova?.let { cp ->
-                Cartao(cor = MaterialTheme.colorScheme.primaryContainer, recuo = 18.dp, espaco = 12.dp) {
-                    Text(
-                        "Tese oposta",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(cp.teseOposta)
-                    cp.argumentos.forEachIndexed { i, texto -> Text("${i + 1}. $texto") }
-                }
-                Cartao(cor = LocalCoresContraprova.current.successContainer, recuo = 18.dp) {
-                    Text(
-                        "Fato novo",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(cp.fatoNovo)
-                }
-                Surface(
-                    shape = ButtonDefaults.outlinedShape,
-                    border = ButtonDefaults.outlinedButtonBorder(enabled = true),
-                    color =
-                        if (naoTinhaPensado) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                    contentColor =
-                        if (naoTinhaPensado) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(ButtonDefaults.outlinedShape)
-                            .toggleable(
-                                value = naoTinhaPensado,
-                                role = Role.Checkbox,
-                                onValueChange = { naoTinhaPensado = it },
-                            ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(ButtonDefaults.ContentPadding),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (naoTinhaPensado) {
-                            Icon(
-                                imageVector = IconesContraprova.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Text(
-                            "Não tinha pensado nisso",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
+                ArgumentosContraprova(cp, naoTinhaPensado) { naoTinhaPensado = it }
                 Titulo("Como você responde?", estilo = MaterialTheme.typography.titleLarge)
                 Fileira(Modifier.fillMaxWidth()) {
                     val sustentoSelecionado = escolha == Escolha.SUSTENTO
@@ -270,8 +207,6 @@ fun TelaContraprova(
                         },
                         chaveRascunho = sessao.id,
                         rotuloCondicao = "Nova condição",
-                        rotuloConfianca = { "Confiança: $it%" },
-                        descricaoConfianca = { "Confiança: $it por cento" },
                         condicaoRascunho = rascunhoCondicao,
                         onCondicaoRascunho = { rascunhoCondicao = it },
                     )
@@ -339,5 +274,65 @@ fun TelaContraprova(
                     }
                 },
         )
+    }
+}
+
+@Composable
+private fun ArgumentosContraprova(
+    cp: Contraprova,
+    naoTinhaPensado: Boolean,
+    onMudar: (Boolean) -> Unit,
+) {
+    val tintas = LocalTintas.current
+    Cartao(cor = tintas.vermelhoClaro, recuo = 18.dp, espaco = 12.dp) {
+        Text(
+            "Tese oposta",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(cp.teseOposta)
+        cp.argumentos.forEachIndexed { i, texto -> Text("${i + 1}. $texto") }
+    }
+    Cartao(cor = tintas.bandeja, recuo = 18.dp) {
+        Text(
+            "Fato novo",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(cp.fatoNovo)
+    }
+    Surface(
+        shape = ButtonDefaults.outlinedShape,
+        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
+        color = if (naoTinhaPensado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        contentColor = if (naoTinhaPensado) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(ButtonDefaults.outlinedShape)
+                .toggleable(
+                    value = naoTinhaPensado,
+                    role = Role.Checkbox,
+                    onValueChange = onMudar,
+                ),
+    ) {
+        Row(
+            modifier = Modifier.padding(ButtonDefaults.ContentPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (naoTinhaPensado) {
+                Icon(
+                    imageVector = IconesContraprova.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                "Não tinha pensado nisso",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }

@@ -1,5 +1,6 @@
 package contraprova.analise
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,24 +10,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalTintas
 import contraprova.ui.Pilula
 
 /** Metadados visuais e de acessibilidade para cada etapa do fluxo de análise. */
@@ -46,13 +51,7 @@ fun metadadosEtapaAnalise(etapa: Etapa): MetadadosEtapaAnalise =
         Etapa.HIPOTESES -> MetadadosEtapaAnalise("2/5 · Hipóteses", 0.4f, 40, permiteDossie = true)
         Etapa.DECISAO -> MetadadosEtapaAnalise("3/5 · Decidir", 0.6f, 60, permiteDossie = true)
         Etapa.CONTRAPROVA -> MetadadosEtapaAnalise("4/5 · Contraprova", 0.8f, 80, permiteDossie = true)
-        Etapa.RESULTADO, Etapa.CONCLUIDA ->
-            MetadadosEtapaAnalise(
-                "5/5 · Resultado",
-                1.0f,
-                100,
-                permiteDossie = false,
-            )
+        Etapa.RESULTADO, Etapa.CONCLUIDA -> MetadadosEtapaAnalise("5/5 · Resultado", 1f, 100, permiteDossie = false)
     }
 
 /** Prioridade do botão Voltar nas telas de análise: fechar folha, cancelar IA ou navegar. */
@@ -74,7 +73,7 @@ fun resolverVoltarAnalise(
     when {
         folhaAberta -> AcaoVoltarAnalise.FECHAR_FOLHA
         iaAtiva -> AcaoVoltarAnalise.CANCELAR_IA
-        else ->
+        else -> {
             when (etapa) {
                 Etapa.DECISAO -> AcaoVoltarAnalise.ETAPA_HIPOTESES
                 Etapa.HIPOTESES -> AcaoVoltarAnalise.ETAPA_INVESTIGACAO
@@ -82,6 +81,7 @@ fun resolverVoltarAnalise(
                 Etapa.CONTRAPROVA -> AcaoVoltarAnalise.IR_INICIO
                 Etapa.RESULTADO, Etapa.CONCLUIDA -> AcaoVoltarAnalise.IR_DOSSIE
             }
+        }
     }
 
 /** Cabeçalho compartilhado e fixo no topo para as 5 etapas da análise, com barra de progresso e acesso ao dossiê. */
@@ -96,10 +96,11 @@ fun CabecalhoEtapaAnalise(
     rotuloVoltar: String? = null,
 ) {
     val meta = metadadosEtapaAnalise(etapa)
+    val tintas = LocalTintas.current
+    val corSubtitulo = if (subtituloErro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (rotuloVoltar != null) {
@@ -132,7 +133,7 @@ fun CabecalhoEtapaAnalise(
                             Text(
                                 text = subtitulo,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (subtituloErro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = corSubtitulo,
                             )
                         }
                     }
@@ -170,7 +171,7 @@ fun CabecalhoEtapaAnalise(
                             Text(
                                 text = subtitulo,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (subtituloErro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = corSubtitulo,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -183,14 +184,18 @@ fun CabecalhoEtapaAnalise(
                     }
                 }
             }
-            LinearProgressIndicator(
-                progress = { meta.progresso },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .semantics { contentDescription = meta.descricaoProgresso },
-            )
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .semantics { contentDescription = meta.descricaoProgresso }
+                    .progressSemantics(meta.progresso),
+            ) {
+                val largura = size.width * meta.progresso
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - largura else 0f
+                drawRect(tintas.fio)
+                drawRect(tintas.azul, topLeft = Offset(x, 0f), size = Size(largura, size.height))
+            }
         }
     }
 }

@@ -28,8 +28,6 @@ fun BannerErroAnalise(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
-        BotaoTexto(onClick = onAcao) {
-            Text(textoAcao)
-        }
+        BotaoTexto(onClick = onAcao) { Text(textoAcao) }
     }
 }

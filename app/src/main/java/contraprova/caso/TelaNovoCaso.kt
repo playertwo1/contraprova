@@ -4,27 +4,18 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoVoltarPadrao
@@ -32,9 +23,12 @@ import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
 import contraprova.ui.Fileira
+import contraprova.ui.LinhaLigaDesliga
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Registrando
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
+import contraprova.ui.pagina
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,12 +48,7 @@ fun TelaNovoCaso(
     BackHandler(onBack = { if (estado.gerando) modelo.cancelar() else onVoltar() })
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
+        Modifier.pagina(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(
@@ -102,24 +91,13 @@ fun TelaNovoCaso(
             )
         }
         if (estado.setorSelecionado == null && !estado.outroSetorAtivo) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        "Incluir setores incomuns",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Apoio("Permite sortear negócios fora do comum para ampliar o repertório.", estilo = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = estado.incluirSetoresIncomuns,
-                    onCheckedChange = modelo::alternarSetoresIncomuns,
-                    enabled = !estado.gerando,
-                )
-            }
+            LinhaLigaDesliga(
+                titulo = "Incluir setores incomuns",
+                ligado = estado.incluirSetoresIncomuns,
+                onMudar = modelo::alternarSetoresIncomuns,
+                apoio = "Permite sortear negócios fora do comum para ampliar o repertório.",
+                enabled = !estado.gerando,
+            )
         }
         Secao("Situação de crédito (opcional)")
         Fileira(entreLinhas = Espacamento.xs) {
@@ -149,7 +127,7 @@ fun TelaNovoCaso(
         ) { Text("Gerar caso") }
         if (estado.gerando) {
             Cartao(recuo = 20.dp, espaco = 12.dp) {
-                CircularProgressIndicator()
+                Registrando(Modifier.size(40.dp))
                 Text("Gerando empresa…", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Criando empresa fictícia, demonstrativos e fatos ocultos… validando se os números fecham.",
@@ -176,12 +154,7 @@ fun TelaCasoGerado(
 ) {
     BackHandler(onBack = onVoltar)
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
+        Modifier.pagina(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)

@@ -1,5 +1,6 @@
 package contraprova.analise
 
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,9 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import contraprova.ui.BotaoTexto
 import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.Molas
+import contraprova.ui.archivo
+import contraprova.ui.larguraDaConfianca
+import contraprova.ui.ouDireto
+import contraprova.ui.pesoDaConfianca
 
 private val OPCOES_DECISAO =
     listOf(
@@ -49,14 +56,11 @@ fun FormularioDecisao(
 ) {
     var condicaoLocal by rememberSaveable(chaveRascunho) { mutableStateOf("") }
     val condicao = condicaoRascunho ?: condicaoLocal
-    val definirCondicao: (String) -> Unit = { novo ->
-        if (onCondicaoRascunho != null) {
-            onCondicaoRascunho(novo)
-        } else {
-            condicaoLocal = novo
-        }
-    }
+    val definirCondicao: (String) -> Unit = onCondicaoRascunho ?: { condicaoLocal = it }
 
+    val confianca by animateIntAsState(decisao.confianca, Molas.letra.ouDireto(), label = "confianca")
+    val peso = pesoDaConfianca(confianca)
+    val arquivoConfianca = archivo(peso, larguraDaConfianca(confianca))
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -78,7 +82,11 @@ fun FormularioDecisao(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     RadioButton(selected = selecionada, onClick = null)
-                    Text(rotulo)
+                    Text(
+                        rotulo,
+                        fontFamily = if (selecionada) arquivoConfianca else null,
+                        fontWeight = if (selecionada) FontWeight(peso) else null,
+                    )
                 }
             }
         }
@@ -105,23 +113,9 @@ fun FormularioDecisao(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("• $item", modifier = Modifier.weight(1f))
-                    BotaoTexto(
-                        onClick = {
-                            onDecisao(
-                                decisao.copy(
-                                    condicoes =
-                                        decisao.condicoes.filterIndexed {
-                                            i,
-                                            _,
-                                            ->
-                                            i != indice
-                                        },
-                                ),
-                            )
-                        },
-                    ) {
-                        Text("Remover")
-                    }
+                    BotaoTexto(onClick = {
+                        onDecisao(decisao.copy(condicoes = decisao.condicoes.filterIndexed { i, _ -> i != indice }))
+                    }) { Text("Remover") }
                 }
             }
         }

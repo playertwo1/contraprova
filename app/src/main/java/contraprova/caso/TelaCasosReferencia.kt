@@ -3,12 +3,7 @@ package contraprova.caso
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +23,7 @@ import contraprova.ui.EstadoTela
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
+import contraprova.ui.pagina
 
 /**
  * Lista dos casos de referência embutidos. Mostra só nome, setor e nível: situação, tema e
@@ -40,29 +36,16 @@ fun TelaCasosReferencia(
     onAbrir: (Caso) -> Unit,
 ) {
     val contexto = LocalContext.current
-    val carregador =
-        carregar ?: remember(contexto) {
-            suspend { carregarDossiesReferenciaAssets(contexto.assets) }
-        }
+    val carregador = carregar ?: remember(contexto) { suspend { carregarDossiesReferenciaAssets(contexto.assets) } }
     var estado by remember(carregador) { mutableStateOf<EstadoTela<List<Caso>>>(EstadoTela.Carregando) }
     var recarga by remember { mutableIntStateOf(0) }
     LaunchedEffect(carregador, recarga) {
         estado = EstadoTela.Carregando
-        estado =
-            executarEstadoTela(
-                mensagemPadrao = "Não foi possível carregar os casos de referência.",
-            ) {
-                carregador()
-            }
+        estado = executarEstadoTela("Não foi possível carregar os casos de referência.") { carregador() }
     }
     BackHandler(onBack = onVoltar)
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
+        Modifier.pagina(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
@@ -78,6 +61,7 @@ fun TelaCasosReferencia(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
             is EstadoTela.Sucesso -> {
                 atual.dados.forEach { caso ->
                     BotaoContorno(onClick = { onAbrir(caso) }, modifier = Modifier.fillMaxWidth()) {
@@ -94,6 +78,7 @@ fun TelaCasosReferencia(
                     }
                 }
             }
+
             is EstadoTela.Erro -> {
                 PainelErroLocal(
                     titulo = atual.titulo,

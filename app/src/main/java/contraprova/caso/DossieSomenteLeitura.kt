@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import contraprova.ui.Apoio
 import contraprova.ui.BotaoContorno
+import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
 import contraprova.ui.Raios
 import contraprova.ui.Titulo
@@ -57,42 +57,35 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
     }
 
     SecaoContexto("DRE · ${caso.dre.periodo}") {
-        LinhaContexto("Receita bruta", formatarReais(caso.dre.receitaBruta))
-        LinhaContexto("Deduções", formatarReais(caso.dre.deducoes))
-        LinhaContexto("Receita líquida", formatarReais(caso.dre.receitaLiquida))
-        LinhaContexto("CMV", formatarReais(caso.dre.cmv))
-        LinhaContexto("Despesas operacionais", formatarReais(caso.dre.despesasOperacionais))
-        LinhaContexto("EBITDA", formatarReais(caso.dre.ebitda))
+        LinhaFinanceira("Receita bruta", caso.dre.receitaBruta)
+        LinhaFinanceira("Deduções", caso.dre.deducoes)
+        LinhaFinanceira("Receita líquida", caso.dre.receitaLiquida)
+        LinhaFinanceira("CMV", caso.dre.cmv)
+        LinhaFinanceira("Despesas operacionais", caso.dre.despesasOperacionais)
+        LinhaFinanceira("EBITDA", caso.dre.ebitda)
         LinhaContexto("Margem EBITDA", margemTexto, destaque = caso.dre.receitaLiquida > 0)
-        LinhaContexto("Depreciação", formatarReais(caso.dre.depreciacao))
-        LinhaContexto("Resultado financeiro", formatarReais(caso.dre.resultadoFinanceiro))
-        LinhaContexto("Lucro líquido", formatarReais(caso.dre.lucroLiquido), divisoria = false)
+        LinhaFinanceira("Depreciação", caso.dre.depreciacao)
+        LinhaFinanceira("Resultado financeiro", caso.dre.resultadoFinanceiro)
+        LinhaFinanceira("Lucro líquido", caso.dre.lucroLiquido, divisoria = false)
     }
 
     SecaoContexto("Balanço · ${caso.balanco.dataBase}") {
-        LinhaContexto("Ativo circulante", formatarReais(caso.balanco.ativoCirculante))
-        LinhaContexto("Ativo não circulante", formatarReais(caso.balanco.ativoNaoCirculante))
-        LinhaContexto("Ativo total", formatarReais(caso.balanco.ativoTotal))
-        LinhaContexto("Passivo circulante", formatarReais(caso.balanco.passivoCirculante))
-        LinhaContexto("Passivo não circulante", formatarReais(caso.balanco.passivoNaoCirculante))
-        LinhaContexto("Patrimônio líquido", formatarReais(caso.balanco.patrimonioLiquido))
-        LinhaContexto("Passivo total + PL", formatarReais(caso.balanco.passivoTotalMaisPl))
+        LinhaFinanceira("Ativo circulante", caso.balanco.ativoCirculante)
+        LinhaFinanceira("Ativo não circulante", caso.balanco.ativoNaoCirculante)
+        LinhaFinanceira("Ativo total", caso.balanco.ativoTotal)
+        LinhaFinanceira("Passivo circulante", caso.balanco.passivoCirculante)
+        LinhaFinanceira("Passivo não circulante", caso.balanco.passivoNaoCirculante)
+        LinhaFinanceira("Patrimônio líquido", caso.balanco.patrimonioLiquido)
+        LinhaFinanceira("Passivo total + PL", caso.balanco.passivoTotalMaisPl)
         LinhaContexto("Prazo de recebimento", "${caso.balanco.prazoMedioRecebimentoDias} dias")
         LinhaContexto("Prazo de pagamento", "${caso.balanco.prazoMedioPagamentoDias} dias")
-        LinhaContexto(
-            "Prazo de estoque",
-            "${caso.balanco.prazoMedioEstoqueDias} dias",
-            divisoria = false,
-        )
+        LinhaContexto("Prazo de estoque", "${caso.balanco.prazoMedioEstoqueDias} dias", divisoria = false)
     }
 
     SecaoContexto("Fluxo e cobertura · ${caso.fluxo.periodo}") {
-        LinhaContexto("Geração operacional", formatarReais(caso.fluxo.geracaoOperacional))
-        LinhaContexto("Serviço da dívida atual", formatarReais(caso.fluxo.servicoDividaAtual))
-        LinhaContexto(
-            "Serviço da dívida com pedido",
-            formatarReais(caso.fluxo.servicoDividaComPedido),
-        )
+        LinhaFinanceira("Geração operacional", caso.fluxo.geracaoOperacional)
+        LinhaFinanceira("Serviço da dívida atual", caso.fluxo.servicoDividaAtual)
+        LinhaFinanceira("Serviço da dívida com pedido", caso.fluxo.servicoDividaComPedido)
         LinhaContexto(
             "Cobertura da dívida com pedido",
             coberturaTexto,
@@ -199,19 +192,12 @@ fun SecaoContexto(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() },
         )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Raios.papel),
-            color = MaterialTheme.colorScheme.surface,
-            border =
-                BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
+        Cartao(
+            borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            recuo = 0.dp,
+            espaco = 0.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                conteudo()
-            }
+            conteudo()
         }
     }
 }
@@ -249,3 +235,10 @@ fun LinhaContexto(
         }
     }
 }
+
+@Composable
+private fun LinhaFinanceira(
+    rotulo: String,
+    valor: Long,
+    divisoria: Boolean = true,
+) = LinhaContexto(rotulo, formatarReais(valor), divisoria = divisoria)

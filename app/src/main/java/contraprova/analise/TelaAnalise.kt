@@ -15,6 +15,7 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
 import contraprova.caso.TelaDossie
+import contraprova.ia.ErroIa
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.Botao
@@ -24,9 +25,11 @@ import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.Fileira
+import contraprova.ui.LocalTintas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -71,7 +74,7 @@ fun TelaAnalise(
     var destinoPendente by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var folhaDossie by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var dossieCompleto by rememberSaveable(inicial.id) { mutableStateOf(false) }
-    val tipoNota = TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE
+    val tipoNota = remember(tipoNotaNome) { TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE }
     val editandoNota = notaEmEdicaoId.ifBlank { null }
     val temRascunhoCondicao =
         sessao.etapa == Etapa.DECISAO &&
@@ -94,7 +97,7 @@ fun TelaAnalise(
         debounce: Boolean = false,
     ) = modelo.atualizar(nova, if (debounce) 500 else 0)
 
-    fun salvarNotaEmSessao(base: SessaoAnalise): SessaoAnalise {
+    fun sessaoComNota(base: SessaoAnalise): SessaoAnalise {
         val nota =
             Nota(
                 editandoNota ?: UUID.randomUUID().toString(),
@@ -103,15 +106,7 @@ fun TelaAnalise(
                 citadas,
                 System.currentTimeMillis(),
             )
-        val notas =
-            if (editandoNota == null) {
-                base.notas + nota
-            } else {
-                base.notas.map { if (it.id == editandoNota) nota else it }
-            }
-        textoNota = ""
-        citadas = emptyList()
-        notaEmEdicaoId = ""
+        val notas = if (editandoNota == null) base.notas + nota else base.notas.map { if (it.id == editandoNota) nota else it }
         return base.copy(notas = notas)
     }
 
@@ -124,9 +119,7 @@ fun TelaAnalise(
     fun salvarCondicaoEmSessao(base: SessaoAnalise): SessaoAnalise {
         val texto = rascunhoCondicao.trim()
         rascunhoCondicao = ""
-        return base.copy(
-            decisao = base.decisao.copy(condicoes = base.decisao.condicoes + texto),
-        )
+        return base.copy(decisao = base.decisao.copy(condicoes = base.decisao.condicoes + texto))
     }
     if (estado.restaurando) {
         EstadoCarregamento(
@@ -146,24 +139,30 @@ fun TelaAnalise(
         ) {
             AcaoVoltarAnalise.FECHAR_FOLHA -> folhaDossie = false
             AcaoVoltarAnalise.CANCELAR_IA -> modelo.cancelarInvestigacao()
-            AcaoVoltarAnalise.ETAPA_HIPOTESES ->
+            AcaoVoltarAnalise.ETAPA_HIPOTESES -> {
                 if (temRascunhoCondicao) {
                     destinoPendente = DestinoPendenteAnalise.VOLTAR_HIPOTESES.name
                 } else {
                     atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
                 }
-            AcaoVoltarAnalise.ETAPA_INVESTIGACAO ->
+            }
+
+            AcaoVoltarAnalise.ETAPA_INVESTIGACAO -> {
                 if (textoNota.isNotBlank()) {
                     destinoPendente = DestinoPendenteAnalise.VOLTAR_INVESTIGACAO.name
                 } else {
                     atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
                 }
-            AcaoVoltarAnalise.IR_DOSSIE ->
+            }
+
+            AcaoVoltarAnalise.IR_DOSSIE -> {
                 if (sessao.etapa == Etapa.INVESTIGACAO && pergunta.isNotBlank()) {
                     destinoPendente = DestinoPendenteAnalise.VOLTAR_DOSSIE.name
                 } else {
                     onDossie()
                 }
+            }
+
             AcaoVoltarAnalise.IR_INICIO -> onInicio()
         }
     }
@@ -196,59 +195,21 @@ fun TelaAnalise(
         }
     }
     if (sessao.etapa == Etapa.RESULTADO || sessao.etapa == Etapa.CONCLUIDA) {
-        Column(Modifier.fillMaxSize()) {
-            mensagemErro?.let { mensagem ->
-                BannerErroAnalise(
-                    mensagem = mensagem,
-                    textoAcao = textoAcaoErro,
-                    onAcao = aoTentarErro,
-                    modifier =
-                        Modifier
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(
-                                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                                ),
-                            ).padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                TelaResultado(
-                    caso = caso,
-                    sessao = sessao,
-                    avaliador = avaliador,
-                    onSessao = ::atualizar,
-                    onConcluir = {
-                        if (sessao.etapa == Etapa.CONCLUIDA) {
-                            onInicio()
-                        } else {
-                            scope.launch {
-                                val concluida =
-                                    sessao.copy(
-                                        etapa = Etapa.CONCLUIDA,
-                                        atualizadaEm = System.currentTimeMillis(),
-                                    )
-                                modelo.atualizar(concluida)
-                                if (modelo.salvarAntesDeSair() != null) onInicio()
-                            }
-                        }
-                    },
-                    onDossie = {
-                        modelo.limparErrosIa()
-                        onDossie()
-                    },
-                    somenteLeitura = sessao.etapa == Etapa.CONCLUIDA && sessao.avaliacao != null,
-                    onMapaPontosCegos = {
-                        scope.launch {
-                            val salva = modelo.salvarAntesDeSair() ?: return@launch
-                            onMapaPontosCegos(salva)
-                        }
-                    },
-                    onSecundaria = onSecundaria,
-                    carregarMapaPontosCegos = carregarMapaPontosCegos,
-                    modelo = modelo,
-                )
-            }
-        }
+        ResultadoNaAnalise(
+            caso,
+            sessao,
+            avaliador,
+            modelo,
+            scope,
+            mensagemErro,
+            textoAcaoErro,
+            aoTentarErro,
+            onInicio,
+            onDossie,
+            onMapaPontosCegos,
+            onSecundaria,
+            carregarMapaPontosCegos,
+        )
         return
     }
     val statusSalvamento =
@@ -287,56 +248,33 @@ fun TelaAnalise(
             }
             when (sessao.etapa) {
                 Etapa.INVESTIGACAO -> {
-                    Titulo("Investigar")
-                    OutlinedTextField(pergunta, { pergunta = it }, label = {
-                        Text("Faça uma pergunta sobre o caso")
-                    }, modifier = Modifier.fillMaxWidth())
-                    investigador.sugestoes(caso, sessao).forEach { sugestao ->
-                        SuggestionChip(onClick = { pergunta = sugestao }, label = { Text(sugestao) })
-                    }
-
-                    fun investigar() {
-                        val texto = pergunta.trim()
-                        if (texto.isBlank() || carregando) return
-                        perguntasAoEnviar = sessao.perguntas.size
-                        modelo.investigar(caso, investigador, texto)
-                    }
-                    Botao(enabled = !carregando && pergunta.isNotBlank(), onClick = ::investigar) {
-                        Text(if (carregando) "Investigando…" else "Perguntar")
-                    }
-                    if (carregando) {
-                        BotaoTexto(onClick = { modelo.cancelarInvestigacao() }) { Text("Cancelar") }
-                    }
-                    erroInvestigacao?.let {
-                        PainelErroIa(it, onTentarDeNovo = ::investigar, onSecundaria = onSecundaria)
-                    }
-                    sessao.perguntas.forEach { p ->
-                        Cartao {
-                            Text("Você perguntou", style = MaterialTheme.typography.labelLarge)
-                            Text(p.texto)
-                            Text("Resposta", style = MaterialTheme.typography.labelLarge)
-                            Text(p.resposta)
-                            p.fatosLiberados
-                                .mapNotNull { id ->
-                                    caso.fatosOcultos.find {
-                                        it.id == id
-                                    }
-                                }.forEach {
-                                    Text(
-                                        "Fato novo · ${it.descricao}",
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                        }
-                    }
-                    Botao(onClick = {
-                        if (pergunta.isNotBlank()) {
-                            destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
-                        } else {
-                            atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
+                    ConteudoInvestigacao(
+                        caso = caso,
+                        sessao = sessao,
+                        investigador = investigador,
+                        pergunta = pergunta,
+                        onPergunta = { pergunta = it },
+                        carregando = carregando,
+                        erro = erroInvestigacao,
+                        onInvestigar = {
+                            val texto = pergunta.trim()
+                            if (texto.isNotBlank() && !carregando) {
+                                perguntasAoEnviar = sessao.perguntas.size
+                                modelo.investigar(caso, investigador, texto)
+                            }
+                        },
+                        onCancelar = modelo::cancelarInvestigacao,
+                        onSecundaria = onSecundaria,
+                        onAvancar = {
+                            if (pergunta.isNotBlank()) {
+                                destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
+                            } else {
+                                atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+                            }
+                        },
+                    )
                 }
+
                 Etapa.HIPOTESES -> {
                     Titulo("Hipóteses e contradições")
                     Fileira(Modifier.fillMaxWidth()) {
@@ -351,48 +289,23 @@ fun TelaAnalise(
                     if (sessao.perguntas.isNotEmpty()) {
                         Secao("Perguntas relacionadas")
                         sessao.perguntas.forEach { p ->
-                            FilterChip(p.id in citadas, {
+                            ChipEscolha(p.texto, p.id in citadas, {
                                 citadas = if (p.id in citadas) citadas - p.id else citadas + p.id
-                            }, { Text(p.texto) })
+                            })
                         }
                     }
                     Botao(enabled = textoNota.isNotBlank(), onClick = {
-                        val nota =
-                            Nota(
-                                editandoNota ?: UUID.randomUUID().toString(),
-                                tipoNota,
-                                textoNota.trim(),
-                                citadas,
-                                System.currentTimeMillis(),
-                            )
-                        val notas =
-                            if (editandoNota == null) {
-                                sessao.notas + nota
-                            } else {
-                                sessao.notas.map {
-                                    if (it.id == editandoNota) {
-                                        nota
-                                    } else {
-                                        it
-                                    }
-                                }
-                            }
-                        atualizar(sessao.copy(notas = notas))
-                        textoNota = ""
-                        citadas = emptyList()
-                        notaEmEdicaoId = ""
+                        atualizar(sessaoComNota(sessao))
+                        descartarNotaRascunho()
                     }) {
                         Text(
                             if (editandoNota == null) "Adicionar anotação" else "Salvar alteração",
                         )
                     }
                     if (editandoNota != null) {
-                        BotaoTexto(onClick = {
-                            notaEmEdicaoId = ""
-                            textoNota = ""
-                            citadas = emptyList()
-                        }) { Text("Cancelar edição") }
+                        BotaoTexto(onClick = ::descartarNotaRascunho) { Text("Cancelar edição") }
                     }
+                    val perguntasPorId = remember(sessao.perguntas) { sessao.perguntas.asReversed().associateBy { it.id } }
                     sessao.notas.forEach { n ->
                         Cartao(recuo = 12.dp, espaco = 0.dp) {
                             Text(
@@ -400,12 +313,7 @@ fun TelaAnalise(
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Text(n.texto)
-                            n.citaPerguntas
-                                .mapNotNull { id ->
-                                    sessao.perguntas.find {
-                                        it.id == id
-                                    }
-                                }.forEach { Text("↳ ${it.texto}") }
+                            n.citaPerguntas.mapNotNull(perguntasPorId::get).forEach { Text("↳ ${it.texto}") }
                             Row {
                                 BotaoTexto(onClick = {
                                     textoNota = n.texto
@@ -414,16 +322,8 @@ fun TelaAnalise(
                                     notaEmEdicaoId = n.id
                                 }) { Text("Editar") }
                                 BotaoTexto(onClick = {
-                                    atualizar(
-                                        sessao.copy(
-                                            notas = sessao.notas - n,
-                                        ),
-                                    )
-                                    if (editandoNota == n.id) {
-                                        notaEmEdicaoId = ""
-                                        textoNota = ""
-                                        citadas = emptyList()
-                                    }
+                                    atualizar(sessao.copy(notas = sessao.notas - n))
+                                    if (editandoNota == n.id) descartarNotaRascunho()
                                 }) { Text("Remover") }
                             }
                         }
@@ -436,6 +336,7 @@ fun TelaAnalise(
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
                 }
+
                 Etapa.DECISAO -> {
                     Titulo("Decisão")
                     Text(
@@ -456,15 +357,11 @@ fun TelaAnalise(
                         if (temRascunhoCondicao) {
                             destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
                         } else {
-                            atualizar(
-                                sessao.copy(
-                                    etapa = Etapa.CONTRAPROVA,
-                                    confiancaAntes = sessao.decisao.confianca,
-                                ),
-                            )
+                            atualizar(sessao.avancarComDecisao(Etapa.CONTRAPROVA))
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
                 }
+
                 Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
             }
         }
@@ -481,41 +378,38 @@ fun TelaAnalise(
             }
         val mensagemDialogo =
             when {
-                destino == DestinoPendenteAnalise.VOLTAR_DOSSIE ->
+                destino == DestinoPendenteAnalise.VOLTAR_DOSSIE -> {
                     "Você escreveu uma pergunta que ainda não foi enviada. Se sair agora, o texto será perdido."
-                destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES ->
+                }
+
+                destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES -> {
                     "Você escreveu uma pergunta que ainda não foi enviada. Se continuar agora, o texto será perdido."
-                ehNota ->
-                    "Você escreveu uma anotação que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
-                else ->
-                    "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+                }
+
+                ehNota -> "Você escreveu uma anotação que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+                else -> "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+            }
+        val etapaDestino =
+            when (destino) {
+                DestinoPendenteAnalise.VOLTAR_DOSSIE -> null
+                DestinoPendenteAnalise.AVANCAR_HIPOTESES, DestinoPendenteAnalise.VOLTAR_HIPOTESES -> Etapa.HIPOTESES
+                DestinoPendenteAnalise.VOLTAR_INVESTIGACAO -> Etapa.INVESTIGACAO
+                DestinoPendenteAnalise.AVANCAR_DECISAO -> Etapa.DECISAO
+                DestinoPendenteAnalise.CONCLUIR_DECISAO -> Etapa.CONTRAPROVA
             }
         val acaoSalvar: (() -> Unit)? =
-            if (ehPergunta) {
+            if (ehPergunta || etapaDestino == null) {
                 null
             } else {
                 {
                     destinoPendente = null
-                    when (destino) {
-                        DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ->
-                            atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.INVESTIGACAO))
-                        DestinoPendenteAnalise.AVANCAR_DECISAO ->
-                            atualizar(salvarNotaEmSessao(sessao).copy(etapa = Etapa.DECISAO))
-                        DestinoPendenteAnalise.VOLTAR_HIPOTESES ->
-                            atualizar(salvarCondicaoEmSessao(sessao).copy(etapa = Etapa.HIPOTESES))
-                        DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
-                            val comCondicao = salvarCondicaoEmSessao(sessao)
-                            atualizar(
-                                comCondicao.copy(
-                                    etapa = Etapa.CONTRAPROVA,
-                                    confiancaAntes = comCondicao.decisao.confianca,
-                                ),
-                            )
+                    val base =
+                        if (ehNota) {
+                            sessaoComNota(sessao).also { descartarNotaRascunho() }
+                        } else {
+                            salvarCondicaoEmSessao(sessao)
                         }
-                        DestinoPendenteAnalise.VOLTAR_DOSSIE,
-                        DestinoPendenteAnalise.AVANCAR_HIPOTESES,
-                        -> Unit
-                    }
+                    atualizar(base.avancarComDecisao(etapaDestino))
                 }
             }
         DialogoRascunhoPendente(
@@ -524,45 +418,15 @@ fun TelaAnalise(
             onSalvarEContinuar = acaoSalvar,
             onDescartarEContinuar = {
                 destinoPendente = null
-                when (destino) {
-                    DestinoPendenteAnalise.VOLTAR_DOSSIE -> {
-                        pergunta = ""
-                        onDossie()
-                    }
-                    DestinoPendenteAnalise.AVANCAR_HIPOTESES -> {
-                        pergunta = ""
-                        atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
-                    }
-                    DestinoPendenteAnalise.VOLTAR_INVESTIGACAO -> {
-                        descartarNotaRascunho()
-                        atualizar(sessao.copy(etapa = Etapa.INVESTIGACAO))
-                    }
-                    DestinoPendenteAnalise.AVANCAR_DECISAO -> {
-                        descartarNotaRascunho()
-                        atualizar(sessao.copy(etapa = Etapa.DECISAO))
-                    }
-                    DestinoPendenteAnalise.VOLTAR_HIPOTESES -> {
-                        rascunhoCondicao = ""
-                        atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
-                    }
-                    DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
-                        rascunhoCondicao = ""
-                        atualizar(
-                            sessao.copy(
-                                etapa = Etapa.CONTRAPROVA,
-                                confiancaAntes = sessao.decisao.confianca,
-                            ),
-                        )
-                    }
+                when {
+                    ehPergunta -> pergunta = ""
+                    ehNota -> descartarNotaRascunho()
+                    else -> rascunhoCondicao = ""
                 }
+                if (etapaDestino == null) onDossie() else atualizar(sessao.avancarComDecisao(etapaDestino))
             },
             onContinuarEditando = { destinoPendente = null },
-            rotuloDescartar =
-                if (destino == DestinoPendenteAnalise.VOLTAR_DOSSIE) {
-                    "Descartar e sair"
-                } else {
-                    "Descartar e continuar"
-                },
+            rotuloDescartar = if (etapaDestino == null) "Descartar e sair" else "Descartar e continuar",
         )
     }
     if (folhaDossie) {
@@ -575,4 +439,122 @@ fun TelaAnalise(
             },
         )
     }
+}
+
+private fun SessaoAnalise.avancarComDecisao(etapa: Etapa): SessaoAnalise = copy(etapa = etapa, confiancaAntes = if (etapa == Etapa.CONTRAPROVA) decisao.confianca else confiancaAntes)
+
+@Composable
+private fun ResultadoNaAnalise(
+    caso: Caso,
+    sessao: SessaoAnalise,
+    avaliador: Avaliador,
+    modelo: AnaliseViewModel,
+    scope: CoroutineScope,
+    mensagemErro: String?,
+    textoAcaoErro: String,
+    aoTentarErro: () -> Unit,
+    onInicio: () -> Unit,
+    onDossie: () -> Unit,
+    onMapaPontosCegos: (SessaoAnalise) -> Unit,
+    onSecundaria: (() -> Unit)?,
+    carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)?,
+) {
+    Column(Modifier.fillMaxSize()) {
+        mensagemErro?.let { mensagem ->
+            BannerErroAnalise(
+                mensagem = mensagem,
+                textoAcao = textoAcaoErro,
+                onAcao = aoTentarErro,
+                modifier =
+                    Modifier
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                            ),
+                        ).padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            TelaResultado(
+                caso = caso,
+                sessao = sessao,
+                avaliador = avaliador,
+                onSessao = { modelo.atualizar(it) },
+                onConcluir = {
+                    if (sessao.etapa == Etapa.CONCLUIDA) {
+                        onInicio()
+                    } else {
+                        scope.launch {
+                            val concluida =
+                                sessao.copy(
+                                    etapa = Etapa.CONCLUIDA,
+                                    atualizadaEm = System.currentTimeMillis(),
+                                )
+                            modelo.atualizar(concluida)
+                            if (modelo.salvarAntesDeSair() != null) onInicio()
+                        }
+                    }
+                },
+                onDossie = {
+                    modelo.limparErrosIa()
+                    onDossie()
+                },
+                somenteLeitura = sessao.etapa == Etapa.CONCLUIDA && sessao.avaliacao != null,
+                onMapaPontosCegos = {
+                    scope.launch {
+                        val salva = modelo.salvarAntesDeSair() ?: return@launch
+                        onMapaPontosCegos(salva)
+                    }
+                },
+                onSecundaria = onSecundaria,
+                carregarMapaPontosCegos = carregarMapaPontosCegos,
+                modelo = modelo,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConteudoInvestigacao(
+    caso: Caso,
+    sessao: SessaoAnalise,
+    investigador: Investigador,
+    pergunta: String,
+    onPergunta: (String) -> Unit,
+    carregando: Boolean,
+    erro: ErroIa?,
+    onInvestigar: () -> Unit,
+    onCancelar: () -> Unit,
+    onSecundaria: (() -> Unit)?,
+    onAvancar: () -> Unit,
+) {
+    val fatosPorId = remember(caso.fatosOcultos) { caso.fatosOcultos.asReversed().associateBy { it.id } }
+    val tintas = LocalTintas.current
+    Titulo("Investigar")
+    OutlinedTextField(
+        pergunta,
+        onPergunta,
+        label = { Text("Faça uma pergunta sobre o caso") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    investigador.sugestoes(caso, sessao).forEach { sugestao ->
+        SuggestionChip(onClick = { onPergunta(sugestao) }, label = { Text(sugestao) })
+    }
+    Botao(enabled = !carregando && pergunta.isNotBlank(), onClick = onInvestigar) {
+        Text(if (carregando) "Investigando…" else "Perguntar")
+    }
+    if (carregando) BotaoTexto(onClick = onCancelar) { Text("Cancelar") }
+    erro?.let { PainelErroIa(it, onTentarDeNovo = onInvestigar, onSecundaria = onSecundaria) }
+    sessao.perguntas.forEach { p ->
+        Cartao {
+            Text("Você perguntou", style = MaterialTheme.typography.labelLarge)
+            Text(p.texto)
+            Text("Resposta", style = MaterialTheme.typography.labelLarge)
+            Text(p.resposta)
+            p.fatosLiberados.mapNotNull(fatosPorId::get).forEach {
+                Text("Fato novo · ${it.descricao}", color = tintas.fato)
+            }
+        }
+    }
+    Botao(onClick = onAvancar, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
 }

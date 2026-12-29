@@ -5,15 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,10 +26,12 @@ import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.numero
+import contraprova.ui.pagina
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -89,12 +84,7 @@ fun TelaDossie(
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(20.dp),
+        Modifier.pagina(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
@@ -126,122 +116,7 @@ fun TelaDossie(
         }
         if (caso.incomum) Text("Setor incomum", color = MaterialTheme.colorScheme.primary)
 
-        Secao("Empresa") {
-            Linha("Razão social", caso.empresa.razaoSocial)
-            Linha("História", caso.empresa.historia)
-            Linha("Ano de fundação", caso.empresa.fundadaEm.toString())
-            Linha("Funcionários", "${caso.empresa.funcionarios} pessoas")
-        }
-        Secao("Pedido") {
-            Linha("Linha", caso.pedido.linha)
-            Linha("Valor solicitado", formatarReais(caso.pedido.valor))
-            Linha("Prazo", "${caso.pedido.prazoMeses} meses")
-            Linha("Carência", "${caso.pedido.carenciaMeses} meses")
-            Linha("Finalidade", caso.pedido.finalidade)
-        }
-        Secao("DRE · ${caso.dre.periodo}") {
-            Linha("Receita bruta", "${formatarReais(caso.dre.receitaBruta)} · ${caso.dre.periodo}")
-            Linha("Deduções", "${formatarReais(caso.dre.deducoes)} · ${caso.dre.periodo}")
-            Linha(
-                "Receita líquida",
-                "${formatarReais(caso.dre.receitaLiquida)} · ${caso.dre.periodo}",
-            )
-            Linha("CMV", "${formatarReais(caso.dre.cmv)} · ${caso.dre.periodo}")
-            Linha(
-                "Despesas operacionais",
-                "${formatarReais(caso.dre.despesasOperacionais)} · ${caso.dre.periodo}",
-            )
-            Linha("EBITDA", "${formatarReais(caso.dre.ebitda)} · ${caso.dre.periodo}")
-            Linha(
-                "Margem EBITDA",
-                "${formatarPercentual(margemEbitda(caso))} · ${caso.dre.periodo}",
-            )
-            Linha("Depreciação", "${formatarReais(caso.dre.depreciacao)} · ${caso.dre.periodo}")
-            Linha(
-                "Resultado financeiro",
-                "${formatarReais(caso.dre.resultadoFinanceiro)} · ${caso.dre.periodo}",
-            )
-            Linha("Lucro líquido", "${formatarReais(caso.dre.lucroLiquido)} · ${caso.dre.periodo}")
-        }
-        Secao("Balanço · ${caso.balanco.dataBase}") {
-            Linha(
-                "Ativo circulante",
-                "${formatarReais(caso.balanco.ativoCirculante)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Ativo não circulante",
-                "${formatarReais(caso.balanco.ativoNaoCirculante)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Ativo total",
-                "${formatarReais(caso.balanco.ativoTotal)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Passivo circulante",
-                "${formatarReais(caso.balanco.passivoCirculante)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Passivo não circulante",
-                "${formatarReais(caso.balanco.passivoNaoCirculante)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Patrimônio líquido",
-                "${formatarReais(caso.balanco.patrimonioLiquido)} · ${caso.balanco.dataBase}",
-            )
-            Linha(
-                "Passivo total + PL",
-                "${formatarReais(caso.balanco.passivoTotalMaisPl)} · ${caso.balanco.dataBase}",
-            )
-            Linha("Prazo médio de recebimento", "${caso.balanco.prazoMedioRecebimentoDias} dias")
-            Linha("Prazo médio de pagamento", "${caso.balanco.prazoMedioPagamentoDias} dias")
-            Linha("Prazo médio de estoque", "${caso.balanco.prazoMedioEstoqueDias} dias")
-        }
-        Secao("Fluxo e cobertura · ${caso.fluxo.periodo}") {
-            Linha(
-                "Geração operacional",
-                "${formatarReais(caso.fluxo.geracaoOperacional)} · ${caso.fluxo.periodo}",
-            )
-            Linha(
-                "Serviço da dívida atual",
-                "${formatarReais(caso.fluxo.servicoDividaAtual)} · ${caso.fluxo.periodo}",
-            )
-            Linha(
-                "Serviço da dívida com pedido",
-                "${formatarReais(caso.fluxo.servicoDividaComPedido)} · ${caso.fluxo.periodo}",
-            )
-            Linha(
-                "Cobertura da dívida com pedido",
-                "${formatarVezes(coberturaDivida(caso))} · ${caso.fluxo.periodo}",
-            )
-        }
-        Secao("Dívidas") {
-            if (caso.dividas.isEmpty()) Text("Nenhuma dívida informada")
-            caso.dividas.forEach { divida ->
-                Linha(
-                    divida.credor,
-                    "Saldo ${formatarReais(
-                        divida.saldo,
-                    )} em ${caso.balanco.dataBase} · parcela mensal ${formatarReais(
-                        divida.parcelaMensal,
-                    )} · vencimento ${divida.vencimentoFinal}",
-                )
-            }
-        }
-        Secao("Garantias") {
-            if (caso.garantias.isEmpty()) Text("Nenhuma garantia informada")
-            caso.garantias.forEach {
-                Linha(
-                    it.tipo,
-                    "${it.descricao} · avaliação ${formatarReais(
-                        it.valorAvaliado,
-                    )} em ${caso.balanco.dataBase}",
-                )
-            }
-        }
-        Secao("Documentos faltantes") {
-            if (caso.documentosFaltantes.isEmpty()) Text("Nenhum documento pendente")
-            caso.documentosFaltantes.forEach { Text("• $it") }
-        }
+        SecoesDossie(caso)
         erroMarcarFraco?.let { mensagem ->
             PainelErroLocal(
                 titulo = "Não foi possível marcar o caso",
@@ -254,10 +129,9 @@ fun TelaDossie(
             )
         }
         caso.fraco?.let {
-            Card(Modifier.fillMaxWidth()) {
+            Cartao(recuo = 16.dp) {
                 Text(
                     "Caso marcado como fraco: ${it.motivo}",
-                    Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -272,9 +146,9 @@ fun TelaDossie(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     motivosRapidos.forEach { motivo ->
-                        FilterChip(motivoSelecionado == motivo, {
+                        ChipEscolha(motivo, motivoSelecionado == motivo, {
                             motivoSelecionado = if (motivoSelecionado == motivo) null else motivo
-                        }, { Text(motivo) })
+                        })
                     }
                     OutlinedTextField(comentario, { comentario = it }, label = {
                         Text("Comentário (opcional)")
@@ -300,6 +174,84 @@ fun TelaDossie(
 }
 
 @Composable
+private fun SecoesDossie(caso: Caso) {
+    Secao("Empresa") {
+        Linha("Razão social", caso.empresa.razaoSocial)
+        Linha("História", caso.empresa.historia)
+        Linha("Ano de fundação", caso.empresa.fundadaEm.toString())
+        Linha("Funcionários", "${caso.empresa.funcionarios} pessoas")
+    }
+    Secao("Pedido") {
+        Linha("Linha", caso.pedido.linha)
+        Linha("Valor solicitado", formatarReais(caso.pedido.valor))
+        Linha("Prazo", "${caso.pedido.prazoMeses} meses")
+        Linha("Carência", "${caso.pedido.carenciaMeses} meses")
+        Linha("Finalidade", caso.pedido.finalidade)
+    }
+    Secao("DRE · ${caso.dre.periodo}") {
+        val periodo = caso.dre.periodo
+        Linha("Receita bruta", formatarReais(caso.dre.receitaBruta), periodo)
+        Linha("Deduções", formatarReais(caso.dre.deducoes), periodo)
+        Linha("Receita líquida", formatarReais(caso.dre.receitaLiquida), periodo)
+        Linha("CMV", formatarReais(caso.dre.cmv), periodo)
+        Linha("Despesas operacionais", formatarReais(caso.dre.despesasOperacionais), periodo)
+        Linha("EBITDA", formatarReais(caso.dre.ebitda), periodo)
+        Linha("Margem EBITDA", formatarPercentual(margemEbitda(caso)), periodo)
+        Linha("Depreciação", formatarReais(caso.dre.depreciacao), periodo)
+        Linha("Resultado financeiro", formatarReais(caso.dre.resultadoFinanceiro), periodo)
+        Linha("Lucro líquido", formatarReais(caso.dre.lucroLiquido), periodo)
+    }
+    Secao("Balanço · ${caso.balanco.dataBase}") {
+        val periodo = caso.balanco.dataBase
+        Linha("Ativo circulante", formatarReais(caso.balanco.ativoCirculante), periodo)
+        Linha("Ativo não circulante", formatarReais(caso.balanco.ativoNaoCirculante), periodo)
+        Linha("Ativo total", formatarReais(caso.balanco.ativoTotal), periodo)
+        Linha("Passivo circulante", formatarReais(caso.balanco.passivoCirculante), periodo)
+        Linha("Passivo não circulante", formatarReais(caso.balanco.passivoNaoCirculante), periodo)
+        Linha("Patrimônio líquido", formatarReais(caso.balanco.patrimonioLiquido), periodo)
+        Linha("Passivo total + PL", formatarReais(caso.balanco.passivoTotalMaisPl), periodo)
+        Linha("Prazo médio de recebimento", "${caso.balanco.prazoMedioRecebimentoDias} dias")
+        Linha("Prazo médio de pagamento", "${caso.balanco.prazoMedioPagamentoDias} dias")
+        Linha("Prazo médio de estoque", "${caso.balanco.prazoMedioEstoqueDias} dias")
+    }
+    Secao("Fluxo e cobertura · ${caso.fluxo.periodo}") {
+        val periodo = caso.fluxo.periodo
+        Linha("Geração operacional", formatarReais(caso.fluxo.geracaoOperacional), periodo)
+        Linha("Serviço da dívida atual", formatarReais(caso.fluxo.servicoDividaAtual), periodo)
+        Linha("Serviço da dívida com pedido", formatarReais(caso.fluxo.servicoDividaComPedido), periodo)
+        Linha("Cobertura da dívida com pedido", formatarVezes(coberturaDivida(caso)), periodo)
+    }
+    Secao("Dívidas") {
+        if (caso.dividas.isEmpty()) Text("Nenhuma dívida informada")
+        caso.dividas.forEach { divida ->
+            Linha(
+                divida.credor,
+                "Saldo ${formatarReais(
+                    divida.saldo,
+                )} em ${caso.balanco.dataBase} · parcela mensal ${formatarReais(
+                    divida.parcelaMensal,
+                )} · vencimento ${divida.vencimentoFinal}",
+            )
+        }
+    }
+    Secao("Garantias") {
+        if (caso.garantias.isEmpty()) Text("Nenhuma garantia informada")
+        caso.garantias.forEach {
+            Linha(
+                it.tipo,
+                "${it.descricao} · avaliação ${formatarReais(
+                    it.valorAvaliado,
+                )} em ${caso.balanco.dataBase}",
+            )
+        }
+    }
+    Secao("Documentos faltantes") {
+        if (caso.documentosFaltantes.isEmpty()) Text("Nenhum documento pendente")
+        caso.documentosFaltantes.forEach { Text("• $it") }
+    }
+}
+
+@Composable
 private fun Secao(
     titulo: String,
     conteudo: @Composable ColumnScope.() -> Unit,
@@ -314,7 +266,9 @@ private fun Secao(
 private fun Linha(
     rotulo: String,
     valor: String,
+    periodo: String? = null,
 ) {
+    val texto = if (periodo == null) valor else "$valor · $periodo"
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {
@@ -324,17 +278,9 @@ private fun Linha(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            valor,
+            texto,
             modifier = Modifier.weight(1f),
-            style =
-                if (valor.any(
-                        Char::isDigit,
-                    )
-                ) {
-                    MaterialTheme.typography.numero
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
+            style = if (texto.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
         )
     }
 }
