@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -79,6 +80,8 @@ fun FolhaExportarRelatorio(
         remember(relatorio.geradoEm, relatorio.nomeArquivoSugerido, context, scope) {
             EstadoExportacaoRelatorio(relatorio, context, scope)
         }
+    // O relatório pode ser corrigido com o mesmo nome e horário: a seleção fica, o documento acompanha.
+    SideEffect { estado.relatorio = relatorio }
     val salvarDocumento =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/pdf"),
@@ -132,11 +135,12 @@ fun FolhaExportarRelatorio(
 
 @Stable
 private class EstadoExportacaoRelatorio(
-    private val relatorio: RelatorioCoaching,
+    relatorioInicial: RelatorioCoaching,
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
-    var secoesSelecionadas by mutableStateOf(relatorio.secoesPadrao())
+    var relatorio by mutableStateOf(relatorioInicial)
+    var secoesSelecionadas by mutableStateOf(relatorioInicial.secoesPadrao())
         private set
     var processando by mutableStateOf(false)
         private set

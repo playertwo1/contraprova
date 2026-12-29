@@ -159,7 +159,7 @@ private fun ItemFilaRevisao(
                 .clip(RoundedCornerShape(Raios.papel))
                 .background(if (selecionada) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .selectable(selected = selecionada, role = Role.Tab, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

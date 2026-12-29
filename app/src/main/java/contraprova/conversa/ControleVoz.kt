@@ -393,11 +393,14 @@ internal class ControleVoz(
 
     suspend fun contarEEnviar(enviar: () -> Unit) {
         if (!maosLivres || estado != EstadoMaosLivres.CONTAGEM_ENVIO) return
-        restanteContagemMs = duracaoContagemMs
-        while (restanteContagemMs > 0L) {
-            val passo = minOf(PASSO_CONTAGEM_ENVIO_MS, restanteContagemMs)
+        // Conta à parte: uma duração nova só vale na próxima contagem.
+        var restante = duracaoContagemMs
+        restanteContagemMs = restante
+        while (restante > 0L) {
+            val passo = minOf(PASSO_CONTAGEM_ENVIO_MS, restante)
             delay(passo)
-            restanteContagemMs -= passo
+            restante -= passo
+            restanteContagemMs = restante
         }
         val atual = modelo.estado.value
         if (maosLivres && estado == EstadoMaosLivres.CONTAGEM_ENVIO && !fechado && !atual.carregando && atual.texto.isNotBlank()) {

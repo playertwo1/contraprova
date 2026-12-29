@@ -192,11 +192,10 @@ private fun blocosCriteriosConversa(
     mensagensPorId: Map<String, Mensagem>,
 ): List<BlocoRelatorio> {
     val vinculos = vinculosConversa(avaliacao)
-    val criteriosPorId = criterios.associateBy { it.id }
     return buildList {
         add(BlocoRelatorio.CabecalhoSecao("Critérios e falas citadas"))
         avaliacao.criterios.forEach { nota ->
-            val criterio = criteriosPorId[nota.criterioId]
+            val criterio = criterios.firstOrNull { it.id == nota.criterioId }
             val nome = criterio?.nome ?: nota.criterioId
             val maximo = criterio?.maximo ?: 0
             val lacuna = lacunaDoCriterio(nota, criterios)
