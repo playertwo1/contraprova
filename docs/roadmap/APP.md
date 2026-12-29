@@ -68,17 +68,20 @@ Aprovada pelo autor em 29/12/2026: telas e direção, ordem, Clientes na barra n
 
 **Sequência aprovada** — C22 → C23 → C24 → C25 antes de C6, C7 e C8. Assim a calibração, a v1.0.0 e o mês de uso real medem o app que vai ficar. C26 e C27 depois de CP8.
 
+**Inclusão proposta** — [C28](app/C28-PERSONALIDADE.md) entre C23 e C24, a partir do [estudo de personalidade](../reviews/PERSONALIDADE-CLIENTES-2026-12-29.md) pedido pelo autor em 29/12/2026. Fazer antes da C24 evita escrever os 6 clientes duas vezes. A posição na ordem aguarda aprovação.
+
 | Fase | Resultado | Checkpoint | Estado | Documento |
 |---|---|---|---|---|
 | C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em código (medição no aparelho e aceite pendentes) | [Linguagem visual](app/C22-LINGUAGEM.md) |
 | C23 | Todas as telas redesenhadas, da abertura aos erros. | CP23 | Não iniciada | [Telas redesenhadas](app/C23-TELAS.md) |
+| C28 | Cada cliente tem história, limites e jeito próprios, e reage ao que o gerente fez. | CP28 | Não iniciada (ordem aguarda aprovação) | [Clientes com personalidade](app/C28-PERSONALIDADE.md) |
 | C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Não iniciada | [Clientes e encontros](app/C24-CLIENTES.md) |
 | C25 | O nível muda o cliente, e cada tipo de conversa tem sua régua. | CP25 | Não iniciada | [Dificuldade e rubricas](app/C25-DIFICULDADE.md) |
 | C26 | O cliente lembra de você e dá para comparar encontros. | CP26 | Condicional a CP8 | [Caderno do cliente](app/C26-CADERNO.md) |
 | C27 | Dois decisores na mesa e clientes criados pelo autor. | CP27 | Condicional a CP8 | [Mesa e autoria](app/C27-MESA-AUTORIA.md) |
 
 ## Regras da etapa
-- Até CP8, checkpoints em ordem (C4 pode andar junto com C2–C3), com C22 a C25 antes de C6. Depois, seguir as dependências acima, cada um com aprovação do autor.
+- Até CP8, checkpoints em ordem (C4 pode andar junto com C2–C3), com C22 a C25 e C28 antes de C6. Depois, seguir as dependências acima, cada um com aprovação do autor.
 - Conteúdo sempre fictício; chave de API só no Android Keystore.
 - O Negotiation Arena fica congelado como está; dele só se copiam peças, sem editar aquele repositório (D14).
 - Commit do marco direto na `main`; push só quando o autor pedir.

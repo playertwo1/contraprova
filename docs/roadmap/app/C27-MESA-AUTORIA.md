@@ -4,7 +4,7 @@
 
 **Resultado:** treinar com dois decisores que discordam e montar um cliente fictício parecido com a conversa de amanhã.
 
-**Pré-requisito:** CP25.
+**Pré-requisito:** CP25 e CP28.
 
 **Origem:** modo duelo de `Prompts.kt` e validação de conteúdo de `Modelos.kt` no Arena.
 
@@ -16,6 +16,8 @@
 - [ ] **C27.5** Criar situação com missão e critério de sucesso.
 - [ ] **C27.6** Editar gera nova versão. Encontros antigos continuam com a versão em que foram jogados.
 - [ ] **C27.7** Aviso contra dados reais no formulário e bloqueio de CPF e CNPJ.
+- [ ] **C27.8** O editor usa a ficha da C28: escolher um jeito pronto, completar história e exemplos. As notas do autor ficam só na tela e nunca vão para a IA.
+- [ ] **C27.9** Na mesa com dois, cada pessoa tem confiança e preocupação próprias. Convencer uma não convence a outra.
 
 ## Aceite (CP27)
 - Dez trocas com dois decisores sem fala atribuída à pessoa errada.

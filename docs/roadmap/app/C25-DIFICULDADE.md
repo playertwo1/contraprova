@@ -4,7 +4,7 @@
 
 **Resultado:** subir de nível muda o comportamento do cliente, e cobrar é avaliado de um jeito diferente de prospectar.
 
-**Pré-requisito:** CP24.
+**Pré-requisito:** CP24 e CP28.
 
 **Origem:** `dificuldades.json`, armadilhas éticas de `cenarios.json` e as três rubricas de `Modelos.kt` do Arena.
 
@@ -16,9 +16,11 @@
 - [ ] **C25.5** Rubricas de cobrança e de prospecção somando 100, com nome e versão na avaliação. Notas de rubricas diferentes não entram na mesma média.
 - [ ] **C25.6** Aplicar os níveis também às conversas que nascem de um caso.
 - [ ] **C25.7** Pares de regressão na [C21](C21-LABORATORIO.md): a mesma pergunta nos níveis 1, 3 e 5, e uma promessa indevida em cada rubrica.
+- [ ] **C25.8** O nível muda a confiança inicial e a velocidade com que ela cai, usando o estado da C28.5. Voz, história e crenças continuam as mesmas.
 
 ## Aceite (CP25)
 - A mesma pergunta genérica libera o fato no nível 1 e não libera no nível 5, em 3 de 3 repetições com IA real.
 - O encerramento por cansaço acontece na fala prevista para o nível.
 - Avaliações antigas mantêm nota e rubrica originais.
 - O autor joga a mesma situação nos níveis 2 e 4 e confirma que a diferença é perceptível.
+- No nível 1 e no 5, o autor ainda reconhece o mesmo cliente.
