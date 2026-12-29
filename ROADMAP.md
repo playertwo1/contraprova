@@ -1,6 +1,6 @@
 # Contraprova · Roadmap Android
 
-[Índice detalhado das 24 fases](docs/roadmap/APP.md) · [Estado verificado](STATE.md) · [Guia de UX com 12 telas](design/jornada/README.md)
+[Índice detalhado das fases](docs/roadmap/APP.md) · [Estado verificado](STATE.md) · [Guia de UX com 12 telas](design/jornada/README.md)
 
 Treinamento individual de atendimento PJ com empresas fictícias. A jornada começa na investigação, passa pela defesa de uma decisão e termina com prática orientada pelas dificuldades observadas.
 
@@ -43,6 +43,17 @@ Treinamento individual de atendimento PJ com empresas fictícias. A jornada come
 - [C19 · Biblioteca de cenários e modo treinador](docs/roadmap/app/C19-CENARIOS.md)
 - [C20 · Relatórios individuais em PDF](docs/roadmap/app/C20-RELATORIOS.md)
 - [C21 · Laboratório de estratégias e regressões de IA](docs/roadmap/app/C21-LABORATORIO.md)
+
+## 5 · Interface nova e clientes (aprovada em 29/12/2026)
+
+C22 a C25 vêm antes da calibração e do uso real. [Telas, mapa e animações](design/v2/README.md) · [O que do Arena já está no app](docs/reviews/ARENA-NO-APP-2026-12-29.md).
+
+- [C22 · Linguagem visual](docs/roadmap/app/C22-LINGUAGEM.md)
+- [C23 · Telas redesenhadas](docs/roadmap/app/C23-TELAS.md)
+- [C24 · Clientes e encontros](docs/roadmap/app/C24-CLIENTES.md)
+- [C25 · Dificuldade e rubricas](docs/roadmap/app/C25-DIFICULDADE.md)
+- [C26 · Caderno do cliente](docs/roadmap/app/C26-CADERNO.md)
+- [C27 · Dois na mesa e autoria](docs/roadmap/app/C27-MESA-AUTORIA.md)
 
 ## Jornada visual
 

@@ -58,12 +58,27 @@ A inclusão das sete fases foi aprovada para planejamento em 16/12/2026. Os resp
 |---|---|---|---|---|
 | C17 | Conversar com as mãos livres ou ditar uma resposta e revisá-la antes do envio. A mesma transcrição alimenta o replay. | CP17 | Em andamento | [Atendimento por voz](app/C17-VOZ.md) |
 | C18 | Entender onde o gerente e dois avaliadores discordam sem substituir a avaliação oficial. | CP18 | Planejada | [Autoavaliação e duas avaliações independentes](app/C18-AVALIADORES.md) |
-| C19 | Treinar a mesma competência com personagens, interesses e níveis de resistência distintos. | CP19 | Planejada | [Biblioteca de cenários e modo treinador](app/C19-CENARIOS.md) |
-| C20 | Guardar uma avaliação ou um resumo de desenvolvimento em arquivo legível, sob controle do usuário. | CP20 | Planejada | [Relatórios individuais em PDF](app/C20-RELATORIOS.md) |
+| C19 | Treinar a mesma competência com personagens, interesses e níveis de resistência distintos. | CP19 | Treinador em código; o restante passou para C24, C25 e C27 | [Biblioteca de cenários e modo treinador](app/C19-CENARIOS.md) |
+| C20 | Guardar uma avaliação ou um resumo de desenvolvimento em arquivo legível, sob controle do usuário. | CP20 | Em código (aceite no aparelho pendente) | [Relatórios individuais em PDF](app/C20-RELATORIOS.md) |
 | C21 | Detectar pioras na negociação e na explicação das notas antes de alterar modelos ou prompts. | CP21 | Em andamento | [Laboratório de estratégias e regressões de IA](app/C21-LABORATORIO.md) |
 
+## Interface nova e clientes · proposta de 29/12/2026
+
+Aprovada pelo autor em 29/12/2026: telas e direção, ordem, Clientes na barra no lugar de Ajustes e encontro contando como sessão da semana, fora do indicador de pontos cegos. [Telas, mapa e animações](../../design/v2/README.md) · [O que do Arena já está no app](../reviews/ARENA-NO-APP-2026-12-29.md).
+
+**Sequência aprovada** — C22 → C23 → C24 → C25 antes de C6, C7 e C8. Assim a calibração, a v1.0.0 e o mês de uso real medem o app que vai ficar. C26 e C27 depois de CP8.
+
+| Fase | Resultado | Checkpoint | Estado | Documento |
+|---|---|---|---|---|
+| C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em andamento | [Linguagem visual](app/C22-LINGUAGEM.md) |
+| C23 | Todas as telas redesenhadas, da abertura aos erros. | CP23 | Não iniciada | [Telas redesenhadas](app/C23-TELAS.md) |
+| C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Não iniciada | [Clientes e encontros](app/C24-CLIENTES.md) |
+| C25 | O nível muda o cliente, e cada tipo de conversa tem sua régua. | CP25 | Não iniciada | [Dificuldade e rubricas](app/C25-DIFICULDADE.md) |
+| C26 | O cliente lembra de você e dá para comparar encontros. | CP26 | Condicional a CP8 | [Caderno do cliente](app/C26-CADERNO.md) |
+| C27 | Dois decisores na mesa e clientes criados pelo autor. | CP27 | Condicional a CP8 | [Mesa e autoria](app/C27-MESA-AUTORIA.md) |
+
 ## Regras da etapa
-- Até CP8, checkpoints em ordem (C4 pode andar junto com C2–C3). Depois, seguir as dependências acima, cada um com aprovação do autor.
+- Até CP8, checkpoints em ordem (C4 pode andar junto com C2–C3), com C22 a C25 antes de C6. Depois, seguir as dependências acima, cada um com aprovação do autor.
 - Conteúdo sempre fictício; chave de API só no Android Keystore.
 - O Negotiation Arena fica congelado como está; dele só se copiam peças, sem editar aquele repositório (D14).
 - Commit do marco direto na `main`; push só quando o autor pedir.
