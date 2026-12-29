@@ -358,6 +358,23 @@ fun sessoesNaSemana(
     }
 }
 
+/**
+ * Datas locais em que houve ao menos uma sessão avaliada (análise ou conversa) na [zona] informada.
+ */
+fun diasPraticados(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Set<LocalDate> =
+    buildSet {
+        analises.forEach { sessao ->
+            sessao.avaliacao?.let { add(dataLocal(it.avaliadaEm, zona)) }
+        }
+        conversas.forEach { sessao ->
+            sessao.avaliacao?.let { add(dataLocal(it.avaliadaEm, zona)) }
+        }
+    }
+
 /** Resultado do cálculo da sequência junto à lista atualizada de datas protegidas (ISO YYYY-MM-DD). */
 data class ResultadoSequencia(
     val resumo: ResumoSequencia,

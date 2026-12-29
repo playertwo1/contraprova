@@ -1,8 +1,13 @@
 package contraprova.dados
 
+import contraprova.analise.Avaliacao
+import contraprova.conversa.AvaliacaoConversa
 import contraprova.progresso.OrigemRevisao
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 class ImportacaoBackupTest {
     private fun resumo(
@@ -508,6 +513,93 @@ class ImportacaoBackupTest {
         assertEquals(
             listOf("2026-11-18", "2026-12-02", "2026-12-09"),
             planoMesclado.pacote.configuracao.diasProtegidosSequencia,
+        )
+    }
+
+    @Test fun importacaoRemoveDiaProtegidoQueFoiPraticadoEmOutroAparelhoEMantemProtecaoValidaNaSemana() {
+        val zonaSp = ZoneId.of("America/Sao_Paulo")
+        val quartaEmMs =
+            LocalDate
+                .of(2026, 12, 9)
+                .atTime(LocalTime.of(14, 0))
+                .atZone(zonaSp)
+                .toInstant()
+                .toEpochMilli()
+        val avaliacaoQuarta =
+            Avaliacao(
+                criterios = emptyList(),
+                total = 80,
+                observado = emptyList(),
+                inferencia = emptyList(),
+                desconhecido = emptyList(),
+                desfechosAlternativos = emptyList(),
+                avaliadaEm = quartaEmMs,
+            )
+        // Aparelho A protegeu quarta (09/12); Aparelho B praticou quarta (09/12) e protegeu sexta (11/12)
+        val aparelhoA =
+            DadosBackup(
+                casos = listOf(casoFicticio("c1")),
+                configuracao =
+                    ConfigApp(
+                        diasProtegidosSequencia = listOf("2026-12-09"),
+                    ),
+            )
+        val aparelhoB =
+            DadosBackup(
+                casos = listOf(casoFicticio("c1")),
+                analises = listOf(analiseFicticia("a1", "c1").copy(avaliacao = avaliacaoQuarta)),
+                configuracao =
+                    ConfigApp(
+                        diasProtegidosSequencia = listOf("2026-12-11"),
+                    ),
+            )
+
+        val plano = planejarImportacao(aparelhoB, aparelhoA, referencias, zona = zonaSp)
+        assertEquals(
+            listOf("2026-12-11"),
+            plano.pacote.configuracao.diasProtegidosSequencia,
+        )
+
+        // Sessão de conversa avaliada também exclui o dia protegido; sessão sem avaliação não exclui
+        val tercaEmMs =
+            LocalDate
+                .of(2026, 12, 15)
+                .atTime(LocalTime.of(10, 0))
+                .atZone(zonaSp)
+                .toInstant()
+                .toEpochMilli()
+        val conversaAvaliadaTerca =
+            conversaFicticia("v1", "c1").copy(
+                avaliacao =
+                    AvaliacaoConversa(
+                        criterios = emptyList(),
+                        total = 85,
+                        resumo = "Resumo fictício",
+                        comentarios = emptyList(),
+                        avaliadaEm = tercaEmMs,
+                    ),
+            )
+        val analiseSemAvaliacao = analiseFicticia("a2", "c1", atualizadaEm = tercaEmMs)
+        val planoConversa =
+            planejarImportacao(
+                recebido =
+                    DadosBackup(
+                        casos = listOf(casoFicticio("c1")),
+                        conversas = listOf(conversaAvaliadaTerca),
+                        analises = listOf(analiseSemAvaliacao),
+                        configuracao = ConfigApp(diasProtegidosSequencia = listOf("2026-12-17")),
+                    ),
+                atual =
+                    DadosBackup(
+                        casos = listOf(casoFicticio("c1")),
+                        configuracao = ConfigApp(diasProtegidosSequencia = listOf("2026-12-15")),
+                    ),
+                idsDeReferencia = referencias,
+                zona = zonaSp,
+            )
+        assertEquals(
+            listOf("2026-12-17"),
+            planoConversa.pacote.configuracao.diasProtegidosSequencia,
         )
     }
 }

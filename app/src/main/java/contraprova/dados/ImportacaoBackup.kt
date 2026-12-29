@@ -7,9 +7,11 @@ import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.diasPraticados
 import contraprova.treino.RegistroExercicioRapido
 import contraprova.treino.paraEntidade
 import kotlinx.serialization.json.Json
+import java.time.ZoneId
 
 /** Valores de `SessaoEntidade.modo` usados por ArquivoSessoesRoom e ArquivoConversasRoom. */
 internal const val MODO_SESSAO_ANALISE = "analise"
@@ -158,6 +160,7 @@ fun planejarImportacao(
     recebido: DadosBackup,
     atual: DadosBackup,
     idsDeReferencia: Set<String> = emptySet(),
+    zona: ZoneId = ZoneId.systemDefault(),
 ): PlanoImportacao {
     val casos =
         mesclarMaisRecente("Caso", atual.casos, recebido.casos, {
@@ -242,12 +245,14 @@ fun planejarImportacao(
         "exercício(s) rápido(s) com identificador, data ou caso de referência inválido",
     )
 
+    val diasPraticadosNaImportacao = diasPraticados(analises.valores, conversas.valores, zona)
     val configuracao =
         recebido.configuracao.copy(
             diasProtegidosSequencia =
                 normalizarDiasProtegidos(
                     atual.configuracao.diasProtegidosSequencia +
                         recebido.configuracao.diasProtegidosSequencia,
+                    diasExcluidos = diasPraticadosNaImportacao,
                 ),
         )
     val pacote =
