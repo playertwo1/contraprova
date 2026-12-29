@@ -1083,11 +1083,14 @@ class TelaConversaTest {
             aoErro: (String) -> Unit,
             aoEncerrar: () -> Unit,
         ) {
+            inicios++
             this.aoParcial = aoParcial
             this.aoFinal = aoFinal
             this.aoErro = aoErro
             this.aoEncerrar = aoEncerrar
         }
+
+        var inicios = 0
 
         fun emitirParcial(texto: String) {
             aoParcial?.invoke(texto)
@@ -1099,6 +1102,10 @@ class TelaConversaTest {
 
         fun emitirErro(erro: String) {
             aoErro?.invoke(erro)
+        }
+
+        fun encerrar() {
+            aoEncerrar?.invoke()
         }
 
         fun ultimoAoFinal(): ((String) -> Unit)? = aoFinal
@@ -1139,6 +1146,8 @@ class TelaConversaTest {
         var ultimoId: String? = null
         var ultimaVelocidade: Float? = null
         var paradas = 0
+        private var aoTerminarAtual: (() -> Unit)? = null
+        private var aoErroAtual: ((String) -> Unit)? = null
 
         override fun falar(
             mensagemId: String,
@@ -1149,10 +1158,30 @@ class TelaConversaTest {
         ) {
             ultimoId = mensagemId
             ultimaVelocidade = velocidade
+            aoTerminarAtual = aoTerminar
+            aoErroAtual = aoErro
+        }
+
+        fun concluirFala() {
+            val callback = aoTerminarAtual
+            aoTerminarAtual = null
+            aoErroAtual = null
+            callback?.invoke()
+        }
+
+        fun falharFala(erro: String) {
+            val erroCb = aoErroAtual
+            val fimCb = aoTerminarAtual
+            aoTerminarAtual = null
+            aoErroAtual = null
+            erroCb?.invoke(erro)
+            fimCb?.invoke()
         }
 
         override fun parar() {
             paradas++
+            aoTerminarAtual = null
+            aoErroAtual = null
         }
 
         override fun liberar() = Unit
@@ -1191,6 +1220,196 @@ class TelaConversaTest {
         override suspend fun listar() = listOfNotNull(sessao)
 
         override suspend fun doCaso(casoId: String) = sessao?.takeIf { it.casoId == casoId }
+    }
+
+    @Test fun modoMaosLivresEncadeiaOuvindoContagemPensandoFalandoEReaberturaDoMicrofone() {
+        val reconhecedor = ReconhecedorFalso()
+        val leitor = LeitorFalso()
+        val resposta = CompletableDeferred<TurnoCliente>()
+        val arquivo = ArquivoEmMemoria()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSuspenso(limiteFalas = 12, resposta = resposta),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = leitor,
+                consentimentoVozInicial = false,
+                permissaoAudioInicial = true,
+                duracaoContagemEnvioMs = 100L,
+                atrasoReaberturaMicrofoneMs = 50L,
+            )
+        }
+        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithText("Usar ditado por voz").assertIsDisplayed()
+        compose.onNodeWithText("Continuar").performClick()
+
+        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+        compose.onNodeWithText("Sua fala").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, reconhecedor.inicios)
+            reconhecedor.emitirFinal("Podemos parcelar em duas vezes.")
+            reconhecedor.encerrar()
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cliente pensando").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Cliente pensando").assertIsDisplayed()
+
+        resposta.complete(TurnoCliente("Duas parcelas ajuda.", emptyList(), "neutro"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cliente falando").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Interromper e falar").assertIsDisplayed()
+
+        compose.runOnIdle { leitor.concluirFala() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ouvindo").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { assertEquals(2, reconhecedor.inicios) }
+    }
+
+    @Test fun editarDuranteContagemDoModoMaosLivresCancelaEnvioEAbreTecladoComTexto() {
+        val reconhecedor = ReconhecedorFalso()
+        val arquivo = ArquivoEmMemoria()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+                duracaoContagemEnvioMs = 2_000L,
+            )
+        }
+        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.runOnIdle {
+            reconhecedor.emitirFinal("Desconto de dez por cento")
+            reconhecedor.encerrar()
+        }
+        compose.onNodeWithText("Enviando em 2s").assertIsDisplayed()
+        compose.onNodeWithText("Editar").performClick()
+
+        compose.onNodeWithText("Sua fala").assertIsDisplayed()
+        compose.onNodeWithText("Desconto de dez por cento").assertIsDisplayed()
+        compose.runOnIdle { assertNull(arquivo.sessao) }
+    }
+
+    @Test fun interromperEFalarParaLeituraEAbreMicrofoneImediatamente() {
+        val reconhecedor = ReconhecedorFalso()
+        val leitor = LeitorFalso()
+        val arquivo = ArquivoEmMemoria()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = arquivo,
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = leitor,
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+                duracaoContagemEnvioMs = 50L,
+            )
+        }
+        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.runOnIdle {
+            reconhecedor.emitirFinal("Como está o caixa?")
+            reconhecedor.encerrar()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cliente falando").fetchSemanticsNodes().isNotEmpty()
+        }
+        val paradasAntes = leitor.paradas
+        val iniciosAntes = reconhecedor.inicios
+        compose.onNodeWithText("Interromper e falar").performClick()
+
+        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(leitor.paradas > paradasAntes)
+            assertEquals(iniciosAntes + 1, reconhecedor.inicios)
+        }
+    }
+
+    @Test fun onStopPausaModoMaosLivresSemPerderRascunho() {
+        val reconhecedor = ReconhecedorFalso()
+        val dono = DonoCicloFalso()
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides dono) {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = ArquivoEmMemoria(),
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = reconhecedor,
+                    leitorVoz = LeitorFalso(),
+                    consentimentoVozInicial = true,
+                    permissaoAudioInicial = true,
+                )
+            }
+        }
+        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Proposta com prazo de 30 dias") }
+        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+
+        compose.runOnIdle { dono.registro.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { dono.registro.currentState = Lifecycle.State.RESUMED }
+
+        compose.onNodeWithText("Pausado").assertIsDisplayed()
+        compose.onNodeWithText("Proposta com prazo de 30 dias").assertIsDisplayed()
+        compose.onNodeWithText("Retomar").assertIsDisplayed()
+    }
+
+    @Test fun atingirLimiteDeFalasNoModoMaosLivresEncerraLoopEMostraVerAvaliacao() {
+        val reconhecedor = ReconhecedorFalso()
+        val resposta = CompletableDeferred<TurnoCliente>()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSuspenso(limiteFalas = 1, resposta = resposta),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+                duracaoContagemEnvioMs = 50L,
+            )
+        }
+        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.runOnIdle {
+            reconhecedor.emitirFinal("Última proposta")
+            reconhecedor.encerrar()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Cliente pensando").fetchSemanticsNodes().isNotEmpty()
+        }
+        resposta.complete(TurnoCliente("Fechado.", emptyList(), "neutro"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ver avaliação").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Ver avaliação").assertIsDisplayed()
+        compose.onNodeWithText("Ouvindo").assertDoesNotExist()
     }
 
     private fun sessao() =
