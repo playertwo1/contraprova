@@ -115,11 +115,17 @@ internal val ordemAnalise: Comparator<SessaoAnalise> = compareBy { it.atualizada
 internal val ordemConversa: Comparator<SessaoConversa> = compareBy { it.atualizadaEm }
 internal val ordemMapa: Comparator<MapaPontosCegos> = compareBy { it.geradoEm }
 
-/** Revisão avança por etapas; a que está mais adiante (e, no empate, com data mais tardia) é a mais recente. */
+/**
+ * Em conflito de revisão, vence o registro modificado mais recentemente ([ItemRevisao.atualizadoEm]).
+ * Quando ambos são legados (sem carimbo) ou empatam no instante, desempata por histórico de respostas,
+ * etapa e próxima data.
+ */
 internal val ordemRevisao: Comparator<ItemRevisao> =
     compareBy<ItemRevisao> {
-        it.etapa
-    }.thenBy { it.proximaEm }
+        it.atualizadoEm
+    }.thenBy { it.respostas.size }
+        .thenBy { it.etapa }
+        .thenBy { it.proximaEm }
 internal val ordemDiario: Comparator<EntradaDiario> = compareBy { it.criadaEm }
 
 /**

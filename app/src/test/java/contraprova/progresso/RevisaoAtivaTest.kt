@@ -467,6 +467,7 @@ class RevisaoAtivaTest {
             servico.adiarRevisaoParaAmanha(devida.id, hoje)
             val aposAdiar = arquivo.revisaoPorId(devida.id)!!
             assertEquals(inicioAmanha, aposAdiar.proximaEm)
+            assertEquals(hoje, aposAdiar.atualizadoEm)
             assertEquals(1, aposAdiar.etapa)
             assertEquals(listOf(RespostaRevisao.ACERTEI), aposAdiar.respostas)
             assertTrue(servico.revisoesPendentes(hoje).isEmpty())
@@ -478,13 +479,15 @@ class RevisaoAtivaTest {
             assertEquals(1, servico.resumoInicio(hoje).revisoesPendentes)
 
             // Suspender remove das pendentes e do resumo da tela Início.
-            servico.suspenderRevisao(devida.id, true)
+            servico.suspenderRevisao(devida.id, true, hoje + 10L)
+            assertEquals(hoje + 10L, arquivo.revisaoPorId(devida.id)!!.atualizadoEm)
             assertTrue(servico.revisoesPendentes(hoje).isEmpty())
             assertEquals(0, servico.resumoInicio(hoje).revisoesPendentes)
             assertEquals(listOf(devida.id), servico.revisoesSuspensas().map { it.id })
 
             // Reativar devolve para pendentes.
-            servico.suspenderRevisao(devida.id, false)
+            servico.suspenderRevisao(devida.id, false, hoje + 20L)
+            assertEquals(hoje + 20L, arquivo.revisaoPorId(devida.id)!!.atualizadoEm)
             assertEquals(listOf(devida.id), servico.revisoesPendentes(hoje).map { it.id })
             assertTrue(servico.revisoesSuspensas().isEmpty())
 
@@ -501,13 +504,14 @@ class RevisaoAtivaTest {
             )
             val futuraRespondida = arquivo.revisaoPorId(futura.id)!!
             assertEquals(1, futuraRespondida.etapa)
+            assertEquals(hoje, futuraRespondida.atualizadoEm)
             assertEquals(listOf(RespostaRevisao.ACERTEI), futuraRespondida.respostas)
 
-            // Excluir remove do banco e restaurar devolve o snapshot exato.
+            // Excluir remove do banco e restaurar devolve o snapshot atualizando o carimbo de modificação.
             servico.excluirRevisao(devida.id)
             assertNull(arquivo.revisaoPorId(devida.id))
             servico.restaurarRevisao(devida)
-            assertEquals(devida, arquivo.revisaoPorId(devida.id))
+            assertEquals(devida.copy(atualizadoEm = hoje), arquivo.revisaoPorId(devida.id))
         }
 
     private fun em(data: String): Long =

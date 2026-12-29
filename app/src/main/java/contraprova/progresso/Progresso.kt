@@ -128,6 +128,7 @@ data class RetencaoRevisao(
     val respostas: List<RespostaRevisao> = emptyList(),
     val contexto: String? = null,
     val suspenso: Boolean = false,
+    val atualizadoEm: Long = 0L,
 )
 
 /** Estado esperado de uma revisão para manter idempotência em toque duplo, inclusive em revisão antecipada. */
@@ -490,6 +491,7 @@ interface ServicoProgresso {
     suspend fun suspenderRevisao(
         id: String,
         suspenso: Boolean = true,
+        agora: Long = System.currentTimeMillis(),
     ) {}
 
     /** Exclui definitivamente um item de revisão. */

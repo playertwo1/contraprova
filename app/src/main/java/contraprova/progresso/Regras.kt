@@ -101,6 +101,7 @@ private fun novoItemRevisao(
         etapa = 0,
         proximaEm = agora + DIA,
         contexto = contexto?.trim()?.takeIf(String::isNotBlank),
+        atualizadoEm = agora,
     )
 
 fun concluir(
@@ -108,9 +109,9 @@ fun concluir(
     agora: Long,
 ): ItemRevisao =
     when (item.etapa) {
-        0 -> item.copy(etapa = 1, proximaEm = agora + 3 * DIA)
-        1 -> item.copy(etapa = 2, proximaEm = agora + 7 * DIA)
-        else -> item.copy(etapa = 3, concluido = true, proximaEm = agora)
+        0 -> item.copy(etapa = 1, proximaEm = agora + 3 * DIA, atualizadoEm = agora)
+        1 -> item.copy(etapa = 2, proximaEm = agora + 7 * DIA, atualizadoEm = agora)
+        else -> item.copy(etapa = 3, concluido = true, proximaEm = agora, atualizadoEm = agora)
     }
 
 /**
@@ -174,6 +175,7 @@ fun responder(
         concluido = concluido,
         resposta = resposta,
         respostas = item.respostas + resposta,
+        atualizadoEm = agora,
     )
 }
 
@@ -276,14 +278,15 @@ fun adiarParaAmanha(
 ): ItemRevisao {
     if (item.concluido) return item
     val amanha = inicioDoDia(dataLocal(agora, zona).plusDays(1), zona)
-    return item.copy(proximaEm = maxOf(item.proximaEm, amanha))
+    return item.copy(proximaEm = maxOf(item.proximaEm, amanha), atualizadoEm = agora)
 }
 
 /** Marca ou desmarca um item como suspenso. Itens concluídos permanecem inalterados. */
 fun alternarSuspensao(
     item: ItemRevisao,
     suspenso: Boolean,
-): ItemRevisao = if (item.concluido) item else item.copy(suspenso = suspenso)
+    agora: Long = item.atualizadoEm,
+): ItemRevisao = if (item.concluido) item else item.copy(suspenso = suspenso, atualizadoEm = agora)
 
 /**
  * Tempo ativo de uma sessão a partir dos trechos em primeiro plano (B07).
