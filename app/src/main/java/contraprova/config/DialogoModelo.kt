@@ -220,7 +220,7 @@ internal fun OpcaoRadioDialogo(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 52.dp)
             .selectable(
                 selected = selecionada,
                 enabled = enabled,
