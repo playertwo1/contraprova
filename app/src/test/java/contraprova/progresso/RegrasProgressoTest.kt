@@ -738,6 +738,120 @@ class RegrasProgressoTest {
             assertEquals(listOf("2026-12-09"), configSalva.diasProtegidosSequencia)
         }
 
+    @Test
+    fun servicoProgressoSubstituiDiaProtegidoObsoletoAposMudancaDeFusoEPreservaOutrasSemanas() =
+        runBlocking {
+            val zonaSp = ZoneId.of("America/Sao_Paulo")
+            // Cenário de mudança de fuso: 2026-12-08 (terça) estava salvo como protegido, mas no fuso atual
+            // a sessão noturna caiu na terça (08/12). O aluno praticou segunda (07/12), terça (08/12) e quarta (09/12),
+            // faltou na quinta (10/12) e abre o app na sexta (11/12).
+            val segunda = emDataHora(2026, 12, 7, 10, 0, zonaSp)
+            val terca = Instant.parse("2026-12-09T01:30:00Z").toEpochMilli() // 08/12 22:30 em São Paulo
+            val quarta = emDataHora(2026, 12, 9, 10, 0, zonaSp)
+            val sexta = emDataHora(2026, 12, 11, 12, 0, zonaSp)
+
+            var atualizacoes = 0
+            var configSalva = ConfigApp(diasProtegidosSequencia = listOf("2026-12-08"))
+            val repoConfig =
+                object : RepositorioConfig {
+                    override suspend fun carregar(): ConfigApp = configSalva
+
+                    override suspend fun salvar(c: ConfigApp) {
+                        configSalva = c
+                    }
+
+                    override suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp {
+                        atualizacoes++
+                        // Simula atualização concorrente de outra semana civil antes do transformar executar
+                        val atualComConcorrente =
+                            if (atualizacoes == 1) {
+                                configSalva.copy(
+                                    diasProtegidosSequencia =
+                                        listOf("2026-11-25") + configSalva.diasProtegidosSequencia,
+                                )
+                            } else {
+                                configSalva
+                            }
+                        val nova = transformar(atualComConcorrente)
+                        configSalva = nova
+                        return nova
+                    }
+                }
+            val dao = DaoFalso()
+            val casosArquivo =
+                object : ArquivoCasos {
+                    override suspend fun salvar(caso: Caso) = Unit
+
+                    override suspend fun buscar(id: String): Caso? = null
+
+                    override suspend fun listar(): List<Caso> = emptyList()
+
+                    override suspend fun marcarFraco(
+                        id: String,
+                        motivo: String,
+                        agora: Long,
+                    ) = Unit
+                }
+            val sessoesArquivo =
+                object : ArquivoSessoes {
+                    override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                    override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                    override suspend fun listar(): List<SessaoAnalise> =
+                        listOf(
+                            analise("s1", "c1", segunda, false),
+                            analise("s2", "c2", terca, false),
+                            analise("s3", "c3", quarta, false),
+                        )
+
+                    override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+                }
+            val conversasArquivo =
+                object : ArquivoConversas {
+                    override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                    override suspend fun buscar(id: String): SessaoConversa? = null
+
+                    override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+                    override suspend fun doCaso(casoId: String): SessaoConversa? = null
+                }
+            val mapeador =
+                object : MapeadorPontosCegos {
+                    override val catalogo: List<PontoChave> = emptyList()
+
+                    override suspend fun mapear(
+                        caso: Caso,
+                        sessao: SessaoAnalise,
+                    ): MapaPontosCegos = error("não usado")
+                }
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo = ArquivoProgressoRoom(dao),
+                    casos = casosArquivo,
+                    sessoes = sessoesArquivo,
+                    conversas = conversasArquivo,
+                    mapeador = mapeador,
+                    agora = { sexta },
+                    zona = zonaSp,
+                    config = repoConfig,
+                )
+
+            val primeiraCarga = servico.metricas(sexta)
+            val segundaCarga = servico.metricas(sexta)
+
+            assertEquals(3, primeiraCarga.sequencia.diasConsecutivos)
+            assertTrue(primeiraCarga.sequencia.protecaoUsadaNaSemana)
+            assertEquals(DayOfWeek.THURSDAY, primeiraCarga.sequencia.diaProtecaoNaSemana)
+            assertEquals(primeiraCarga.sequencia, segundaCarga.sequencia)
+            assertEquals(1, atualizacoes)
+            assertEquals(
+                listOf("2026-11-25", "2026-12-10"),
+                configSalva.diasProtegidosSequencia,
+            )
+        }
+
     private fun emDataHora(
         ano: Int,
         mes: Int,

@@ -3,6 +3,7 @@ package contraprova.dados
 import contraprova.ia.Papel
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class ConfigJsonTest {
     @Test
@@ -172,5 +173,16 @@ class ConfigJsonTest {
     fun configAntigaSemDiasProtegidosUsaListaVazia() {
         val lida = decodificarConfig("""{"modelos":{"GERADOR":"gpt-6-luna"}}""")
         assertEquals(emptyList<String>(), lida.diasProtegidosSequencia)
+    }
+
+    @Test
+    fun normalizarDiasProtegidosExcluiDiasPraticadosAntesDeDeduplicarSemana() {
+        // 2026-12-09 (quarta) e 2026-12-11 (sexta) pertencem à mesma semana civil (segunda 07/12..domingo 13/12)
+        val normalizados =
+            normalizarDiasProtegidos(
+                dias = listOf("2026-12-02", "2026-12-09", "2026-12-11", "invalida"),
+                diasExcluidos = setOf(LocalDate.of(2026, 12, 9)),
+            )
+        assertEquals(listOf("2026-12-02", "2026-12-11"), normalizados)
     }
 }

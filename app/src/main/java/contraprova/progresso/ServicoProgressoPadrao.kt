@@ -168,10 +168,12 @@ class ServicoProgressoPadrao(
                 diasProtegidosSalvos = diasSalvos,
             )
         if (resultado.houveNovaProtecao && config != null) {
+            val praticados = diasPraticados(sessoesAtuais, conversasAtuais, zona)
             config.atualizar { atual ->
                 val mesclados =
                     normalizarDiasProtegidos(
                         atual.diasProtegidosSequencia + resultado.diasProtegidosAtualizados,
+                        diasExcluidos = praticados,
                     )
                 if (mesclados != atual.diasProtegidosSequencia) {
                     atual.copy(diasProtegidosSequencia = mesclados)

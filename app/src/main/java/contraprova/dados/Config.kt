@@ -55,13 +55,18 @@ fun formatarVelocidadeLeitura(velocidade: Float): String =
     }
 
 /**
- * Normaliza datas ISO (YYYY-MM-DD) de dias protegidos na sequência: remove entradas inválidas,
- * mantém no máximo uma proteção por semana civil (segunda a domingo) e ordena da mais antiga à mais recente.
+ * Normaliza datas ISO (YYYY-MM-DD) de dias protegidos na sequência: remove entradas inválidas e datas
+ * presentes em [diasExcluidos], mantém no máximo uma proteção por semana civil (segunda a domingo)
+ * e ordena da mais antiga à mais recente.
  */
-fun normalizarDiasProtegidos(dias: List<String>): List<String> =
+fun normalizarDiasProtegidos(
+    dias: List<String>,
+    diasExcluidos: Set<LocalDate> = emptySet(),
+): List<String> =
     dias
         .asSequence()
         .mapNotNull { texto -> runCatching { LocalDate.parse(texto.trim()) }.getOrNull() }
+        .filterNot { it in diasExcluidos }
         .sorted()
         .distinctBy { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
         .map(LocalDate::toString)
