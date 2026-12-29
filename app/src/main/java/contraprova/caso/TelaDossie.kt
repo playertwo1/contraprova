@@ -19,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
 import contraprova.ui.Botao
@@ -266,19 +268,25 @@ private fun Linha(
     periodo: String? = null,
     corrido: Boolean = false,
 ) {
-    val texto = if (periodo == null) valor else "$valor · $periodo"
+    val apoio =
+        MaterialTheme.typography.bodyMedium
+            .toSpanStyle()
+            .copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {
         Text(
             rotulo,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            texto,
-            modifier = Modifier.weight(1f),
-            style = if (!corrido && texto.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
+            buildAnnotatedString {
+                append(valor)
+                periodo?.let { withStyle(apoio) { append(" · $it") } }
+            },
+            modifier = Modifier.weight(1f).alignByBaseline(),
+            style = if (!corrido && valor.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
         )
     }
 }

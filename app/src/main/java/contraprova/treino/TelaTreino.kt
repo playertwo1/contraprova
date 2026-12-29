@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -63,7 +62,7 @@ fun CartaoTreinoDeHoje(
             Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleMedium)
             Text(recomendacao.justificativa)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Fileira {
             Botao(onClick = onAbrir, enabled = recomendacao != null) { Text("Abrir treino") }
             BotaoContorno(onClick = onRapidos) { Text("Exercícios rápidos") }
         }
