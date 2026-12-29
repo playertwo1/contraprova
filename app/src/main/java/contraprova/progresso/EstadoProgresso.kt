@@ -57,24 +57,6 @@ fun escolherCasoDoDia(
     casosComConversaConcluida: Set<String>,
 ): Caso? = casos.firstOrNull { it.id !in casosComAnalise && it.id !in casosComConversaConcluida }
 
-fun filtrarHistorico(
-    casos: List<Caso>,
-    modo: FiltroModo,
-    analise: Set<String>,
-    conversa: Set<String>,
-    setor: String?,
-): List<Caso> =
-    casos.filter {
-        (setor == null || it.empresa.setor == setor) &&
-            when (modo) {
-                FiltroModo.TODOS -> true
-                FiltroModo.ANALISE -> it.id in analise
-                FiltroModo.CONVERSA ->
-                    it.id in
-                        conversa
-            }
-    }
-
 /** Entrada pré-processada do histórico para evitar normalização e buscas em mapa a cada tecla. */
 data class CasoHistoricoIndexado(
     val caso: Caso,
@@ -165,22 +147,6 @@ fun filtrarEOrdenarHistoricoIndexado(
     return filtrados.map { it.caso }
 }
 
-fun filtrarEOrdenarHistorico(
-    casos: List<Caso>,
-    modo: FiltroModo,
-    estado: EstadoDosCasos,
-    setor: String?,
-    busca: String = "",
-    ordenacao: OrdenacaoHistorico = OrdenacaoHistorico.MAIS_RECENTES,
-): List<Caso> =
-    filtrarEOrdenarHistoricoIndexado(
-        indice = indexarHistorico(casos, estado),
-        modo = modo,
-        setor = setor,
-        busca = busca,
-        ordenacao = ordenacao,
-    )
-
 fun textoMetaSemanal(
     sessoes: Int,
     meta: Int = 3,
@@ -192,20 +158,6 @@ data class EstadoDosCasos(
     val comConversa: Set<String>,
     val resumos: Map<String, ResumoHistoricoCaso> = emptyMap(),
 )
-
-fun rotuloEstadoCaso(
-    casoId: String,
-    estado: EstadoDosCasos,
-): String {
-    val temAnalise = casoId in estado.comAnalise
-    val temConversa = casoId in estado.comConversa
-    return when {
-        temAnalise && temConversa -> "Análise e Conversa"
-        temAnalise -> "Análise"
-        temConversa -> "Conversa"
-        else -> "Sem prática"
-    }
-}
 
 /**
  * Calcula em lote os conjuntos usados para escolher o caso do dia: qualquer análise marca o caso,
