@@ -125,7 +125,7 @@ private fun PilulaAlternar(
 @Composable
 internal fun PilulaVelocidade(
     voz: ControleVoz,
-    altura: Dp = 40.dp,
+    altura: Dp = 48.dp,
 ) {
     val rotulo = formatarVelocidadeLeitura(voz.velocidade)
     Pilula(

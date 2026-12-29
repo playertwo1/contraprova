@@ -42,9 +42,9 @@ internal class ControleVoz(
     private val limiteFalas: Int,
     private val reconhecedor: ReconhecedorVoz,
     private val leitor: LeitorVoz,
-    private val consentimentoInicial: Boolean?,
-    private val permissaoInicial: Boolean?,
-    val duracaoContagemMs: Long,
+    private var consentimentoInicial: Boolean?,
+    private var permissaoInicial: Boolean?,
+    duracaoContagemInicialMs: Long,
     velocidadeInicial: Float,
     leituraAutomaticaSalva: MutableState<Boolean>,
     private val aoMudarVelocidade: (Float) -> Unit,
@@ -69,7 +69,9 @@ internal class ControleVoz(
         private set
     var estado by mutableStateOf(EstadoMaosLivres.PAUSADO)
         private set
-    var restanteContagemMs by mutableLongStateOf(duracaoContagemMs)
+    var duracaoContagemMs by mutableLongStateOf(duracaoContagemInicialMs)
+        private set
+    var restanteContagemMs by mutableLongStateOf(duracaoContagemInicialMs)
         private set
 
     /** Mudam para reiniciar, respectivamente, a contagem de envio e a reabertura do microfone. */
@@ -102,6 +104,24 @@ internal class ControleVoz(
         modelo.estado.value.sessao
             .fechada(limiteFalas)
     private val emEdicao get() = modelo.estado.value.edicao() != null
+
+    /** Acompanha os parâmetros da tela sem recriar o controle, que pode estar no meio de um ditado. */
+    fun atualizarParametros(
+        consentimento: Boolean?,
+        permissao: Boolean?,
+        duracaoMs: Long,
+    ) {
+        permissaoInicial = permissao
+        if (consentimento != consentimentoInicial) {
+            consentimentoInicial = consentimento
+            consentimentoCarregado = consentimento != null
+            consentimentoDado = consentimento ?: false
+        }
+        if (duracaoMs != duracaoContagemMs) {
+            duracaoContagemMs = duracaoMs
+            restanteContagemMs = duracaoMs
+        }
+    }
 
     suspend fun carregarPreferencias() {
         if (consentimentoInicial == null) {

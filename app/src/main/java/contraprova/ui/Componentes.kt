@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -148,12 +149,13 @@ fun LinhaLigaDesliga(
     modifier: Modifier = Modifier,
     apoio: String? = null,
     enabled: Boolean = true,
+    recuo: PaddingValues = PaddingValues(vertical = Espacamento.xs),
 ) = Row(
     modifier
         .fillMaxWidth()
         .toggleable(value = ligado, enabled = enabled, role = Role.Switch, onValueChange = onMudar)
         .heightIn(min = 48.dp)
-        .padding(vertical = Espacamento.xs),
+        .padding(recuo),
     horizontalArrangement = Arrangement.spacedBy(Espacamento.lg),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -172,7 +174,7 @@ fun Pilula(
     modifier: Modifier = Modifier,
     icone: ImageVector? = null,
     marcada: Boolean = false,
-    altura: Dp = 40.dp,
+    altura: Dp = 48.dp,
 ) {
     val tintas = LocalTintas.current
     Surface(

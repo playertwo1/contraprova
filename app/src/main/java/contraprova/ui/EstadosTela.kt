@@ -78,12 +78,12 @@ fun EsperaCancelavel(
     onCancelar: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Row(
-    modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    modifier.fillMaxWidth(),
     Arrangement.spacedBy(Espacamento.md),
     Alignment.CenterVertically,
 ) {
     Registrando(Modifier.size(32.dp))
-    Apoio(mensagem, Modifier.weight(1f))
+    Apoio(mensagem, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
     BotaoTexto(onCancelar) { Text("Cancelar") }
 }
 

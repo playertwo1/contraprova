@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -115,7 +116,7 @@ fun TelaConversa(
     val leituraAutomatica = rememberSaveable(inicial.id) { mutableStateOf(false) }
     val aoMudarVelocidade by rememberUpdatedState(onAlterarVelocidadeLeitura)
     val voz =
-        remember(modelo, reconhecedor, leitor, duracaoContagemEnvioMs) {
+        remember(modelo, reconhecedor, leitor) {
             ControleVoz(
                 contexto = contexto,
                 modelo = modelo,
@@ -124,12 +125,13 @@ fun TelaConversa(
                 leitor = leitor,
                 consentimentoInicial = consentimentoVozInicial,
                 permissaoInicial = permissaoAudioInicial,
-                duracaoContagemMs = duracaoContagemEnvioMs,
+                duracaoContagemInicialMs = duracaoContagemEnvioMs,
                 velocidadeInicial = normalizarVelocidadeLeitura(velocidadeLeituraInicial),
                 leituraAutomaticaSalva = leituraAutomatica,
                 aoMudarVelocidade = { aoMudarVelocidade(it) },
             )
         }
+    SideEffect { voz.atualizarParametros(consentimentoVozInicial, permissaoAudioInicial, duracaoContagemEnvioMs) }
     LaunchedEffect(voz, velocidadeLeituraInicial) { voz.velocidade = normalizarVelocidadeLeitura(velocidadeLeituraInicial) }
 
     var mostrarContexto by rememberSaveable(inicial.id) { mutableStateOf(false) }
@@ -287,6 +289,8 @@ fun TelaConversa(
 
         // Invertida: começa pelo campo, que fica embaixo; avisos longos são vistos rolando para cima.
         val rolagemEntrada = rememberScrollState()
+        // O teclado abriu ou fechou e os botões mudaram de lugar: o campo e Enviar voltam à vista.
+        LaunchedEffect(semEspaco) { rolagemEntrada.scrollTo(0) }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -455,8 +459,9 @@ private fun FaixaGravando(voz: ControleVoz) {
         ) {
             Icon(IconesContraprova.Microfone, null, Modifier.size(18.dp), tintas.azulTexto)
             Text("Gravando · pt-BR", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            BotaoTexto(voz::pararDitado) { Text("Parar") }
-            BotaoTexto(voz::cancelarDitado) { Text("Cancelar") }
+            // A faixa ainda responde ao toque enquanto some; depois do ditado, Cancelar apagaria o que foi digitado.
+            BotaoTexto({ if (voz.gravando) voz.pararDitado() }) { Text("Parar") }
+            BotaoTexto({ if (voz.gravando) voz.cancelarDitado() }) { Text("Cancelar") }
         }
     }
 }

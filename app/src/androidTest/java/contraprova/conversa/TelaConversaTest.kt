@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -426,6 +427,44 @@ class TelaConversaTest {
                 .config[SemanticsProperties.EditableText]
                 .text
         assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo") && !campo.contains("dia"))
+    }
+
+    @Test fun cancelarEnquantoAFaixaDeGravacaoSomeNaoApagaOQueFoiDigitado() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Bom") }
+        val cancelar =
+            compose
+                .onNodeWithText("Cancelar")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .action
+
+        compose.onNode(hasSetTextAction()).performTextInput(" certo")
+        compose.runOnIdle { cancelar?.invoke() }
+
+        val campo =
+            compose
+                .onNode(hasSetTextAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.EditableText]
+                .text
+        assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo"))
     }
 
     @Test fun retornoAtrasadoDeUmDitadoNaoEncerraNemAlteraOSeguinte() {
