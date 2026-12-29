@@ -18,19 +18,24 @@ import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
 import contraprova.dados.ChaveRevisaoEntidade
 import contraprova.dados.CicloEntidade
+import contraprova.dados.ConfigApp
 import contraprova.dados.ContagemRetencao
 import contraprova.dados.DiarioEntidade
 import contraprova.dados.MapaEntidade
 import contraprova.dados.ProgressoDao
+import contraprova.dados.RepositorioConfig
 import contraprova.dados.RevisaoEntidade
 import contraprova.dados.TrechoEntidade
 import contraprova.dados.revisaoParaEntidade
+import contraprova.lembretes.DestinoLembrete
+import contraprova.lembretes.decidirLembreteDoDia
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -1130,5 +1135,412 @@ class ProgressoConsultasAlvoTest {
             assertEquals(0, dao["mapas"])
             assertEquals(0, dao["diario"])
             assertEquals(0, dao["ciclos"])
+        }
+
+    @Test
+    fun decidirLembreteDoDiaCarregaSessoesEConversasUmaVezEPulaTrechosQuandoDesnecessario() =
+        runBlocking {
+            val zona = ZoneId.of("America/Sao_Paulo")
+            val agoraSemana = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+            val ontem = agoraSemana - 86_400_000L
+            val anteontem = agoraSemana - 2 * 86_400_000L
+            val semanaAnterior = Instant.parse("2026-12-02T15:00:00Z").toEpochMilli()
+            val configLembrete =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                )
+
+            fun avaliacaoEm(ms: Long) = Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), ms)
+
+            fun conversaEm(
+                id: String,
+                ms: Long,
+            ) = SessaoConversa(
+                id = id,
+                casoId = "c1",
+                avaliacao = AvaliacaoConversa(emptyList(), 80, "", emptyList(), ms),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+
+            class ConfigEmMemoria(
+                var atual: ConfigApp = configLembrete,
+            ) : RepositorioConfig {
+                override suspend fun carregar(): ConfigApp = atual
+
+                override suspend fun salvar(c: ConfigApp) {
+                    atual = c
+                }
+
+                override suspend fun atualizar(transformar: (ConfigApp) -> ConfigApp): ConfigApp {
+                    atual = transformar(atual)
+                    return atual
+                }
+            }
+
+            suspend fun executarCenario(
+                analises: List<SessaoAnalise>,
+                conversas: List<SessaoConversa>,
+                trechos: Map<String, TrechoEntidade>,
+                configRepo: ConfigEmMemoria = ConfigEmMemoria(),
+            ): Pair<contraprova.lembretes.ConteudoLembrete?, Triple<Int, Int, DaoObservavel>> {
+                val dao = DaoObservavel().apply { this.trechos.putAll(trechos) }
+                var sessoesListagens = 0
+                var conversasListagens = 0
+                val servico =
+                    ServicoProgressoPadrao(
+                        arquivo = ArquivoProgressoRoom(dao),
+                        casos = CasosNaoUsados,
+                        sessoes =
+                            object : ArquivoSessoes {
+                                override suspend fun salvar(sessao: SessaoAnalise) = error("não usado")
+
+                                override suspend fun buscar(id: String) = error("não usado")
+
+                                override suspend fun listar(): List<SessaoAnalise> {
+                                    sessoesListagens++
+                                    return analises
+                                }
+
+                                override suspend fun doCaso(casoId: String) = error("não usado")
+                            },
+                        conversas =
+                            object : ArquivoConversas {
+                                override suspend fun salvar(sessao: SessaoConversa) = error("não usado")
+
+                                override suspend fun buscar(id: String) = error("não usado")
+
+                                override suspend fun listar(): List<SessaoConversa> {
+                                    conversasListagens++
+                                    return conversas
+                                }
+
+                                override suspend fun doCaso(casoId: String) = error("não usado")
+                            },
+                        mapeador = MapeadorFixo(emptyList()),
+                        agora = { agoraSemana },
+                        zona = zona,
+                        config = configRepo,
+                    )
+                val conteudo = decidirLembreteDoDia(configLembrete, servico, agoraSemana)
+                return conteudo to Triple(sessoesListagens, conversasListagens, dao)
+            }
+
+            // 1. Praticou hoje e falta completar a meta semanal: 1 leitura de sessões/conversas + 1 de trechos.
+            val (conteudoMeta, contagensMeta) =
+                executarCenario(
+                    analises = listOf(SessaoAnalise("s-hoje", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoEm(agoraSemana - 60_000L))),
+                    conversas = emptyList(),
+                    trechos = mapOf("s-hoje@1" to TrechoEntidade("s-hoje@1", "s-hoje", 0L, 15 * 60_000L)),
+                )
+            assertNotNull(conteudoMeta)
+            assertEquals(DestinoLembrete.INICIO, conteudoMeta!!.destino)
+            assertTrue(conteudoMeta.mensagem.contains("Faltam 2 sessões"))
+            assertEquals(1, contagensMeta.first)
+            assertEquals(1, contagensMeta.second)
+            assertEquals(1, contagensMeta.third["trechos"])
+            assertEquals(0, contagensMeta.third["mapas"])
+            assertEquals(0, contagensMeta.third["diario"])
+            assertEquals(0, contagensMeta.third["ciclos"])
+
+            // 2. Sequência em risco (praticou ontem, não hoje): 1 leitura de sessões/conversas e 0 de trechos.
+            val (conteudoRisco, contagensRisco) =
+                executarCenario(
+                    analises = listOf(SessaoAnalise("s-ontem", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoEm(ontem))),
+                    conversas = emptyList(),
+                    trechos = mapOf("s-ontem@1" to TrechoEntidade("s-ontem@1", "s-ontem", 0L, 15 * 60_000L)),
+                )
+            assertNotNull(conteudoRisco)
+            assertEquals("Sua sequência está em risco", conteudoRisco!!.titulo)
+            assertEquals(1, contagensRisco.first)
+            assertEquals(1, contagensRisco.second)
+            assertEquals(0, contagensRisco.third["trechos"])
+
+            // 3. Sem sessão avaliada na semana atual: 1 leitura de sessões/conversas e 0 de trechos.
+            val (conteudoSemSemana, contagensSemSemana) =
+                executarCenario(
+                    analises = listOf(SessaoAnalise("s-antiga", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoEm(semanaAnterior))),
+                    conversas = emptyList(),
+                    trechos = mapOf("s-antiga@1" to TrechoEntidade("s-antiga@1", "s-antiga", 0L, 15 * 60_000L)),
+                )
+            assertNotNull(conteudoSemSemana)
+            assertTrue(conteudoSemSemana!!.mensagem.contains("Faltam 3 sessões"))
+            assertEquals(1, contagensSemSemana.first)
+            assertEquals(1, contagensSemSemana.second)
+            assertEquals(0, contagensSemSemana.third["trechos"])
+
+            // 4. Proteção automática de sequência continua sendo persistida quando há lacuna de 1 dia.
+            val configProtecao = ConfigEmMemoria()
+            val (_, contagensProtecao) =
+                executarCenario(
+                    analises = listOf(SessaoAnalise("s-anteontem", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacaoEm(anteontem))),
+                    conversas = listOf(conversaEm("v-hoje", agoraSemana - 60_000L)),
+                    trechos = mapOf("v-hoje@1" to TrechoEntidade("v-hoje@1", "v-hoje", 0L, 15 * 60_000L)),
+                    configRepo = configProtecao,
+                )
+            assertEquals(1, contagensProtecao.first)
+            assertEquals(1, contagensProtecao.second)
+            assertEquals(listOf("2026-12-08"), configProtecao.atual.diasProtegidosSequencia)
+        }
+
+    @Test
+    fun metricasEResumoInicioExecutamAgregacaoNoDispatcherDeCalculo() =
+        runBlocking {
+            val zona = ZoneId.of("America/Sao_Paulo")
+            val agoraSemana = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+            val avaliacao = Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), agoraSemana - 60_000L)
+            val analises = listOf(SessaoAnalise("s1", "c1", criadaEm = 1, atualizadaEm = 10, avaliacao = avaliacao))
+            val conversas =
+                listOf(
+                    SessaoConversa(
+                        id = "v1",
+                        casoId = "c1",
+                        avaliacao = AvaliacaoConversa(emptyList(), 85, "", emptyList(), agoraSemana - 120_000L),
+                        criadaEm = 1,
+                        atualizadaEm = 10,
+                    ),
+                )
+            val casos = listOf(casoFicticio("c1"))
+            val dao = DaoObservavel()
+            dao.ciclos["ciclo-1"] = CicloEntidade("ciclo-1", agoraSemana - 7 * 86_400_000L, agoraSemana + 21 * 86_400_000L, true)
+            dao.trechos["s1@1"] = TrechoEntidade("s1@1", "s1", 0L, 15 * 60_000L)
+            dao.trechos["v1@1"] = TrechoEntidade("v1@1", "v1", 0L, 12 * 60_000L)
+
+            val despachos = AtomicInteger(0)
+            val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "worker-calculo-progresso") }
+            val base = executor.asCoroutineDispatcher()
+            val dispatcherCalculo =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) {
+                        despachos.incrementAndGet()
+                        base.dispatch(
+                            context,
+                            Runnable {
+                                assertEquals("worker-calculo-progresso", Thread.currentThread().name)
+                                block.run()
+                            },
+                        )
+                    }
+                }
+
+            try {
+                assertNotEquals("worker-calculo-progresso", Thread.currentThread().name)
+                val arquivo = ArquivoProgressoRoom(dao)
+                val servico =
+                    ServicoProgressoPadrao(
+                        arquivo = arquivo,
+                        casos =
+                            object : ArquivoCasos {
+                                override suspend fun salvar(caso: Caso) = error("não usado")
+
+                                override suspend fun buscar(id: String) = error("não usado")
+
+                                override suspend fun listar(): List<Caso> = casos
+
+                                override suspend fun marcarFraco(
+                                    id: String,
+                                    motivo: String,
+                                    agora: Long,
+                                ) = error("não usado")
+                            },
+                        sessoes =
+                            object : ArquivoSessoes {
+                                override suspend fun salvar(sessao: SessaoAnalise) = error("não usado")
+
+                                override suspend fun buscar(id: String) = error("não usado")
+
+                                override suspend fun listar(): List<SessaoAnalise> = analises
+
+                                override suspend fun doCaso(casoId: String) = error("não usado")
+                            },
+                        conversas =
+                            object : ArquivoConversas {
+                                override suspend fun salvar(sessao: SessaoConversa) = error("não usado")
+
+                                override suspend fun buscar(id: String) = error("não usado")
+
+                                override suspend fun listar(): List<SessaoConversa> = conversas
+
+                                override suspend fun doCaso(casoId: String) = error("não usado")
+                            },
+                        mapeador = MapeadorFixo(emptyList()),
+                        agora = { agoraSemana },
+                        zona = zona,
+                        dispatcherCalculo = dispatcherCalculo,
+                    )
+
+                val metricas = servico.metricas(agoraSemana)
+                assertEquals(1, despachos.get())
+
+                val esperado =
+                    metricasD9(
+                        mapas = emptyList(),
+                        analises = analises,
+                        conversas = conversas,
+                        diario = emptyList(),
+                        agora = agoraSemana,
+                        zona = zona,
+                        tempos = arquivo.trechos(),
+                        ciclo = arquivo.ciclos().single(),
+                    )
+                assertEquals(esperado, metricas)
+
+                val resumo = servico.resumoInicio(agoraSemana)
+                assertEquals(metricas, resumo.metricas)
+                assertEquals(2, despachos.get())
+
+                servico.resumoSequencia(agoraSemana)
+                assertEquals(3, despachos.get())
+
+                assertEquals(2, servico.sessoesNaSemana(agoraSemana))
+                assertTrue(despachos.get() >= 5)
+
+                val antesLembrete = despachos.get()
+                val lembrete = servico.resumoLembreteDiario(agoraSemana, incluirSessoesNaSemana = true)
+                assertEquals(2, lembrete.sessoesNaSemana)
+                assertTrue(despachos.get() >= antesLembrete + 2)
+            } finally {
+                executor.shutdown()
+            }
+        }
+
+    @Test
+    fun benchmark500SessoesMetricasResumoInicioELembreteDiario() =
+        runBlocking {
+            val zona = ZoneId.of("America/Sao_Paulo")
+            val agoraBench = Instant.parse("2026-12-09T15:00:00Z").toEpochMilli()
+            val diaMs = 86_400_000L
+            val casos = (0 until 50).map { casoFicticio("c$it") }
+            val dao = DaoObservavel()
+            dao.ciclos["ciclo-ativo"] =
+                CicloEntidade("ciclo-ativo", agoraBench - 14 * diaMs, agoraBench + 14 * diaMs, true)
+
+            val analises =
+                (0 until 300).map { i ->
+                    val avaliadaEm = agoraBench - (i.toLong() % 180L) * diaMs - 60_000L
+                    val id = "sa-$i"
+                    repeat(6) { bloco ->
+                        val ordem = (5 - bloco)
+                        val inicio = ordem * 3 * 60_000L
+                        dao.trechos["$id@$bloco"] = TrechoEntidade("$id@$bloco", id, inicio, inicio + 2 * 60_000L)
+                    }
+                    SessaoAnalise(
+                        id = id,
+                        casoId = "c${i % 50}",
+                        criadaEm = avaliadaEm - 1_000_000L,
+                        atualizadaEm = avaliadaEm,
+                        avaliacao = Avaliacao(emptyList(), 0, emptyList(), emptyList(), emptyList(), emptyList(), avaliadaEm),
+                    )
+                }
+            val conversas =
+                (0 until 200).map { i ->
+                    val avaliadaEm = agoraBench - (i.toLong() % 180L) * diaMs - 120_000L
+                    val id = "sc-$i"
+                    repeat(6) { bloco ->
+                        val ordem = (5 - bloco)
+                        val inicio = ordem * 3 * 60_000L
+                        dao.trechos["$id@$bloco"] = TrechoEntidade("$id@$bloco", id, inicio, inicio + 2 * 60_000L)
+                    }
+                    SessaoConversa(
+                        id = id,
+                        casoId = "c${i % 50}",
+                        avaliacao = AvaliacaoConversa(emptyList(), 80, "", emptyList(), avaliadaEm),
+                        criadaEm = avaliadaEm - 1_000_000L,
+                        atualizadaEm = avaliadaEm,
+                    )
+                }
+
+            var sessoesListagens = 0
+            var conversasListagens = 0
+            val servico =
+                ServicoProgressoPadrao(
+                    arquivo = ArquivoProgressoRoom(dao),
+                    casos =
+                        object : ArquivoCasos {
+                            override suspend fun salvar(caso: Caso) = error("não usado")
+
+                            override suspend fun buscar(id: String) = error("não usado")
+
+                            override suspend fun listar(): List<Caso> = casos
+
+                            override suspend fun marcarFraco(
+                                id: String,
+                                motivo: String,
+                                agora: Long,
+                            ) = error("não usado")
+                        },
+                    sessoes =
+                        object : ArquivoSessoes {
+                            override suspend fun salvar(sessao: SessaoAnalise) = error("não usado")
+
+                            override suspend fun buscar(id: String) = error("não usado")
+
+                            override suspend fun listar(): List<SessaoAnalise> {
+                                sessoesListagens++
+                                return analises
+                            }
+
+                            override suspend fun doCaso(casoId: String) = error("não usado")
+                        },
+                    conversas =
+                        object : ArquivoConversas {
+                            override suspend fun salvar(sessao: SessaoConversa) = error("não usado")
+
+                            override suspend fun buscar(id: String) = error("não usado")
+
+                            override suspend fun listar(): List<SessaoConversa> {
+                                conversasListagens++
+                                return conversas
+                            }
+
+                            override suspend fun doCaso(casoId: String) = error("não usado")
+                        },
+                    mapeador = MapeadorFixo(emptyList()),
+                    agora = { agoraBench },
+                    zona = zona,
+                )
+            val configLembrete =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 3,
+                    lembreteMetaSemanal = true,
+                )
+
+            // Aquecimento
+            repeat(3) {
+                servico.metricas(agoraBench)
+                servico.resumoInicio(agoraBench)
+                decidirLembreteDoDia(configLembrete, servico, agoraBench)
+            }
+
+            val iteracoes = 10
+            val tMetricas =
+                measureNanoTime {
+                    repeat(iteracoes) { servico.metricas(agoraBench) }
+                }
+            val tResumoInicio =
+                measureNanoTime {
+                    repeat(iteracoes) { servico.resumoInicio(agoraBench) }
+                }
+            sessoesListagens = 0
+            conversasListagens = 0
+            val tLembrete =
+                measureNanoTime {
+                    repeat(iteracoes) { decidirLembreteDoDia(configLembrete, servico, agoraBench) }
+                }
+
+            println(
+                "BENCHMARK_PROGRESSO_AFTER 500sessoes: metricasAvgMs=${"%.3f".format(tMetricas / 1e6 / iteracoes)} " +
+                    "resumoInicioAvgMs=${"%.3f".format(tResumoInicio / 1e6 / iteracoes)} " +
+                    "lembreteAvgMs=${"%.3f".format(tLembrete / 1e6 / iteracoes)}",
+            )
+
+            assertEquals(iteracoes, sessoesListagens)
+            assertEquals(iteracoes, conversasListagens)
         }
 }

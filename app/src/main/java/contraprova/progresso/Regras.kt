@@ -350,9 +350,15 @@ fun sessoesNaSemana(
     agora: Long,
     zona: ZoneId = ZoneId.systemDefault(),
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+): Int = sessoesNaSemana(sessoesAvaliadas(analises, conversas, tempos), agora, zona)
+
+internal fun sessoesNaSemana(
+    avaliadas: List<SessaoAvaliada>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
 ): Int {
     val (de, ate) = limitesSemanaCivil(agora, zona)
-    return sessoesAvaliadas(analises, conversas, tempos).count {
+    return avaliadas.count {
         it.avaliadaEm in de until ate &&
             it.tempoMs?.let(::naFaixaDeSessao) == true
     }
@@ -394,9 +400,21 @@ fun calcularSequencia(
     zona: ZoneId = ZoneId.systemDefault(),
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
     diasProtegidosSalvos: List<String> = emptyList(),
+): ResultadoSequencia =
+    calcularSequencia(
+        avaliadas = sessoesAvaliadas(analises, conversas, tempos),
+        agora = agora,
+        zona = zona,
+        diasProtegidosSalvos = diasProtegidosSalvos,
+    )
+
+internal fun calcularSequencia(
+    avaliadas: List<SessaoAvaliada>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    diasProtegidosSalvos: List<String> = emptyList(),
 ): ResultadoSequencia {
     val hoje = dataLocal(agora, zona)
-    val avaliadas = sessoesAvaliadas(analises, conversas, tempos)
     val diasPraticados =
         avaliadas
             .asSequence()
@@ -579,27 +597,51 @@ fun metricasD9(
     tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
     ciclo: CicloProgresso? = null,
     diasProtegidos: List<String> = emptyList(),
+): MetricasD9 =
+    metricasD9(
+        mapas = mapas,
+        analises = analises,
+        conversas = conversas,
+        diario = diario,
+        avaliadas = sessoesAvaliadas(analises, conversas, tempos),
+        agora = agora,
+        zona = zona,
+        ciclo = ciclo,
+        diasProtegidos = diasProtegidos,
+    )
+
+internal fun metricasD9(
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    diario: List<EntradaDiario>,
+    avaliadas: List<SessaoAvaliada>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    ciclo: CicloProgresso? = null,
+    diasProtegidos: List<String> = emptyList(),
+    sequenciaCalculada: ResumoSequencia? = null,
 ): MetricasD9 {
-    val naSemana = sessoesNaSemana(analises, conversas, agora, zona, tempos)
-    val sequencia = calcularSequencia(analises, conversas, agora, zona, tempos, diasProtegidos).resumo
+    val naSemana = sessoesNaSemana(avaliadas, agora, zona)
+    val sequencia = sequenciaCalculada ?: calcularSequencia(avaliadas, agora, zona, diasProtegidos).resumo
     return MetricasD9(
         naSemana,
         META_SESSOES_SEMANA,
         ciclo?.let {
-            calcularCiclo(it, mapas, analises, diario, conversas, tempos, zona)
+            calcularCiclo(it, mapas, analises, diario, conversas, avaliadas, zona)
         },
         sequencia,
     )
 }
 
 /** Sessão com avaliação; [tempoMs] nulo quando nenhum trecho foi medido. */
-private data class SessaoAvaliada(
+internal data class SessaoAvaliada(
     val id: String,
     val avaliadaEm: Long,
     val tempoMs: Long?,
 )
 
-private fun sessoesAvaliadas(
+internal fun sessoesAvaliadas(
     analises: List<SessaoAnalise>,
     conversas: List<SessaoConversa>,
     tempos: Map<String, List<TrechoAtivo>>,
@@ -640,6 +682,25 @@ internal fun calcularCiclo(
     conversas: List<SessaoConversa>,
     tempos: Map<String, List<TrechoAtivo>>,
     zona: ZoneId,
+): MetricasCiclo =
+    calcularCiclo(
+        ciclo = ciclo,
+        mapas = mapas,
+        analises = analises,
+        diario = diario,
+        conversas = conversas,
+        avaliadas = sessoesAvaliadas(analises, conversas, tempos),
+        zona = zona,
+    )
+
+internal fun calcularCiclo(
+    ciclo: CicloProgresso,
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    diario: List<EntradaDiario>,
+    conversas: List<SessaoConversa>,
+    avaliadas: List<SessaoAvaliada>,
+    zona: ZoneId,
 ): MetricasCiclo {
     val inicio = dataLocal(ciclo.inicioMs, zona)
     val limites =
@@ -655,7 +716,6 @@ internal fun calcularCiclo(
                 ),
             )
         }
-    val avaliadas = sessoesAvaliadas(analises, conversas, tempos)
     val analisesAvaliadas =
         analises
             .mapNotNull { s ->
