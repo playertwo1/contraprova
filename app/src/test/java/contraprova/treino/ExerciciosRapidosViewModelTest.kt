@@ -208,11 +208,10 @@ class ExerciciosRapidosViewModelTest {
     @Test fun fecharExercicioLimpaEstadoDeExercicioMantendoBiblioteca() =
         runTest(dispatcher) {
             val modelo =
-                ExerciciosRapidosViewModel
-                    .Factory(
-                        registro = RegistroMemoria(),
-                        carregar = { listOf(casoReferenciaExemplo()) },
-                    ).create(ExerciciosRapidosViewModel::class.java)
+                ExerciciosRapidosViewModel(
+                    registro = RegistroMemoria(),
+                    carregar = { listOf(casoReferenciaExemplo()) },
+                )
             advanceUntilIdle()
 
             modelo.abrirExercicio(TipoExercicioRapido.INCONSISTENCIA_FINANCEIRA)

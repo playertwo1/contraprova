@@ -9,8 +9,8 @@ import contraprova.analise.lacunaDaNota
 import contraprova.analise.textoAjusteNota
 import contraprova.analise.textoMudancaConfianca
 import contraprova.caso.Caso
-import contraprova.progresso.CATALOGO_PONTOS
 import contraprova.progresso.MapaPontosCegos
+import contraprova.progresso.pontoDoCatalogo
 import java.time.ZoneId
 
 /**
@@ -90,7 +90,7 @@ fun montarRelatorioAnalise(
             if (mapaPontosCegos != null) {
                 val esquecidosTexto =
                     mapaPontosCegos.esquecidosAplicaveis().map { id ->
-                        CATALOGO_PONTOS.firstOrNull { it.id == id }?.texto ?: id
+                        pontoDoCatalogo(id)?.texto ?: id
                     }
                 if (esquecidosTexto.isNotEmpty()) {
                     add(

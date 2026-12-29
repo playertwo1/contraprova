@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,8 +45,7 @@ fun TelaNovoCaso(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
 ) {
-    val fabrica = remember(gerador, arquivo) { NovoCasoViewModel.Factory(gerador, arquivo) }
-    val modelo = viewModel<NovoCasoViewModel>(key = "novo-caso", factory = fabrica)
+    val modelo = viewModel(key = "novo-caso") { NovoCasoViewModel(gerador, arquivo) }
     val estado by modelo.estado.collectAsState()
     LaunchedEffect(estado.casoPronto) {
         val pronto = modelo.consumirCasoPronto() ?: return@LaunchedEffect

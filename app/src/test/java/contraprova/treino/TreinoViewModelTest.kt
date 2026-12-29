@@ -161,7 +161,7 @@ class TreinoViewModelTest {
         }
 
     @Test fun atualizarRecomendacaoPreservaRecomendacaoNoEstado() {
-        val modelo = TreinoViewModel.Factory(GeradorControlado(caso()), ArquivoMemoria()).create(TreinoViewModel::class.java)
+        val modelo = TreinoViewModel(GeradorControlado(caso()), ArquivoMemoria())
         val rec =
             RecomendacaoDia(
                 competencia = Competencia.entries.first(),

@@ -1,24 +1,24 @@
 package contraprova.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +27,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -100,24 +103,9 @@ fun CartaoAncoradoResultado(
         estadoAncoras.registrar(id, ancora)
         onDispose { estadoAncoras.remover(id, ancora) }
     }
-    Card(
-        modifier = modifier.fillMaxWidth().bringIntoViewRequester(ancora),
-        colors =
-            CardDefaults.cardColors(
-                containerColor =
-                    if (estadoAncoras.foco == id) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(Espacamento.lg),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            content = conteudo,
-        )
-    }
+    val tintas = LocalTintas.current
+    val cor by animateColorAsState(if (estadoAncoras.foco == id) tintas.azulClaro else tintas.papel, Molas.sobe.ouDireto(), label = "foco")
+    Cartao(modifier.bringIntoViewRequester(ancora), cor, conteudo = conteudo)
 }
 
 /** Exibe a pontuação total da avaliação com descrição acessível para leitores de tela. */
@@ -127,43 +115,51 @@ fun PontuacaoTotalResultado(
     modifier: Modifier = Modifier,
     maximo: Int = 100,
 ) {
+    val nota =
+        buildAnnotatedString {
+            withStyle(Escala.nota.toSpanStyle()) { append("$total") }
+            append("/$maximo")
+        }
     Text(
-        text = "$total/$maximo",
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier =
-            modifier.semantics {
-                contentDescription = "Pontuação total: $total de $maximo"
-            },
+        nota,
+        modifier.semantics { contentDescription = "Pontuação total: $total de $maximo" },
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.numero,
     )
 }
 
-/** Cabeçalho de critério com nome e pontuação estilizada em `titleMedium` e semântica acessível. */
+/** Nome do critério, pontos e a barra que se enche uma vez quando ele aparece. */
 @Composable
 fun CabecalhoCriterioResultado(
     rotulo: String,
     pontos: Int,
     maximo: Int,
     modifier: Modifier = Modifier,
+) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(Espacamento.sm)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
+        Text(rotulo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(
+            "$pontos/$maximo",
+            Modifier.semantics { contentDescription = "$rotulo: $pontos de $maximo pontos" },
+            style = MaterialTheme.typography.numero,
+        )
+    }
+    if (maximo > 0) BarraNota(pontos.toFloat() / maximo)
+}
+
+/** Barra azul sobre o fio. A animação só redesenha. */
+@Composable
+fun BarraNota(
+    fracao: Float,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-    ) {
-        Text(
-            text = rotulo,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "$pontos/$maximo",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.semantics {
-                    contentDescription = "$rotulo: $pontos de $maximo pontos"
-                },
-        )
+    val tintas = LocalTintas.current
+    val mola = Molas.tese.ouDireto<Float>()
+    val cheia = remember { Animatable(0f) }
+    LaunchedEffect(fracao) { cheia.animateTo(fracao.coerceIn(0f, 1f), mola) }
+    Canvas(modifier.fillMaxWidth().height(9.dp)) {
+        drawRect(tintas.fio)
+        drawRect(tintas.azul, size = Size(size.width * cheia.value, size.height))
     }
 }
 
@@ -175,16 +171,17 @@ fun BlocoLacunaResultado(
     perguntaAlternativa: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-    ) {
-        Text("O que ficou incerto", style = MaterialTheme.typography.labelLarge)
-        Text(incerto)
-        Text("Por que importa", style = MaterialTheme.typography.labelLarge)
-        Text(porqueImporta)
-        Text("Pergunta alternativa", style = MaterialTheme.typography.labelLarge)
-        Text(perguntaAlternativa)
+    Column(modifier, Arrangement.spacedBy(Espacamento.sm)) {
+        listOf(
+            "O que ficou incerto" to incerto,
+            "Por que importa" to porqueImporta,
+            "Pergunta alternativa" to perguntaAlternativa,
+        ).forEach { (titulo, texto) ->
+            Column {
+                Text(titulo, style = MaterialTheme.typography.labelLarge)
+                Text(texto)
+            }
+        }
     }
 }
 
@@ -204,11 +201,7 @@ fun CartaoItemCitadoResultado(
     estadoAncoras: EstadoAncorasResultado,
     modifier: Modifier = Modifier,
 ) {
-    CartaoAncoradoResultado(
-        id = id,
-        estadoAncoras = estadoAncoras,
-        modifier = modifier,
-    ) {
+    CartaoAncoradoResultado(id, estadoAncoras, modifier) {
         Text(rotulo, style = MaterialTheme.typography.labelLarge)
         Text(texto)
         criteriosVinculados.forEach { vinculo ->
@@ -226,18 +219,7 @@ fun BotaoExportarRelatorio(
     modifier: Modifier = Modifier,
     rotulo: String = "Exportar relatório",
 ) {
-    BotaoContorno(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Icon(
-            imageVector = IconesContraprova.Exportar,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(Espacamento.sm))
-        Text(rotulo)
-    }
+    BotaoContorno(onClick, modifier.fillMaxWidth()) { RotuloComIcone(rotulo, IconesContraprova.Exportar) }
 }
 
 /** Explica a redução automática da nota: original, teto e razão. Nulo quando o app não ajustou. */

@@ -3,11 +3,11 @@ package contraprova.treino
 import contraprova.analise.Criterio
 import contraprova.analise.SessaoAnalise
 import contraprova.conversa.SessaoConversa
-import contraprova.progresso.CATALOGO_PONTOS
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MINIMO_RECORRENCIA
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.pontoDoCatalogo
 
 /** Competências do treino adaptativo (M09). Os nomes cobrem rubrica de análise, rubrica de conversa e pontos cegos. */
 enum class Competencia(
@@ -298,7 +298,7 @@ private fun motivo(
     val fracas = todas.filter { it.desempenho < DESEMPENHO_FRACO }
     val base = if (fracas.isEmpty()) todas else fracas
     val top = base.groupingBy { it.chave }.eachCount().maxBy { it.value }
-    val ponto = CATALOGO_PONTOS.find { it.id == top.key }
+    val ponto = pontoDoCatalogo(top.key)
     if (ponto != null) {
         val vezes = if (top.value == 1) "1 análise" else "${top.value} análises"
         return "${ponto.texto} apareceu como ponto esquecido em $vezes."

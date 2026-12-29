@@ -3,30 +3,29 @@ package contraprova.conversa
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
-import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
+import contraprova.ui.EsperaCancelavel
 import contraprova.ui.Fileira
+import contraprova.ui.LocalTintas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
+import contraprova.ui.pagina
 import kotlinx.coroutines.flow.StateFlow
 
 internal class PersonaViewModel(
@@ -78,7 +77,6 @@ internal class PersonaViewModel(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaPersona(
     caso: Caso,
@@ -90,14 +88,7 @@ fun TelaPersona(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
 ) {
-    val fabrica =
-        remember(caso, inicial.id, gerador, arquivo) {
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = PersonaViewModel(caso, inicial, gerador, arquivo) as T
-            }
-        }
-    val modelo = viewModel<PersonaViewModel>(key = "persona-${inicial.id}", factory = fabrica)
+    val modelo = viewModel(key = "persona-${inicial.id}") { PersonaViewModel(caso, inicial, gerador, arquivo) }
     EfeitoOperacaoSessao(
         chave = modelo,
         inicial = inicial,
@@ -110,7 +101,6 @@ fun TelaPersona(
     val sessao = estado.sessao
     val carregando = estado.carregando
     val erro = estado.erro
-    val cancelada = estado.cancelada
     var temperamentoEscolhido by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var objecaoPersonalizada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val podePersonalizar = sessao.mensagens.isEmpty()
@@ -126,27 +116,18 @@ fun TelaPersona(
 
     BackHandler { if (carregando) modelo.cancelar() else onVoltar() }
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.pagina(),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
         BotaoVoltarPadrao(onClick = {
             modelo.cancelar()
             onVoltar()
         })
         Titulo("Conheça o cliente")
-        Text(caso.empresa.nomeFantasia)
-        if (carregando) {
-            CircularProgressIndicator()
-            Text("Criando uma persona para este caso…")
-            BotaoTexto(onClick = modelo::cancelar) { Text("Cancelar") }
-        }
+        Apoio(caso.empresa.nomeFantasia)
+        if (carregando) EsperaCancelavel("Criando uma persona para este caso…", modelo::cancelar)
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
-        if (cancelada && !carregando && sessao.persona == null && erro == null) {
+        if (estado.cancelada && !carregando && sessao.persona == null && erro == null) {
             Text("A criação da persona foi cancelada.")
             Botao(onClick = { gerarPersona() }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
         }
@@ -169,18 +150,12 @@ fun TelaPersona(
                     enabled = !carregando,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                BotaoContorno(
-                    onClick = ::gerarPersona,
-                    enabled = !carregando,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Gerar outra persona")
-                }
+                BotaoContorno(::gerarPersona, Modifier.fillMaxWidth(), enabled = !carregando) { Text("Gerar outra persona") }
             }
         }
         sessao.persona?.let { p ->
-            Cartao(recuo = 18.dp, espaco = 10.dp) {
-                Text(p.nome, style = MaterialTheme.typography.titleLarge)
+            Cartao(cor = LocalTintas.current.vermelhoClaro, recuo = Espacamento.xl) {
+                Text(p.nome, style = MaterialTheme.typography.headlineSmall)
                 Text("${p.idade} anos · ${p.cargo}")
                 Text("Temperamento · ${p.temperamento}")
                 Text("Estilo de fala · ${p.estiloFala}")
@@ -193,11 +168,7 @@ fun TelaPersona(
                     itens.forEach { Text("• $it") }
                 }
             }
-            Botao(
-                onClick = { onComecar(sessao) },
-                enabled = !carregando,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Começar conversa") }
+            Botao({ onComecar(sessao) }, Modifier.fillMaxWidth(), enabled = !carregando) { Text("Começar conversa") }
         }
     }
 }

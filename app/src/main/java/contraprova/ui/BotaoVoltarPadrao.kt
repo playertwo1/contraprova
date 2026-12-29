@@ -2,10 +2,8 @@ package contraprova.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,17 +17,9 @@ fun BotaoVoltarPadrao(
     modifier: Modifier = Modifier,
     rotulo: String = "Voltar",
 ) {
-    BotaoTexto(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-        contentPadding = PaddingValues(horizontal = Espacamento.sm, vertical = Espacamento.sm),
-    ) {
-        Icon(
-            imageVector = IconesContraprova.Voltar,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    BotaoTexto(onClick, modifier, contentPadding = PaddingValues(end = Espacamento.md)) {
+        Icon(IconesContraprova.Voltar, contentDescription = null, Modifier.size(24.dp))
+        Spacer(Modifier.width(Espacamento.sm))
         Text(rotulo)
     }
 }

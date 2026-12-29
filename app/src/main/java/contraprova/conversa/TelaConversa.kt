@@ -54,24 +54,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import contraprova.caso.Caso
 import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.progresso.RegistrarTempoAtivo
-import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.DialogoConfirmacao
 import contraprova.ui.Espacamento
+import contraprova.ui.EsperaCancelavel
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalTintas
 import contraprova.ui.Molas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Raios
-import contraprova.ui.Registrando
 import contraprova.ui.ouDireto
 
 @Composable
@@ -94,15 +91,10 @@ fun TelaConversa(
     duracaoContagemEnvioMs: Long = DURACAO_CONTAGEM_ENVIO_MS,
     atrasoReaberturaMicrofoneMs: Long = ATRASO_REABERTURA_MICROFONE_MS,
 ) {
-    val fabrica =
-        remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
-            viewModelFactory {
-                initializer {
-                    ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa, salvo = createSavedStateHandle())
-                }
-            }
+    val modelo =
+        viewModel(key = "conversa-${inicial.id}") {
+            ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa, salvo = createSavedStateHandle())
         }
-    val modelo = viewModel<ConversaViewModel>(key = "conversa-${inicial.id}", factory = fabrica)
     // O ViewModel sobrevive à recriação; o callback da tela não: registra ao entrar e solta ao sair.
     DisposableEffect(modelo, onSessao) {
         modelo.definirAoSessao(onSessao)
@@ -326,11 +318,7 @@ fun TelaConversa(
                 exit = fadeOut(Molas.sobe.ouDireto()) + shrinkVertically(Molas.sobe.ouDireto()),
             ) { FaixaGravando(voz) }
             if (estado.carregando && !maosLivresVisivel) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Espacamento.md), verticalAlignment = Alignment.CenterVertically) {
-                    Registrando(Modifier.size(28.dp))
-                    Apoio("O cliente está respondendo…", Modifier.weight(1f))
-                    BotaoTexto(::cancelarTurno) { Text("Cancelar") }
-                }
+                EsperaCancelavel("O cliente está respondendo…", ::cancelarTurno)
             }
             if (edicao != null && !estado.carregando) BannerEdicaoFala(edicao, ::cancelarEdicao)
             if (maosLivresVisivel) {

@@ -1,6 +1,5 @@
 package contraprova.ui
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +26,6 @@ fun textoErro(tipo: TipoErroIa): TextoErro =
         TipoErroIa.OUTRO -> TextoErro("Não foi possível concluir", "Tentar de novo")
     }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PainelErroIa(
     erro: ErroIa,
@@ -36,11 +34,7 @@ fun PainelErroIa(
 ) {
     val texto = textoErro(erro.tipo)
     Cartao(recuo = 20.dp, espaco = 12.dp) {
-        Text(
-            "ⓘ",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        SimboloFalha()
         Text(texto.titulo, style = MaterialTheme.typography.titleLarge)
         val descricao =
             when (erro.tipo) {
@@ -54,26 +48,15 @@ fun PainelErroIa(
                 TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
                 TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
             }
-        Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Apoio(descricao)
+        // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
+        val semAcesso = erro.tipo == TipoErroIa.AUTENTICACAO
+        val abrirConta = LocalAbrirConta.current.takeIf { semAcesso }
+        val abrirAjustes = onSecundaria.takeIf { semAcesso || erro.tipo == TipoErroIa.COTA }
         Fileira {
-            Botao(onClick = onTentarDeNovo) { Text(texto.acao) }
-            // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
-            val abrirConta = LocalAbrirConta.current
-            when (erro.tipo) {
-                TipoErroIa.COTA ->
-                    onSecundaria?.let {
-                        BotaoContorno(onClick = it) { Text("Ajustes") }
-                    }
-                TipoErroIa.AUTENTICACAO -> {
-                    abrirConta?.let {
-                        BotaoContorno(onClick = it) { Text("Abrir Conta") }
-                    }
-                    onSecundaria?.let {
-                        BotaoContorno(onClick = it) { Text("Ajustes") }
-                    }
-                }
-                else -> Unit
-            }
+            Botao(onTentarDeNovo) { Text(texto.acao) }
+            abrirConta?.let { BotaoContorno(it) { Text("Abrir Conta") } }
+            abrirAjustes?.let { BotaoContorno(it) { Text("Ajustes") } }
         }
     }
 }

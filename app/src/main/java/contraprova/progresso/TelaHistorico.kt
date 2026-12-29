@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,25 +13,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import contraprova.analise.ArquivoSessoes
 import contraprova.caso.*
+import contraprova.conversa.ArquivoConversas
 import contraprova.ui.Apoio
+import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
+import contraprova.ui.Etiqueta
 import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.LocalTintas
+import contraprova.ui.Molas
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Raios
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
-import contraprova.ui.numero
+import contraprova.ui.ouDireto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -65,42 +66,32 @@ private fun textoContagemCasos(
         else -> "$exibidos de $total casos"
     }
 
-private data class DadosHistorico(
+/** Compara por identidade: cada carregamento é um conjunto novo. */
+private class DadosHistorico(
     val casos: List<Caso>,
     val estado: EstadoDosCasos,
     val indice: List<CasoHistoricoIndexado>,
 )
 
-private class ChaveFiltroHistorico(
+private data class FiltroAplicado(
     val dados: DadosHistorico,
     val modo: FiltroModo,
     val setor: String?,
     val busca: String,
     val ordenacao: OrdenacaoHistorico,
 ) {
-    fun corresponde(outra: ChaveFiltroHistorico?): Boolean =
-        outra != null &&
-            dados === outra.dados &&
-            modo == outra.modo &&
-            setor == outra.setor &&
-            busca == outra.busca &&
-            ordenacao == outra.ordenacao
+    suspend fun aplicar(): List<Caso> = withContext(Dispatchers.Default) { filtrarEOrdenarHistoricoIndexado(dados.indice, modo, setor, busca, ordenacao) }
 }
-
-private class ReferenciaFiltroHistorico(
-    var atual: ChaveFiltroHistorico? = null,
-)
 
 /**
  * Lista de casos salvos. Título, filtros e linhas rolam juntos no mesmo LazyColumn para manter
  * espaço útil a fonte 200%, e o estado de todos os casos vem de duas consultas em lote (M05).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaHistorico(
     arquivoCasos: ArquivoCasos,
-    arquivoSessoes: contraprova.analise.ArquivoSessoes,
-    arquivoConversas: contraprova.conversa.ArquivoConversas,
+    arquivoSessoes: ArquivoSessoes,
+    arquivoConversas: ArquivoConversas,
     voltar: () -> Unit,
     novoCaso: (() -> Unit)? = null,
     modoSelecionado: FiltroModo? = null,
@@ -125,151 +116,72 @@ fun TelaHistorico(
     val setor = if (onSetorSelecionado != null) setorSelecionado else setorLocal
     val busca = if (onBuscaAlterada != null) buscaAtual.orEmpty() else buscaLocal
     val ordenacao = ordenacaoSelecionada ?: ordenacaoLocal
-    val alterarModo: (FiltroModo) -> Unit = { novo ->
-        if (onModoSelecionado != null) onModoSelecionado(novo) else modoLocal = novo
-    }
-    val alterarSetor: (String?) -> Unit = { novo ->
-        if (onSetorSelecionado != null) onSetorSelecionado(novo) else setorLocal = novo
-    }
-    val alterarBusca: (String) -> Unit = { nova ->
-        if (onBuscaAlterada != null) onBuscaAlterada(nova) else buscaLocal = nova
-    }
-    val alterarOrdenacao: (OrdenacaoHistorico) -> Unit = { nova ->
-        if (onOrdenacaoSelecionada != null) onOrdenacaoSelecionada(nova) else ordenacaoLocal = nova
-    }
+    val alterarModo = onModoSelecionado ?: { modoLocal = it }
+    val alterarSetor = onSetorSelecionado ?: { setorLocal = it }
+    val alterarBusca = onBuscaAlterada ?: { buscaLocal = it }
+    val alterarOrdenacao = onOrdenacaoSelecionada ?: { ordenacaoLocal = it }
 
     BackHandler(onBack = voltar)
 
     var filtrados by remember { mutableStateOf<List<Caso>>(emptyList()) }
-    val ultimoFiltroAplicado = remember { ReferenciaFiltroHistorico() }
+    var aplicado by remember { mutableStateOf<FiltroAplicado?>(null) }
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
         filtrados = emptyList()
-        ultimoFiltroAplicado.atual = null
+        aplicado = null
         estadoTela =
             executarEstadoTela("Não foi possível carregar o histórico de casos.") {
                 val casos = arquivoCasos.listar()
                 val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
-                val modoInicial = modo
-                val setorInicial = setor?.takeIf { s -> casos.any { it.empresa.setor == s } }
-                val buscaInicial = busca
-                val ordenacaoInicial = ordenacao
-                val (indice, iniciais) =
-                    withContext(Dispatchers.Default) {
-                        val idx = indexarHistorico(casos, estado)
-                        val lista =
-                            filtrarEOrdenarHistoricoIndexado(
-                                indice = idx,
-                                modo = modoInicial,
-                                setor = setorInicial,
-                                busca = buscaInicial,
-                                ordenacao = ordenacaoInicial,
-                            )
-                        idx to lista
-                    }
+                val indice = withContext(Dispatchers.Default) { indexarHistorico(casos, estado) }
                 val dados = DadosHistorico(casos, estado, indice)
-                filtrados = iniciais
-                ultimoFiltroAplicado.atual =
-                    ChaveFiltroHistorico(
-                        dados = dados,
-                        modo = modoInicial,
-                        setor = setorInicial,
-                        busca = buscaInicial,
-                        ordenacao = ordenacaoInicial,
-                    )
+                // A primeira lista já nasce filtrada, sem passar um quadro com todos os casos.
+                val filtro = FiltroAplicado(dados, modo, setor?.takeIf { s -> casos.any { it.empresa.setor == s } }, busca, ordenacao)
+                filtrados = filtro.aplicar()
+                aplicado = filtro
                 dados
             }
     }
 
     val dadosSucesso = (estadoTela as? EstadoTela.Sucesso)?.dados
     val setores =
-        remember(dadosSucesso?.casos) {
+        remember(dadosSucesso) {
             dadosSucesso
                 ?.casos
-                ?.map { it.empresa.setor }
-                ?.distinct()
                 .orEmpty()
+                .map { it.empresa.setor }
+                .distinct()
         }
-    LaunchedEffect(dadosSucesso != null, setores, setor) {
-        if (dadosSucesso != null && setor != null && setor !in setores) {
-            alterarSetor(null)
-        }
-    }
     val setorEfetivo = setor?.takeIf { it in setores }
+    LaunchedEffect(dadosSucesso, setor) {
+        if (dadosSucesso != null && setor != null && setorEfetivo == null) alterarSetor(null)
+    }
     LaunchedEffect(dadosSucesso, modo, setorEfetivo, busca, ordenacao) {
-        val dados = dadosSucesso
-        if (dados == null) {
-            filtrados = emptyList()
-            ultimoFiltroAplicado.atual = null
-            return@LaunchedEffect
-        }
-        val chaveAtual =
-            ChaveFiltroHistorico(
-                dados = dados,
-                modo = modo,
-                setor = setorEfetivo,
-                busca = busca,
-                ordenacao = ordenacao,
-            )
-        val anterior = ultimoFiltroAplicado.atual
-        if (chaveAtual.corresponde(anterior)) {
-            return@LaunchedEffect
-        }
-        val deveAplicarDebounce =
-            anterior != null &&
-                anterior.dados === dados &&
-                anterior.modo == modo &&
-                anterior.setor == setorEfetivo &&
-                anterior.ordenacao == ordenacao &&
-                anterior.busca != busca &&
-                busca.isNotEmpty()
-        if (deveAplicarDebounce) {
-            delay(DEBOUNCE_BUSCA_MS)
-        }
-        val resultado =
-            withContext(Dispatchers.Default) {
-                filtrarEOrdenarHistoricoIndexado(
-                    indice = dados.indice,
-                    modo = modo,
-                    setor = setorEfetivo,
-                    busca = busca,
-                    ordenacao = ordenacao,
-                )
-            }
-        filtrados = resultado
-        ultimoFiltroAplicado.atual = chaveAtual
+        val filtro = FiltroAplicado(dadosSucesso ?: return@LaunchedEffect, modo, setorEfetivo, busca, ordenacao)
+        val anterior = aplicado
+        if (filtro == anterior) return@LaunchedEffect
+        // Só a digitação espera; limpar a busca e trocar chips valem na hora.
+        if (busca.isNotEmpty() && anterior?.copy(busca = busca) == filtro) delay(DEBOUNCE_BUSCA_MS)
+        filtrados = filtro.aplicar()
+        aplicado = filtro
     }
 
     LazyColumn(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(horizontal = Espacamento.xl, vertical = Espacamento.md),
         verticalArrangement = Arrangement.spacedBy(Espacamento.md),
     ) {
-        item(key = "titulo") {
-            Titulo("Casos")
-        }
+        item(key = "titulo") { Titulo("Casos") }
         when (val atual = estadoTela) {
             is EstadoTela.Carregando -> {
                 item(key = "carregando") {
-                    EstadoCarregamento(
-                        "Carregando casos…",
-                        Modifier
-                            .fillMaxWidth()
-                            .fillParentMaxHeight(0.75f),
-                    )
+                    EstadoCarregamento("Carregando casos…", Modifier.fillMaxWidth().fillParentMaxHeight(0.75f))
                 }
             }
             is EstadoTela.Erro -> {
                 item(key = "erro") {
-                    PainelErroLocal(
-                        titulo = atual.titulo,
-                        mensagem = atual.mensagem,
-                        onTentarDeNovo = { tentativa++ },
-                    )
+                    PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
                 }
             }
             is EstadoTela.Sucesso -> {
@@ -277,18 +189,12 @@ fun TelaHistorico(
                 val estado = atual.dados.estado
                 if (casos.isEmpty()) {
                     item(key = "vazio") {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .fillParentMaxHeight(0.75f),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        Box(Modifier.fillMaxWidth().fillParentMaxHeight(0.75f), Alignment.Center) {
                             EstadoVazio(
                                 titulo = "Nenhum caso salvo ainda",
                                 descricao = "Gere seu primeiro caso para praticar análise de crédito e conversa com clientes.",
                                 icone = IconesContraprova.Casos,
-                                acaoPrincipal = if (novoCaso != null) "Novo caso" else null,
+                                acaoPrincipal = "Novo caso",
                                 onAcaoPrincipal = novoCaso,
                             )
                         }
@@ -301,61 +207,19 @@ fun TelaHistorico(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Buscar casos") },
                             placeholder = { Text("Buscar por empresa ou setor") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = IconesContraprova.Busca,
-                                    contentDescription = null,
-                                )
+                            leadingIcon = { Icon(IconesContraprova.Busca, null) },
+                            trailingIcon = {
+                                if (busca.isNotEmpty()) IconButton({ alterarBusca("") }) { Icon(IconesContraprova.Fechar, "Limpar busca") }
                             },
-                            trailingIcon =
-                                if (busca.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { alterarBusca("") }) {
-                                            Icon(
-                                                imageVector = IconesContraprova.Fechar,
-                                                contentDescription = "Limpar busca",
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
                             singleLine = true,
-                            shape = RoundedCornerShape(Raios.papel),
                         )
                     }
                     item(key = "filtros_ordenacao") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Secao("Ordenar por")
-                            Fileira(entreLinhas = Espacamento.xs) {
-                                OrdenacaoHistorico.entries.forEach { opcao ->
-                                    val selecionado = ordenacao == opcao
-                                    ChipEscolha(rotuloOrdenacao(opcao), selecionado, { alterarOrdenacao(opcao) })
-                                }
-                            }
-                        }
+                        GrupoFiltro("Ordenar por", OrdenacaoHistorico.entries, ordenacao, ::rotuloOrdenacao, alterarOrdenacao)
                     }
-                    item(key = "filtros-modo") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Secao("Modo")
-                            Fileira(entreLinhas = Espacamento.xs) {
-                                FiltroModo.entries.forEach { opcao ->
-                                    val selecionado = modo == opcao
-                                    ChipEscolha(rotuloModo(opcao), selecionado, { alterarModo(opcao) })
-                                }
-                            }
-                        }
-                    }
+                    item(key = "filtros-modo") { GrupoFiltro("Modo", FiltroModo.entries, modo, ::rotuloModo, alterarModo) }
                     item(key = "filtros-setor") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Secao("Setor")
-                            Fileira(entreLinhas = Espacamento.xs) {
-                                (listOf<String?>(null) + setores).forEach { opcaoSetor ->
-                                    val selecionado = setorEfetivo == opcaoSetor
-                                    ChipEscolha(opcaoSetor ?: "Todos os setores", selecionado, { alterarSetor(opcaoSetor) })
-                                }
-                            }
-                        }
+                        GrupoFiltro("Setor", listOf(null) + setores, setorEfetivo, { it ?: "Todos os setores" }, alterarSetor)
                     }
                     item(key = "contagem-resultados") {
                         Apoio(
@@ -366,13 +230,7 @@ fun TelaHistorico(
                     }
                     if (filtrados.isEmpty()) {
                         item(key = "vazio-filtrado") {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = Espacamento.xl),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(Modifier.padding(vertical = Espacamento.xl)) {
                                 EstadoVazio(
                                     titulo = "Nenhum caso com estes filtros",
                                     descricao = "Limpe os filtros ativos para ver seus casos salvos ou gere um novo caso.",
@@ -384,7 +242,7 @@ fun TelaHistorico(
                                         alterarBusca("")
                                         alterarOrdenacao(OrdenacaoHistorico.MAIS_RECENTES)
                                     },
-                                    acaoSecundaria = if (novoCaso != null) "Novo caso" else null,
+                                    acaoSecundaria = "Novo caso",
                                     onAcaoSecundaria = novoCaso,
                                 )
                             }
@@ -392,13 +250,13 @@ fun TelaHistorico(
                     } else {
                         items(filtrados, key = { it.id }) { caso ->
                             CartaoCasoHistorico(
-                                caso = caso,
-                                resumo = estado.resumos[caso.id],
+                                caso,
+                                estado.resumos[caso.id],
                                 comAnalise = caso.id in estado.comAnalise,
                                 comConversa = caso.id in estado.comConversa,
-                                zona = zona,
-                                onClick = { abrir(caso) },
-                            )
+                                zona,
+                                Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), Molas.sobe.ouDireto()),
+                            ) { abrir(caso) }
                         }
                     }
                 }
@@ -407,7 +265,20 @@ fun TelaHistorico(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> GrupoFiltro(
+    titulo: String,
+    opcoes: List<T>,
+    atual: T,
+    rotulo: (T) -> String,
+    onEscolher: (T) -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+    Secao(titulo)
+    Fileira(entreLinhas = Espacamento.xs) {
+        opcoes.forEach { opcao -> ChipEscolha(rotulo(opcao), opcao == atual, { onEscolher(opcao) }) }
+    }
+}
+
 @Composable
 private fun CartaoCasoHistorico(
     caso: Caso,
@@ -415,115 +286,37 @@ private fun CartaoCasoHistorico(
     comAnalise: Boolean,
     comConversa: Boolean,
     zona: ZoneId,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
-) {
-    val dataReferencia = resumo?.ultimaAtividadeEm ?: caso.criadoEm
-    val notaAnalise = resumo?.notaAnalise
-    val notaConversa = resumo?.notaConversa
-    val analiseEmAndamento = resumo?.analiseEmAndamento == true || (notaAnalise == null && comAnalise)
-    val conversaEmAndamento = resumo?.conversaEmAndamento == true || (notaConversa == null && comConversa)
-    val praticado = notaAnalise != null || notaConversa != null || analiseEmAndamento || conversaEmAndamento
-
-    OutlinedCard(
-        onClick = onClick,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(Raios.papel),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(Espacamento.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = caso.empresa.nomeFantasia,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Apoio(
-                        "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(dataReferencia, zona)}",
-                        estilo = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Fileira(entreLinhas = Espacamento.xs) {
-                    if (!praticado) {
-                        SeloStatusHistorico("Não praticado")
-                    } else {
-                        if (notaAnalise != null) {
-                            SeloNotaHistorico("Análise", notaAnalise)
-                        } else if (analiseEmAndamento) {
-                            SeloStatusHistorico("Análise em andamento")
-                        }
-                        if (notaConversa != null) {
-                            SeloNotaHistorico("Conversa", notaConversa)
-                        } else if (conversaEmAndamento) {
-                            SeloStatusHistorico("Conversa em andamento")
-                        }
-                    }
+) = Cartao(modifier, onClick = onClick) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Espacamento.md), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(Espacamento.sm)) {
+            Text(caso.empresa.nomeFantasia, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Apoio(
+                "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(resumo?.ultimaAtividadeEm ?: caso.criadoEm, zona)}",
+                estilo = MaterialTheme.typography.bodySmall,
+            )
+            val analise = situacao("Análise", resumo?.notaAnalise, comAnalise || resumo?.analiseEmAndamento == true)
+            val conversa = situacao("Conversa", resumo?.notaConversa, comConversa || resumo?.conversaEmAndamento == true)
+            Fileira(entreLinhas = Espacamento.xs) {
+                listOfNotNull(analise, conversa).ifEmpty { listOf("Não praticado" to false) }.forEach { (texto, comNota) ->
+                    val tintas = LocalTintas.current
+                    if (comNota) Etiqueta(texto, cor = tintas.azulClaro, corTexto = tintas.tinta) else Etiqueta(texto)
                 }
             }
-            Icon(
-                imageVector = IconesContraprova.SetaDireita,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+        Icon(IconesContraprova.SetaDireita, contentDescription = null)
     }
 }
 
-@Composable
-private fun SeloNotaHistorico(
+/** Texto da etiqueta de um modo e se ele já tem nota; nulo quando o modo não foi praticado. */
+private fun situacao(
     modo: String,
-    nota: Int,
-) {
-    val cores = LocalCoresContraprova.current
-    val (fundo, texto) =
-        when {
-            nota >= 80 -> cores.successContainer to cores.onSuccessContainer
-            nota >= 60 -> cores.warningContainer to cores.onWarningContainer
-            else -> cores.dangerContainer to cores.onDangerContainer
-        }
-    Surface(
-        color = fundo,
-        contentColor = texto,
-        shape = RoundedCornerShape(Raios.papel),
-    ) {
-        Text(
-            text = "$modo $nota/100",
-            style =
-                MaterialTheme.typography.numero.copy(
-                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                    lineHeight = MaterialTheme.typography.labelMedium.lineHeight,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+    nota: Int?,
+    comecou: Boolean,
+): Pair<String, Boolean>? =
+    when {
+        nota != null -> "$modo $nota/100" to true
+        comecou -> "$modo em andamento" to false
+        else -> null
     }
-}
-
-@Composable
-private fun SeloStatusHistorico(rotulo: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(Raios.papel),
-    ) {
-        Text(
-            text = rotulo,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}

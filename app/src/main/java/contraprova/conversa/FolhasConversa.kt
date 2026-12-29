@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,14 +35,13 @@ import contraprova.ia.TipoErroIa
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
-import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
+import contraprova.ui.EsperaCancelavel
 import contraprova.ui.Etiqueta
 import contraprova.ui.Fileira
 import contraprova.ui.LocalAbrirConta
 import contraprova.ui.LocalTintas
-import contraprova.ui.Registrando
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.textoErro
@@ -146,12 +144,7 @@ internal fun FolhaDicaTreinador(
             Secao("Sugestão contextual da IA")
             estado.erroDicaIa?.let { ErroDicaIa(it, onSolicitarDicaIa, onSecundaria) }
             when {
-                estado.carregandoDicaIa ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Espacamento.md), Alignment.CenterVertically) {
-                        Registrando(Modifier.size(28.dp))
-                        Apoio("Gerando sugestão contextual…", Modifier.weight(1f))
-                        BotaoTexto(onCancelarDicaIa) { Text("Cancelar") }
-                    }
+                estado.carregandoDicaIa -> EsperaCancelavel("Gerando sugestão contextual…", onCancelarDicaIa)
                 estado.dicaIa != null -> SugestaoEditavel(estado.dicaIa, onAplicarDica)
                 else -> {
                     Apoio(

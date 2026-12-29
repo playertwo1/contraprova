@@ -1,26 +1,17 @@
 package contraprova.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -75,9 +66,25 @@ fun EstadoCarregamento(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Espacamento.md, Alignment.CenterVertically),
     ) {
-        CircularProgressIndicator()
+        Registrando(Modifier.size(64.dp))
         Apoio(mensagem, alinhamento = TextAlign.Center)
     }
+}
+
+/** Espera curta no meio da tela, com a saída ao lado. */
+@Composable
+fun EsperaCancelavel(
+    mensagem: String,
+    onCancelar: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Row(
+    modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    Arrangement.spacedBy(Espacamento.md),
+    Alignment.CenterVertically,
+) {
+    Registrando(Modifier.size(32.dp))
+    Apoio(mensagem, Modifier.weight(1f))
+    BotaoTexto(onCancelar) { Text("Cancelar") }
 }
 
 @Composable
@@ -91,77 +98,19 @@ fun EstadoVazio(
     acaoSecundaria: String? = null,
     onAcaoSecundaria: (() -> Unit)? = null,
 ) {
-    OutlinedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.papel),
-        colors =
-            CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(Espacamento.xxl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            if (icone != null) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
-            Titulo(titulo, estilo = MaterialTheme.typography.titleLarge, alinhamento = TextAlign.Center)
-            Apoio(descricao, alinhamento = TextAlign.Center)
-            if ((acaoPrincipal != null && onAcaoPrincipal != null) || (acaoSecundaria != null && onAcaoSecundaria != null)) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = Espacamento.xs),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-                ) {
-                    if (acaoPrincipal != null && onAcaoPrincipal != null) {
-                        Botao(
-                            onClick = onAcaoPrincipal,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(),
-                        ) {
-                            Text(acaoPrincipal, textAlign = TextAlign.Center)
-                        }
-                    }
-                    if (acaoSecundaria != null && onAcaoSecundaria != null) {
-                        BotaoContorno(
-                            onClick = onAcaoSecundaria,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(),
-                        ) {
-                            Text(acaoSecundaria, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-            }
+    Cartao(modifier, recuo = Espacamento.xxl, espaco = Espacamento.md) {
+        icone?.let { Icon(it, contentDescription = null, Modifier.size(28.dp)) }
+        Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
+        Apoio(descricao)
+        if (acaoPrincipal != null && onAcaoPrincipal != null) {
+            Botao(onAcaoPrincipal, Modifier.fillMaxWidth()) { Text(acaoPrincipal, textAlign = TextAlign.Center) }
+        }
+        if (acaoSecundaria != null && onAcaoSecundaria != null) {
+            BotaoContorno(onAcaoSecundaria, Modifier.fillMaxWidth()) { Text(acaoSecundaria, textAlign = TextAlign.Center) }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PainelErroLocal(
     mensagem: String,
@@ -173,22 +122,13 @@ fun PainelErroLocal(
     onDispensar: (() -> Unit)? = null,
 ) {
     Cartao(modifier, recuo = Espacamento.xl, espaco = Espacamento.md) {
-        Text(
-            text = "ⓘ",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.semantics { contentDescription = "Aviso de erro" },
-        )
+        SimboloFalha(Modifier.semantics { contentDescription = "Aviso de erro" })
         Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
         Apoio(mensagem)
         if (onTentarDeNovo != null || onDispensar != null) {
             Fileira {
-                if (onTentarDeNovo != null) {
-                    Botao(onClick = onTentarDeNovo) { Text(acaoTentar) }
-                }
-                if (onDispensar != null) {
-                    BotaoContorno(onClick = onDispensar) { Text(acaoDispensar) }
-                }
+                onTentarDeNovo?.let { Botao(it) { Text(acaoTentar) } }
+                onDispensar?.let { BotaoContorno(it) { Text(acaoDispensar) } }
             }
         }
     }

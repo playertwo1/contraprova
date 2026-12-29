@@ -40,7 +40,7 @@ import contraprova.progresso.*
 import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.calcularPerfil
-import contraprova.treino.recomendarTreino
+import contraprova.treino.recomendarOuPadrao
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
@@ -55,7 +55,6 @@ import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
-import kotlinx.coroutines.CancellationException
 
 internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
 
@@ -107,7 +106,7 @@ internal fun TelaInicio(
     onDispensarAvisoRestauracao: () -> Unit = {},
     erroAcao: String? = null,
     onDispensarErroAcao: () -> Unit = {},
-    onResumoCarregado: (ResumoInicio, RecomendacaoDia) -> Unit = { _, _ -> },
+    onResumoCarregado: (RecomendacaoDia) -> Unit = {},
     onAbrirTreino: () -> Unit = {},
     onAbrirExerciciosRapidos: () -> Unit = {},
     onAbrirCaso: (Caso) -> Unit = {},
@@ -129,23 +128,9 @@ internal fun TelaInicio(
         estadoTela =
             executarEstadoTela("Não foi possível carregar o resumo inicial.") {
                 val resumo = progresso.resumoInicio()
-                val recomendacaoCalculada =
-                    try {
-                        recomendarTreino(
-                            calcularPerfil(
-                                resumo.sessoes,
-                                resumo.conversas,
-                                resumo.mapas,
-                                resumo.revisoes,
-                            ),
-                        )
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (_: Exception) {
-                        recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
-                    }
-                onResumoCarregado(resumo, recomendacaoCalculada)
-                resumo to recomendacaoCalculada
+                val recomendacao = recomendarOuPadrao { calcularPerfil(resumo.sessoes, resumo.conversas, resumo.mapas, resumo.revisoes) }
+                onResumoCarregado(recomendacao)
+                resumo to recomendacao
             }
     }
 

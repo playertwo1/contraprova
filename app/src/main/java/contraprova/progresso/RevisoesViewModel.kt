@@ -1,7 +1,6 @@
 package contraprova.progresso
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.dados.RegistroFalhas
 import contraprova.ui.EstadoTela
@@ -371,18 +370,6 @@ class RevisoesViewModel(
             } finally {
                 _estado.update { it.copy(gravando = it.gravando - item.id) }
             }
-        }
-    }
-
-    class Factory(
-        private val progresso: ServicoProgresso,
-        private val agora: () -> Long = System::currentTimeMillis,
-        private val zona: ZoneId = ZoneId.systemDefault(),
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(RevisoesViewModel::class.java))
-            return RevisoesViewModel(progresso, agora, zona) as T
         }
     }
 }

@@ -1,5 +1,7 @@
 package contraprova.treino
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * Exercício do dia. A [justificativa] explica a competência com o histórico já salvo.
  * [focoGeracao] orienta um caso novo sem descrever empresa, números ou resposta.
@@ -17,6 +19,16 @@ fun recomendarTreino(perfil: PerfilCompetencias): RecomendacaoDia {
     val escolha = escolher(perfil.leituras)
     return montar(escolha)
 }
+
+/** Recomendação do [perfil]; se ele não puder ser lido, a de quem ainda não tem histórico. */
+suspend fun recomendarOuPadrao(perfil: suspend () -> PerfilCompetencias): RecomendacaoDia =
+    try {
+        recomendarTreino(perfil())
+    } catch (cancelamento: CancellationException) {
+        throw cancelamento
+    } catch (_: Exception) {
+        recomendacaoSemHistorico()
+    }
 
 /** Primeiro treino, quando ainda não há avaliação, mapa nem revisão. */
 fun recomendacaoSemHistorico(): RecomendacaoDia =

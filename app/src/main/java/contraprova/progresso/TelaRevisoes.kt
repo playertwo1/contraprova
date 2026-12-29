@@ -76,12 +76,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
     val snackbarHostState = remember { SnackbarHostState() }
     val zona = remember { ZoneId.systemDefault() }
     val viewModel =
-        modelo ?: viewModel<RevisoesViewModel>(
-            factory =
-                remember(progresso, agora, zona) {
-                    RevisoesViewModel.Factory(progresso, agora, zona)
-                },
-        )
+        modelo ?: viewModel { RevisoesViewModel(progresso, agora, zona) }
     val estado by viewModel.estado.collectAsState()
     var filaAtual by rememberSaveable { mutableStateOf(FilaRevisao.PENDENTES) }
     var selecaoInicialAplicada by rememberSaveable { mutableStateOf(false) }

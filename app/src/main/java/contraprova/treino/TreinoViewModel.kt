@@ -1,7 +1,6 @@
 package contraprova.treino
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
@@ -84,16 +83,5 @@ class TreinoViewModel(
         val pronto = _estado.value.casoPronto ?: return null
         _estado.value = _estado.value.copy(casoPronto = null)
         return pronto
-    }
-
-    class Factory(
-        private val gerador: GeradorCaso,
-        private val arquivo: ArquivoCasos,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(TreinoViewModel::class.java))
-            return TreinoViewModel(gerador, arquivo) as T
-        }
     }
 }

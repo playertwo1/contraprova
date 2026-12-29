@@ -55,14 +55,7 @@ fun TelaAnalise(
     onSecundaria: (() -> Unit)? = null,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
 ) {
-    val modelo =
-        viewModel<AnaliseViewModel>(
-            key = "analise-${inicial.id}",
-            factory =
-                remember(arquivo, inicial.id) {
-                    AnaliseViewModel.Factory(arquivo, inicial)
-                },
-        )
+    val modelo = viewModel(key = "analise-${inicial.id}") { AnaliseViewModel(arquivo, inicial) }
     val estado by modelo.estado.collectAsState()
     val sessao = estado.sessao
     val scope = rememberCoroutineScope()

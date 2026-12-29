@@ -50,6 +50,7 @@ fun larguraDaConfianca(confianca: Int): Float {
 }
 
 object Escala {
+    val nota = estilo(78, 80, 760, 88f, (-0.03).em).copy(fontFeatureSettings = "tnum")
     val titulo1 = estilo(40, 40, 720, 88f, (-0.018).em)
     val titulo2 = estilo(27, 29, 690, 92f, (-0.012).em)
     val titulo3 = estilo(19, 23.5, 650, 100f)

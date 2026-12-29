@@ -7,7 +7,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 @Composable
 fun DialogoRascunhoPendente(
@@ -24,42 +23,15 @@ fun DialogoRascunhoPendente(
         title = { Text(titulo) },
         text = { Text(mensagem) },
         confirmButton = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (onSalvarEContinuar != null) {
-                    Botao(
-                        onClick = onSalvarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Salvar e continuar")
-                    }
-                    BotaoContorno(
-                        onClick = onDescartarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloDescartar)
-                    }
-                    BotaoTexto(
-                        onClick = onContinuarEditando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloContinuarEditando)
-                    }
+            val largo = Modifier.fillMaxWidth()
+            Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
+                if (onSalvarEContinuar == null) {
+                    Botao(onContinuarEditando, largo) { Text(rotuloContinuarEditando) }
+                    BotaoContorno(onDescartarEContinuar, largo) { Text(rotuloDescartar) }
                 } else {
-                    Botao(
-                        onClick = onContinuarEditando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloContinuarEditando)
-                    }
-                    BotaoContorno(
-                        onClick = onDescartarEContinuar,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(rotuloDescartar)
-                    }
+                    Botao(onSalvarEContinuar, largo) { Text("Salvar e continuar") }
+                    BotaoContorno(onDescartarEContinuar, largo) { Text(rotuloDescartar) }
+                    BotaoTexto(onContinuarEditando, largo) { Text(rotuloContinuarEditando) }
                 }
             }
         },

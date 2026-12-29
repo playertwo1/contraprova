@@ -1,15 +1,12 @@
 package contraprova.conversa
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -19,10 +16,9 @@ import contraprova.ui.Apoio
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
+import contraprova.ui.Etiqueta
 import contraprova.ui.Fileira
-import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
-import contraprova.ui.Raios
+import contraprova.ui.LocalTintas
 import contraprova.ui.Titulo
 import contraprova.ui.numero
 
@@ -32,7 +28,7 @@ internal fun CartaoEntregaFala(
     resumo: ResumoEntrega,
     onVerNoReplay: (String) -> Unit,
 ) {
-    val cores = LocalCoresContraprova.current
+    val tintas = LocalTintas.current
     val estiloMetricaGrande =
         MaterialTheme.typography.numero.copy(
             fontSize = 24.sp,
@@ -43,51 +39,24 @@ internal fun CartaoEntregaFala(
         Titulo("Entrega da fala", estilo = MaterialTheme.typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
             Apoio("Equilíbrio de fala", estilo = MaterialTheme.typography.labelLarge)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            Row(Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Você ${resumo.percentualGerente}% · ${formatarPalavras(resumo.palavrasGerente)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
+                    "Você ${resumo.percentualGerente}% · ${formatarPalavras(resumo.palavrasGerente)}",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                Apoio(
+                Text(
                     "Cliente ${resumo.percentualCliente}% · ${formatarPalavras(resumo.palavrasCliente)}",
-                    estilo = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
             val descricaoBarra =
                 "Equilíbrio de fala: você ${resumo.percentualGerente}%, ${formatarPalavras(resumo.palavrasGerente)}; " +
                     "cliente ${resumo.percentualCliente}%, ${formatarPalavras(resumo.palavrasCliente)}"
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .semantics { contentDescription = descricaoBarra },
-            ) {
-                if (resumo.percentualGerente > 0) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(resumo.percentualGerente.toFloat())
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-                if (resumo.percentualCliente > 0) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(resumo.percentualCliente.toFloat())
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                }
+            Canvas(Modifier.fillMaxWidth().height(16.dp).semantics { contentDescription = descricaoBarra }) {
+                val total = resumo.percentualGerente + resumo.percentualCliente
+                drawRect(if (total > 0) tintas.vermelho else tintas.fio)
+                if (total > 0) drawRect(tintas.azul, size = Size(size.width * resumo.percentualGerente / total, size.height))
             }
             Apoio("Meta equilibrada: 40–55% você", estilo = MaterialTheme.typography.bodySmall)
         }
@@ -139,18 +108,7 @@ internal fun CartaoEntregaFala(
                 )
                 if (resumo.topVicios.isNotEmpty()) {
                     Fileira(espaco = Espacamento.xs) {
-                        resumo.topVicios.take(4).forEach { vicio ->
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                            ) {
-                                Apoio(
-                                    "${vicio.termo} ×${vicio.ocorrencias}",
-                                    Modifier.padding(horizontal = Espacamento.sm, vertical = Espacamento.xs),
-                                    estilo = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
+                        resumo.topVicios.take(4).forEach { Etiqueta("${it.termo} ×${it.ocorrencias}") }
                     }
                 } else {
                     Apoio("Nenhum vício detectado", estilo = MaterialTheme.typography.bodySmall)
@@ -159,44 +117,10 @@ internal fun CartaoEntregaFala(
         }
         resumo.maiorTurno?.let { maior ->
             if (maior.alertaMonologo) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Raios.papel),
-                    color = cores.warningContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(Espacamento.md),
-                        horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Alerta,
-                            contentDescription = null,
-                            tint = cores.onWarningContainer,
-                            modifier = Modifier.size(20.dp).padding(top = 2.dp),
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                        ) {
-                            Text(
-                                text = "Monólogo longo no turno ${maior.indiceTurno}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = cores.onWarningContainer,
-                            )
-                            Text(
-                                text = formatarDetalheMonologo(maior),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cores.onWarningContainer,
-                            )
-                            BotaoTexto(
-                                onClick = { onVerNoReplay(maior.mensagemId) },
-                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                            ) {
-                                Text("Ver no replay →")
-                            }
-                        }
-                    }
+                Cartao(cor = tintas.bandeja, espaco = Espacamento.xs) {
+                    Text("Monólogo longo no turno ${maior.indiceTurno}", style = MaterialTheme.typography.titleMedium)
+                    Text(formatarDetalheMonologo(maior), style = MaterialTheme.typography.bodyMedium)
+                    BotaoTexto({ onVerNoReplay(maior.mensagemId) }, contentPadding = PaddingValues(vertical = 4.dp)) { Text("Ver no replay →") }
                 }
             } else {
                 Apoio(

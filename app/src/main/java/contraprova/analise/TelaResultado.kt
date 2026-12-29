@@ -27,7 +27,7 @@ import contraprova.ui.CabecalhoCriterioResultado
 import contraprova.ui.Cartao
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
-import contraprova.ui.EstadoCarregamento
+import contraprova.ui.EsperaCancelavel
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PontuacaoTotalResultado
 import contraprova.ui.Secao
@@ -61,12 +61,8 @@ fun TelaResultado(
 
     fun avaliar() = modelo.avaliarAnalise(caso, avaliador)
 
-    fun cancelarAvaliacao() = modelo.cancelarAvaliacao()
-
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) {
-        if (!somenteLeitura && avaliacao == null && erro == null && !carregando) {
-            avaliar()
-        }
+        if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar()
     }
 
     LaunchedEffect(exibirFolhaExportacao, sessao.id, avaliacao) {
@@ -76,25 +72,17 @@ fun TelaResultado(
         }
         val avaliacaoAtual = avaliacao ?: return@LaunchedEffect
         val sessaoAtual = sessao.copy(avaliacao = avaliacaoAtual)
-        val mapa =
-            runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }
-                .getOrNull()
+        val mapa = runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }.getOrNull()
         relatorioExportacao = montarRelatorioAnalise(caso, sessaoAtual, mapa)
     }
 
     fun voltarOuCancelar() {
-        when (
-            resolverVoltarAnalise(
-                sessao.etapa,
-                folhaAberta = false,
-                iaAtiva = carregando,
-            )
-        ) {
-            AcaoVoltarAnalise.CANCELAR_IA -> cancelarAvaliacao()
+        when (resolverVoltarAnalise(sessao.etapa, folhaAberta = false, iaAtiva = carregando)) {
+            AcaoVoltarAnalise.CANCELAR_IA -> modelo.cancelarAvaliacao()
             else -> onDossie()
         }
     }
-    BackHandler { voltarOuCancelar() }
+    BackHandler(onBack = ::voltarOuCancelar)
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         CabecalhoEtapaAnalise(
@@ -117,62 +105,29 @@ fun TelaResultado(
                     Text("Ver pontos cegos")
                 }
             }
-            if (carregando) {
-                EstadoCarregamento(
-                    mensagem = "Avaliando sua análise…",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                BotaoTexto(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
-            }
+            if (carregando) EsperaCancelavel("Avaliando sua análise…", modelo::cancelarAvaliacao)
             if (avaliacao == null && somenteLeitura) {
-                Text(
-                    "Não há uma avaliação salva para esta sessão. Conclua a avaliação para exportar o relatório em PDF.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio("Não há uma avaliação salva para esta sessão. Conclua a avaliação para exportar o relatório em PDF.")
             }
             if (!somenteLeitura && avaliacao == null && erro != null) {
                 PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
             }
             avaliacao?.let { a ->
                 PontuacaoTotalResultado(total = a.total)
-                Text(
-                    "Avaliação com evidências da sua análise",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio("Avaliação com evidências da sua análise")
                 Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
-                val citacoes = citacoesDaAnalise(sessao.copy(avaliacao = a))
+                val citacoes = remember(sessao, a) { citacoesDaAnalise(sessao.copy(avaliacao = a)) }
                 a.criterios.forEach { n ->
-                    val idCriterio = "criterio:${n.criterio.name}"
                     val lacuna = lacunaDaNota(n)
-                    val alvos =
-                        citacoes
-                            .filter {
-                                it.criterio == n.criterio
-                            }.map { it.alvo }
-                            .distinctBy { it.id }
-                    CartaoAncoradoResultado(
-                        id = idCriterio,
-                        estadoAncoras = estadoAncoras,
-                    ) {
-                        CabecalhoCriterioResultado(
-                            rotulo = n.criterio.rotulo,
-                            pontos = n.pontos,
-                            maximo = n.criterio.maximo,
-                        )
+                    val alvos = citacoes.filter { it.criterio == n.criterio }.map { it.alvo }.distinctBy { it.id }
+                    CartaoAncoradoResultado("criterio:${n.criterio.name}", estadoAncoras) {
+                        CabecalhoCriterioResultado(n.criterio.rotulo, n.pontos, n.criterio.maximo)
                         Apoio("“${n.evidencia}”")
                         Text(n.comentario)
-                        textoAjusteNota(n)?.let {
-                            Apoio(it)
-                        }
-                        BlocoLacunaResultado(
-                            incerto = lacuna.incerto,
-                            porqueImporta = lacuna.porqueImporta,
-                            perguntaAlternativa = lacuna.perguntaAlternativa,
-                        )
+                        textoAjusteNota(n)?.let { Apoio(it) }
+                        BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
                         alvos.forEach { alvo ->
-                            BotaoTexto(onClick = {
-                                estadoAncoras.irPara(alvo.id)
-                            }) { Text("Ver ${alvo.rotulo.lowercase()}") }
+                            BotaoTexto({ estadoAncoras.irPara(alvo.id) }) { Text("Ver ${alvo.rotulo.lowercase()}") }
                         }
                     }
                 }
@@ -185,12 +140,7 @@ fun TelaResultado(
                             rotulo = alvo.rotulo,
                             texto = alvo.texto,
                             criteriosVinculados =
-                                criteriosDoAlvo(citacoes, alvo.id).map { criterio ->
-                                    VinculoCriterioResultado(
-                                        idAncora = "criterio:${criterio.name}",
-                                        rotuloCriterio = criterio.rotulo,
-                                    )
-                                },
+                                criteriosDoAlvo(citacoes, alvo.id).map { VinculoCriterioResultado("criterio:${it.name}", it.rotulo) },
                             estadoAncoras = estadoAncoras,
                         )
                     }
@@ -200,15 +150,7 @@ fun TelaResultado(
                 BlocoResultado("Desconhecido", a.desconhecido)
                 BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
                 BotaoExportarRelatorio(onClick = { exibirFolhaExportacao = true })
-                if (!somenteLeitura) {
-                    Botao(
-                        enabled = !carregando,
-                        onClick = onConcluir,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Concluir")
-                    }
-                }
+                if (!somenteLeitura) Botao(onConcluir, Modifier.fillMaxWidth(), enabled = !carregando) { Text("Concluir") }
                 BotaoContorno(onClick = onDossie, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver dossiê")
                 }
@@ -272,21 +214,13 @@ private fun BlocoConfianca(
     onSessao: (SessaoAnalise) -> Unit,
 ) {
     var valor by rememberSaveable(sessao.id) {
-        mutableFloatStateOf(
-            (
-                sessao.confiancaDepois
-                    ?: sessao.confiancaAntes
-                    ?: sessao.decisao.confianca
-            ).toFloat(),
-        )
+        mutableFloatStateOf((sessao.confiancaDepois ?: sessao.confiancaAntes ?: sessao.decisao.confianca).toFloat())
     }
     Cartao {
         Secao("Confiança antes e depois da contraprova")
         Text(textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois))
         if (editavel && sessao.confiancaDepois == null) {
-            Text(
-                "Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%",
-            )
+            Text("Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%")
             Slider(
                 valor,
                 { valor = it },
@@ -296,9 +230,7 @@ private fun BlocoConfianca(
                         contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"
                     },
             )
-            Botao(onClick = {
-                onSessao(sessao.copy(confiancaDepois = valor.toInt()))
-            }, modifier = Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
+            Botao({ onSessao(sessao.copy(confiancaDepois = valor.toInt())) }, Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
         }
         Apoio(AVISO_CONFIANCA)
     }
@@ -311,10 +243,7 @@ private fun BlocoResultado(
 ) {
     Cartao {
         Secao(titulo)
-        if (itens.isEmpty()) {
-            Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            itens.forEach { Text("• $it") }
-        }
+        if (itens.isEmpty()) Apoio("Sem itens registrados.")
+        itens.forEach { Text("• $it") }
     }
 }

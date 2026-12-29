@@ -3,17 +3,10 @@ package contraprova.conversa
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.ia.ErroIa
@@ -32,13 +25,15 @@ import contraprova.ui.Cartao
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
 import contraprova.ui.Espacamento
-import contraprova.ui.IconesContraprova
+import contraprova.ui.EsperaCancelavel
+import contraprova.ui.Etiqueta
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PontuacaoTotalResultado
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.VinculoCriterioResultado
 import contraprova.ui.formatarAjusteNota
+import contraprova.ui.pagina
 import contraprova.ui.rememberEstadoAncorasResultado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -57,18 +52,7 @@ fun TelaResultadoConversa(
     onReplayEmMensagem: ((SessaoConversa, String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val fabrica =
-        remember(caso, inicial.id, avaliador, arquivo) {
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = ResultadoConversaViewModel(caso, inicial, avaliador, arquivo) as T
-            }
-        }
-    val modelo =
-        viewModel<ResultadoConversaViewModel>(
-            key = "resultado-conversa-${inicial.id}",
-            factory = fabrica,
-        )
+    val modelo = viewModel(key = "resultado-conversa-${inicial.id}") { ResultadoConversaViewModel(caso, inicial, avaliador, arquivo) }
     EfeitoOperacaoSessao(
         chave = modelo,
         inicial = inicial,
@@ -81,7 +65,6 @@ fun TelaResultadoConversa(
     val s = estado.sessao
     val carregando = estado.carregando
     val erro = estado.erro
-    val cancelada = estado.cancelada
     var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
     var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
@@ -91,9 +74,7 @@ fun TelaResultadoConversa(
         try {
             aposAvaliar(s)
             erroAgenda = null
-        } catch (
-            e: CancellationException,
-        ) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: ErroIa) {
             erroAgenda = e
@@ -102,72 +83,39 @@ fun TelaResultadoConversa(
         }
     }
 
-    fun voltarOuCancelar() {
-        if (carregando) {
-            modelo.cancelar()
-        } else {
-            onVoltar()
-        }
-    }
-    BackHandler { voltarOuCancelar() }
+    fun voltarOuCancelar() = if (carregando) modelo.cancelar() else onVoltar()
+    BackHandler(onBack = ::voltarOuCancelar)
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
-        if (s.avaliacao != null) {
-            agendar()
-        }
+        if (s.avaliacao != null) agendar()
     }
     LaunchedEffect(s.tentativaDe) { original = s.tentativaDe?.let { arquivo.buscar(it) } }
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.pagina(),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
         BotaoVoltarPadrao(onClick = ::voltarOuCancelar)
         Titulo("Resultado da conversa")
-        if (carregando) {
-            CircularProgressIndicator()
-            Text("Avaliando a conversa…")
-            BotaoTexto(onClick = modelo::cancelar) { Text("Cancelar") }
-        }
+        if (carregando) EsperaCancelavel("Avaliando a conversa…", modelo::cancelar)
         erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
         erroAgenda?.let {
             PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria)
         }
-        if (cancelada && !carregando && s.avaliacao == null && erro == null) {
+        if (estado.cancelada && !carregando && s.avaliacao == null && erro == null) {
             Text("A avaliação foi cancelada.")
             Apoio("Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.")
             Botao(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
         }
         s.avaliacao?.let { a ->
-            val vinculos = vinculosConversa(a)
+            val vinculos = remember(a) { vinculosConversa(a) }
+            val criterios = avaliador.criterios.associateBy { it.id }
+            val mensagens = remember(s.mensagens) { s.mensagens.associateBy { it.id } }
             val resumoEntrega = remember(s) { s.resumoEntregaEfetivo() }
             val abrirReplayEm: (String) -> Unit = { mensagemId ->
                 if (onReplayEmMensagem != null) onReplayEmMensagem(s, mensagemId) else onReplay(s)
             }
             PontuacaoTotalResultado(total = a.total)
             textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Dica,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = rotulo,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
+                Etiqueta(rotulo)
             }
             Text(a.resumo)
             val falasBase = falasDoResumo(a, s.mensagens)
@@ -179,88 +127,37 @@ fun TelaResultadoConversa(
                     Apoio("${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”")
                 }
             }
-            CartaoEntregaFala(
-                resumo = resumoEntrega,
-                onVerNoReplay = abrirReplayEm,
-            )
+            CartaoEntregaFala(resumoEntrega, abrirReplayEm)
             Titulo("Desfecho", estilo = MaterialTheme.typography.titleLarge)
             Text(s.encerramento ?: "Encerrada por você")
-            val pontosFortes = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE)
-            if (pontosFortes.isNotEmpty()) {
-                Titulo("Ponto forte", estilo = MaterialTheme.typography.titleLarge)
-                pontosFortes.forEach { (fala, comentario) ->
-                    CartaoComentarioGerente(fala, comentario, comReescrita = false)
-                }
-            }
-            val melhorias = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO)
-            if (melhorias.isNotEmpty()) {
-                Titulo("O que melhorar", estilo = MaterialTheme.typography.titleLarge)
-                melhorias.forEach { (fala, comentario) ->
-                    CartaoComentarioGerente(fala, comentario, comReescrita = true)
-                }
-            }
+            ComentariosDoGerente("Ponto forte", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE), comReescrita = false)
+            ComentariosDoGerente("O que melhorar", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO), comReescrita = true)
             if (s.tentativaDe != null) {
-                val comparacaoEntrega =
-                    remember(original, resumoEntrega) {
-                        compararEntrega(
-                            original = original?.resumoEntregaEfetivo(),
-                            tentativa = resumoEntrega,
-                        )
-                    }
                 ComparacaoCard(
-                    comparacao =
-                        compararNotas(
-                            original?.avaliacao,
-                            a,
-                            avaliador.criterios.map {
-                                it.id
-                            },
-                        ),
+                    comparacao = remember(original, a) { compararNotas(original?.avaliacao, a, avaliador.criterios.map { it.id }) },
                     criterios = avaliador.criterios,
-                    comparacaoEntrega = comparacaoEntrega,
+                    entrega = remember(original, resumoEntrega) { compararEntrega(original?.resumoEntregaEfetivo(), resumoEntrega) },
                 )
             }
             Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
             a.criterios.forEach { n ->
-                val c = avaliador.criterios.firstOrNull { it.id == n.criterioId }
-                val idCriterio = "criterio:${n.criterioId}"
+                val c = criterios[n.criterioId]
                 val lacuna = lacunaDoCriterio(n, avaliador.criterios)
-                CartaoAncoradoResultado(
-                    id = idCriterio,
-                    estadoAncoras = estadoAncoras,
-                ) {
-                    CabecalhoCriterioResultado(
-                        rotulo = c?.nome ?: n.criterioId,
-                        pontos = n.nota,
-                        maximo = c?.maximo ?: 0,
-                    )
+                CartaoAncoradoResultado("criterio:${n.criterioId}", estadoAncoras) {
+                    CabecalhoCriterioResultado(c?.nome ?: n.criterioId, n.nota, c?.maximo ?: 0)
                     Text(n.justificativa)
-                    textoAjusteConversa(n)?.let {
-                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    BlocoLacunaResultado(
-                        incerto = lacuna.incerto,
-                        porqueImporta = lacuna.porqueImporta,
-                        perguntaAlternativa = lacuna.perguntaAlternativa,
-                    )
+                    textoAjusteConversa(n)?.let { Apoio(it) }
+                    BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
                     mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
-                        val mensagem = s.mensagens.firstOrNull { it.id == id }
-                        Text(
-                            "“${mensagem?.texto ?: id}”",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        val mensagem = mensagens[id]
+                        Apoio("“${mensagem?.texto ?: id}”")
                         if (mensagem != null) {
                             BotaoTexto(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
                         }
                     }
                 }
             }
-            val citadas =
-                vinculos.map { it.mensagemId }.distinct().mapNotNull { id ->
-                    s.mensagens.firstOrNull {
-                        it.id == id
-                    }
-                }
+            val citadas = vinculos.map { it.mensagemId }.distinct().mapNotNull(mensagens::get)
             if (citadas.isNotEmpty()) {
                 Titulo("Falas citadas", estilo = MaterialTheme.typography.titleLarge)
                 citadas.forEach { m ->
@@ -270,30 +167,17 @@ fun TelaResultadoConversa(
                         texto = m.texto,
                         criteriosVinculados =
                             criteriosDaMensagem(vinculos, m.id).map { criterioId ->
-                                val nome =
-                                    avaliador.criterios.firstOrNull { it.id == criterioId }?.nome
-                                        ?: criterioId
-                                VinculoCriterioResultado(
-                                    idAncora = "criterio:$criterioId",
-                                    rotuloCriterio = nome,
-                                )
+                                VinculoCriterioResultado("criterio:$criterioId", criterios[criterioId]?.nome ?: criterioId)
                             },
                         estadoAncoras = estadoAncoras,
                     )
                 }
             }
-            BotaoExportarRelatorio(
-                onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
-            )
+            BotaoExportarRelatorio({ relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) })
             Botao(onClick = { onReplay(s) }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
         }
     }
-    relatorioExportacao?.let { relatorio ->
-        FolhaExportarRelatorio(
-            relatorio = relatorio,
-            onDispensar = { relatorioExportacao = null },
-        )
-    }
+    relatorioExportacao?.let { FolhaExportarRelatorio(it, onDispensar = { relatorioExportacao = null }) }
 }
 
 /** Falas que sustentam o resumo, na ordem da conversa. Ids que não existem na sessão ficam de fora. */
@@ -318,21 +202,21 @@ private fun comentariosDoGerente(
 }
 
 @Composable
-private fun CartaoComentarioGerente(
-    fala: Mensagem,
-    comentario: ComentarioReplay,
+private fun ComentariosDoGerente(
+    titulo: String,
+    comentarios: List<Pair<Mensagem, ComentarioReplay>>,
     comReescrita: Boolean,
 ) {
-    Cartao {
-        Text(
-            "“${fala.texto}”",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(comentario.texto)
-        val reescrita = comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }
-        if (reescrita != null) {
-            Text("Reescrita", style = MaterialTheme.typography.labelLarge)
-            Text(reescrita)
+    if (comentarios.isEmpty()) return
+    Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
+    comentarios.forEach { (fala, comentario) ->
+        Cartao {
+            Apoio("“${fala.texto}”")
+            Text(comentario.texto)
+            comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }?.let {
+                Text("Reescrita", style = MaterialTheme.typography.labelLarge)
+                Text(it)
+            }
         }
     }
 }
@@ -341,51 +225,39 @@ private fun CartaoComentarioGerente(
 private fun ComparacaoCard(
     comparacao: ComparacaoNotas,
     criterios: List<CriterioConversa>,
-    comparacaoEntrega: ComparacaoEntrega? = null,
-) {
-    Cartao(espaco = 6.dp) {
-        Secao("Comparação com a tentativa original")
-        Text(
-            "Original: ${notaOuSem(
-                comparacao.originalTotal,
-            )} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}",
-        )
-        comparacao.criterios.forEach { linha ->
-            val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
-            Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
-        }
-        comparacaoEntrega?.let { delta ->
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Espacamento.xs),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            Apoio("Entrega da fala", estilo = MaterialTheme.typography.labelLarge)
-            val diffFala = delta.percentualGerenteTentativa - delta.percentualGerenteOriginal
-            Text(
-                "Fala você: ${delta.percentualGerenteOriginal}% → ${delta.percentualGerenteTentativa}% (${formatarDeltaComSinal(diffFala, " p.p.")})",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val diffVicios = delta.totalViciosTentativa - delta.totalViciosOriginal
-            Text(
-                "Vícios: ${delta.totalViciosOriginal} → ${delta.totalViciosTentativa} (${formatarDeltaComSinal(diffVicios)})",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (delta.ritmoOriginalPpm != null && delta.ritmoTentativaPpm != null) {
-                val diffRitmo = delta.ritmoTentativaPpm - delta.ritmoOriginalPpm
-                Text(
-                    "Ritmo médio: ${delta.ritmoOriginalPpm} → ${delta.ritmoTentativaPpm} ppm (${formatarDeltaComSinal(diffRitmo, " ppm")})",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (delta.maiorTurnoPalavrasOriginal != null && delta.maiorTurnoPalavrasTentativa != null) {
-                val diffMaior = delta.maiorTurnoPalavrasTentativa - delta.maiorTurnoPalavrasOriginal
-                Text(
-                    "Maior turno: ${delta.maiorTurnoPalavrasOriginal} → ${delta.maiorTurnoPalavrasTentativa} palavras (${formatarDeltaComSinal(diffMaior)})",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+    entrega: ComparacaoEntrega?,
+) = Cartao(espaco = 6.dp) {
+    Secao("Comparação com a tentativa original")
+    Text("Original: ${notaOuSem(comparacao.originalTotal)} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}")
+    comparacao.criterios.forEach { linha ->
+        val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
+        Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
     }
+    if (entrega != null) {
+        HorizontalDivider(Modifier.padding(vertical = Espacamento.xs))
+        Apoio("Entrega da fala", estilo = MaterialTheme.typography.labelLarge)
+        LinhaDelta("Fala você", entrega.percentualGerenteOriginal, entrega.percentualGerenteTentativa, "%", " p.p.")
+        LinhaDelta("Vícios", entrega.totalViciosOriginal, entrega.totalViciosTentativa)
+        LinhaDelta("Ritmo médio", entrega.ritmoOriginalPpm, entrega.ritmoTentativaPpm, sufixoFinal = " ppm", sufixoDelta = " ppm")
+        LinhaDelta("Maior turno", entrega.maiorTurnoPalavrasOriginal, entrega.maiorTurnoPalavrasTentativa, sufixoFinal = " palavras")
+    }
+}
+
+/** Uma medida nas duas tentativas; some quando falta uma delas. */
+@Composable
+private fun LinhaDelta(
+    rotulo: String,
+    original: Int?,
+    tentativa: Int?,
+    unidade: String = "",
+    sufixoDelta: String = "",
+    sufixoFinal: String = "",
+) {
+    if (original == null || tentativa == null) return
+    Text(
+        "$rotulo: $original$unidade → $tentativa$unidade$sufixoFinal (${formatarDeltaComSinal(tentativa - original, sufixoDelta)})",
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 private fun notaOuSem(total: Int?): String = total?.let { "$it/100" } ?: "sem nota"

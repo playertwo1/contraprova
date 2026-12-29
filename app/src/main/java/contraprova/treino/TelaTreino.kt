@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -92,14 +91,7 @@ fun TelaTreino(
     onGeracaoAutomaticaIniciada: () -> Unit = {},
     modelo: TreinoViewModel? = null,
 ) {
-    val vm =
-        modelo ?: viewModel<TreinoViewModel>(
-            key = "treino",
-            factory =
-                remember(gerador, arquivo) {
-                    TreinoViewModel.Factory(gerador, arquivo)
-                },
-        )
+    val vm = modelo ?: viewModel(key = "treino") { TreinoViewModel(gerador, arquivo) }
     val estado by vm.estado.collectAsState()
 
     fun solicitarGeracao(nivelEscolhido: Nivel = estado.nivel) {
@@ -180,18 +172,8 @@ fun TelaExerciciosRapidos(
 ) {
     val contexto = LocalContext.current
     val vm =
-        modelo ?: run {
-            val carregador =
-                carregar ?: remember(contexto) {
-                    suspend { carregarCasosReferenciaAssets(contexto) }
-                }
-            viewModel<ExerciciosRapidosViewModel>(
-                key = "exercicios-rapidos",
-                factory =
-                    remember(registro, carregador) {
-                        ExerciciosRapidosViewModel.Factory(registro, carregador)
-                    },
-            )
+        modelo ?: viewModel(key = "exercicios-rapidos") {
+            ExerciciosRapidosViewModel(registro, carregar ?: { carregarCasosReferenciaAssets(contexto) })
         }
     val estado by vm.estado.collectAsState()
     var confirmarSaida by rememberSaveable { mutableStateOf(false) }

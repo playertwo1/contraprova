@@ -1,7 +1,6 @@
 package contraprova.analise
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.caso.Caso
 import contraprova.dados.RegistroFalhas
@@ -300,16 +299,5 @@ class AnaliseViewModel(
                 erroContraprova = null,
                 erroAvaliacao = null,
             )
-    }
-
-    class Factory(
-        private val arquivo: ArquivoSessoes,
-        private val inicial: SessaoAnalise,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(AnaliseViewModel::class.java))
-            return AnaliseViewModel(arquivo, inicial) as T
-        }
     }
 }
