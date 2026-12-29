@@ -10,10 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -63,83 +59,6 @@ private fun textoContagemCasos(
         exibidos == 1 -> "1 de $total casos"
         else -> "$exibidos de $total casos"
     }
-
-private val IconeBusca: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "BuscaHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(15.5f, 14f)
-                horizontalLineTo(14.71f)
-                lineTo(14.43f, 13.73f)
-                curveTo(15.41f, 12.59f, 16f, 11.11f, 16f, 9.5f)
-                curveTo(16f, 5.91f, 13.09f, 3f, 9.5f, 3f)
-                curveTo(5.91f, 3f, 3f, 5.91f, 3f, 9.5f)
-                curveTo(3f, 13.09f, 5.91f, 16f, 9.5f, 16f)
-                curveTo(11.11f, 16f, 12.59f, 15.41f, 13.73f, 14.43f)
-                lineTo(14f, 14.71f)
-                verticalLineTo(15.5f)
-                lineTo(19f, 20.49f)
-                lineTo(20.49f, 19f)
-                lineTo(15.5f, 14f)
-                close()
-                moveTo(9.5f, 14f)
-                curveTo(7.01f, 14f, 5f, 11.99f, 5f, 9.5f)
-                curveTo(5f, 7.01f, 7.01f, 5f, 9.5f, 5f)
-                curveTo(11.99f, 5f, 14f, 7.01f, 14f, 9.5f)
-                curveTo(14f, 11.99f, 11.99f, 14f, 9.5f, 14f)
-                close()
-            }
-        }.build()
-}
-
-private val IconeCheck: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "CheckHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(9f, 16.17f)
-                lineTo(4.83f, 12f)
-                lineTo(3.41f, 13.41f)
-                lineTo(9f, 19f)
-                lineTo(21f, 7f)
-                lineTo(19.59f, 5.59f)
-                lineTo(9f, 16.17f)
-                close()
-            }
-        }.build()
-}
-
-private val IconeSetaDireita: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "SetaDireitaHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(10f, 6f)
-                lineTo(8.59f, 7.41f)
-                lineTo(13.17f, 12f)
-                lineTo(8.59f, 16.59f)
-                lineTo(10f, 18f)
-                lineTo(16f, 12f)
-                close()
-            }
-        }.build()
-}
 
 private data class DadosHistorico(
     val casos: List<Caso>,
@@ -386,7 +305,7 @@ fun TelaHistorico(
                             placeholder = { Text("Buscar por empresa ou setor") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = IconeBusca,
+                                    imageVector = IconesContraprova.Busca,
                                     contentDescription = null,
                                 )
                             },
@@ -427,7 +346,7 @@ fun TelaHistorico(
                                             if (selecionado) {
                                                 {
                                                     Icon(
-                                                        imageVector = IconeCheck,
+                                                        imageVector = IconesContraprova.Check,
                                                         contentDescription = null,
                                                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                                                     )
@@ -461,7 +380,7 @@ fun TelaHistorico(
                                             if (selecionado) {
                                                 {
                                                     Icon(
-                                                        imageVector = IconeCheck,
+                                                        imageVector = IconesContraprova.Check,
                                                         contentDescription = null,
                                                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                                                     )
@@ -495,7 +414,7 @@ fun TelaHistorico(
                                             if (selecionado) {
                                                 {
                                                     Icon(
-                                                        imageVector = IconeCheck,
+                                                        imageVector = IconesContraprova.Check,
                                                         contentDescription = null,
                                                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                                                     )
@@ -632,7 +551,7 @@ private fun CartaoCasoHistorico(
                 }
             }
             Icon(
-                imageVector = IconeSetaDireita,
+                imageVector = IconesContraprova.SetaDireita,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

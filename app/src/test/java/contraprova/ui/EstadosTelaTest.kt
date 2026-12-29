@@ -96,4 +96,20 @@ class EstadosTelaTest {
         assertNotEquals(IconesContraprova.Inicio.name, IconesContraprova.BuscaVazia.name)
         assertTrue(IconesContraprova.BuscaVazia.root.size > 0)
     }
+
+    @Test
+    fun `icones centralizados de busca check e seta direita tem viewport 24x24`() {
+        val icones =
+            listOf(
+                IconesContraprova.Busca,
+                IconesContraprova.Check,
+                IconesContraprova.SetaDireita,
+            )
+        assertEquals(3, icones.map { it.name }.toSet().size)
+        icones.forEach { icone ->
+            assertEquals(24f, icone.viewportWidth)
+            assertEquals(24f, icone.viewportHeight)
+            assertTrue(icone.root.size > 0)
+        }
+    }
 }

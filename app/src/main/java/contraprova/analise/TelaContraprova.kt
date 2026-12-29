@@ -21,6 +21,7 @@ import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
+import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroIa
 
@@ -262,7 +263,7 @@ fun TelaContraprova(
                     ) {
                         if (naoTinhaPensado) {
                             Icon(
-                                imageVector = IconeCheckAnalise,
+                                imageVector = IconesContraprova.Check,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -297,7 +298,7 @@ fun TelaContraprova(
                             if (sustentoSelecionado) {
                                 {
                                     Icon(
-                                        imageVector = IconeCheckAnalise,
+                                        imageVector = IconesContraprova.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                                     )
@@ -318,7 +319,7 @@ fun TelaContraprova(
                             if (revisoSelecionado) {
                                 {
                                     Icon(
-                                        imageVector = IconeCheckAnalise,
+                                        imageVector = IconesContraprova.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                                     )
