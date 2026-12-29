@@ -1,19 +1,10 @@
 package contraprova.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -44,49 +35,44 @@ fun PainelErroIa(
     onSecundaria: (() -> Unit)? = null,
 ) {
     val texto = textoErro(erro.tipo)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "ⓘ",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(texto.titulo, style = MaterialTheme.typography.titleLarge)
-            val descricao =
-                when (erro.tipo) {
-                    TipoErroIa.SEM_INTERNET ->
-                        "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
-                            (erro.message?.let { "\n$it" } ?: "")
-                    TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
-                    TipoErroIa.AUTENTICACAO ->
-                        "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
-                    TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
-                    TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
-                    TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
-                }
-            Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = onTentarDeNovo) { Text(texto.acao) }
-                // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
-                val abrirConta = LocalAbrirConta.current
-                when (erro.tipo) {
-                    TipoErroIa.COTA ->
-                        onSecundaria?.let {
-                            OutlinedButton(onClick = it) { Text("Ajustes") }
-                        }
-                    TipoErroIa.AUTENTICACAO -> {
-                        abrirConta?.let {
-                            OutlinedButton(onClick = it) { Text("Abrir Conta") }
-                        }
-                        onSecundaria?.let {
-                            OutlinedButton(onClick = it) { Text("Ajustes") }
-                        }
+    Cartao(recuo = 20.dp, espaco = 12.dp) {
+        Text(
+            "ⓘ",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(texto.titulo, style = MaterialTheme.typography.titleLarge)
+        val descricao =
+            when (erro.tipo) {
+                TipoErroIa.SEM_INTERNET ->
+                    "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
+                        (erro.message?.let { "\n$it" } ?: "")
+                TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
+                TipoErroIa.AUTENTICACAO ->
+                    "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
+                TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
+                TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
+                TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
+            }
+        Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Fileira {
+            Botao(onClick = onTentarDeNovo) { Text(texto.acao) }
+            // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
+            val abrirConta = LocalAbrirConta.current
+            when (erro.tipo) {
+                TipoErroIa.COTA ->
+                    onSecundaria?.let {
+                        BotaoContorno(onClick = it) { Text("Ajustes") }
                     }
-                    else -> Unit
+                TipoErroIa.AUTENTICACAO -> {
+                    abrirConta?.let {
+                        BotaoContorno(onClick = it) { Text("Abrir Conta") }
+                    }
+                    onSecundaria?.let {
+                        BotaoContorno(onClick = it) { Text("Ajustes") }
+                    }
                 }
+                else -> Unit
             }
         }
     }

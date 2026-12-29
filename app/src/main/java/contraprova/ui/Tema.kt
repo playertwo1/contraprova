@@ -4,14 +4,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -54,8 +57,7 @@ internal fun coresContraprova(
 
 val LocalCoresContraprova = staticCompositionLocalOf { coresContraprova(TintasClaras) }
 
-private val LocalNumero = staticCompositionLocalOf { Escala.numero }
-val Typography.numero: TextStyle @Composable get() = LocalNumero.current
+val Typography.numero: TextStyle get() = Escala.numero
 
 object Espacamento {
     val xs = 4.dp
@@ -64,15 +66,24 @@ object Espacamento {
     val lg = 16.dp
     val xl = 20.dp
     val xxl = 24.dp
-    val xxxl = 32.dp
 }
 
+/** Papel tem canto quase reto; o que se toca ou se arrasta é arredondado. */
 object Raios {
-    val sm = 8.dp
-    val padrao = 12.dp
-    val lg = 16.dp
-    val xl = 20.dp
+    val papel = 2.dp
+    val campo = 18.dp
+    val escolha = 22.dp
+    val folha = 26.dp
 }
+
+private val formas =
+    Shapes(
+        extraSmall = RoundedCornerShape(Raios.campo),
+        small = RoundedCornerShape(Raios.escolha),
+        medium = RoundedCornerShape(Raios.papel),
+        large = RoundedCornerShape(Raios.papel),
+        extraLarge = RoundedCornerShape(Raios.folha),
+    )
 
 internal fun esquema(
     t: Tintas,
@@ -100,7 +111,7 @@ internal fun esquema(
         surfaceContainerLow = t.papel,
         surfaceContainer = t.papel,
         surfaceContainerHigh = t.papel,
-        surfaceContainerHighest = t.bandeja,
+        surfaceContainerHighest = t.papel,
         surfaceVariant = t.bandeja,
         surfaceDim = t.bandeja,
         onSurface = t.tinta,
@@ -128,7 +139,8 @@ fun ContraprovaTema(
             ModoTema.ESCURO -> true
         }
     val tintas = if (escuro) TintasEscuras else TintasClaras
-    val sem = coresContraprova(tintas, escuro)
+    val cores = remember(escuro) { coresContraprova(tintas, escuro) }
+    val material = remember(escuro) { esquema(tintas, escuro) }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -147,9 +159,9 @@ fun ContraprovaTema(
     }
     CompositionLocalProvider(
         LocalTintas provides tintas,
-        LocalCoresContraprova provides sem,
-        LocalNumero provides Escala.numero,
+        LocalCoresContraprova provides cores,
+        LocalAnimacoes provides observarAnimacoes(),
     ) {
-        MaterialTheme(colorScheme = esquema(tintas, escuro), typography = Escala.material, content = content)
+        MaterialTheme(material, formas, Escala.material, content)
     }
 }

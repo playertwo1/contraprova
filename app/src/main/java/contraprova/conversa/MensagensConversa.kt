@@ -1,156 +1,119 @@
 package contraprova.conversa
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.caso.FatoOculto
 import contraprova.caso.formatarReais
-import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
+import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalTintas
+import contraprova.ui.Molas
 import contraprova.ui.Raios
+import contraprova.ui.RotuloComIcone
 import contraprova.ui.numero
+import contraprova.ui.ouDireto
 
+internal val FORMA_GERENTE = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 3.dp, bottomStart = 20.dp)
+private val FORMA_CLIENTE = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 3.dp)
+
+/** Fatos já impressos: a faixa preta onde as duas tintas se cruzaram. Tocar num fato abre o texto inteiro. */
 @Composable
 internal fun FaixaFatosRevelados(
     fatos: List<FatoOculto>,
-    selecionadoId: String?,
+    aberto: FatoOculto?,
     aoTocar: (FatoOculto) -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
+    val tintas = LocalTintas.current
+    // Guarda o último fato para o texto não sumir antes de a faixa terminar de fechar.
+    var ultimo by remember { mutableStateOf(aberto) }
+    if (aberto != null) ultimo = aberto
+    Surface(Modifier.fillMaxWidth(), color = tintas.fato, contentColor = tintas.sobreFato) {
+        Column {
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Espacamento.lg),
+                Arrangement.spacedBy(Espacamento.sm),
+                Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Fatos (${fatos.size})",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Text("Fatos (${fatos.size})", style = MaterialTheme.typography.labelLarge)
                 fatos.forEach { fato ->
-                    FilterChip(
-                        selected = selecionadoId == fato.id,
+                    val marcado = fato.id == aberto?.id
+                    Surface(
                         onClick = { aoTocar(fato) },
-                        shape = CircleShape,
-                        colors =
-                            FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurface,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        border =
-                            FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selecionadoId == fato.id,
-                                borderColor = MaterialTheme.colorScheme.outlineVariant,
-                                selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        label = {
-                            Text(
-                                text = fato.descricao,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 200.dp),
-                            )
-                        },
-                    )
+                        modifier =
+                            Modifier.semantics {
+                                role = Role.Checkbox
+                                selected = marcado
+                            },
+                        shape = RoundedCornerShape(Raios.escolha),
+                        color = if (marcado) tintas.sobreFato else tintas.fato,
+                        contentColor = if (marcado) tintas.fato else tintas.sobreFato,
+                        border = BorderStroke(1.5.dp, tintas.sobreFato.copy(alpha = if (marcado) 1f else 0.45f)),
+                    ) {
+                        Text(
+                            fato.descricao,
+                            Modifier.widthIn(max = 220.dp).padding(horizontal = 14.dp, vertical = Espacamento.sm),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        }
-    }
-}
-
-@Composable
-internal fun CartaoFatoSelecionado(
-    fato: FatoOculto,
-    onFechar: () -> Unit,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(Raios.padrao),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, top = 8.dp, bottom = 10.dp, end = 4.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            AnimatedVisibility(
+                aberto != null,
+                enter = fadeIn(Molas.fato.ouDireto()) + expandVertically(Molas.fato.ouDireto()),
+                exit = fadeOut(Molas.fato.ouDireto()) + shrinkVertically(Molas.fato.ouDireto()),
             ) {
-                Text(
-                    text = "Fato novo",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = fato.descricao,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            IconButton(onClick = onFechar) {
-                Icon(
-                    imageVector = IconesContraprova.Fechar,
-                    contentDescription = "Fechar fato",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(Modifier.fillMaxWidth().padding(start = Espacamento.lg, end = Espacamento.xs, bottom = Espacamento.sm)) {
+                    Column(Modifier.weight(1f).padding(vertical = Espacamento.sm)) {
+                        Text("Fato novo", style = MaterialTheme.typography.labelMedium)
+                        Text(ultimo?.descricao.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    IconButton({ aberto?.let(aoTocar) }) { Icon(IconesContraprova.Fechar, "Fechar fato") }
+                }
             }
         }
     }
@@ -160,46 +123,18 @@ internal fun CartaoFatoSelecionado(
 internal fun CartaoAberturaConversa(
     caso: Caso,
     nomePersona: String?,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(Raios.lg),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "Abertura da reunião",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = caso.empresa.nomeFantasia,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "${caso.pedido.linha} · ${formatarReais(
-                    caso.pedido.valor,
-                )} · ${caso.pedido.prazoMeses} meses",
-                style = MaterialTheme.typography.numero,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = caso.pedido.finalidade,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "Cumprimente ${nomePersona ?: "o cliente"} e abra a conversa sobre o pedido. Use Contexto acima para consultar o dossiê ou a persona sem perder seu rascunho.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+) = Cartao {
+    Text("Abertura da reunião", style = MaterialTheme.typography.labelLarge)
+    Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
+    Text(
+        "${caso.pedido.linha} · ${formatarReais(caso.pedido.valor)} · ${caso.pedido.prazoMeses} meses",
+        style = MaterialTheme.typography.numero,
+    )
+    Apoio(caso.pedido.finalidade)
+    Apoio(
+        "Cumprimente ${nomePersona ?: "o cliente"} e abra a conversa sobre o pedido. Use Contexto acima para consultar o dossiê ou a persona sem perder seu rascunho.",
+        estilo = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
@@ -207,200 +142,81 @@ internal fun BannerEdicaoFala(
     contexto: ContextoEdicaoMensagem,
     onCancelar: () -> Unit,
 ) {
-    val texto =
-        when (contexto.turnosSeguintesDescartados) {
-            0 -> "Editando fala ${contexto.numeroFala} · A resposta será refeita"
-            1 -> "Editando fala ${contexto.numeroFala} · 1 turno seguinte será descartado"
-            else ->
-                "Editando fala ${contexto.numeroFala} · ${contexto.turnosSeguintesDescartados} turnos seguintes serão descartados"
+    val consequencia =
+        when (val descartados = contexto.turnosSeguintesDescartados) {
+            0 -> "A resposta será refeita"
+            1 -> "1 turno seguinte será descartado"
+            else -> "$descartados turnos seguintes serão descartados"
         }
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(Raios.sm),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .semantics {
-                    liveRegion = LiveRegionMode.Polite
-                    contentDescription = texto
-                },
+    val texto = "Editando fala ${contexto.numeroFala} · $consequencia"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(LocalTintas.current.azulClaro, RoundedCornerShape(Raios.papel))
+            .padding(start = Espacamento.md)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = texto
+            },
+        Arrangement.spacedBy(Espacamento.sm),
+        Alignment.CenterVertically,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = IconesContraprova.Editar,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = texto,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                onClick = onCancelar,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text("Cancelar edição")
-            }
-        }
+        Icon(IconesContraprova.Editar, null, Modifier.size(18.dp))
+        Text(texto, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        BotaoTexto(onCancelar) { Text("Cancelar edição") }
     }
 }
 
+/**
+ * Azul é quem treina; vermelho-claro é o cliente. [voz] só vem quando a fala pode ser ouvida
+ * e [onEditar], quando ela pode ser refeita.
+ */
 @Composable
 internal fun BolhaMensagem(
     mensagem: Mensagem,
-    mostrarLeitura: Boolean = false,
-    estaLendo: Boolean = false,
-    velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
-    onAlternarLeitura: () -> Unit = {},
-    onAlternarVelocidadeLeitura: () -> Unit = {},
-    mostrarEditar: Boolean = false,
+    modifier: Modifier = Modifier,
+    voz: ControleVoz? = null,
     editando: Boolean = false,
     esmaecida: Boolean = false,
-    numeroFalaGerente: Int? = null,
-    onEditar: () -> Unit = {},
+    numeroFala: Int? = null,
+    onEditar: (() -> Unit)? = null,
 ) {
-    val ehGerente = mensagem.autor == Autor.GERENTE
-    val forma =
-        if (ehGerente) {
-            RoundedCornerShape(topStart = 16.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
-        } else {
-            RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
-        }
-    BoxWithConstraints(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .alpha(if (esmaecida) 0.5f else 1f),
-    ) {
+    val tintas = LocalTintas.current
+    val doGerente = mensagem.autor == Autor.GERENTE
+    BoxWithConstraints(modifier.fillMaxWidth().alpha(if (esmaecida) 0.5f else 1f)) {
         val larguraMaxima = maxWidth * 0.85f
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = if (ehGerente) Arrangement.End else Arrangement.Start,
-        ) {
-            Column(
-                horizontalAlignment = if (ehGerente) Alignment.End else Alignment.Start,
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = if (doGerente) Alignment.End else Alignment.Start) {
+            Surface(
+                Modifier.widthIn(max = larguraMaxima).semantics(mergeDescendants = true) {
+                    contentDescription = "${if (doGerente) "Gerente" else "Cliente"}: ${mensagem.texto}"
+                },
+                shape = if (doGerente) FORMA_GERENTE else FORMA_CLIENTE,
+                color = if (doGerente) tintas.azul else tintas.vermelhoClaro,
+                contentColor = if (doGerente) tintas.sobreAzul else tintas.tinta,
+                border = if (doGerente && editando) BorderStroke(3.dp, tintas.fato) else null,
             ) {
-                Surface(
-                    shape = forma,
-                    color = if (ehGerente) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    contentColor = if (ehGerente) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    border =
-                        when {
-                            ehGerente && editando -> BorderStroke(2.dp, MaterialTheme.colorScheme.primaryContainer)
-                            ehGerente -> null
-                            else ->
-                                BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant,
-                                )
-                        },
-                    modifier =
-                        Modifier
-                            .widthIn(max = larguraMaxima)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = "${if (ehGerente) "Gerente" else "Cliente"}: ${mensagem.texto}"
-                            },
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (ehGerente && editando) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = IconesContraprova.Editar,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Text(
-                                        text = "Editando",
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = mensagem.texto,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                Column(Modifier.padding(horizontal = Espacamento.lg, vertical = Espacamento.md)) {
+                    if (doGerente && editando) Text("Editando", style = MaterialTheme.typography.labelMedium)
+                    Text(mensagem.texto, style = MaterialTheme.typography.bodyLarge)
                 }
-                if (ehGerente && mostrarEditar && !editando) {
-                    val descricaoEditar = numeroFalaGerente?.let { "Editar fala $it" } ?: "Editar fala"
-                    TextButton(
-                        onClick = onEditar,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        colors =
-                            ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        modifier =
-                            Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    contentDescription = descricaoEditar
-                                },
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Editar,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Editar",
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-                if (mostrarLeitura) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            onClick = onAlternarLeitura,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (estaLendo) IconesContraprova.Parar else IconesContraprova.AltoFalante,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = if (estaLendo) "Parar áudio" else "Ouvir",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+            }
+            if (onEditar != null && !editando) {
+                BotaoTexto(
+                    onEditar,
+                    Modifier.semantics { contentDescription = numeroFala?.let { "Editar fala $it" } ?: "Editar fala" },
+                ) { RotuloComIcone("Editar", IconesContraprova.Editar) }
+            }
+            if (voz != null) {
+                val lendo = voz.lendoId == mensagem.id
+                Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(Espacamento.sm), Alignment.CenterVertically) {
+                    BotaoTexto({ voz.alternarLeitura(mensagem) }) {
+                        if (lendo) {
+                            RotuloComIcone("Parar áudio", IconesContraprova.Parar)
+                        } else {
+                            RotuloComIcone("Ouvir", IconesContraprova.AltoFalante)
                         }
-                        PilulaVelocidadeLeitura(
-                            velocidade = velocidadeLeitura,
-                            compacta = true,
-                            onClick = onAlternarVelocidadeLeitura,
-                        )
                     }
+                    PilulaVelocidade(voz, altura = 32.dp)
                 }
             }
         }

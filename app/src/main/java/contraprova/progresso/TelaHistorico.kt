@@ -2,6 +2,7 @@ package contraprova.progresso
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,26 +11,26 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import contraprova.caso.*
+import contraprova.ui.Apoio
+import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
+import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 import contraprova.ui.numero
 import kotlinx.coroutines.Dispatchers
@@ -63,83 +64,6 @@ private fun textoContagemCasos(
         exibidos == 1 -> "1 de $total casos"
         else -> "$exibidos de $total casos"
     }
-
-private val IconeBusca: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "BuscaHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(15.5f, 14f)
-                horizontalLineTo(14.71f)
-                lineTo(14.43f, 13.73f)
-                curveTo(15.41f, 12.59f, 16f, 11.11f, 16f, 9.5f)
-                curveTo(16f, 5.91f, 13.09f, 3f, 9.5f, 3f)
-                curveTo(5.91f, 3f, 3f, 5.91f, 3f, 9.5f)
-                curveTo(3f, 13.09f, 5.91f, 16f, 9.5f, 16f)
-                curveTo(11.11f, 16f, 12.59f, 15.41f, 13.73f, 14.43f)
-                lineTo(14f, 14.71f)
-                verticalLineTo(15.5f)
-                lineTo(19f, 20.49f)
-                lineTo(20.49f, 19f)
-                lineTo(15.5f, 14f)
-                close()
-                moveTo(9.5f, 14f)
-                curveTo(7.01f, 14f, 5f, 11.99f, 5f, 9.5f)
-                curveTo(5f, 7.01f, 7.01f, 5f, 9.5f, 5f)
-                curveTo(11.99f, 5f, 14f, 7.01f, 14f, 9.5f)
-                curveTo(14f, 11.99f, 11.99f, 14f, 9.5f, 14f)
-                close()
-            }
-        }.build()
-}
-
-private val IconeCheck: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "CheckHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(9f, 16.17f)
-                lineTo(4.83f, 12f)
-                lineTo(3.41f, 13.41f)
-                lineTo(9f, 19f)
-                lineTo(21f, 7f)
-                lineTo(19.59f, 5.59f)
-                lineTo(9f, 16.17f)
-                close()
-            }
-        }.build()
-}
-
-private val IconeSetaDireita: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "SetaDireitaHistorico",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(10f, 6f)
-                lineTo(8.59f, 7.41f)
-                lineTo(13.17f, 12f)
-                lineTo(8.59f, 16.59f)
-                lineTo(10f, 18f)
-                lineTo(16f, 12f)
-                close()
-            }
-        }.build()
-}
 
 private data class DadosHistorico(
     val casos: List<Caso>,
@@ -326,14 +250,7 @@ fun TelaHistorico(
         verticalArrangement = Arrangement.spacedBy(Espacamento.md),
     ) {
         item(key = "titulo") {
-            Text(
-                "Casos",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
+            Titulo("Casos")
         }
         when (val atual = estadoTela) {
             is EstadoTela.Carregando -> {
@@ -386,7 +303,7 @@ fun TelaHistorico(
                             placeholder = { Text("Buscar por empresa ou setor") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = IconeBusca,
+                                    imageVector = IconesContraprova.Busca,
                                     contentDescription = null,
                                 )
                             },
@@ -404,117 +321,47 @@ fun TelaHistorico(
                                     null
                                 },
                             singleLine = true,
-                            shape = RoundedCornerShape(Raios.sm),
+                            shape = RoundedCornerShape(Raios.papel),
                         )
                     }
                     item(key = "filtros_ordenacao") {
                         Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Ordenar por",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
+                            Secao("Ordenar por")
+                            Fileira(entreLinhas = Espacamento.xs) {
                                 OrdenacaoHistorico.entries.forEach { opcao ->
                                     val selecionado = ordenacao == opcao
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarOrdenacao(opcao) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconeCheck,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(rotuloOrdenacao(opcao)) },
-                                    )
+                                    ChipEscolha(rotuloOrdenacao(opcao), selecionado, { alterarOrdenacao(opcao) })
                                 }
                             }
                         }
                     }
                     item(key = "filtros-modo") {
                         Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Modo",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
+                            Secao("Modo")
+                            Fileira(entreLinhas = Espacamento.xs) {
                                 FiltroModo.entries.forEach { opcao ->
                                     val selecionado = modo == opcao
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarModo(opcao) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconeCheck,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(rotuloModo(opcao)) },
-                                    )
+                                    ChipEscolha(rotuloModo(opcao), selecionado, { alterarModo(opcao) })
                                 }
                             }
                         }
                     }
                     item(key = "filtros-setor") {
                         Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Setor",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
+                            Secao("Setor")
+                            Fileira(entreLinhas = Espacamento.xs) {
                                 (listOf<String?>(null) + setores).forEach { opcaoSetor ->
                                     val selecionado = setorEfetivo == opcaoSetor
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarSetor(opcaoSetor) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconeCheck,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(opcaoSetor ?: "Todos os setores") },
-                                    )
+                                    ChipEscolha(opcaoSetor ?: "Todos os setores", selecionado, { alterarSetor(opcaoSetor) })
                                 }
                             }
                         }
                     }
                     item(key = "contagem-resultados") {
-                        Text(
-                            text = textoContagemCasos(filtrados.size, casos.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        Apoio(
+                            textoContagemCasos(filtrados.size, casos.size),
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            estilo = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (filtrados.isEmpty()) {
@@ -584,7 +431,7 @@ private fun CartaoCasoHistorico(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
                 .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
     ) {
         Row(
             modifier =
@@ -605,16 +452,12 @@ private fun CartaoCasoHistorico(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(dataReferencia, zona)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Apoio(
+                        "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(dataReferencia, zona)}",
+                        estilo = MaterialTheme.typography.bodySmall,
                     )
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                ) {
+                Fileira(entreLinhas = Espacamento.xs) {
                     if (!praticado) {
                         SeloStatusHistorico("Não praticado")
                     } else {
@@ -632,7 +475,7 @@ private fun CartaoCasoHistorico(
                 }
             }
             Icon(
-                imageVector = IconeSetaDireita,
+                imageVector = IconesContraprova.SetaDireita,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -655,7 +498,7 @@ private fun SeloNotaHistorico(
     Surface(
         color = fundo,
         contentColor = texto,
-        shape = RoundedCornerShape(Raios.sm),
+        shape = RoundedCornerShape(Raios.papel),
     ) {
         Text(
             text = "$modo $nota/100",
@@ -675,7 +518,7 @@ private fun SeloStatusHistorico(rotulo: String) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(Raios.sm),
+        shape = RoundedCornerShape(Raios.papel),
     ) {
         Text(
             text = rotulo,

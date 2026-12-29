@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import contraprova.dados.TipoProvedorIa
 import contraprova.dados.esforcosDisponiveis
 import contraprova.dados.modelosSugeridos
 import contraprova.ia.Papel
+import contraprova.ui.BotaoTexto
 import contraprova.ui.Espacamento
 
 private const val OUTRO = "__outro__"
@@ -113,11 +113,11 @@ internal fun DialogoModelo(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirmar(provedor, valorFinal, esforco) }, enabled = valorFinal.isNotBlank()) {
+            BotaoTexto(onClick = { onConfirmar(provedor, valorFinal, esforco) }, enabled = valorFinal.isNotBlank()) {
                 Text("Salvar")
             }
         },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+        dismissButton = { BotaoTexto(onClick = onCancelar) { Text("Cancelar") } },
     )
 }
 

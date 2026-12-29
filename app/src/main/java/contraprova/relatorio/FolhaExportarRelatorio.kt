@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -26,10 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,8 +42,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.IconesContraprova
 import contraprova.ui.Raios
+import contraprova.ui.Titulo
 import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -157,17 +159,9 @@ fun FolhaExportarRelatorio(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = "Exportar relatório",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    Titulo("Exportar relatório", estilo = MaterialTheme.typography.headlineSmall)
                     val rotuloPaginas = if (paginasEstimadas == 1) "1 página A4" else "$paginasEstimadas páginas A4"
-                    Text(
-                        text = "Geração local em PDF · $rotuloPaginas",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio("Geração local em PDF · $rotuloPaginas")
                 }
                 IconButton(
                     onClick = {
@@ -242,7 +236,7 @@ fun FolhaExportarRelatorio(
             // Cartão compacto e rolável de prévia textual acessível
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Raios.padrao),
+                shape = RoundedCornerShape(Raios.papel),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -292,25 +286,13 @@ fun FolhaExportarRelatorio(
                             )
                         }
                     }
-                    Text(
-                        text = relatorio.resumoCurto,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio(relatorio.resumoCurto, estilo = MaterialTheme.typography.bodySmall)
                     relatorio.recomendacaoCurta?.let { recomendacao ->
-                        Text(
-                            text = recomendacao,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Apoio(recomendacao, estilo = MaterialTheme.typography.bodySmall)
                     }
                     if (secoesSelecionadas.isNotEmpty()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = textoPrevia,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Apoio(textoPrevia, estilo = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -327,11 +309,7 @@ fun FolhaExportarRelatorio(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
-                Text(
-                    text = relatorio.avisoPrivacidade,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio(relatorio.avisoPrivacidade, estilo = MaterialTheme.typography.bodySmall)
             }
 
             // Mensagem de status / erro / recuperação
@@ -350,13 +328,13 @@ fun FolhaExportarRelatorio(
 
             // Barra de ações separadas: Salvar PDF, Compartilhar e Copiar resumo
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                Botao(
                     onClick = {
                         mensagemStatus = null
                         salvarDocumento.launch(relatorio.nomeArquivoSugerido)
                     },
                     enabled = podeExportar,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (processando) "Gerando PDF…" else "Salvar PDF")
                 }
@@ -364,9 +342,9 @@ fun FolhaExportarRelatorio(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = {
-                            if (!podeExportar) return@OutlinedButton
+                            if (!podeExportar) return@BotaoContorno
                             processando = true
                             statusErro = false
                             mensagemStatus = "Preparando compartilhamento…"
@@ -416,11 +394,11 @@ fun FolhaExportarRelatorio(
                             }
                         },
                         enabled = podeExportar,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text("Compartilhar")
                     }
-                    TextButton(
+                    BotaoTexto(
                         onClick = {
                             val gerenciador = context.getSystemService(ClipboardManager::class.java)
                             if (gerenciador != null) {
@@ -438,7 +416,7 @@ fun FolhaExportarRelatorio(
                             }
                         },
                         enabled = podeExportar,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text("Copiar resumo")
                     }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,9 +16,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -215,7 +212,7 @@ fun CartaoItemCitadoResultado(
         Text(rotulo, style = MaterialTheme.typography.labelLarge)
         Text(texto)
         criteriosVinculados.forEach { vinculo ->
-            TextButton(onClick = { estadoAncoras.irPara(vinculo.idAncora) }) {
+            BotaoTexto(onClick = { estadoAncoras.irPara(vinculo.idAncora) }) {
                 Text("Ver critério ${vinculo.rotuloCriterio}")
             }
         }
@@ -229,9 +226,9 @@ fun BotaoExportarRelatorio(
     modifier: Modifier = Modifier,
     rotulo: String = "Exportar relatório",
 ) {
-    OutlinedButton(
+    BotaoContorno(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Icon(
             imageVector = IconesContraprova.Exportar,

@@ -4,10 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,32 +29,32 @@ fun DialogoRascunhoPendente(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (onSalvarEContinuar != null) {
-                    Button(
+                    Botao(
                         onClick = onSalvarEContinuar,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Salvar e continuar")
                     }
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = onDescartarEContinuar,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(rotuloDescartar)
                     }
-                    TextButton(
+                    BotaoTexto(
                         onClick = onContinuarEditando,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(rotuloContinuarEditando)
                     }
                 } else {
-                    Button(
+                    Botao(
                         onClick = onContinuarEditando,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(rotuloContinuarEditando)
                     }
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = onDescartarEContinuar,
                         modifier = Modifier.fillMaxWidth(),
                     ) {

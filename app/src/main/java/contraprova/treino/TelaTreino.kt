@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,15 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,8 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.ArquivoCasos
@@ -43,12 +35,20 @@ import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
 import contraprova.caso.Nivel
 import contraprova.caso.rotulo
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
+import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.Fileira
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Titulo
 
 suspend fun GeradorCaso.gerarParaTreino(
     nivel: Nivel,
@@ -61,26 +61,17 @@ fun CartaoTreinoDeHoje(
     onAbrir: () -> Unit,
     onRapidos: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Treino de hoje",
-                style = MaterialTheme.typography.titleLarge,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
-            if (recomendacao == null) {
-                Text("Calculando a recomendação a partir do histórico salvo.")
-            } else {
-                Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleMedium)
-                Text(recomendacao.justificativa)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAbrir, enabled = recomendacao != null) { Text("Abrir treino") }
-                OutlinedButton(onClick = onRapidos) { Text("Exercícios rápidos") }
-            }
+    Cartao(recuo = 20.dp) {
+        Titulo("Treino de hoje", estilo = MaterialTheme.typography.titleLarge)
+        if (recomendacao == null) {
+            Text("Calculando a recomendação a partir do histórico salvo.")
+        } else {
+            Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleMedium)
+            Text(recomendacao.justificativa)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Botao(onClick = onAbrir, enabled = recomendacao != null) { Text("Abrir treino") }
+            BotaoContorno(onClick = onRapidos) { Text("Exercícios rápidos") }
         }
     }
 }
@@ -141,50 +132,33 @@ fun TelaTreino(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(onClick = { if (estado.gerando) vm.cancelar() else onVoltar() })
-        Text(
-            "Treino de hoje",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Treino de hoje")
         Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleLarge)
         Text(recomendacao.justificativa)
         Text(
             "O setor do caso recomendado continua sendo sorteado. O foco só diz qual competência praticar.",
         )
         Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        Fileira(entreLinhas = Espacamento.xs) {
             Nivel.entries.forEach { opcao ->
-                FilterChip(
-                    selected = estado.nivel == opcao,
-                    onClick = { vm.escolherNivel(opcao) },
-                    label = { Text(opcao.rotulo()) },
-                    enabled = !estado.gerando,
-                )
+                ChipEscolha(opcao.rotulo(), estado.nivel == opcao, { vm.escolherNivel(opcao) }, enabled = !estado.gerando)
             }
         }
-        Button(enabled = !estado.gerando, modifier = Modifier.fillMaxWidth(), onClick = {
+        Botao(enabled = !estado.gerando, modifier = Modifier.fillMaxWidth(), onClick = {
             solicitarGeracao()
         }) { Text("Gerar caso recomendado") }
-        OutlinedButton(onClick = onLivre, enabled = !estado.gerando, modifier = Modifier.fillMaxWidth()) {
+        BotaoContorno(onClick = onLivre, enabled = !estado.gerando, modifier = Modifier.fillMaxWidth()) {
             Text("Treino livre")
         }
-        TextButton(onClick = onExercicios, enabled = !estado.gerando) { Text("Exercícios de 5 minutos") }
+        BotaoTexto(onClick = onExercicios, enabled = !estado.gerando) { Text("Exercícios de 5 minutos") }
         if (estado.gerando) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text("Gerando caso…", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
-                    )
-                    OutlinedButton(onClick = vm::cancelar) { Text("Cancelar") }
-                }
+            Cartao(recuo = 20.dp, espaco = 12.dp) {
+                CircularProgressIndicator()
+                Text("Gerando caso…", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
+                )
+                BotaoContorno(onClick = vm::cancelar) { Text("Cancelar") }
             }
         }
         estado.erro?.let {
@@ -242,14 +216,7 @@ fun TelaExerciciosRapidos(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(onClick = ::aoVoltar)
-        Text(
-            "Exercícios rápidos",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Exercícios rápidos")
         Text(
             "Cerca de 5 minutos. Não entram na meta de sessões completas e uma repetição não conta como caso novo.",
         )
@@ -271,7 +238,7 @@ fun TelaExerciciosRapidos(
                 if (estado.tipoAberto == null) {
                     Text("Escolha um tipo. O caso é fictício e vem da biblioteca de referência.")
                     TipoExercicioRapido.entries.forEach { tipo ->
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = { vm.abrirExercicio(tipo) },
                             enabled = !estado.abrindoExercicio,
                             modifier = Modifier.fillMaxWidth(),
@@ -293,7 +260,7 @@ fun TelaExerciciosRapidos(
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 3,
                             )
-                            Button(
+                            Botao(
                                 onClick = vm::enviarResposta,
                                 enabled = estado.resposta.isNotBlank() && !estado.salvandoRegistro,
                                 modifier = Modifier.fillMaxWidth(),
@@ -304,17 +271,12 @@ fun TelaExerciciosRapidos(
                                     "Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.",
                                 )
                             }
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        "Uma leitura possível",
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(atual.devolutiva)
-                                }
+                            Cartao {
+                                Text(
+                                    "Uma leitura possível",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(atual.devolutiva)
                             }
                             if (estado.erroRegistro) {
                                 PainelErroLocal(
@@ -327,7 +289,7 @@ fun TelaExerciciosRapidos(
                                     onDispensar = vm::dispensarErroRegistro,
                                 )
                             }
-                            OutlinedButton(
+                            BotaoContorno(
                                 onClick = vm::fecharExercicio,
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text("Outro exercício") }

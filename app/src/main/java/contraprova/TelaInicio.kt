@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,14 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,12 +41,19 @@ import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.calcularPerfil
 import contraprova.treino.recomendarTreino
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 
@@ -68,47 +69,32 @@ internal fun rotuloEntradaRevisoes(resumo: ResumoInicio): String? =
 
 @Composable
 private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Cartao(cor = MaterialTheme.colorScheme.primaryContainer, espaco = 12.dp) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.ModoOffline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(
+                imageVector = IconesContraprova.ModoOffline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Modo offline",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Modo offline",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Conecte uma conta para gerar novos casos e conversar com clientes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Apoio("Conecte uma conta para gerar novos casos e conversar com clientes")
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                FilledTonalButton(onClick = onAbrirConta) {
-                    Text("Conectar conta de IA")
-                }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            BotaoContorno(onClick = onAbrirConta) {
+                Text("Conectar conta de IA")
             }
         }
     }
@@ -171,14 +157,7 @@ internal fun TelaInicio(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            "Início",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Início")
         avisoRestauracao?.let { aviso ->
             PainelErroLocal(
                 titulo = "Não foi possível restaurar a sessão",
@@ -228,38 +207,28 @@ internal fun TelaInicio(
                     onAbrirProgresso = onAbrirProgresso,
                 )
                 if (inicioOfflineVazio) {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Cartao(recuo = 20.dp, espaco = 10.dp) {
+                        Titulo("Pratique offline antes de conectar", estilo = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Botao(
+                            onClick = onAbrirCasosReferencia,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                "Pratique offline antes de conectar",
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Button(
-                                onClick = onAbrirCasosReferencia,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Explorar 12 casos de referência")
-                            }
-                            OutlinedButton(
-                                onClick = onAbrirExerciciosRapidos,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Fazer exercício de 5 minutos")
-                            }
+                            Text("Explorar 12 casos de referência")
+                        }
+                        BotaoContorno(
+                            onClick = onAbrirExerciciosRapidos,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Fazer exercício de 5 minutos")
                         }
                     }
                     rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        TextButton(
+                        BotaoTexto(
                             onClick = onAbrirRevisoes,
-                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(rotuloRevisoes)
                         }
@@ -270,56 +239,46 @@ internal fun TelaInicio(
                         onAbrir = onAbrirTreino,
                         onRapidos = onAbrirExerciciosRapidos,
                     )
-                    Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
+                    Botao(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
                         Text("Novo caso")
                     }
                     rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        TextButton(
+                        BotaoTexto(
                             onClick = onAbrirRevisoes,
-                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(rotuloRevisoes)
                         }
                     }
-                    Text(
-                        "Casos recentes",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    Titulo("Casos recentes", estilo = MaterialTheme.typography.titleLarge)
                     if (casoDestaque == null) {
                         Text(
                             "Seus casos gerados aparecerão aqui.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { onAbrirCaso(casoDestaque) }) {
-                                        Text("Abrir caso")
-                                    }
-                                    OutlinedButton(onClick = { onConversar(casoDestaque) }) {
-                                        Text("Conversar")
-                                    }
+                        Cartao(recuo = 20.dp, espaco = 12.dp) {
+                            Text(
+                                "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Botao(onClick = { onAbrirCaso(casoDestaque) }) {
+                                    Text("Abrir caso")
+                                }
+                                BotaoContorno(onClick = { onConversar(casoDestaque) }) {
+                                    Text("Conversar")
                                 }
                             }
                         }
                         recentes
                             .filter { it.id != casoDestaque.id }
                             .forEach { caso ->
-                                TextButton(onClick = { onAbrirCaso(caso) }) {
+                                BotaoTexto(onClick = { onAbrirCaso(caso) }) {
                                     Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
                                 }
                             }
                     }
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = onAbrirCasosReferencia,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -365,7 +324,7 @@ internal fun ResumoSequenciaInicio(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(Raios.sm))
+                .clip(RoundedCornerShape(Raios.papel))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = "Abrir progresso",
@@ -377,15 +336,11 @@ internal fun ResumoSequenciaInicio(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Fileira(Modifier.weight(1f)) {
             Row(
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(Raios.sm))
+                        .clip(RoundedCornerShape(Raios.papel))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -411,9 +366,9 @@ internal fun ResumoSequenciaInicio(
             Row(
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(Raios.sm))
+                        .clip(RoundedCornerShape(Raios.papel))
                         .background(fundoProtecao)
-                        .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.sm))
+                        .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.papel))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

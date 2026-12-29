@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,13 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 
 /**
@@ -67,14 +66,7 @@ fun TelaCasosReferencia(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
-        Text(
-            "Casos de referência",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Casos de referência")
         Text(
             "Casos fictícios prontos para treinar, sem precisar de internet. Abra um para analisar o dossiê.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -88,7 +80,7 @@ fun TelaCasosReferencia(
             }
             is EstadoTela.Sucesso -> {
                 atual.dados.forEach { caso ->
-                    OutlinedButton(onClick = { onAbrir(caso) }, modifier = Modifier.fillMaxWidth()) {
+                    BotaoContorno(onClick = { onAbrir(caso) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth()) {
                             Text(
                                 caso.empresa.nomeFantasia,

@@ -4,14 +4,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -29,8 +28,16 @@ import contraprova.ia.Conta
 import contraprova.ia.ContaGemini
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
+import contraprova.ui.Fileira
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -141,20 +148,13 @@ fun TelaConta(
             .padding(Espacamento.xxl),
         verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
-        Text(
-            "Conta",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Conta")
         if (conectada) {
             Text(
                 if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API",
             )
         } else {
-            Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
+            Botao(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
                 loginVm.entrar()
             }) { Text("Entrar com ChatGPT") }
         }
@@ -169,23 +169,18 @@ fun TelaConta(
         }
         val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini || aplicandoProvedor
         if (estadoLogin.ocupado) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(Espacamento.xl),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-                ) {
-                    CircularProgressIndicator()
-                    Text(
-                        "Aguardando login com ChatGPT…",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        "Conclua a autorização no navegador ou cancele para voltar.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(onClick = { loginVm.cancelarLogin() }) {
-                        Text("Cancelar login")
-                    }
+            Cartao(recuo = Espacamento.xl, espaco = Espacamento.md) {
+                CircularProgressIndicator()
+                Text(
+                    "Aguardando login com ChatGPT…",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    "Conclua a autorização no navegador ou cancele para voltar.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                BotaoContorno(onClick = { loginVm.cancelarLogin() }) {
+                    Text("Cancelar login")
                 }
             }
         }
@@ -203,56 +198,44 @@ fun TelaConta(
                     TipoProvedorIa.OPENAI -> "Usar OpenAI em todos"
                     TipoProvedorIa.GEMINI -> "Usar Google AI Studio em todos"
                 }
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(Espacamento.lg),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                ) {
-                    Text(
-                        "${novoProvedor.rotulo} conectado",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        "Seus papéis atuais foram mantidos. Você pode aplicar ${novoProvedor.rotulo} em todos os papéis agora.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    ) {
-                        Button(
-                            enabled = !ocupado,
-                            onClick = {
-                                val repo = repositorioConfig ?: return@Button
-                                aplicandoProvedor = true
-                                scope.launch {
-                                    try {
-                                        val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
-                                        aoAlterarConfig(nova)
-                                        bannerSegundoProvedor = null
-                                        aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        RegistroFalhas.registrar("aplicar provedor em todos", e)
-                                        aviso = "Não foi possível atualizar os papéis agora."
-                                    } finally {
-                                        aplicandoProvedor = false
-                                    }
+            Cartao {
+                Text(
+                    "${novoProvedor.rotulo} conectado",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Apoio("Seus papéis atuais foram mantidos. Você pode aplicar ${novoProvedor.rotulo} em todos os papéis agora.")
+                Fileira {
+                    Botao(
+                        enabled = !ocupado,
+                        onClick = {
+                            val repo = repositorioConfig ?: return@Botao
+                            aplicandoProvedor = true
+                            scope.launch {
+                                try {
+                                    val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
+                                    aoAlterarConfig(nova)
+                                    bannerSegundoProvedor = null
+                                    aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    RegistroFalhas.registrar("aplicar provedor em todos", e)
+                                    aviso = "Não foi possível atualizar os papéis agora."
+                                } finally {
+                                    aplicandoProvedor = false
                                 }
-                            },
-                        ) { Text(rotuloBotao) }
-                        TextButton(
-                            enabled = !aplicandoProvedor,
-                            onClick = { bannerSegundoProvedor = null },
-                        ) { Text("Manter como está") }
-                    }
+                            }
+                        },
+                    ) { Text(rotuloBotao) }
+                    BotaoTexto(
+                        enabled = !aplicandoProvedor,
+                        onClick = { bannerSegundoProvedor = null },
+                    ) { Text("Manter como está") }
                 }
             }
         }
         if (!conectada) {
-            TextButton(enabled = !ocupado, onClick = {
+            BotaoTexto(enabled = !ocupado, onClick = {
                 mostrarChave = !mostrarChave
             }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
             if (mostrarChave) {
@@ -268,7 +251,7 @@ fun TelaConta(
                     enabled = !ocupado,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(enabled = !ocupado && chave.isNotBlank(), onClick = {
+                Botao(enabled = !ocupado && chave.isNotBlank(), onClick = {
                     operacaoChave = true
                     scope.launch {
                         try {
@@ -293,7 +276,7 @@ fun TelaConta(
             }
         }
         if (conectada) {
-            OutlinedButton(enabled = !ocupado, onClick = {
+            BotaoContorno(enabled = !ocupado, onClick = {
                 scope.launch {
                     operacaoChave = true
                     try {
@@ -318,17 +301,10 @@ fun TelaConta(
             }) { Text("Sair") }
         }
         if (contaGemini != null) {
-            Text(
-                "Google AI Studio (Gemini)",
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
+            Secao("Google AI Studio (Gemini)")
             if (conectadaGemini) {
                 Text("Conectado com chave do Google AI Studio")
-                OutlinedButton(enabled = !ocupado, onClick = {
+                BotaoContorno(enabled = !ocupado, onClick = {
                     scope.launch {
                         operacaoGemini = true
                         erroGemini = null
@@ -351,7 +327,7 @@ fun TelaConta(
                     }
                 }) { Text("Remover chave do Google AI Studio") }
             } else {
-                TextButton(enabled = !ocupado, onClick = { mostrarChaveGemini = !mostrarChaveGemini }) {
+                BotaoTexto(enabled = !ocupado, onClick = { mostrarChaveGemini = !mostrarChaveGemini }) {
                     Text(
                         if (mostrarChaveGemini) {
                             "Ocultar chave do Google AI Studio"
@@ -373,7 +349,7 @@ fun TelaConta(
                         enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
+                    Botao(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
                         operacaoGemini = true
                         erroGemini = null
                         scope.launch {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +24,6 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -35,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,10 +39,16 @@ import contraprova.lembretes.MINIMO_REVISOES_OPCOES
 import contraprova.lembretes.StatusNotificacaoSistema
 import contraprova.lembretes.formatarHorarioLembrete
 import contraprova.lembretes.formatarResumoAgendamentoLembrete
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoTexto
+import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
+import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.Raios
+import contraprova.ui.Secao
 import contraprova.ui.numero
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,15 +66,11 @@ internal fun SecaoLembretes(
     val lembretesEfetivamenteAtivos = config.lembretesAtivos && statusNotificacao.podeNotificar
     val exibirBannerRecuperacao = statusNotificacao.bloqueadaNoSistema || permissaoNegadaNaSessao
 
-    Text(
-        "Lembretes",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
-    )
+    Secao("Lembretes")
     Spacer(Modifier.height(Espacamento.sm))
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth()) {
@@ -94,11 +91,7 @@ internal fun SecaoLembretes(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(Espacamento.xs))
-                    Text(
-                        "Avise quando houver revisões pendentes ou sessões restantes na semana.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio("Avise quando houver revisões pendentes ou sessões restantes na semana.", estilo = MaterialTheme.typography.bodySmall)
                 }
                 Switch(
                     checked = lembretesEfetivamenteAtivos,
@@ -161,18 +154,11 @@ internal fun SecaoLembretes(
                             "Avisar a partir de",
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                        ) {
+                        Fileira {
                             MINIMO_REVISOES_OPCOES.forEach { minimo ->
                                 val selecionado = config.lembreteMinimoRevisoes == minimo
                                 val rotulo = if (minimo == 1) "1 revisão" else "$minimo revisões"
-                                FilterChip(
-                                    selected = selecionado,
-                                    onClick = { aoSelecionarMinimoRevisoes(minimo) },
-                                    label = { Text(if (selecionado) "✓ $rotulo" else rotulo) },
-                                )
+                                ChipEscolha(rotulo, selecionado, { aoSelecionarMinimoRevisoes(minimo) })
                             }
                         }
                     }
@@ -194,11 +180,7 @@ internal fun SecaoLembretes(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Spacer(Modifier.height(Espacamento.xs))
-                            Text(
-                                "Lembrar quando faltarem sessões para completar 3 por semana.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Apoio("Lembrar quando faltarem sessões para completar 3 por semana.", estilo = MaterialTheme.typography.bodySmall)
                         }
                         Switch(
                             checked = config.lembreteMetaSemanal,
@@ -223,11 +205,7 @@ internal fun SecaoLembretes(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
-                    Text(
-                        text = formatarResumoAgendamentoLembrete(config),
-                        style = MaterialTheme.typography.numero,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio(formatarResumoAgendamentoLembrete(config), estilo = MaterialTheme.typography.numero)
                 }
             }
         }
@@ -251,7 +229,7 @@ private fun BannerRecuperacaoNotificacoes(
 
     Surface(
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         color = cores.warningContainer,
         contentColor = cores.onWarningContainer,
         border = BorderStroke(1.dp, cores.warning.copy(alpha = 0.4f)),
@@ -283,13 +261,7 @@ private fun BannerRecuperacaoNotificacoes(
                     )
                 }
             }
-            Button(
-                onClick = aoAbrirConfiguracoes,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(Raios.padrao),
-            ) {
-                Text("Abrir configurações")
-            }
+            Botao(aoAbrirConfiguracoes, Modifier.fillMaxWidth()) { Text("Abrir configurações") }
         }
     }
 }
@@ -313,12 +285,12 @@ internal fun DialogoHorarioLembrete(
         title = { Text("Horário preferido") },
         text = { TimePicker(state = estadoHorario) },
         confirmButton = {
-            TextButton(onClick = { onConfirmar(estadoHorario.hour, estadoHorario.minute) }) {
+            BotaoTexto(onClick = { onConfirmar(estadoHorario.hour, estadoHorario.minute) }) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancelar) {
+            BotaoTexto(onClick = onCancelar) {
                 Text("Cancelar")
             }
         },

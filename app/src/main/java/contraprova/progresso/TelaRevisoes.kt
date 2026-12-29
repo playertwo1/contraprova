@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,20 +27,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
+import contraprova.ui.Titulo
 import java.time.ZoneId
 
 internal fun tituloFilaRevisao(fila: FilaRevisao): String =
@@ -165,14 +171,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                 BotaoVoltarPadrao(onClick = voltar)
             }
             item(key = "revisoes_titulo") {
-                Text(
-                    tituloFilaRevisao(filaAtual),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
-                )
+                Titulo(tituloFilaRevisao(filaAtual))
             }
             when (val atual = estado.estadoTela) {
                 is EstadoTela.Carregando -> {
@@ -217,11 +216,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                         }
                     }
                     item(key = "revisoes_retencao") {
-                        Text(
-                            textoRetencao(dados.retencao),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Apoio(textoRetencao(dados.retencao))
                     }
                     item(key = "revisoes_filas") {
                         BarraFilasRevisao(
@@ -404,7 +399,7 @@ private fun BannerAcaoRevisao(
     val empilhar = LocalDensity.current.fontScale >= 1.5f
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         if (empilhar) {
@@ -415,14 +410,9 @@ private fun BannerAcaoRevisao(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    texto,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
+                Apoio(texto, estilo = MaterialTheme.typography.bodySmall)
+                BotaoTexto(
                     onClick = onAcao,
-                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(rotuloAcao)
                 }
@@ -436,15 +426,9 @@ private fun BannerAcaoRevisao(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    texto,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
+                Apoio(texto, Modifier.weight(1f), estilo = MaterialTheme.typography.bodySmall)
+                BotaoTexto(
                     onClick = onAcao,
-                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(rotuloAcao)
                 }
@@ -471,7 +455,7 @@ private fun BarraFilasRevisao(
         )
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -487,7 +471,7 @@ private fun BarraFilasRevisao(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(Raios.sm))
+                                .clip(RoundedCornerShape(Raios.papel))
                                 .background(
                                     if (selecionada) {
                                         MaterialTheme.colorScheme.primaryContainer
@@ -527,7 +511,7 @@ private fun BarraFilasRevisao(
                             Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(Raios.sm))
+                                .clip(RoundedCornerShape(Raios.papel))
                                 .background(
                                     if (selecionada) {
                                         MaterialTheme.colorScheme.primaryContainer
@@ -575,11 +559,7 @@ private fun LinhaFiltrosOrigem(
             OrigemRevisao.PONTO_CEGO to "Ponto cego",
             OrigemRevisao.CONVERSA to "Conversa",
         ).forEach { (origem, rotulo) ->
-            FilterChip(
-                selected = filtroAtual == origem,
-                onClick = { onSelecionar(origem) },
-                label = { Text(rotulo) },
-            )
+            ChipEscolha(rotulo, filtroAtual == origem, { onSelecionar(origem) })
         }
     }
 }
@@ -603,202 +583,181 @@ private fun CartaoRevisao(
     }
     var menuAberto by remember(item.id) { mutableStateOf(false) }
 
-    Card(
-        Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Cartao(espaco = 12.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        if (item.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    when (fila) {
-                        FilaRevisao.PROXIMAS -> {
-                            Text(
-                                "Vence em ${dataCurta(item.proximaEm, zona)}",
-                                style =
-                                    MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        FilaRevisao.SUSPENSAS -> {
-                            Text(
-                                "Suspensa",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        FilaRevisao.PENDENTES -> Unit
-                    }
-                }
-                Box {
-                    IconButton(
-                        onClick = { menuAberto = true },
-                        enabled = !gravando,
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.MaisOpcoes,
-                            contentDescription = "Mais opções",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Apoio(
+                    if (item.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa",
+                    estilo = MaterialTheme.typography.labelMedium,
+                )
+                when (fila) {
+                    FilaRevisao.PROXIMAS -> {
+                        Text(
+                            "Vence em ${dataCurta(item.proximaEm, zona)}",
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    DropdownMenu(
-                        expanded = menuAberto,
-                        onDismissRequest = { menuAberto = false },
-                    ) {
-                        if (!item.suspenso) {
-                            DropdownMenuItem(
-                                text = { Text("Adiar para amanhã") },
-                                onClick = {
-                                    menuAberto = false
-                                    onAdiar()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Suspender") },
-                                onClick = {
-                                    menuAberto = false
-                                    onAlternarSuspensao(true)
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text("Reativar") },
-                                onClick = {
-                                    menuAberto = false
-                                    onAlternarSuspensao(false)
-                                },
-                            )
-                        }
+                    FilaRevisao.SUSPENSAS -> {
+                        Apoio("Suspensa", estilo = MaterialTheme.typography.labelSmall)
+                    }
+                    FilaRevisao.PENDENTES -> Unit
+                }
+            }
+            Box {
+                IconButton(
+                    onClick = { menuAberto = true },
+                    enabled = !gravando,
+                ) {
+                    Icon(
+                        imageVector = IconesContraprova.MaisOpcoes,
+                        contentDescription = "Mais opções",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuAberto,
+                    onDismissRequest = { menuAberto = false },
+                ) {
+                    if (!item.suspenso) {
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Excluir",
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
+                            text = { Text("Adiar para amanhã") },
                             onClick = {
                                 menuAberto = false
-                                onExcluir()
+                                onAdiar()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Suspender") },
+                            onClick = {
+                                menuAberto = false
+                                onAlternarSuspensao(true)
+                            },
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Reativar") },
+                            onClick = {
+                                menuAberto = false
+                                onAlternarSuspensao(false)
                             },
                         )
                     }
-                }
-            }
-            Text(
-                perguntaDaRevisao(item),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            item.contexto?.takeIf(String::isNotBlank)?.let { fala ->
-                val corDestaque = MaterialTheme.colorScheme.primary
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
-                            ).drawBehind {
-                                val larguraBarra = 4.dp.toPx()
-                                val inicioX =
-                                    if (layoutDirection == LayoutDirection.Rtl) {
-                                        size.width - larguraBarra
-                                    } else {
-                                        0f
-                                    }
-                                drawRect(
-                                    color = corDestaque,
-                                    topLeft = Offset(inicioX, 0f),
-                                    size = Size(larguraBarra, size.height),
-                                )
-                            },
-                ) {
-                    Text(
-                        text = "“$fala”",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier =
-                            Modifier.padding(
-                                PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                            ),
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Excluir",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = {
+                            menuAberto = false
+                            onExcluir()
+                        },
                     )
                 }
             }
-            if (item.suspenso) {
-                OutlinedButton(
-                    enabled = !gravando,
-                    onClick = { onAlternarSuspensao(false) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        }
+        Text(
+            perguntaDaRevisao(item),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        item.contexto?.takeIf(String::isNotBlank)?.let { fala ->
+            val corDestaque = MaterialTheme.colorScheme.primary
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
+                        ).drawBehind {
+                            val larguraBarra = 4.dp.toPx()
+                            val inicioX =
+                                if (layoutDirection == LayoutDirection.Rtl) {
+                                    size.width - larguraBarra
+                                } else {
+                                    0f
+                                }
+                            drawRect(
+                                color = corDestaque,
+                                topLeft = Offset(inicioX, 0f),
+                                size = Size(larguraBarra, size.height),
+                            )
+                        },
+            ) {
+                Text(
+                    text = "“$fala”",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier.padding(
+                            PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                        ),
+                )
+            }
+        }
+        if (item.suspenso) {
+            BotaoContorno(
+                enabled = !gravando,
+                onClick = { onAlternarSuspensao(false) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Reativar")
+            }
+        } else if (!revelada) {
+            Botao(
+                onClick = onRevelar,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Mostrar resposta")
+            }
+        } else {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Apoio("Explicação", estilo = MaterialTheme.typography.labelMedium)
+                Apoio(explicacaoDaRevisao(item))
+            }
+            val empilharBotoes = LocalDensity.current.fontScale >= 1.5f
+            if (empilharBotoes) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Reativar")
-                }
-            } else if (!revelada) {
-                Button(
-                    onClick = onRevelar,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text("Mostrar resposta")
+                    RespostaRevisao.entries.forEach { resposta ->
+                        BotaoRespostaRevisao(
+                            resposta = resposta,
+                            etapa = item.etapa,
+                            gravando = gravando,
+                            onResponder = onResponder,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        )
+                    }
                 }
             } else {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Explicação",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        explicacaoDaRevisao(item),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val empilharBotoes = LocalDensity.current.fontScale >= 1.5f
-                if (empilharBotoes) {
-                    Column(
+                LINHAS_RESPOSTA_REVISAO.forEach { linha ->
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        RespostaRevisao.entries.forEach { resposta ->
+                        linha.forEach { resposta ->
                             BotaoRespostaRevisao(
                                 resposta = resposta,
                                 etapa = item.etapa,
                                 gravando = gravando,
                                 onResponder = onResponder,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             )
-                        }
-                    }
-                } else {
-                    LINHAS_RESPOSTA_REVISAO.forEach { linha ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            linha.forEach { resposta ->
-                                BotaoRespostaRevisao(
-                                    resposta = resposta,
-                                    etapa = item.etapa,
-                                    gravando = gravando,
-                                    onResponder = onResponder,
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                )
-                            }
                         }
                     }
                 }
@@ -816,54 +775,10 @@ private fun BotaoRespostaRevisao(
     modifier: Modifier = Modifier,
 ) {
     val intervalo = textoIntervalo(resposta, etapa)
-    val containerColor =
-        when (resposta) {
-            RespostaRevisao.NAO_LEMBREI ->
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-            RespostaRevisao.PARCIAL ->
-                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
-            RespostaRevisao.ACERTEI ->
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            RespostaRevisao.FACIL ->
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-        }
-    val contentColor =
-        when (resposta) {
-            RespostaRevisao.NAO_LEMBREI ->
-                MaterialTheme.colorScheme.onErrorContainer
-            RespostaRevisao.PARCIAL ->
-                MaterialTheme.colorScheme.onTertiaryContainer
-            RespostaRevisao.ACERTEI ->
-                MaterialTheme.colorScheme.onPrimaryContainer
-            RespostaRevisao.FACIL ->
-                MaterialTheme.colorScheme.onSecondaryContainer
-        }
-    OutlinedButton(
-        enabled = !gravando,
-        onClick = { onResponder(resposta) },
-        colors =
-            ButtonDefaults.outlinedButtonColors(
-                containerColor = containerColor,
-                contentColor = contentColor,
-            ),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-        modifier = modifier,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = rotuloResposta(resposta),
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = intervalo,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+    BotaoContorno({ onResponder(resposta) }, modifier, enabled = !gravando) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(rotuloResposta(resposta), textAlign = TextAlign.Center)
+            Apoio(intervalo, estilo = MaterialTheme.typography.labelMedium, alinhamento = TextAlign.Center)
         }
     }
 }

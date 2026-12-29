@@ -5,13 +5,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.BotaoTexto
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Titulo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -76,14 +76,7 @@ import kotlinx.coroutines.launch
                 TipoPonto.PERGUNTA to "Perguntas que você não fez",
                 TipoPonto.RISCO to "Riscos que você não citou",
             ).forEach { (tipo, titulo) ->
-                Text(
-                    titulo,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
-                )
+                Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
                 val itens =
                     m.esquecidos.filter {
                         tipoDoPonto(it) == tipo
@@ -96,16 +89,9 @@ import kotlinx.coroutines.launch
                     }
                 }
             }
-            Text(
-                "Riscos deste caso",
-                style = MaterialTheme.typography.titleLarge,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
+            Titulo("Riscos deste caso", estilo = MaterialTheme.typography.titleLarge)
             m.riscosDoCaso.forEach { Text("• $it") }
-            TextButton(onClick = {
+            BotaoTexto(onClick = {
                 expandido = !expandido
             }) { Text(if (expandido) "Ocultar pontos cobertos" else "Ver pontos cobertos") }
             if (expandido) {

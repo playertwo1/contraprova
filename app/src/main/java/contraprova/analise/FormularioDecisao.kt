@@ -12,7 +12,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.ui.BotaoTexto
 import contraprova.ui.LocalCoresContraprova
 
 private val OPCOES_DECISAO =
@@ -89,7 +89,7 @@ fun FormularioDecisao(
                 label = { Text(rotuloCondicao) },
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(
+            BotaoTexto(
                 enabled = condicao.isNotBlank(),
                 onClick = {
                     onDecisao(decisao.copy(condicoes = decisao.condicoes + condicao.trim()))
@@ -105,7 +105,7 @@ fun FormularioDecisao(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("• $item", modifier = Modifier.weight(1f))
-                    TextButton(
+                    BotaoTexto(
                         onClick = {
                             onDecisao(
                                 decisao.copy(

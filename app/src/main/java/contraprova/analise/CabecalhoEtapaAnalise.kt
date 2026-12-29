@@ -1,6 +1,5 @@
 package contraprova.analise
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,34 +7,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import contraprova.ui.BotaoTexto
 import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
+import contraprova.ui.Pilula
 
 /** Metadados visuais e de acessibilidade para cada etapa do fluxo de análise. */
 data class MetadadosEtapaAnalise(
@@ -118,7 +110,7 @@ fun CabecalhoEtapaAnalise(
                             .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
                     verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
                 ) {
-                    TextButton(
+                    BotaoTexto(
                         onClick = onVoltar,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                     ) {
@@ -185,30 +177,7 @@ fun CabecalhoEtapaAnalise(
                         }
                     }
                     if (meta.permiteDossie && onAbrirDossie != null) {
-                        OutlinedButton(
-                            onClick = onAbrirDossie,
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            contentPadding =
-                                PaddingValues(
-                                    horizontal = Espacamento.md,
-                                    vertical = 6.dp,
-                                ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = IconesContraprova.Documento,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Dossiê",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        Pilula("Dossiê", onAbrirDossie, icone = IconesContraprova.Documento)
                     } else {
                         Spacer(Modifier.size(48.dp))
                     }
@@ -224,26 +193,4 @@ fun CabecalhoEtapaAnalise(
             )
         }
     }
-}
-
-internal val IconeCheckAnalise: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "CheckAnalise",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(9f, 16.17f)
-                lineTo(4.83f, 12f)
-                lineTo(3.41f, 13.41f)
-                lineTo(9f, 19f)
-                lineTo(21f, 7f)
-                lineTo(19.59f, 5.59f)
-                lineTo(9f, 16.17f)
-                close()
-            }
-        }.build()
 }

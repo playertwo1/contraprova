@@ -6,22 +6,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +33,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.TAMANHO_MINIMO_SENHA
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.Espacamento
 import contraprova.ui.LocalCoresContraprova
 
@@ -106,16 +105,7 @@ internal fun PainelConfirmacaoBackup(
                 style = MaterialTheme.typography.bodyMedium,
                 color = cores.onSuccessContainer,
             )
-            OutlinedButton(
-                onClick = onDispensar,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.outlinedButtonColors(
-                        contentColor = cores.onSuccessContainer,
-                    ),
-            ) {
-                Text("Dispensar")
-            }
+            BotaoContorno(onDispensar) { Text("Dispensar") }
         }
     }
 }
@@ -138,11 +128,7 @@ internal fun IndicadorBackupEmAndamento(
             modifier = Modifier.size(18.dp),
             strokeWidth = 2.dp,
         )
-        Text(
-            text = mensagem,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Apoio(mensagem)
     }
 }
 
@@ -218,12 +204,12 @@ internal fun DialogoExportar(
             }
         },
         confirmButton = {
-            TextButton(
+            BotaoTexto(
                 onClick = { onConfirmar(if (comSenha) senha else null) },
                 enabled = !ocupado && (!comSenha || senhaValida),
             ) { Text("Exportar") }
         },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 
@@ -256,12 +242,12 @@ internal fun DialogoSenhaImportacao(
             }
         },
         confirmButton = {
-            TextButton(
+            BotaoTexto(
                 onClick = { onConfirmar(senha) },
                 enabled = !ocupado && senha.isNotEmpty(),
             ) { Text("Abrir") }
         },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 
@@ -311,8 +297,8 @@ internal fun DialogoPrevia(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
+        confirmButton = { BotaoTexto(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
+        dismissButton = { BotaoTexto(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 

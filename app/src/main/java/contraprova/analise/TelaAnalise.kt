@@ -2,14 +2,13 @@ package contraprova.analise
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.ArquivoCasos
@@ -18,9 +17,16 @@ import contraprova.caso.FolhaDossieAnalise
 import contraprova.caso.TelaDossie
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
+import contraprova.ui.Botao
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
+import contraprova.ui.Fileira
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -288,14 +294,7 @@ fun TelaAnalise(
             }
             when (sessao.etapa) {
                 Etapa.INVESTIGACAO -> {
-                    Text(
-                        "Investigar",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                            },
-                    )
+                    Titulo("Investigar")
                     OutlinedTextField(pergunta, { pergunta = it }, label = {
                         Text("Faça uma pergunta sobre o caso")
                     }, modifier = Modifier.fillMaxWidth())
@@ -309,40 +308,35 @@ fun TelaAnalise(
                         perguntasAoEnviar = sessao.perguntas.size
                         modelo.investigar(caso, investigador, texto)
                     }
-                    Button(enabled = !carregando && pergunta.isNotBlank(), onClick = ::investigar) {
+                    Botao(enabled = !carregando && pergunta.isNotBlank(), onClick = ::investigar) {
                         Text(if (carregando) "Investigando…" else "Perguntar")
                     }
                     if (carregando) {
-                        TextButton(onClick = { modelo.cancelarInvestigacao() }) { Text("Cancelar") }
+                        BotaoTexto(onClick = { modelo.cancelarInvestigacao() }) { Text("Cancelar") }
                     }
                     erroInvestigacao?.let {
                         PainelErroIa(it, onTentarDeNovo = ::investigar, onSecundaria = onSecundaria)
                     }
                     sessao.perguntas.forEach { p ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text("Você perguntou", style = MaterialTheme.typography.labelLarge)
-                                Text(p.texto)
-                                Text("Resposta", style = MaterialTheme.typography.labelLarge)
-                                Text(p.resposta)
-                                p.fatosLiberados
-                                    .mapNotNull { id ->
-                                        caso.fatosOcultos.find {
-                                            it.id == id
-                                        }
-                                    }.forEach {
-                                        Text(
-                                            "Fato novo · ${it.descricao}",
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
+                        Cartao {
+                            Text("Você perguntou", style = MaterialTheme.typography.labelLarge)
+                            Text(p.texto)
+                            Text("Resposta", style = MaterialTheme.typography.labelLarge)
+                            Text(p.resposta)
+                            p.fatosLiberados
+                                .mapNotNull { id ->
+                                    caso.fatosOcultos.find {
+                                        it.id == id
                                     }
-                            }
+                                }.forEach {
+                                    Text(
+                                        "Fato novo · ${it.descricao}",
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                         }
                     }
-                    Button(onClick = {
+                    Botao(onClick = {
                         if (pergunta.isNotBlank()) {
                             destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
                         } else {
@@ -351,72 +345,25 @@ fun TelaAnalise(
                     }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
                 }
                 Etapa.HIPOTESES -> {
-                    Text(
-                        "Hipóteses e contradições",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                            },
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Titulo("Hipóteses e contradições")
+                    Fileira(Modifier.fillMaxWidth()) {
                         val ehHipotese = tipoNota == TipoNota.HIPOTESE
-                        FilterChip(
-                            selected = ehHipotese,
-                            onClick = { tipoNotaNome = TipoNota.HIPOTESE.name },
-                            leadingIcon =
-                                if (ehHipotese) {
-                                    {
-                                        Icon(
-                                            imageVector = IconeCheckAnalise,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            label = { Text("Hipótese") },
-                        )
+                        ChipEscolha("Hipótese", ehHipotese, { tipoNotaNome = TipoNota.HIPOTESE.name })
                         val ehContradicao = tipoNota == TipoNota.CONTRADICAO
-                        FilterChip(
-                            selected = ehContradicao,
-                            onClick = { tipoNotaNome = TipoNota.CONTRADICAO.name },
-                            leadingIcon =
-                                if (ehContradicao) {
-                                    {
-                                        Icon(
-                                            imageVector = IconeCheckAnalise,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            label = { Text("Contradição") },
-                        )
+                        ChipEscolha("Contradição", ehContradicao, { tipoNotaNome = TipoNota.CONTRADICAO.name })
                     }
                     OutlinedTextField(textoNota, {
                         textoNota = it
                     }, label = { Text("Anotação") }, modifier = Modifier.fillMaxWidth())
                     if (sessao.perguntas.isNotEmpty()) {
-                        Text(
-                            "Perguntas relacionadas",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.semantics { heading() },
-                        )
+                        Secao("Perguntas relacionadas")
                         sessao.perguntas.forEach { p ->
                             FilterChip(p.id in citadas, {
                                 citadas = if (p.id in citadas) citadas - p.id else citadas + p.id
                             }, { Text(p.texto) })
                         }
                     }
-                    Button(enabled = textoNota.isNotBlank(), onClick = {
+                    Botao(enabled = textoNota.isNotBlank(), onClick = {
                         val nota =
                             Nota(
                                 editandoNota ?: UUID.randomUUID().toString(),
@@ -447,50 +394,48 @@ fun TelaAnalise(
                         )
                     }
                     if (editandoNota != null) {
-                        TextButton(onClick = {
+                        BotaoTexto(onClick = {
                             notaEmEdicaoId = ""
                             textoNota = ""
                             citadas = emptyList()
                         }) { Text("Cancelar edição") }
                     }
                     sessao.notas.forEach { n ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição",
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Text(n.texto)
-                                n.citaPerguntas
-                                    .mapNotNull { id ->
-                                        sessao.perguntas.find {
-                                            it.id == id
-                                        }
-                                    }.forEach { Text("↳ ${it.texto}") }
-                                Row {
-                                    TextButton(onClick = {
-                                        textoNota = n.texto
-                                        tipoNotaNome = n.tipo.name
-                                        citadas = n.citaPerguntas
-                                        notaEmEdicaoId = n.id
-                                    }) { Text("Editar") }
-                                    TextButton(onClick = {
-                                        atualizar(
-                                            sessao.copy(
-                                                notas = sessao.notas - n,
-                                            ),
-                                        )
-                                        if (editandoNota == n.id) {
-                                            notaEmEdicaoId = ""
-                                            textoNota = ""
-                                            citadas = emptyList()
-                                        }
-                                    }) { Text("Remover") }
-                                }
+                        Cartao(recuo = 12.dp, espaco = 0.dp) {
+                            Text(
+                                if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(n.texto)
+                            n.citaPerguntas
+                                .mapNotNull { id ->
+                                    sessao.perguntas.find {
+                                        it.id == id
+                                    }
+                                }.forEach { Text("↳ ${it.texto}") }
+                            Row {
+                                BotaoTexto(onClick = {
+                                    textoNota = n.texto
+                                    tipoNotaNome = n.tipo.name
+                                    citadas = n.citaPerguntas
+                                    notaEmEdicaoId = n.id
+                                }) { Text("Editar") }
+                                BotaoTexto(onClick = {
+                                    atualizar(
+                                        sessao.copy(
+                                            notas = sessao.notas - n,
+                                        ),
+                                    )
+                                    if (editandoNota == n.id) {
+                                        notaEmEdicaoId = ""
+                                        textoNota = ""
+                                        citadas = emptyList()
+                                    }
+                                }) { Text("Remover") }
                             }
                         }
                     }
-                    Button(onClick = {
+                    Botao(onClick = {
                         if (textoNota.isNotBlank()) {
                             destinoPendente = DestinoPendenteAnalise.AVANCAR_DECISAO.name
                         } else {
@@ -499,14 +444,7 @@ fun TelaAnalise(
                     }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
                 }
                 Etapa.DECISAO -> {
-                    Text(
-                        "Decisão",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                            },
-                    )
+                    Titulo("Decisão")
                     Text(
                         "Recusar-se a decidir sem dados essenciais é válido",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -521,7 +459,7 @@ fun TelaAnalise(
                         condicaoRascunho = rascunhoCondicao,
                         onCondicaoRascunho = { rascunhoCondicao = it },
                     )
-                    Button(enabled = podeConcluir(sessao.decisao), onClick = {
+                    Botao(enabled = podeConcluir(sessao.decisao), onClick = {
                         if (temRascunhoCondicao) {
                             destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
                         } else {

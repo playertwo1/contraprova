@@ -1,7 +1,5 @@
 package contraprova.progresso
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -9,6 +7,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.Cartao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
@@ -70,11 +71,11 @@ import java.util.UUID
                     label = { Text("Levei para o trabalho") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(
+                Botao(
                     enabled = texto.isNotBlank() && !registrando,
                     onClick = {
                         val entrada = texto.trim()
-                        if (entrada.isBlank() || registrando) return@Button
+                        if (entrada.isBlank() || registrando) return@Botao
                         registrando = true
                         erroAcao = null
                         scope.launch {
@@ -109,24 +110,12 @@ import java.util.UUID
                     )
                 } else {
                     atual.dados.forEach { entrada ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = dataCurta(entrada.criadaEm, zona),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = entrada.texto,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
+                        Cartao(espaco = 4.dp) {
+                            Apoio(dataCurta(entrada.criadaEm, zona), estilo = MaterialTheme.typography.labelMedium)
+                            Text(
+                                text = entrada.texto,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                     }
                 }

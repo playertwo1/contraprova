@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +25,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.RegistroFalhas
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Cartao
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -96,14 +98,7 @@ fun TelaDossie(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
-        Text(
-            "Dossiê",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Dossiê")
         Text(caso.empresa.nomeFantasia, style = MaterialTheme.typography.titleLarge)
         Text(
             "${caso.empresa.setor} · ${caso.empresa.cidadeUf} · fundada em ${caso.empresa.fundadaEm} · ${caso.empresa.funcionarios} funcionários",
@@ -116,14 +111,14 @@ fun TelaDossie(
             )
         }
         onComecarAnalise?.let { acao ->
-            Button(
+            Botao(
                 onClick = { if (!acoesBloqueadas) acao() },
                 enabled = !acoesBloqueadas,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(textoAcaoAnalise) }
         }
         onConversar?.let { acao ->
-            OutlinedButton(
+            BotaoContorno(
                 onClick = { if (!acoesBloqueadas) acao() },
                 enabled = !acoesBloqueadas,
                 modifier = Modifier.fillMaxWidth(),
@@ -267,7 +262,7 @@ fun TelaDossie(
                 )
             }
         }
-            ?: OutlinedButton(onClick = { dialogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Caso fraco") }
+            ?: BotaoContorno(onClick = { dialogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Caso fraco") }
     }
 
     if (dialogo) {
@@ -287,7 +282,7 @@ fun TelaDossie(
                 }
             },
             confirmButton = {
-                TextButton(
+                BotaoTexto(
                     enabled = !salvando && (motivoSelecionado != null || comentario.isNotBlank()),
                     onClick = {
                         val motivo =
@@ -299,7 +294,7 @@ fun TelaDossie(
                     },
                 ) { Text("Confirmar") }
             },
-            dismissButton = { TextButton(onClick = { dialogo = false }, enabled = !salvando) { Text("Cancelar") } },
+            dismissButton = { BotaoTexto(onClick = { dialogo = false }, enabled = !salvando) { Text("Cancelar") } },
         )
     }
 }
@@ -309,18 +304,9 @@ private fun Secao(
     titulo: String,
     conteudo: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                titulo,
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
-            conteudo()
-        }
+    Cartao(espaco = 10.dp) {
+        Secao(titulo)
+        conteudo()
     }
 }
 

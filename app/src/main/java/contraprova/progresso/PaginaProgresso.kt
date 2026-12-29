@@ -2,15 +2,15 @@ package contraprova.progresso
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Titulo
 
 @Composable internal fun Pagina(
     titulo: String,
@@ -33,14 +33,7 @@ import contraprova.ui.BotaoVoltarPadrao
         if (mostrarBotaoVoltar) {
             BotaoVoltarPadrao(onClick = voltar)
         }
-        Text(
-            titulo,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo(titulo)
         conteudo()
     }
 }

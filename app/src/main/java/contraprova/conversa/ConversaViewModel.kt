@@ -33,6 +33,9 @@ data class EstadoTelaConversa(
     val editandoMensagemId: String? = null,
 )
 
+/** Dados da fala em edição; nulo quando nada está sendo editado. */
+internal fun EstadoTelaConversa.edicao(): ContextoEdicaoMensagem? = editandoMensagemId?.let { contextoEdicaoMensagem(sessao, it) }
+
 /** Mantém o rascunho e as operações da conversa enquanto a tela é recriada. */
 class ConversaViewModel(
     private val caso: Caso,
@@ -148,8 +151,7 @@ class ConversaViewModel(
 
     fun abrirDica() {
         val atual = _estado.value
-        val fechado = atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
-        if (fechado || atual.carregando || atual.editandoMensagemId != null) return
+        if (atual.sessao.fechada(cliente.limiteFalas) || atual.carregando || atual.editandoMensagemId != null) return
         val local = treinadorLocal.gerar(caso, atual.sessao)
         _estado.value =
             atual.copy(

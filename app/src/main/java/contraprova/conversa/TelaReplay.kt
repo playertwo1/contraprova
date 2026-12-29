@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -15,12 +16,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.Titulo
 import java.util.UUID
 
 /** Linha do ritmo no replay, por exemplo "Ritmo: 42 s · 128 palavras por minuto · 2 pausas". */
@@ -61,15 +64,8 @@ fun TelaReplay(
             ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = onVoltar) { Text("← Resultado") }
-        Text(
-            "Replay comentado",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        BotaoTexto(onClick = onVoltar) { Text("← Resultado") }
+        Titulo("Replay comentado")
         sessao.mensagens.forEach { m ->
             val destacada = mensagemDestacadaId != null && m.id == mensagemDestacadaId
             val ancora = remember(m.id) { BringIntoViewRequester() }
@@ -128,14 +124,10 @@ fun TelaReplay(
                     m.ritmo?.let { Text(textoRitmo(it), style = MaterialTheme.typography.bodySmall) }
                     entrega?.let { turno ->
                         textoViciosTurno(turno)?.let { linhaVicios ->
-                            Text(
-                                text = linhaVicios,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Apoio(linhaVicios, estilo = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    TextButton(onClick = {
+                    BotaoTexto(onClick = {
                         val agora = System.currentTimeMillis()
                         repetirAPartirDe(
                             sessao,
@@ -151,28 +143,17 @@ fun TelaReplay(
                 ?.filter {
                     it.mensagemId == m.id
                 }?.forEach { c ->
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            ),
-                    ) {
-                        Column(
-                            Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                when (c.tipo) {
-                                    TipoComentario.PONTO_FORTE -> "Ponto forte"
-                                    TipoComentario.PONTO_FRACO -> "Ponto fraco"
-                                    TipoComentario.NEUTRO -> "Neutro"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(c.texto)
-                            c.reescrita?.takeIf { it.isNotBlank() }?.let { Text("Como poderia ser: $it") }
-                        }
+                    Cartao(cor = MaterialTheme.colorScheme.secondaryContainer, recuo = 14.dp, espaco = 6.dp) {
+                        Text(
+                            when (c.tipo) {
+                                TipoComentario.PONTO_FORTE -> "Ponto forte"
+                                TipoComentario.PONTO_FRACO -> "Ponto fraco"
+                                TipoComentario.NEUTRO -> "Neutro"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(c.texto)
+                        c.reescrita?.takeIf { it.isNotBlank() }?.let { Text("Como poderia ser: $it") }
                     }
                 }
         }

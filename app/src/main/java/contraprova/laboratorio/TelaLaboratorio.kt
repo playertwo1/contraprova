@@ -35,18 +35,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.conversa.AvaliadorConversaIa
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -95,21 +98,9 @@ fun TelaLaboratorio(
         verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
-        Text(
-            "Laboratório de IA",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            "Área de diagnóstico, separada do treino. Nada daqui entra no seu histórico, na agenda ou nas métricas.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "Usa respostas simuladas: confere as regras do app, não a qualidade de um modelo real.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Titulo("Laboratório de IA")
+        Apoio("Área de diagnóstico, separada do treino. Nada daqui entra no seu histórico, na agenda ou nas métricas.")
+        Apoio("Usa respostas simuladas: confere as regras do app, não a qualidade de um modelo real.")
 
         when (val estado = estadoCaso) {
             EstadoTela.Carregando -> EstadoCarregamento("Carregando o caso do laboratório…")
@@ -132,7 +123,7 @@ fun TelaLaboratorio(
                     }
                 }
                 SecaoCusto(avaliacoesPrevistas(marcados.size))
-                Button(
+                Botao(
                     enabled = marcados.isNotEmpty() && !emExecucao,
                     onClick = { rodada++ },
                 ) {
@@ -166,7 +157,7 @@ private fun SecaoPares(
     marcados: Set<SituacaoPar>,
     aoAlterar: (Set<SituacaoPar>) -> Unit,
 ) {
-    Text("1. Pares", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Secao("1. Pares")
     SituacaoPar.entries.forEach { situacao ->
         val marcado = situacao in marcados
         Row(
@@ -191,7 +182,7 @@ private fun SecaoVersoes(
     candidata: RoteiroLab,
     aoEscolher: (RoteiroLab) -> Unit,
 ) {
-    Text("2. Versões", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Secao("2. Versões")
     Text("Referência: roteiro aprovado", style = MaterialTheme.typography.bodyMedium)
     Column(Modifier.selectableGroup()) {
         RoteiroLab.entries.filter { it != RoteiroLab.REFERENCIA }.forEach { versao ->
@@ -210,11 +201,7 @@ private fun SecaoVersoes(
                 RadioButton(selected = selecionada, onClick = null)
                 Column(Modifier.padding(start = Espacamento.sm)) {
                     Text(versao.rotulo, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        versao.descricao,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio(versao.descricao)
                 }
             }
         }
@@ -223,13 +210,9 @@ private fun SecaoVersoes(
 
 @Composable
 private fun SecaoCusto(avaliacoes: Int) {
-    Text("3. Custo", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Secao("3. Custo")
     Text("$avaliacoes avaliações simuladas. Nenhuma chamada de IA, sem custo.")
-    Text(
-        "Execução com IA real: ainda indisponível. Depende do login e da sua autorização.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Apoio("Execução com IA real: ainda indisponível. Depende do login e da sua autorização.")
 }
 
 @Composable
@@ -238,7 +221,7 @@ private fun SecaoResultado(resultado: ResultadoLab) {
     // O botão Executar fica no fim da tela: sem rolar, o veredito apareceria fora da área visível.
     val veredito = remember { BringIntoViewRequester() }
     LaunchedEffect(resultado) { veredito.bringIntoView() }
-    Text("Resultado", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Secao("Resultado")
     Text(
         comparacao.veredito.titulo(),
         style = MaterialTheme.typography.titleLarge,
@@ -250,11 +233,7 @@ private fun SecaoResultado(resultado: ResultadoLab) {
     if (comparacao.veredito != Veredito.INCOMPLETA && mediaRef != null && mediaCand != null) {
         Text("Média das notas por critério: referência ${mediaRef.decimal()}, candidata ${mediaCand.decimal()}")
     }
-    Text(
-        "Divergências (${resultado.divergencias.size})",
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.semantics { heading() },
-    )
+    Titulo("Divergências (${resultado.divergencias.size})", estilo = MaterialTheme.typography.titleSmall)
     if (resultado.divergencias.isEmpty()) {
         Text("Sem divergências.")
     }

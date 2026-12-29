@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,8 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.RepositorioConfig
@@ -27,8 +24,10 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.Botao
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Titulo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -99,15 +98,8 @@ fun TelaTesteIa(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(onClick = onVoltar)
-        Text(
-            "Teste de IA",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
-        Button(enabled = !ocupado, onClick = ::testar) {
+        Titulo("Teste de IA")
+        Botao(enabled = !ocupado, onClick = ::testar) {
             Text(if (ocupado) "Consultando…" else "Testar IA")
         }
 

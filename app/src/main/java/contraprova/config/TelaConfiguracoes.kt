@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,11 +29,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -98,12 +94,19 @@ import contraprova.lembretes.sincronizarLembretes
 import contraprova.lembretes.verificarStatusNotificacao
 import contraprova.progresso.ServicoProgresso
 import contraprova.treino.abrirRegistroTreino
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
+import contraprova.ui.ChipEscolha
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
@@ -419,38 +422,19 @@ internal fun TelaConfiguracoesInterna(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(
-            "Ajustes",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Ajustes")
         Spacer(Modifier.height(Espacamento.md))
         SecaoContaEConexao(
             abrirConta = abrirConta,
             testarIa = testarIa,
         )
         Spacer(Modifier.height(Espacamento.md))
-        Text(
-            "Aparência",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-        ) {
+        Secao("Aparência")
+        Fileira(Modifier.selectableGroup()) {
             ModoTema.entries.forEach { modo ->
                 val selecionado = (configCarregada ?: configAtual).modoTema == modo
                 val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
-                FilterChip(
-                    selected = selecionado,
-                    onClick = { persistirConfig { it.copy(modoTema = modo) } },
-                    label = { Text(rotulo) },
-                )
+                ChipEscolha(rotulo, selecionado, { persistirConfig { it.copy(modoTema = modo) } })
             }
         }
         erroSalvar?.let { mensagem ->
@@ -517,21 +501,13 @@ internal fun TelaConfiguracoesInterna(
             },
         )
         Spacer(Modifier.height(Espacamento.md))
-        Text(
-            "Backup",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            AVISO_BACKUP,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(
+        Secao("Backup")
+        Apoio(AVISO_BACKUP, estilo = MaterialTheme.typography.bodySmall)
+        BotaoTexto(
             enabled = !controle.ocupado,
             onClick = { if (!controle.ocupado) dialogoExportar = true },
         ) { Text("Exportar backup") }
-        TextButton(
+        BotaoTexto(
             enabled = !controle.ocupado,
             onClick = { if (!controle.ocupado) importar.launch(arrayOf("application/json")) },
         ) { Text("Importar backup") }
@@ -559,22 +535,10 @@ internal fun TelaConfiguracoesInterna(
             }
         }
         Spacer(Modifier.height(Espacamento.md))
-        Text(
-            "Leitura em voz alta",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            "Velocidade padrão ao ouvir as falas do cliente nas conversas.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Secao("Leitura em voz alta")
+        Apoio("Velocidade padrão ao ouvir as falas do cliente nas conversas.", estilo = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(Espacamento.xs))
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-        ) {
+        Fileira(Modifier.selectableGroup()) {
             val velocidadeAtual = normalizarVelocidadeLeitura(configVisivel.velocidadeLeitura)
             VELOCIDADES_LEITURA.forEach { velocidade ->
                 FilterChip(
@@ -591,18 +555,13 @@ internal fun TelaConfiguracoesInterna(
         }
         if (ditadoAutorizado) {
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Ditado por voz",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
+            Secao("Ditado por voz")
             if (ditadoRetirado) {
                 Text("Autorização retirada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(
+                Apoio(
                     "Você autorizou o ditado nas conversas. Se retirar a autorização, o app pergunta de novo antes de usar o microfone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    estilo = MaterialTheme.typography.bodySmall,
                 )
                 Row(
                     Modifier
@@ -623,10 +582,9 @@ internal fun TelaConfiguracoesInterna(
                             "Guardar o ritmo das falas ditadas",
                             style = MaterialTheme.typography.bodyLarge,
                         )
-                        Text(
+                        Apoio(
                             "Duração, pausas e palavras por minuto, só neste aparelho e no seu backup. Não muda a nota e não vai para a IA.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            estilo = MaterialTheme.typography.bodySmall,
                         )
                     }
                     Switch(
@@ -634,7 +592,7 @@ internal fun TelaConfiguracoesInterna(
                         onCheckedChange = null,
                     )
                 }
-                TextButton(
+                BotaoTexto(
                     onClick = {
                         retirarConsentimentoDitado(context)
                         ditadoRetirado = true
@@ -643,11 +601,7 @@ internal fun TelaConfiguracoesInterna(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            "Modelos por papel",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
+        Secao("Modelos por papel")
         Spacer(Modifier.height(8.dp))
 
         when (val atual = estadoConfig) {
@@ -668,24 +622,17 @@ internal fun TelaConfiguracoesInterna(
                 val c = atual.dados
                 val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
                 val statusGemini = if (geminiConectada) "conectada" else "desconectada"
-                Text(
-                    "OpenAI: $statusOpenAi · Google AI Studio: $statusGemini",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio("OpenAI: $statusOpenAi · Google AI Studio: $statusGemini", estilo = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(Espacamento.sm))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                ) {
-                    OutlinedButton(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.OPENAI) }) {
+                Fileira {
+                    BotaoContorno(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.OPENAI) }) {
                         Text("Usar OpenAI em todos")
                     }
-                    OutlinedButton(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.GEMINI) }) {
+                    BotaoContorno(onClick = { aplicarProvedorEmTodosPapeis(TipoProvedorIa.GEMINI) }) {
                         Text("Usar Google AI Studio em todos")
                     }
                 }
-                TextButton(onClick = abrirConta) {
+                BotaoTexto(onClick = abrirConta) {
                     Text("Gerenciar chaves em Conta")
                 }
                 Spacer(Modifier.height(Espacamento.xs))
@@ -712,11 +659,7 @@ internal fun TelaConfiguracoesInterna(
                                     TipoProvedorIa.OPENAI -> openAiConectada
                                     TipoProvedorIa.GEMINI -> geminiConectada
                                 }
-                            Text(
-                                "${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Apoio("${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}")
                             if (!provedorConectado) {
                                 Text(
                                     "Sem credencial conectada",
@@ -840,15 +783,11 @@ private fun SecaoContaEConexao(
     abrirConta: () -> Unit,
     testarIa: () -> Unit,
 ) {
-    Text(
-        "Conta e conexão",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
-    )
+    Secao("Conta e conexão")
     Spacer(Modifier.height(Espacamento.sm))
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth()) {
@@ -869,15 +808,11 @@ private fun SecaoContaEConexao(
 
 @Composable
 private fun SecaoDiagnosticoDebug(abrirLaboratorio: () -> Unit) {
-    Text(
-        "Diagnóstico (debug)",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
-    )
+    Secao("Diagnóstico (debug)")
     Spacer(Modifier.height(Espacamento.sm))
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         LinhaAcaoAjustes(
@@ -911,11 +846,7 @@ private fun LinhaAcaoAjustes(
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.height(Espacamento.xs))
-            Text(
-                text = subtitulo,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Apoio(subtitulo, estilo = MaterialTheme.typography.bodySmall)
         }
         Icon(
             imageVector = IconesContraprova.SetaDireita,

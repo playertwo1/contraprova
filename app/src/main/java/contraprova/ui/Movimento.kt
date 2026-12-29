@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.snap
@@ -15,12 +16,16 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 /** Parâmetros físicos de uma mola usada nas transições do Contraprova. */
 @Immutable
@@ -140,6 +145,19 @@ fun observarAnimacoes(): Boolean {
     }
 
     return ligadas
+}
+
+/** Traz o conteúdo quando [chave] muda: aparece e sobe 12 dp. A primeira tela já nasce no lugar. */
+@Composable
+fun Modifier.entrarNaTela(chave: Any): Modifier {
+    val ligadas = LocalAnimacoes.current
+    val trocas = remember { IntArray(1) }
+    val avanco = remember(chave) { Animatable(if (ligadas && trocas[0]++ > 0) 0f else 1f) }
+    LaunchedEffect(avanco) { avanco.animateTo(1f, Molas.passo.spec()) }
+    return graphicsLayer {
+        alpha = avanco.value.coerceIn(0f, 1f)
+        translationY = (1f - avanco.value) * 12.dp.toPx()
+    }
 }
 
 private fun lerEscalaAnimacoes(resolver: ContentResolver): Float =

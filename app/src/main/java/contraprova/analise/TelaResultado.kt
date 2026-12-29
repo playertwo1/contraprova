@@ -2,6 +2,7 @@ package contraprova.analise
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -9,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
@@ -17,14 +17,21 @@ import contraprova.progresso.MapaPontosCegos
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioAnalise
+import contraprova.ui.Apoio
 import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoExportarRelatorio
+import contraprova.ui.BotaoTexto
 import contraprova.ui.CabecalhoCriterioResultado
+import contraprova.ui.Cartao
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.VinculoCriterioResultado
 import contraprova.ui.formatarAjusteNota
 import contraprova.ui.rememberEstadoAncorasResultado
@@ -103,17 +110,10 @@ fun TelaResultado(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                "Resultado da análise",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
+            Titulo("Resultado da análise")
             BlocoConfianca(sessao, editavel = !somenteLeitura && !carregando, onSessao = onSessao)
             if (avaliacao != null) {
-                OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) {
+                BotaoContorno(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver pontos cegos")
                 }
             }
@@ -122,7 +122,7 @@ fun TelaResultado(
                     mensagem = "Avaliando sua análise…",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
+                BotaoTexto(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
             }
             if (avaliacao == null && somenteLeitura) {
                 Text(
@@ -139,14 +139,7 @@ fun TelaResultado(
                     "Avaliação com evidências da sua análise",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    "Critérios",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
-                )
+                Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
                 val citacoes = citacoesDaAnalise(sessao.copy(avaliacao = a))
                 a.criterios.forEach { n ->
                     val idCriterio = "criterio:${n.criterio.name}"
@@ -166,18 +159,10 @@ fun TelaResultado(
                             pontos = n.pontos,
                             maximo = n.criterio.maximo,
                         )
-                        Text(
-                            "“${n.evidencia}”",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Apoio("“${n.evidencia}”")
                         Text(n.comentario)
                         textoAjusteNota(n)?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Apoio(it)
                         }
                         BlocoLacunaResultado(
                             incerto = lacuna.incerto,
@@ -185,7 +170,7 @@ fun TelaResultado(
                             perguntaAlternativa = lacuna.perguntaAlternativa,
                         )
                         alvos.forEach { alvo ->
-                            TextButton(onClick = {
+                            BotaoTexto(onClick = {
                                 estadoAncoras.irPara(alvo.id)
                             }) { Text("Ver ${alvo.rotulo.lowercase()}") }
                         }
@@ -193,14 +178,7 @@ fun TelaResultado(
                 }
                 val citados = citacoes.map { it.alvo }.distinctBy { it.id }
                 if (citados.isNotEmpty()) {
-                    Text(
-                        "O que a nota citou",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                            },
-                    )
+                    Titulo("O que a nota citou", estilo = MaterialTheme.typography.titleLarge)
                     citados.forEach { alvo ->
                         CartaoItemCitadoResultado(
                             id = alvo.id,
@@ -223,7 +201,7 @@ fun TelaResultado(
                 BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
                 BotaoExportarRelatorio(onClick = { exibirFolhaExportacao = true })
                 if (!somenteLeitura) {
-                    Button(
+                    Botao(
                         enabled = !carregando,
                         onClick = onConcluir,
                         modifier = Modifier.fillMaxWidth(),
@@ -231,7 +209,7 @@ fun TelaResultado(
                         Text("Concluir")
                     }
                 }
-                OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) {
+                BotaoContorno(onClick = onDossie, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver dossiê")
                 }
             }
@@ -302,40 +280,27 @@ private fun BlocoConfianca(
             ).toFloat(),
         )
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Cartao {
+        Secao("Confiança antes e depois da contraprova")
+        Text(textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois))
+        if (editavel && sessao.confiancaDepois == null) {
             Text(
-                "Confiança antes e depois da contraprova",
-                style = MaterialTheme.typography.titleMedium,
+                "Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%",
+            )
+            Slider(
+                valor,
+                { valor = it },
+                valueRange = 0f..100f,
                 modifier =
                     Modifier.semantics {
-                        heading()
+                        contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"
                     },
             )
-            Text(textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois))
-            if (editavel && sessao.confiancaDepois == null) {
-                Text(
-                    "Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%",
-                )
-                Slider(
-                    valor,
-                    { valor = it },
-                    valueRange = 0f..100f,
-                    modifier =
-                        Modifier.semantics {
-                            contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"
-                        },
-                )
-                Button(onClick = {
-                    onSessao(sessao.copy(confiancaDepois = valor.toInt()))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
-            }
-            Text(
-                AVISO_CONFIANCA,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Botao(onClick = {
+                onSessao(sessao.copy(confiancaDepois = valor.toInt()))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
         }
+        Apoio(AVISO_CONFIANCA)
     }
 }
 
@@ -344,18 +309,12 @@ private fun BlocoResultado(
     titulo: String,
     itens: List<String>,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                titulo,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (itens.isEmpty()) {
-                Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                itens.forEach { Text("• $it") }
-            }
+    Cartao {
+        Secao(titulo)
+        if (itens.isEmpty()) {
+            Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            itens.forEach { Text("• $it") }
         }
     }
 }

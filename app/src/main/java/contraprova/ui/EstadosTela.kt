@@ -6,20 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -82,12 +76,7 @@ fun EstadoCarregamento(
         verticalArrangement = Arrangement.spacedBy(Espacamento.md, Alignment.CenterVertically),
     ) {
         CircularProgressIndicator()
-        Text(
-            text = mensagem,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        Apoio(mensagem, alinhamento = TextAlign.Center)
     }
 }
 
@@ -104,7 +93,7 @@ fun EstadoVazio(
 ) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
+        shape = RoundedCornerShape(Raios.papel),
         colors =
             CardDefaults.outlinedCardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -136,19 +125,8 @@ fun EstadoVazio(
                     )
                 }
             }
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = descricao,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Titulo(titulo, estilo = MaterialTheme.typography.titleLarge, alinhamento = TextAlign.Center)
+            Apoio(descricao, alinhamento = TextAlign.Center)
             if ((acaoPrincipal != null && onAcaoPrincipal != null) || (acaoSecundaria != null && onAcaoSecundaria != null)) {
                 Column(
                     modifier =
@@ -158,23 +136,21 @@ fun EstadoVazio(
                     verticalArrangement = Arrangement.spacedBy(Espacamento.md),
                 ) {
                     if (acaoPrincipal != null && onAcaoPrincipal != null) {
-                        Button(
+                        Botao(
                             onClick = onAcaoPrincipal,
                             modifier =
                                 Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
+                                    .fillMaxWidth(),
                         ) {
                             Text(acaoPrincipal, textAlign = TextAlign.Center)
                         }
                     }
                     if (acaoSecundaria != null && onAcaoSecundaria != null) {
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = onAcaoSecundaria,
                             modifier =
                                 Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
+                                    .fillMaxWidth(),
                         ) {
                             Text(acaoSecundaria, textAlign = TextAlign.Center)
                         }
@@ -196,38 +172,22 @@ fun PainelErroLocal(
     acaoDispensar: String = "Dispensar",
     onDispensar: (() -> Unit)? = null,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(Espacamento.xl),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Text(
-                text = "ⓘ",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { contentDescription = "Aviso de erro" },
-            )
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = mensagem,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (onTentarDeNovo != null || onDispensar != null) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                ) {
-                    if (onTentarDeNovo != null) {
-                        Button(onClick = onTentarDeNovo) { Text(acaoTentar) }
-                    }
-                    if (onDispensar != null) {
-                        OutlinedButton(onClick = onDispensar) { Text(acaoDispensar) }
-                    }
+    Cartao(modifier, recuo = Espacamento.xl, espaco = Espacamento.md) {
+        Text(
+            text = "ⓘ",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { contentDescription = "Aviso de erro" },
+        )
+        Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
+        Apoio(mensagem)
+        if (onTentarDeNovo != null || onDispensar != null) {
+            Fileira {
+                if (onTentarDeNovo != null) {
+                    Botao(onClick = onTentarDeNovo) { Text(acaoTentar) }
+                }
+                if (onDispensar != null) {
+                    BotaoContorno(onClick = onDispensar) { Text(acaoDispensar) }
                 }
             }
         }

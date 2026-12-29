@@ -1,6 +1,7 @@
 package contraprova.progresso
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -14,10 +15,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.montarRelatorioCiclo
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -88,13 +96,9 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
             is EstadoTela.Sucesso -> {
                 val d9 = atual.dados
                 CartaoSequenciaPratica(d9.sequencia)
-                Text(
+                Titulo(
                     "Hábito · ${textoMetaSemanal(d9.sessoesNaSemana, d9.metaSemanal)} nesta semana",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
+                    estilo = MaterialTheme.typography.titleLarge,
                 )
                 val fracao =
                     (
@@ -110,11 +114,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                             contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões"
                         },
                 )
-                Text(
-                    "Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.")
                 val agora = remember(d9) { System.currentTimeMillis() }
                 d9.ciclo?.let { PainelCiclo(it, zona, agora) }
                 if (d9.ciclo == null || agora >= d9.ciclo.ciclo.fimMs) {
@@ -137,14 +137,14 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                             onDispensar = { falhaAoIniciar = null },
                         )
                     }
-                    Button(
+                    Botao(
                         onClick = { confirmarEm = System.currentTimeMillis() },
                         enabled = !iniciando,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (iniciando) "Iniciando…" else "Iniciar quatro semanas") }
                 }
                 CiclosAnteriores(progresso, zona)
-                Button(onClick = abrirDiario) { Text("Registrar no diário") }
+                Botao(onClick = abrirDiario) { Text("Registrar no diário") }
             }
         }
     }
@@ -171,12 +171,12 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
             }
         },
         confirmButton = {
-            TextButton(onClick = confirmar, modifier = Modifier.heightIn(min = 48.dp)) {
+            BotaoTexto(onClick = confirmar) {
                 Text("Confirmar")
             }
         },
         dismissButton = {
-            TextButton(onClick = cancelar, modifier = Modifier.heightIn(min = 48.dp)) {
+            BotaoTexto(onClick = cancelar) {
                 Text("Cancelar")
             }
         },
@@ -207,18 +207,11 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                 progresso.ciclosAnteriores()
             }
     }
-    TextButton(onClick = { expandido = !expandido }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    BotaoTexto(onClick = { expandido = !expandido }, modifier = Modifier.fillMaxWidth()) {
         Text(if (expandido) "Ocultar ciclos anteriores" else "Ver ciclos anteriores")
     }
     if (!expandido) return
-    Text(
-        "Ciclos anteriores",
-        style = MaterialTheme.typography.titleLarge,
-        modifier =
-            Modifier.semantics {
-                heading()
-            },
-    )
+    Titulo("Ciclos anteriores", estilo = MaterialTheme.typography.titleLarge)
     when (val atual = estado) {
         is EstadoTela.Carregando ->
             EstadoCarregamento(
@@ -249,41 +242,29 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
             atual.dados.forEach { m ->
                 val situacao = if (agora >= m.ciclo.fimMs) "Encerrado" else "Em andamento"
                 val origem = if (m.ciclo.iniciadoPeloUsuario) "" else " · Automático de versão anterior"
-                Card(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                Cartao {
+                    Secao(textoPeriodo(m, zona))
+                    Text(situacao + origem, style = MaterialTheme.typography.labelLarge)
+                    SelectionContainer {
                         Text(
-                            textoPeriodo(m, zona),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier =
-                                Modifier.semantics {
-                                    heading()
-                                },
+                            resumoCiclo(m, agora, zona),
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                        Text(situacao + origem, style = MaterialTheme.typography.labelLarge)
-                        SelectionContainer {
-                            Text(
-                                resumoCiclo(m, agora, zona),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                relatorioCicloChave = chaveCiclo(m)
-                                relatorioCicloGeradoEm = System.currentTimeMillis()
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = IconesContraprova.Exportar,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Exportar relatório")
-                        }
+                    }
+                    BotaoContorno(
+                        onClick = {
+                            relatorioCicloChave = chaveCiclo(m)
+                            relatorioCicloGeradoEm = System.currentTimeMillis()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Exportar,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Exportar relatório")
                     }
                 }
             }
@@ -312,25 +293,14 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
         remember(m, relatorioExportacaoEm, zona) {
             relatorioExportacaoEm?.let { montarRelatorioCiclo(m, it, zona) }
         }
-    Text(
-        "Ciclo de 4 semanas · ${textoPeriodo(m, zona)}",
-        style = MaterialTheme.typography.titleLarge,
-        modifier =
-            Modifier.semantics {
-                heading()
-            },
-    )
+    Titulo("Ciclo de 4 semanas · ${textoPeriodo(m, zona)}", estilo = MaterialTheme.typography.titleLarge)
     resultadoDasMetas(m, agora).forEach { meta ->
-        Card(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "${meta.nome} · ${meta.status.rotulo}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(meta.detalhe)
-            }
+        Cartao(Modifier.semantics(mergeDescendants = true) {}, espaco = 4.dp) {
+            Text(
+                "${meta.nome} · ${meta.status.rotulo}",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(meta.detalhe)
         }
     }
     val r = m.recorrencia
@@ -338,21 +308,14 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
         Text("Pontos recorrentes na semana 4", style = MaterialTheme.typography.titleMedium)
         r.recorrentesSemana4.forEach { Text("• ${it.texto}") }
     }
-    Text(
-        "Semana a semana",
-        style = MaterialTheme.typography.titleMedium,
-        modifier =
-            Modifier.semantics {
-                heading()
-            },
-    )
+    Secao("Semana a semana")
     m.semanas.forEach { Text(textoSemana(it, agora)) }
     Text(
         "Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}",
     )
-    Button(
+    Botao(
         onClick = { relatorioExportacaoEm = System.currentTimeMillis() },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Icon(
             imageVector = IconesContraprova.Exportar,
@@ -362,7 +325,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
         Spacer(Modifier.width(8.dp))
         Text("Exportar relatório")
     }
-    OutlinedButton(onClick = {
+    BotaoContorno(onClick = {
         resumo = resumoCiclo(m, System.currentTimeMillis(), zona)
     }, modifier = Modifier.fillMaxWidth()) { Text("Gerar resumo do ciclo") }
     resumo?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) } }

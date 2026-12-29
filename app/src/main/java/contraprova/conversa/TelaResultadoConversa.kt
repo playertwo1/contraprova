@@ -2,6 +2,7 @@ package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -10,8 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -22,16 +21,22 @@ import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioConversa
+import contraprova.ui.Apoio
 import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.Botao
 import contraprova.ui.BotaoExportarRelatorio
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.CabecalhoCriterioResultado
+import contraprova.ui.Cartao
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
 import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import contraprova.ui.VinculoCriterioResultado
 import contraprova.ui.formatarAjusteNota
 import contraprova.ui.rememberEstadoAncorasResultado
@@ -121,15 +126,11 @@ fun TelaResultadoConversa(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BotaoVoltarPadrao(onClick = ::voltarOuCancelar)
-        Text(
-            "Resultado da conversa",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
-        )
+        Titulo("Resultado da conversa")
         if (carregando) {
             CircularProgressIndicator()
             Text("Avaliando a conversa…")
-            TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
+            BotaoTexto(onClick = modelo::cancelar) { Text("Cancelar") }
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
         erroAgenda?.let {
@@ -137,12 +138,8 @@ fun TelaResultadoConversa(
         }
         if (cancelada && !carregando && s.avaliacao == null && erro == null) {
             Text("A avaliação foi cancelada.")
-            Text(
-                "Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+            Apoio("Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.")
+            Botao(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
         }
         s.avaliacao?.let { a ->
             val vinculos = vinculosConversa(a)
@@ -175,49 +172,29 @@ fun TelaResultadoConversa(
             Text(a.resumo)
             val falasBase = falasDoResumo(a, s.mensagens)
             if (falasBase.isEmpty()) {
-                Text(
-                    "Este resumo não cita falas da conversa.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Apoio("Este resumo não cita falas da conversa.")
             } else {
                 Text("Baseado em", style = MaterialTheme.typography.labelLarge)
                 falasBase.forEach { fala ->
-                    Text(
-                        "${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Apoio("${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”")
                 }
             }
             CartaoEntregaFala(
                 resumo = resumoEntrega,
                 onVerNoReplay = abrirReplayEm,
             )
-            Text(
-                "Desfecho",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
+            Titulo("Desfecho", estilo = MaterialTheme.typography.titleLarge)
             Text(s.encerramento ?: "Encerrada por você")
             val pontosFortes = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE)
             if (pontosFortes.isNotEmpty()) {
-                Text(
-                    "Ponto forte",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Titulo("Ponto forte", estilo = MaterialTheme.typography.titleLarge)
                 pontosFortes.forEach { (fala, comentario) ->
                     CartaoComentarioGerente(fala, comentario, comReescrita = false)
                 }
             }
             val melhorias = comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO)
             if (melhorias.isNotEmpty()) {
-                Text(
-                    "O que melhorar",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Titulo("O que melhorar", estilo = MaterialTheme.typography.titleLarge)
                 melhorias.forEach { (fala, comentario) ->
                     CartaoComentarioGerente(fala, comentario, comReescrita = true)
                 }
@@ -243,11 +220,7 @@ fun TelaResultadoConversa(
                     comparacaoEntrega = comparacaoEntrega,
                 )
             }
-            Text(
-                "Critérios",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
+            Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
             a.criterios.forEach { n ->
                 val c = avaliador.criterios.firstOrNull { it.id == n.criterioId }
                 val idCriterio = "criterio:${n.criterioId}"
@@ -277,7 +250,7 @@ fun TelaResultadoConversa(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (mensagem != null) {
-                            TextButton(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
+                            BotaoTexto(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
                         }
                     }
                 }
@@ -289,11 +262,7 @@ fun TelaResultadoConversa(
                     }
                 }
             if (citadas.isNotEmpty()) {
-                Text(
-                    "Falas citadas",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Titulo("Falas citadas", estilo = MaterialTheme.typography.titleLarge)
                 citadas.forEach { m ->
                     CartaoItemCitadoResultado(
                         id = "mensagem:${m.id}",
@@ -316,7 +285,7 @@ fun TelaResultadoConversa(
             BotaoExportarRelatorio(
                 onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
             )
-            Button(onClick = { onReplay(s) }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
+            Botao(onClick = { onReplay(s) }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
         }
     }
     relatorioExportacao?.let { relatorio ->
@@ -354,18 +323,16 @@ private fun CartaoComentarioGerente(
     comentario: ComentarioReplay,
     comReescrita: Boolean,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "“${fala.texto}”",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(comentario.texto)
-            val reescrita = comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }
-            if (reescrita != null) {
-                Text("Reescrita", style = MaterialTheme.typography.labelLarge)
-                Text(reescrita)
-            }
+    Cartao {
+        Text(
+            "“${fala.texto}”",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(comentario.texto)
+        val reescrita = comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }
+        if (reescrita != null) {
+            Text("Reescrita", style = MaterialTheme.typography.labelLarge)
+            Text(reescrita)
         }
     }
 }
@@ -376,56 +343,46 @@ private fun ComparacaoCard(
     criterios: List<CriterioConversa>,
     comparacaoEntrega: ComparacaoEntrega? = null,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Comparação com a tentativa original",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+    Cartao(espaco = 6.dp) {
+        Secao("Comparação com a tentativa original")
+        Text(
+            "Original: ${notaOuSem(
+                comparacao.originalTotal,
+            )} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}",
+        )
+        comparacao.criterios.forEach { linha ->
+            val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
+            Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
+        }
+        comparacaoEntrega?.let { delta ->
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = Espacamento.xs),
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
+            Apoio("Entrega da fala", estilo = MaterialTheme.typography.labelLarge)
+            val diffFala = delta.percentualGerenteTentativa - delta.percentualGerenteOriginal
             Text(
-                "Original: ${notaOuSem(
-                    comparacao.originalTotal,
-                )} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}",
+                "Fala você: ${delta.percentualGerenteOriginal}% → ${delta.percentualGerenteTentativa}% (${formatarDeltaComSinal(diffFala, " p.p.")})",
+                style = MaterialTheme.typography.bodySmall,
             )
-            comparacao.criterios.forEach { linha ->
-                val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
-                Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
+            val diffVicios = delta.totalViciosTentativa - delta.totalViciosOriginal
+            Text(
+                "Vícios: ${delta.totalViciosOriginal} → ${delta.totalViciosTentativa} (${formatarDeltaComSinal(diffVicios)})",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (delta.ritmoOriginalPpm != null && delta.ritmoTentativaPpm != null) {
+                val diffRitmo = delta.ritmoTentativaPpm - delta.ritmoOriginalPpm
+                Text(
+                    "Ritmo médio: ${delta.ritmoOriginalPpm} → ${delta.ritmoTentativaPpm} ppm (${formatarDeltaComSinal(diffRitmo, " ppm")})",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            comparacaoEntrega?.let { delta ->
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = Espacamento.xs),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
+            if (delta.maiorTurnoPalavrasOriginal != null && delta.maiorTurnoPalavrasTentativa != null) {
+                val diffMaior = delta.maiorTurnoPalavrasTentativa - delta.maiorTurnoPalavrasOriginal
                 Text(
-                    "Entrega da fala",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val diffFala = delta.percentualGerenteTentativa - delta.percentualGerenteOriginal
-                Text(
-                    "Fala você: ${delta.percentualGerenteOriginal}% → ${delta.percentualGerenteTentativa}% (${formatarDeltaComSinal(diffFala, " p.p.")})",
+                    "Maior turno: ${delta.maiorTurnoPalavrasOriginal} → ${delta.maiorTurnoPalavrasTentativa} palavras (${formatarDeltaComSinal(diffMaior)})",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                val diffVicios = delta.totalViciosTentativa - delta.totalViciosOriginal
-                Text(
-                    "Vícios: ${delta.totalViciosOriginal} → ${delta.totalViciosTentativa} (${formatarDeltaComSinal(diffVicios)})",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                if (delta.ritmoOriginalPpm != null && delta.ritmoTentativaPpm != null) {
-                    val diffRitmo = delta.ritmoTentativaPpm - delta.ritmoOriginalPpm
-                    Text(
-                        "Ritmo médio: ${delta.ritmoOriginalPpm} → ${delta.ritmoTentativaPpm} ppm (${formatarDeltaComSinal(diffRitmo, " ppm")})",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (delta.maiorTurnoPalavrasOriginal != null && delta.maiorTurnoPalavrasTentativa != null) {
-                    val diffMaior = delta.maiorTurnoPalavrasTentativa - delta.maiorTurnoPalavrasOriginal
-                    Text(
-                        "Maior turno: ${delta.maiorTurnoPalavrasOriginal} → ${delta.maiorTurnoPalavrasTentativa} palavras (${formatarDeltaComSinal(diffMaior)})",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import contraprova.android.R
@@ -82,7 +83,7 @@ object Escala {
         linha: Number,
         peso: Int,
         largura: Float,
-        espaco: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+        espaco: TextUnit = TextUnit.Unspecified,
     ) = TextStyle(
         fontFamily = archivo(peso, largura),
         fontWeight = FontWeight(peso),

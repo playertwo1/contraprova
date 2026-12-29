@@ -3,367 +3,154 @@ package contraprova.conversa
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Espacamento
+import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalTintas
+import contraprova.ui.Pilula
 import contraprova.ui.Raios
+import contraprova.ui.RotuloComIcone
 
+/** A tinta da borda diz de quem é a vez: azul é você, vermelho é o cliente. */
 @Composable
 internal fun BarraModoMaosLivres(
-    estado: EstadoMaosLivres,
+    voz: ControleVoz,
     transcricao: String,
-    restanteContagemMs: Long,
-    duracaoContagemMs: Long,
     compacta: Boolean,
-    onEditar: () -> Unit,
-    onCancelarContagem: () -> Unit,
     onCancelarTurno: () -> Unit,
-    onInterromperEFalar: () -> Unit,
-    onPausar: () -> Unit,
-    onRetomar: () -> Unit,
-    onTeclado: () -> Unit,
 ) {
-    val rotuloStatus = rotuloEstadoMaosLivres(estado, restanteContagemMs)
-    val iconeStatus =
+    val estado = voz.estado
+    val tintas = LocalTintas.current
+    val corVez =
         when (estado) {
-            EstadoMaosLivres.OUVINDO,
-            EstadoMaosLivres.CONTAGEM_ENVIO,
-            -> IconesContraprova.Microfone
-            EstadoMaosLivres.CLIENTE_PENSANDO -> IconesContraprova.IaBrilho
-            EstadoMaosLivres.CLIENTE_FALANDO -> IconesContraprova.AltoFalante
-            EstadoMaosLivres.PAUSADO -> IconesContraprova.Pausar
+            EstadoMaosLivres.PAUSADO -> tintas.fio
+            EstadoMaosLivres.CLIENTE_PENSANDO, EstadoMaosLivres.CLIENTE_FALANDO -> tintas.vermelho
+            EstadoMaosLivres.OUVINDO, EstadoMaosLivres.CONTAGEM_ENVIO -> tintas.azul
         }
-    val pausado = estado == EstadoMaosLivres.PAUSADO
-    val corFundo =
-        if (pausado) {
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        }
-    val corBorda = if (pausado) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-    val corIcone = if (pausado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-
     Surface(
-        color = corFundo,
-        shape = RoundedCornerShape(Raios.lg),
-        border = BorderStroke(1.dp, corBorda),
-        modifier = Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Raios.campo),
+        color = tintas.papel,
+        border = BorderStroke(2.dp, corVez),
     ) {
         if (compacta) {
-            Column(Modifier.fillMaxWidth()) {
+            Column {
                 Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.padding(horizontal = Espacamento.md, vertical = 6.dp),
+                    Arrangement.spacedBy(Espacamento.sm),
+                    Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .semantics(mergeDescendants = true) {
-                                    liveRegion = LiveRegionMode.Polite
-                                },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = iconeStatus,
-                            contentDescription = null,
-                            tint = corIcone,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = rotuloStatus,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    RotuloVez(voz, Modifier.weight(1f), maxLines = 1)
                     when (estado) {
-                        EstadoMaosLivres.CLIENTE_FALANDO -> {
-                            FilledTonalButton(
-                                onClick = onInterromperEFalar,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Interromper e falar", maxLines = 1)
-                            }
-                        }
-                        EstadoMaosLivres.PAUSADO -> {
-                            FilledTonalButton(
-                                onClick = onRetomar,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Retomar", maxLines = 1)
-                            }
-                        }
-                        else -> {
-                            OutlinedButton(
-                                onClick = onPausar,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Pausar", maxLines = 1)
-                            }
-                        }
+                        EstadoMaosLivres.CLIENTE_FALANDO -> Pilula("Interromper e falar", voz::interromperEFalar)
+                        EstadoMaosLivres.PAUSADO -> Pilula("Retomar", voz::retomar)
+                        else -> Pilula("Pausar", { voz.pausar() })
                     }
-                    TextButton(
-                        onClick = onTeclado,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Teclado,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Teclado", maxLines = 1)
-                    }
+                    Pilula("Teclado", voz::sairParaTeclado, icone = IconesContraprova.Teclado)
                 }
-                if (estado == EstadoMaosLivres.CONTAGEM_ENVIO) {
-                    LinearProgressIndicator(
-                        progress = { progressoContagemEnvio(restanteContagemMs, duracaoContagemMs) },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(4.dp),
-                    )
-                } else if (estado == EstadoMaosLivres.CLIENTE_PENSANDO) {
-                    LinearProgressIndicator(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(4.dp),
-                    )
-                }
+                AndamentoVez(voz)
             }
         } else {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics(mergeDescendants = true) {
-                                liveRegion = LiveRegionMode.Polite
-                            },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = iconeStatus,
-                        contentDescription = null,
-                        tint = corIcone,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = rotuloStatus,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+            Column(Modifier.padding(Espacamento.lg), verticalArrangement = Arrangement.spacedBy(Espacamento.md)) {
+                RotuloVez(voz, Modifier.fillMaxWidth())
+                AndamentoVez(voz)
+                val temTranscricao = transcricao.isNotBlank()
+                val previa = if (temTranscricao) transcricao else instrucaoMaosLivres(estado)
+                if (previa.isNotEmpty()) {
+                    Text(previa, color = if (temTranscricao) tintas.tinta else tintas.tinta2, style = MaterialTheme.typography.bodyMedium)
                 }
-
-                when (estado) {
-                    EstadoMaosLivres.CONTAGEM_ENVIO -> {
-                        LinearProgressIndicator(
-                            progress = { progressoContagemEnvio(restanteContagemMs, duracaoContagemMs) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primaryContainer,
-                        )
-                    }
-                    EstadoMaosLivres.CLIENTE_PENSANDO -> {
-                        LinearProgressIndicator(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primaryContainer,
-                        )
-                    }
-                    else -> Unit
-                }
-
-                val textoPreview =
-                    transcricao.takeIf { it.isNotBlank() }
-                        ?: when (estado) {
-                            EstadoMaosLivres.OUVINDO -> "Fale naturalmente em português (pt-BR)…"
-                            EstadoMaosLivres.CLIENTE_PENSANDO -> "Aguardando a resposta do cliente…"
-                            EstadoMaosLivres.CLIENTE_FALANDO -> "Toque em Interromper e falar para responder antes do fim."
-                            EstadoMaosLivres.PAUSADO -> "Modo mãos livres pausado. Toque em Retomar ou mude para o teclado."
-                            EstadoMaosLivres.CONTAGEM_ENVIO -> ""
-                        }
-                if (textoPreview.isNotBlank()) {
-                    Text(
-                        text = textoPreview,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color =
-                            if (transcricao.isNotBlank()) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Fileira {
                     when (estado) {
                         EstadoMaosLivres.CONTAGEM_ENVIO -> {
-                            FilledTonalButton(
-                                onClick = onEditar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Editar")
-                            }
-                            OutlinedButton(
-                                onClick = onCancelarContagem,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Cancelar")
-                            }
-                            OutlinedButton(
-                                onClick = onPausar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Pausar")
-                            }
+                            BotaoContorno(voz::editarContagem) { Text("Editar") }
+                            BotaoContorno(voz::cancelarContagem) { Text("Cancelar") }
                         }
-                        EstadoMaosLivres.CLIENTE_FALANDO -> {
-                            Button(
-                                onClick = onInterromperEFalar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = IconesContraprova.Microfone,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Interromper e falar")
-                            }
-                            OutlinedButton(
-                                onClick = onPausar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Pausar")
-                            }
-                        }
-                        EstadoMaosLivres.CLIENTE_PENSANDO -> {
-                            OutlinedButton(
-                                onClick = onCancelarTurno,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Cancelar")
-                            }
-                            OutlinedButton(
-                                onClick = onPausar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Pausar")
-                            }
-                        }
-                        EstadoMaosLivres.OUVINDO -> {
-                            OutlinedButton(
-                                onClick = onPausar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text("Pausar")
-                            }
-                        }
-                        EstadoMaosLivres.PAUSADO -> {
-                            Button(
-                                onClick = onRetomar,
-                                shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = IconesContraprova.Microfone,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Retomar")
-                            }
-                        }
+                        EstadoMaosLivres.CLIENTE_FALANDO ->
+                            Botao(voz::interromperEFalar) { RotuloComIcone("Interromper e falar", IconesContraprova.Microfone) }
+                        EstadoMaosLivres.CLIENTE_PENSANDO -> BotaoContorno(onCancelarTurno) { Text("Cancelar") }
+                        EstadoMaosLivres.PAUSADO -> Botao(voz::retomar) { RotuloComIcone("Retomar", IconesContraprova.Microfone) }
+                        EstadoMaosLivres.OUVINDO -> Unit
                     }
-                    TextButton(
-                        onClick = onTeclado,
-                        shape = CircleShape,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Teclado,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Teclado")
-                    }
+                    if (estado != EstadoMaosLivres.PAUSADO) BotaoContorno({ voz.pausar() }) { Text("Pausar") }
+                    BotaoTexto(voz::sairParaTeclado) { RotuloComIcone("Teclado", IconesContraprova.Teclado) }
                 }
             }
         }
     }
 }
+
+/** Só este rótulo recompõe durante a contagem, e uma vez por segundo. */
+@Composable
+private fun RotuloVez(
+    voz: ControleVoz,
+    modifier: Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val rotulo by remember(voz) { derivedStateOf { rotuloEstadoMaosLivres(voz.estado, voz.restanteContagemMs) } }
+    val icone =
+        when (voz.estado) {
+            EstadoMaosLivres.OUVINDO, EstadoMaosLivres.CONTAGEM_ENVIO -> IconesContraprova.Microfone
+            EstadoMaosLivres.CLIENTE_PENSANDO -> IconesContraprova.Relogio
+            EstadoMaosLivres.CLIENTE_FALANDO -> IconesContraprova.AltoFalante
+            EstadoMaosLivres.PAUSADO -> IconesContraprova.Pausar
+        }
+    Row(
+        modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        Arrangement.spacedBy(Espacamento.sm),
+        Alignment.CenterVertically,
+    ) {
+        Icon(icone, contentDescription = null, Modifier.size(20.dp))
+        Text(rotulo, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun AndamentoVez(voz: ControleVoz) {
+    val tintas = LocalTintas.current
+    val modifier = Modifier.fillMaxWidth().height(6.dp)
+    when (voz.estado) {
+        EstadoMaosLivres.CONTAGEM_ENVIO ->
+            LinearProgressIndicator(
+                progress = { progressoContagemEnvio(voz.restanteContagemMs, voz.duracaoContagemMs) },
+                modifier = modifier,
+                color = tintas.azul,
+                trackColor = tintas.fio,
+            )
+        EstadoMaosLivres.CLIENTE_PENSANDO -> LinearProgressIndicator(modifier, tintas.vermelho, tintas.fio)
+        else -> Unit
+    }
+}
+
+private fun instrucaoMaosLivres(estado: EstadoMaosLivres): String =
+    when (estado) {
+        EstadoMaosLivres.OUVINDO -> "Fale naturalmente em português (pt-BR)…"
+        EstadoMaosLivres.CLIENTE_PENSANDO -> "Aguardando a resposta do cliente…"
+        EstadoMaosLivres.CLIENTE_FALANDO -> "Toque em Interromper e falar para responder antes do fim."
+        EstadoMaosLivres.PAUSADO -> "Modo mãos livres pausado. Toque em Retomar ou mude para o teclado."
+        EstadoMaosLivres.CONTAGEM_ENVIO -> ""
+    }

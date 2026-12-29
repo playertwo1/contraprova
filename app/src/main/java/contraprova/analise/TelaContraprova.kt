@@ -2,6 +2,7 @@ package contraprova.analise
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -13,16 +14,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
+import contraprova.ui.Fileira
+import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -156,78 +164,43 @@ fun TelaContraprova(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                "Contraprova",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
+            Titulo("Contraprova")
             Text(
                 "${caso.empresa.nomeFantasia} · caso fictício",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Sua posição · ${sessao.decisao.confianca}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        rotuloDecisao(sessao.decisao),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+            Cartao(espaco = 6.dp) {
+                Apoio("Sua posição · ${sessao.decisao.confianca}%", estilo = MaterialTheme.typography.labelLarge)
+                Text(
+                    rotuloDecisao(sessao.decisao),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
             if (carregando) {
                 EstadoCarregamento(
                     mensagem = "Preparando a contraprova…",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = ::cancelarGeracao) { Text("Cancelar") }
+                BotaoTexto(onClick = ::cancelarGeracao) { Text("Cancelar") }
             }
             erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
             contraprova?.let { cp ->
-                Card(
-                    Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
-                ) {
-                    Column(
-                        Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            "Tese oposta",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(cp.teseOposta)
-                        cp.argumentos.forEachIndexed { i, texto -> Text("${i + 1}. $texto") }
-                    }
+                Cartao(cor = MaterialTheme.colorScheme.primaryContainer, recuo = 18.dp, espaco = 12.dp) {
+                    Text(
+                        "Tese oposta",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(cp.teseOposta)
+                    cp.argumentos.forEachIndexed { i, texto -> Text("${i + 1}. $texto") }
                 }
-                Card(
-                    Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = LocalCoresContraprova.current.successContainer,
-                        ),
-                ) {
-                    Column(
-                        Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "Fato novo",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(cp.fatoNovo)
-                    }
+                Cartao(cor = LocalCoresContraprova.current.successContainer, recuo = 18.dp) {
+                    Text(
+                        "Fato novo",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(cp.fatoNovo)
                 }
                 Surface(
                     shape = ButtonDefaults.outlinedShape,
@@ -262,7 +235,7 @@ fun TelaContraprova(
                     ) {
                         if (naoTinhaPensado) {
                             Icon(
-                                imageVector = IconeCheckAnalise,
+                                imageVector = IconesContraprova.Check,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -273,55 +246,12 @@ fun TelaContraprova(
                         )
                     }
                 }
-                Text(
-                    "Como você responde?",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Titulo("Como você responde?", estilo = MaterialTheme.typography.titleLarge)
+                Fileira(Modifier.fillMaxWidth()) {
                     val sustentoSelecionado = escolha == Escolha.SUSTENTO
-                    FilterChip(
-                        selected = sustentoSelecionado,
-                        onClick = { escolha = Escolha.SUSTENTO },
-                        leadingIcon =
-                            if (sustentoSelecionado) {
-                                {
-                                    Icon(
-                                        imageVector = IconeCheckAnalise,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        label = { Text("Sustento") },
-                    )
+                    ChipEscolha("Sustento", sustentoSelecionado, { escolha = Escolha.SUSTENTO })
                     val revisoSelecionado = escolha == Escolha.REVISO
-                    FilterChip(
-                        selected = revisoSelecionado,
-                        onClick = { escolha = Escolha.REVISO },
-                        leadingIcon =
-                            if (revisoSelecionado) {
-                                {
-                                    Icon(
-                                        imageVector = IconeCheckAnalise,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        label = { Text("Reviso") },
-                    )
+                    ChipEscolha("Reviso", revisoSelecionado, { escolha = Escolha.REVISO })
                 }
                 OutlinedTextField(argumento, {
                     argumento = it
@@ -329,14 +259,7 @@ fun TelaContraprova(
                     Text("Seu argumento (mínimo 30 caracteres)")
                 })
                 if (escolha == Escolha.REVISO) {
-                    Text(
-                        "Nova decisão",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                            },
-                    )
+                    Secao("Nova decisão")
                     FormularioDecisao(
                         decisao = decisao,
                         onDecisao = { nova ->
@@ -353,7 +276,7 @@ fun TelaContraprova(
                         onCondicaoRascunho = { rascunhoCondicao = it },
                     )
                 }
-                Button(
+                Botao(
                     enabled = podeEnviarResposta(escolha, argumento, decisao),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {

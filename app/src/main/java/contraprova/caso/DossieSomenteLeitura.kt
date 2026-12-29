@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -27,8 +26,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import contraprova.ui.Apoio
+import contraprova.ui.BotaoContorno
 import contraprova.ui.Espacamento
 import contraprova.ui.Raios
+import contraprova.ui.Titulo
 import contraprova.ui.numero
 
 /** Conteúdo somente leitura do dossiê de um caso, reutilizado nas folhas de contexto da análise e da conversa. */
@@ -101,12 +103,7 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Dívidas") {
         if (caso.dividas.isEmpty()) {
-            Text(
-                text = "Nenhuma dívida informada",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md),
-            )
+            Apoio("Nenhuma dívida informada", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
         } else {
             caso.dividas.forEachIndexed { indice, divida ->
                 LinhaContexto(
@@ -124,12 +121,7 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Garantias") {
         if (caso.garantias.isEmpty()) {
-            Text(
-                text = "Nenhuma garantia informada",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md),
-            )
+            Apoio("Nenhuma garantia informada", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
         } else {
             caso.garantias.forEachIndexed { indice, garantia ->
                 LinhaContexto(
@@ -145,12 +137,7 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Documentos faltantes") {
         if (caso.documentosFaltantes.isEmpty()) {
-            Text(
-                text = "Nenhum documento pendente",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md),
-            )
+            Apoio("Nenhum documento pendente", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
         } else {
             Column(
                 modifier = Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md),
@@ -177,7 +164,7 @@ fun FolhaDossieAnalise(
         onDismissRequest = onDispensar,
         sheetState = estadoFolha,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = Raios.xl, topEnd = Raios.xl),
+        shape = RoundedCornerShape(topStart = Raios.folha, topEnd = Raios.folha),
     ) {
         Column(
             modifier =
@@ -187,25 +174,10 @@ fun FolhaDossieAnalise(
                     .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
         ) {
-            Text(
-                text = "Dossiê do caso",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
+            Titulo("Dossiê do caso", estilo = MaterialTheme.typography.titleLarge)
             ConteudoDossieSomenteLeitura(caso)
             if (onAbrirDossieCompleto != null) {
-                OutlinedButton(
-                    onClick = onAbrirDossieCompleto,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(Raios.sm),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Text("Abrir dossiê completo")
-                }
+                BotaoContorno(onAbrirDossieCompleto, Modifier.fillMaxWidth()) { Text("Abrir dossiê completo") }
             }
             Spacer(Modifier.height(Espacamento.lg))
         }
@@ -229,7 +201,7 @@ fun SecaoContexto(
         )
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Raios.padrao),
+            shape = RoundedCornerShape(Raios.papel),
             color = MaterialTheme.colorScheme.surface,
             border =
                 BorderStroke(
@@ -263,12 +235,7 @@ fun LinhaContexto(
             horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = rotulo,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            Apoio(rotulo, Modifier.weight(1f))
             Text(
                 text = valor,
                 style = if (ehNumerico) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,

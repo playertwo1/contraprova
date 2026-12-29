@@ -2,22 +2,31 @@ package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
+import contraprova.ui.Apoio
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Cartao
+import contraprova.ui.ChipEscolha
+import contraprova.ui.Espacamento
+import contraprova.ui.Fileira
 import contraprova.ui.PainelErroIa
+import contraprova.ui.Secao
+import contraprova.ui.Titulo
 import kotlinx.coroutines.flow.StateFlow
 
 internal class PersonaViewModel(
@@ -129,94 +138,62 @@ fun TelaPersona(
             modelo.cancelar()
             onVoltar()
         })
-        Text(
-            "Conheça o cliente",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
+        Titulo("Conheça o cliente")
         Text(caso.empresa.nomeFantasia)
         if (carregando) {
             CircularProgressIndicator()
             Text("Criando uma persona para este caso…")
-            TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
+            BotaoTexto(onClick = modelo::cancelar) { Text("Cancelar") }
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
         if (cancelada && !carregando && sessao.persona == null && erro == null) {
             Text("A criação da persona foi cancelada.")
-            Button(onClick = { gerarPersona() }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
+            Botao(onClick = { gerarPersona() }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
         }
         if (podePersonalizar) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Ajustar persona (opcional)",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Temperamento",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        FilterChip(
-                            selected = temperamentoEscolhido == null,
-                            onClick = { temperamentoEscolhido = null },
-                            label = { Text("Aleatório") },
-                            enabled = !carregando,
-                        )
-                        TEMPERAMENTOS_PERSONA.forEach { opcao ->
-                            FilterChip(
-                                selected = temperamentoEscolhido == opcao,
-                                onClick = { temperamentoEscolhido = opcao },
-                                label = { Text(opcao) },
-                                enabled = !carregando,
-                            )
-                        }
+            Cartao(espaco = 10.dp) {
+                Secao("Ajustar persona (opcional)")
+                Apoio("Temperamento", estilo = MaterialTheme.typography.labelLarge)
+                Fileira(entreLinhas = Espacamento.xs) {
+                    ChipEscolha("Aleatório", temperamentoEscolhido == null, { temperamentoEscolhido = null }, enabled = !carregando)
+                    TEMPERAMENTOS_PERSONA.forEach { opcao ->
+                        ChipEscolha(opcao, temperamentoEscolhido == opcao, { temperamentoEscolhido = opcao }, enabled = !carregando)
                     }
-                    OutlinedTextField(
-                        value = objecaoPersonalizada,
-                        onValueChange = { objecaoPersonalizada = it },
-                        label = { Text("Objeção específica (opcional)") },
-                        placeholder = { Text("Ex.: resistência a oferecer garantia real") },
-                        singleLine = true,
-                        enabled = !carregando,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(
-                        onClick = ::gerarPersona,
-                        enabled = !carregando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Gerar outra persona")
-                    }
+                }
+                OutlinedTextField(
+                    value = objecaoPersonalizada,
+                    onValueChange = { objecaoPersonalizada = it },
+                    label = { Text("Objeção específica (opcional)") },
+                    placeholder = { Text("Ex.: resistência a oferecer garantia real") },
+                    singleLine = true,
+                    enabled = !carregando,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                BotaoContorno(
+                    onClick = ::gerarPersona,
+                    enabled = !carregando,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Gerar outra persona")
                 }
             }
         }
         sessao.persona?.let { p ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(p.nome, style = MaterialTheme.typography.titleLarge)
-                    Text("${p.idade} anos · ${p.cargo}")
-                    Text("Temperamento · ${p.temperamento}")
-                    Text("Estilo de fala · ${p.estiloFala}")
-                    listOf(
-                        "Prioridades" to p.prioridades,
-                        "O que irrita" to p.irritaCom,
-                        "Objeções esperadas" to p.objecoes,
-                    ).forEach { (t, itens) ->
-                        Text(t, style = MaterialTheme.typography.titleMedium)
-                        itens.forEach { Text("• $it") }
-                    }
+            Cartao(recuo = 18.dp, espaco = 10.dp) {
+                Text(p.nome, style = MaterialTheme.typography.titleLarge)
+                Text("${p.idade} anos · ${p.cargo}")
+                Text("Temperamento · ${p.temperamento}")
+                Text("Estilo de fala · ${p.estiloFala}")
+                listOf(
+                    "Prioridades" to p.prioridades,
+                    "O que irrita" to p.irritaCom,
+                    "Objeções esperadas" to p.objecoes,
+                ).forEach { (t, itens) ->
+                    Text(t, style = MaterialTheme.typography.titleMedium)
+                    itens.forEach { Text("• $it") }
                 }
             }
-            Button(
+            Botao(
                 onClick = { onComecar(sessao) },
                 enabled = !carregando,
                 modifier = Modifier.fillMaxWidth(),
