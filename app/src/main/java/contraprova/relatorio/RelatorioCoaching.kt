@@ -10,6 +10,7 @@ enum class TipoRelatorio {
 /** Identificadores estáveis das seções selecionáveis na folha de exportação. */
 object SecoesRelatorio {
     const val RESUMO_PONTUACAO = "resumo_pontuacao"
+    const val ENTREGA_FALA = "entrega_fala"
     const val CRITERIOS_EVIDENCIAS = "criterios_evidencias"
     const val PONTOS_FORTES_REESCRITAS = "pontos_fortes_reescritas"
     const val PONTOS_CEGOS = "pontos_cegos"

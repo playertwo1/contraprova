@@ -13,8 +13,12 @@ import contraprova.conversa.Autor
 import contraprova.conversa.CriterioConversa
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
+import contraprova.conversa.formatarDetalheMonologo
+import contraprova.conversa.formatarPalavras
+import contraprova.conversa.formatarPausasLongas
 import contraprova.conversa.lacunaDoCriterio
 import contraprova.conversa.mensagensDoCriterio
+import contraprova.conversa.resumoEntregaEfetivo
 import contraprova.conversa.textoAjusteConversa
 import contraprova.conversa.textoTentativaAssistida
 import contraprova.conversa.vinculosConversa
@@ -121,6 +125,39 @@ fun montarRelatorioConversa(
                 ),
             )
         }
+
+    // Seção 1b: Entrega da fala (resumo descritivo calculado localmente)
+    val entrega = sessao.resumoEntregaEfetivo()
+    val itensEntrega =
+        buildList {
+            add(
+                "Equilíbrio de fala: Você ${entrega.percentualGerente}% (${formatarPalavras(entrega.palavrasGerente)}) · " +
+                    "Cliente ${entrega.percentualCliente}% (${formatarPalavras(entrega.palavrasCliente)}). Meta equilibrada: 40–55% você.",
+            )
+            if (entrega.ritmoMedioPpm != null) {
+                add("Ritmo médio: ${entrega.ritmoMedioPpm} ppm · ${formatarPausasLongas(entrega.pausasLongas)}.")
+            } else {
+                add("Ritmo médio: indisponível (requer ditado por voz com ritmo autorizado).")
+            }
+            if (entrega.totalVicios > 0) {
+                val topTexto = entrega.topVicios.joinToString(", ") { "${it.termo} ×${it.ocorrencias}" }
+                add("Vícios de linguagem: ${entrega.totalVicios} ($topTexto).")
+            } else {
+                add("Vícios de linguagem: nenhum detectado.")
+            }
+            entrega.maiorTurno?.let { maior ->
+                if (maior.alertaMonologo) {
+                    add("Alerta de monólogo: turno ${maior.indiceTurno} com ${formatarDetalheMonologo(maior)}.")
+                } else {
+                    add("Maior turno: turno ${maior.indiceTurno} com ${formatarDetalheMonologo(maior)} (dentro do limite).")
+                }
+            }
+        }
+    val blocosEntrega =
+        listOf(
+            BlocoRelatorio.CabecalhoSecao("Entrega da fala"),
+            BlocoRelatorio.ListaItens(itens = itensEntrega),
+        )
 
     // Seção 2: Critérios e falas citadas (nota sempre pareada com evidência)
     val blocosCriterios =
@@ -250,6 +287,12 @@ fun montarRelatorioConversa(
                     titulo = "Resumo e pontuação (${avaliacao.total}/100)",
                     incluidaPorPadrao = true,
                     blocos = blocosResumo,
+                ),
+                SecaoRelatorio(
+                    id = SecoesRelatorio.ENTREGA_FALA,
+                    titulo = "Entrega da fala",
+                    incluidaPorPadrao = true,
+                    blocos = blocosEntrega,
                 ),
                 SecaoRelatorio(
                     id = SecoesRelatorio.CRITERIOS_EVIDENCIAS,

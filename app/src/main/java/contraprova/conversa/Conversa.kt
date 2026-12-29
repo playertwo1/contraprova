@@ -32,6 +32,50 @@ import kotlin.math.roundToInt
         get() = if (duracaoMs < 3000) null else (palavras * 60_000.0 / duracaoMs).roundToInt()
 }
 
+/** Ocorrência de um vício de linguagem ou marcador de hesitação detectado nas falas do gerente. */
+@Serializable data class ContagemVicio(
+    val termo: String,
+    val ocorrencias: Int,
+)
+
+/** Informações do turno mais longo do gerente para detecção de monólogo. */
+@Serializable data class MaiorTurnoFala(
+    val mensagemId: String,
+    val indiceTurno: Int,
+    val palavras: Int,
+    val duracaoMs: Long? = null,
+    val alertaMonologo: Boolean,
+)
+
+/** Métricas de entrega de uma fala específica do gerente para destaque no replay. */
+@Serializable data class EntregaTurno(
+    val mensagemId: String,
+    val indiceTurno: Int,
+    val palavras: Int,
+    val duracaoMs: Long? = null,
+    val totalVicios: Int,
+    val vicios: List<ContagemVicio> = emptyList(),
+    val alertaMonologo: Boolean,
+)
+
+/**
+ * Resumo descritivo de entrega da fala calculado localmente a partir das falas da sessão.
+ * Nunca altera a nota nem vai para prompts de IA (removido em [semRitmo]).
+ */
+@Serializable data class ResumoEntrega(
+    val palavrasGerente: Int,
+    val palavrasCliente: Int,
+    val percentualGerente: Int,
+    val percentualCliente: Int,
+    val ritmoMedioPpm: Int? = null,
+    val pausasLongas: Int = 0,
+    val turnosDitadosComRitmo: Int = 0,
+    val totalVicios: Int = 0,
+    val topVicios: List<ContagemVicio> = emptyList(),
+    val maiorTurno: MaiorTurnoFala? = null,
+    val entregasPorTurno: List<EntregaTurno> = emptyList(),
+)
+
 @Serializable data class Mensagem(
     val id: String,
     val autor: Autor,
@@ -119,6 +163,8 @@ import kotlin.math.roundToInt
     val tentativaDe: String? = null,
     /** Quantidade de dicas do treinador aplicadas nesta sessão (padrão 0 para compatibilidade com JSON legado). */
     val dicasUsadas: Int = 0,
+    /** Resumo descritivo de entrega da fala calculado localmente; nulo em sessões antigas ou ainda não avaliadas. */
+    val resumoEntrega: ResumoEntrega? = null,
 )
 
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */
@@ -135,8 +181,12 @@ fun SessaoConversa.comProcedencia(
         casoReferenciaId = casoReferenciaId,
     )
 
-/** Cópia sem o ritmo das falas: o que vai para prompts de IA nunca carrega duração, pausas ou palavras por minuto. */
-internal fun SessaoConversa.semRitmo(): SessaoConversa = copy(mensagens = mensagens.map { it.copy(ritmo = null) })
+/** Cópia sem o ritmo nem métricas de entrega: o que vai para prompts de IA nunca carrega duração, pausas, ppm ou resumo de entrega. */
+internal fun SessaoConversa.semRitmo(): SessaoConversa =
+    copy(
+        mensagens = mensagens.map { it.copy(ritmo = null) },
+        resumoEntrega = null,
+    )
 
 /** Parâmetros opcionais para ajustar temperamento e objeção inicial da persona antes da conversa. */
 data class ParametrosPersona(

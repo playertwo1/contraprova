@@ -109,6 +109,8 @@ class ResultadoEPersonaViewModelTest {
             assertEquals("Encerrada pelo cliente", salva.encerramento)
             assertEquals(2, salva.dicasUsadas)
             assertEquals(avaliacaoPronta, salva.avaliacao)
+            assertNotNull(salva.resumoEntrega)
+            assertEquals(4, salva.resumoEntrega!!.palavrasGerente)
             assertEquals(salva, modelo.estado.value.sessao)
         }
 

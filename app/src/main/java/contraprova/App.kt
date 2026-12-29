@@ -306,6 +306,7 @@ fun App(
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
         var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
+        var mensagemFocoReplay by remember { mutableStateOf<String?>(null) }
         var avisoInicial by remember { mutableStateOf<String?>(null) }
         var avisoRestauracao by remember { mutableStateOf<String?>(null) }
         var erroAcaoCaso by remember { mutableStateOf<String?>(null) }
@@ -999,37 +1000,58 @@ fun App(
                                 s != null &&
                                 sessaoConversaPertenceAoCaso(c.id, s)
                             ) {
-                                TelaResultadoConversa(c, s, Dependencias.avaliadorConversa, Dependencias.arquivoConversas, {
-                                    conversaSelecionada =
-                                        it
-                                }, {
-                                    conversaSelecionada = it
-                                    rota = Rota.REPLAY
-                                }, voltarInicio, { Dependencias.progresso.aposConversa(it) }) {
-                                    rota =
-                                        Rota.AJUSTES
-                                }
+                                TelaResultadoConversa(
+                                    caso = c,
+                                    inicial = s,
+                                    avaliador = Dependencias.avaliadorConversa,
+                                    arquivo = Dependencias.arquivoConversas,
+                                    onSessao = {
+                                        conversaSelecionada = it
+                                    },
+                                    onReplay = {
+                                        mensagemFocoReplay = null
+                                        conversaSelecionada = it
+                                        rota = Rota.REPLAY
+                                    },
+                                    onVoltar = voltarInicio,
+                                    aposAvaliar = { Dependencias.progresso.aposConversa(it) },
+                                    onSecundaria = {
+                                        rota = Rota.AJUSTES
+                                    },
+                                    onReplayEmMensagem = { atual, mensagemId ->
+                                        mensagemFocoReplay = mensagemId
+                                        conversaSelecionada = atual
+                                        rota = Rota.REPLAY
+                                    },
+                                )
                             } else {
                                 rota = Rota.INICIO
                             }
                         }
                         Rota.REPLAY ->
                             conversaSelecionada?.let { atual ->
-                                TelaReplay(atual, onRepetir = { nova ->
-                                    scope.launch {
-                                        Dependencias.arquivoConversas.salvar(nova)
-                                        conversaSelecionada =
-                                            nova
-                                        rota =
-                                            if (nova.persona ==
-                                                null
-                                            ) {
-                                                Rota.PERSONA
-                                            } else {
-                                                Rota.CONVERSA
-                                            }
-                                    }
-                                }) { rota = Rota.RESULTADO_CONVERSA }
+                                TelaReplay(
+                                    sessao = atual,
+                                    onRepetir = { nova ->
+                                        scope.launch {
+                                            Dependencias.arquivoConversas.salvar(nova)
+                                            mensagemFocoReplay = null
+                                            conversaSelecionada = nova
+                                            rota =
+                                                if (nova.persona ==
+                                                    null
+                                                ) {
+                                                    Rota.PERSONA
+                                                } else {
+                                                    Rota.CONVERSA
+                                                }
+                                        }
+                                    },
+                                    mensagemDestacadaId = mensagemFocoReplay,
+                                ) {
+                                    mensagemFocoReplay = null
+                                    rota = Rota.RESULTADO_CONVERSA
+                                }
                             }
                                 ?: run { rota = Rota.INICIO }
                         Rota.INICIO -> {
