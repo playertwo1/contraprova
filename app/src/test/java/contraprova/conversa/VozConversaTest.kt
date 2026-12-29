@@ -570,6 +570,131 @@ class VozConversaTest {
         assertEquals(null, erroRecebido)
     }
 
+    @Test fun modoMaosLivresEncadeiaTurnoCompletoSemToquesManuais() {
+        val ouvindo =
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.PAUSADO,
+                EventoMaosLivres.Ativar(),
+            )
+        assertEquals(EstadoMaosLivres.OUVINDO, ouvindo)
+
+        val contagem =
+            proximoEstadoMaosLivres(
+                ouvindo,
+                EventoMaosLivres.DitadoEncerrado(textoAtual = "Podemos parcelar em duas vezes."),
+            )
+        assertEquals(EstadoMaosLivres.CONTAGEM_ENVIO, contagem)
+
+        val pensando = proximoEstadoMaosLivres(contagem, EventoMaosLivres.ContagemConcluida)
+        assertEquals(EstadoMaosLivres.CLIENTE_PENSANDO, pensando)
+
+        val falando =
+            proximoEstadoMaosLivres(
+                pensando,
+                EventoMaosLivres.RespostaClienteRecebida(fechado = false, iniciarLeitura = true),
+            )
+        assertEquals(EstadoMaosLivres.CLIENTE_FALANDO, falando)
+
+        val rearmado =
+            proximoEstadoMaosLivres(
+                falando,
+                EventoMaosLivres.LeituraConcluida(houveErro = false, fechado = false),
+            )
+        assertEquals(EstadoMaosLivres.OUVINDO, rearmado)
+    }
+
+    @Test fun modoMaosLivresPausaEmTextoVazioErroFocoSessaoFechadaECancelamentos() {
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.OUVINDO,
+                EventoMaosLivres.DitadoEncerrado(textoAtual = "   "),
+            ),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.OUVINDO,
+                EventoMaosLivres.DitadoEncerrado(textoAtual = "Texto parcial", houveErro = true),
+            ),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, EventoMaosLivres.EditarContagem),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, EventoMaosLivres.CancelarContagem),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.CLIENTE_PENSANDO, EventoMaosLivres.ErroRespostaCliente),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.CLIENTE_FALANDO,
+                EventoMaosLivres.LeituraConcluida(houveErro = true, fechado = false),
+            ),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.CLIENTE_FALANDO,
+                EventoMaosLivres.LeituraConcluida(houveErro = false, fechado = true),
+            ),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.OUVINDO, EventoMaosLivres.InterrupcaoExterna),
+        )
+        assertEquals(
+            EstadoMaosLivres.PAUSADO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.CLIENTE_PENSANDO, EventoMaosLivres.SessaoFechada),
+        )
+    }
+
+    @Test fun modoMaosLivresInterromperEFalarERetomarVoltamParaOuvindo() {
+        assertEquals(
+            EstadoMaosLivres.OUVINDO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.CLIENTE_FALANDO, EventoMaosLivres.InterromperEFalar),
+        )
+        assertEquals(
+            EstadoMaosLivres.OUVINDO,
+            proximoEstadoMaosLivres(EstadoMaosLivres.PAUSADO, EventoMaosLivres.Retomar),
+        )
+        assertEquals(
+            EstadoMaosLivres.CLIENTE_PENSANDO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.PAUSADO,
+                EventoMaosLivres.Ativar(carregando = true),
+            ),
+        )
+        assertEquals(
+            EstadoMaosLivres.CLIENTE_FALANDO,
+            proximoEstadoMaosLivres(
+                EstadoMaosLivres.PAUSADO,
+                EventoMaosLivres.Ativar(lendo = true),
+            ),
+        )
+    }
+
+    @Test fun rotulosEProgressoDoModoMaosLivresRefletemOsCincoEstados() {
+        assertEquals("Ouvindo", rotuloEstadoMaosLivres(EstadoMaosLivres.OUVINDO))
+        assertEquals("Enviando em 2s", rotuloEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, 2_000L))
+        assertEquals("Enviando em 2s", rotuloEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, 1_001L))
+        assertEquals("Enviando em 1s", rotuloEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, 1_000L))
+        assertEquals("Enviando em 1s", rotuloEstadoMaosLivres(EstadoMaosLivres.CONTAGEM_ENVIO, 1L))
+        assertEquals("Cliente pensando", rotuloEstadoMaosLivres(EstadoMaosLivres.CLIENTE_PENSANDO))
+        assertEquals("Cliente falando", rotuloEstadoMaosLivres(EstadoMaosLivres.CLIENTE_FALANDO))
+        assertEquals("Pausado", rotuloEstadoMaosLivres(EstadoMaosLivres.PAUSADO))
+
+        assertEquals(1f, progressoContagemEnvio(2_000L, 2_000L), 0.001f)
+        assertEquals(0.5f, progressoContagemEnvio(1_000L, 2_000L), 0.001f)
+        assertEquals(0f, progressoContagemEnvio(0L, 2_000L), 0.001f)
+        assertEquals(0f, progressoContagemEnvio(500L, 0L), 0.001f)
+    }
+
     private class FocoFalso(
         var conceder: Boolean = true,
     ) : ControladorFocoLeitura {

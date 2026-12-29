@@ -7,9 +7,11 @@ import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.diasPraticados
 import contraprova.treino.RegistroExercicioRapido
 import contraprova.treino.paraEntidade
 import kotlinx.serialization.json.Json
+import java.time.ZoneId
 
 /** Valores de `SessaoEntidade.modo` usados por ArquivoSessoesRoom e ArquivoConversasRoom. */
 internal const val MODO_SESSAO_ANALISE = "analise"
@@ -115,11 +117,17 @@ internal val ordemAnalise: Comparator<SessaoAnalise> = compareBy { it.atualizada
 internal val ordemConversa: Comparator<SessaoConversa> = compareBy { it.atualizadaEm }
 internal val ordemMapa: Comparator<MapaPontosCegos> = compareBy { it.geradoEm }
 
-/** Revisão avança por etapas; a que está mais adiante (e, no empate, com data mais tardia) é a mais recente. */
+/**
+ * Em conflito de revisão, vence o registro modificado mais recentemente ([ItemRevisao.atualizadoEm]).
+ * Quando ambos são legados (sem carimbo) ou empatam no instante, desempata por histórico de respostas,
+ * etapa e próxima data.
+ */
 internal val ordemRevisao: Comparator<ItemRevisao> =
     compareBy<ItemRevisao> {
-        it.etapa
-    }.thenBy { it.proximaEm }
+        it.atualizadoEm
+    }.thenBy { it.respostas.size }
+        .thenBy { it.etapa }
+        .thenBy { it.proximaEm }
 internal val ordemDiario: Comparator<EntradaDiario> = compareBy { it.criadaEm }
 
 /**
@@ -158,6 +166,7 @@ fun planejarImportacao(
     recebido: DadosBackup,
     atual: DadosBackup,
     idsDeReferencia: Set<String> = emptySet(),
+    zona: ZoneId = ZoneId.systemDefault(),
 ): PlanoImportacao {
     val casos =
         mesclarMaisRecente("Caso", atual.casos, recebido.casos, {
@@ -242,12 +251,14 @@ fun planejarImportacao(
         "exercício(s) rápido(s) com identificador, data ou caso de referência inválido",
     )
 
+    val diasPraticadosNaImportacao = diasPraticados(analises.valores, conversas.valores, zona)
     val configuracao =
         recebido.configuracao.copy(
             diasProtegidosSequencia =
                 normalizarDiasProtegidos(
                     atual.configuracao.diasProtegidosSequencia +
                         recebido.configuracao.diasProtegidosSequencia,
+                    diasExcluidos = diasPraticadosNaImportacao,
                 ),
         )
     val pacote =

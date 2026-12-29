@@ -661,4 +661,48 @@ class LembretesTest {
             assertEquals(0, progresso.chamadasSessoesNaSemana)
             assertEquals(0, progresso.chamadasMetricas)
         }
+
+    @Test
+    fun decidirLembreteEDecidirLembreteDoDiaMencionamProtecaoSemanalQuandoPendente() =
+        runBlocking {
+            val config =
+                ConfigApp(
+                    lembretesAtivos = true,
+                    lembreteMinimoRevisoes = 1,
+                    lembreteMetaSemanal = true,
+                )
+
+            val direto =
+                decidirLembrete(
+                    config = config,
+                    revisoesPendentes = 0,
+                    sessoesNaSemana = 0,
+                    diasConsecutivos = 4,
+                    praticouHoje = false,
+                    protecaoPendenteHoje = true,
+                )
+            assertNotNull(direto)
+            assertEquals("Proteja sua sequência hoje", direto!!.titulo)
+            assertTrue(direto.mensagem.contains("proteção semanal"))
+            assertTrue(direto.mensagem.contains("4 dias seguidos"))
+            assertEquals(DestinoLembrete.INICIO, direto.destino)
+
+            val progresso =
+                ServicoProgressoEspiao(
+                    pendentes = 0,
+                    naSemana = 0,
+                    sequencia =
+                        ResumoSequencia(
+                            diasConsecutivos = 1,
+                            praticouHoje = false,
+                            protecaoPendenteHoje = true,
+                        ),
+                )
+            val doDia = decidirLembreteDoDia(config, progresso, agoraMs = 1_700_000_000_000L)
+            assertNotNull(doDia)
+            assertEquals("Proteja sua sequência hoje", doDia!!.titulo)
+            assertTrue(doDia.mensagem.contains("proteção semanal"))
+            assertTrue(doDia.mensagem.contains("1 dia seguido"))
+            assertEquals(0, progresso.chamadasSessoesNaSemana)
+        }
 }

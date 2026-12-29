@@ -19,8 +19,8 @@ android {
         applicationId = "contraprova.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.3.13"
+        versionCode = 17
+        versionName = "0.3.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +45,7 @@ import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.montarRelatorioCiclo
 import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.CoresContraprova
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.EstadoVazio
@@ -1242,12 +1245,14 @@ internal fun CartaoSequenciaPratica(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val fontScale = LocalDensity.current.fontScale
+            val (fundoPraticado, iconePraticado) = coresDiaPraticado(cores)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 diasExibidos.forEach { dia ->
-                    val sigla = siglaDiaSemana(dia.diaSemana)
+                    val rotulo = rotuloDiaSemana(dia.diaSemana, fontScale)
                     val descricaoDia = descricaoAcessivelDiaSequencia(dia)
                     Column(
                         modifier =
@@ -1259,27 +1264,18 @@ internal fun CartaoSequenciaPratica(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = sigla,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (dia.ehHoje) FontWeight.Bold else FontWeight.Medium,
-                            color =
-                                if (dia.ehHoje) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                        )
                         val fundo =
                             when (dia.estado) {
-                                EstadoDiaSequencia.PRATICADO -> cores.onSuccessContainer
+                                EstadoDiaSequencia.PRATICADO -> fundoPraticado
                                 EstadoDiaSequencia.PROTEGIDO -> cores.warningContainer
+                                EstadoDiaSequencia.PROTECAO_PENDENTE -> MaterialTheme.colorScheme.surface
                                 EstadoDiaSequencia.VAZIO -> MaterialTheme.colorScheme.surface
                             }
                         val borda =
                             when (dia.estado) {
                                 EstadoDiaSequencia.PRATICADO -> null
                                 EstadoDiaSequencia.PROTEGIDO -> BorderStroke(1.dp, cores.warning)
+                                EstadoDiaSequencia.PROTECAO_PENDENTE -> null
                                 EstadoDiaSequencia.VAZIO ->
                                     BorderStroke(
                                         width = if (dia.ehHoje) 1.5.dp else 1.dp,
@@ -1298,10 +1294,26 @@ internal fun CartaoSequenciaPratica(
                                     .clip(CircleShape)
                                     .background(fundo)
                                     .then(
-                                        if (borda != null) {
-                                            Modifier.border(borda, CircleShape)
-                                        } else {
-                                            Modifier
+                                        when {
+                                            dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE ->
+                                                Modifier.drawBehind {
+                                                    val espessura = 2.dp.toPx()
+                                                    drawCircle(
+                                                        color = cores.warning,
+                                                        radius = (size.minDimension - espessura) / 2f,
+                                                        style =
+                                                            Stroke(
+                                                                width = espessura,
+                                                                pathEffect =
+                                                                    PathEffect.dashPathEffect(
+                                                                        floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
+                                                                        0f,
+                                                                    ),
+                                                            ),
+                                                    )
+                                                }
+                                            borda != null -> Modifier.border(borda, CircleShape)
+                                            else -> Modifier
                                         },
                                     ),
                             contentAlignment = Alignment.Center,
@@ -1311,7 +1323,7 @@ internal fun CartaoSequenciaPratica(
                                     Icon(
                                         imageVector = IconesContraprova.Check,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = iconePraticado,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1323,27 +1335,50 @@ internal fun CartaoSequenciaPratica(
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
+                                EstadoDiaSequencia.PROTECAO_PENDENTE -> {
+                                    Icon(
+                                        imageVector = IconesContraprova.Escudo,
+                                        contentDescription = null,
+                                        tint = cores.warning,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                                 EstadoDiaSequencia.VAZIO -> Unit
                             }
                         }
+                        Text(
+                            text = rotulo,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (dia.ehHoje) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            color =
+                                when {
+                                    dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE -> cores.warning
+                                    dia.ehHoje -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
                     }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val bannerAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
                 val fundoBanner =
-                    if (sequencia.protecaoUsadaNaSemana) {
+                    if (bannerAviso) {
                         cores.warningContainer
                     } else {
                         cores.successContainer
                     }
                 val bordaBanner =
-                    if (sequencia.protecaoUsadaNaSemana) {
+                    if (bannerAviso) {
                         cores.warning.copy(alpha = 0.6f)
                     } else {
                         cores.success.copy(alpha = 0.4f)
                     }
                 val corTextoBanner =
-                    if (sequencia.protecaoUsadaNaSemana) {
+                    if (bannerAviso) {
                         cores.onWarningContainer
                     } else {
                         cores.onSuccessContainer
@@ -1424,16 +1459,45 @@ internal fun textoSemanasSeguidasNaMeta(semanas: Int): String =
         else -> "$semanas semanas seguidas na meta"
     }
 
-internal fun textoStatusProtecaoSemanal(sequencia: ResumoSequencia): String {
-    val dia = sequencia.diaProtecaoNaSemana
-    return if (sequencia.protecaoUsadaNaSemana && dia != null) {
-        "Proteção semanal usada ${preposicaoDiaSemana(dia)} · Nova proteção na segunda"
-    } else if (sequencia.protecaoUsadaNaSemana) {
-        "Proteção semanal usada · Nova proteção na segunda"
+internal fun coresDiaPraticado(cores: CoresContraprova): Pair<Color, Color> = cores.success to cores.onSuccess
+
+internal fun rotuloDiaSemana(
+    dia: DayOfWeek,
+    fontScale: Float,
+): String =
+    if (fontScale > 1.3f) {
+        inicialDiaSemana(dia)
     } else {
-        "Proteção semanal disponível · Protege 1 dia sem prática"
+        siglaDiaSemana(dia)
+    }
+
+internal fun textoStatusProtecaoSemanal(sequencia: ResumoSequencia): String {
+    val diaUsado = sequencia.diaProtecaoNaSemana
+    val diaPendente = sequencia.diaProtecaoPendente
+    return when {
+        sequencia.protecaoPendenteHoje && diaPendente != null ->
+            "Pratique hoje para ativar a proteção ${preposicaoDeDiaSemana(diaPendente)} · Proteção ainda disponível"
+        sequencia.protecaoPendenteHoje ->
+            "Pratique hoje para ativar a proteção semanal · Proteção ainda disponível"
+        sequencia.protecaoUsadaNaSemana && diaUsado != null ->
+            "Proteção semanal usada ${preposicaoDiaSemana(diaUsado)} · Nova proteção na segunda"
+        sequencia.protecaoUsadaNaSemana ->
+            "Proteção semanal usada · Nova proteção na segunda"
+        else ->
+            "Proteção semanal disponível · Protege 1 dia sem prática"
     }
 }
+
+private fun inicialDiaSemana(dia: DayOfWeek): String =
+    when (dia) {
+        DayOfWeek.MONDAY -> "S"
+        DayOfWeek.TUESDAY -> "T"
+        DayOfWeek.WEDNESDAY -> "Q"
+        DayOfWeek.THURSDAY -> "Q"
+        DayOfWeek.FRIDAY -> "S"
+        DayOfWeek.SATURDAY -> "S"
+        DayOfWeek.SUNDAY -> "D"
+    }
 
 private fun siglaDiaSemana(dia: DayOfWeek): String =
     when (dia) {
@@ -1468,11 +1532,23 @@ private fun preposicaoDiaSemana(dia: DayOfWeek): String =
         DayOfWeek.SUNDAY -> "no domingo"
     }
 
+private fun preposicaoDeDiaSemana(dia: DayOfWeek): String =
+    when (dia) {
+        DayOfWeek.MONDAY -> "de segunda"
+        DayOfWeek.TUESDAY -> "de terça"
+        DayOfWeek.WEDNESDAY -> "de quarta"
+        DayOfWeek.THURSDAY -> "de quinta"
+        DayOfWeek.FRIDAY -> "de sexta"
+        DayOfWeek.SATURDAY -> "de sábado"
+        DayOfWeek.SUNDAY -> "de domingo"
+    }
+
 private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
     val status =
         when (dia.estado) {
             EstadoDiaSequencia.PRATICADO -> "praticado"
             EstadoDiaSequencia.PROTEGIDO -> "protegido pela proteção semanal"
+            EstadoDiaSequencia.PROTECAO_PENDENTE -> "proteção semanal pendente — pratique hoje para proteger"
             EstadoDiaSequencia.VAZIO -> "sem prática"
         }
     return "${nomeDiaSemana(dia.diaSemana)}: $status"

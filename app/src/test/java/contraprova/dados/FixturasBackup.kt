@@ -91,7 +91,8 @@ internal fun revisaoFicticia(
     referencia: String = "ciclo_caixa",
     etapa: Int = 0,
     proximaEm: Long = 10,
-) = ItemRevisao(id, origem, referencia, "revisar $id", etapa, proximaEm)
+    atualizadoEm: Long = 0L,
+) = ItemRevisao(id, origem, referencia, "revisar $id", etapa, proximaEm, atualizadoEm = atualizadoEm)
 
 internal fun diarioFicticio(
     id: String,

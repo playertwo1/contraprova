@@ -1,7 +1,12 @@
 package contraprova.conversa
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -38,6 +44,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +70,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,6 +79,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -115,6 +125,7 @@ import contraprova.ui.Raios
 import contraprova.ui.numero
 import contraprova.ui.textoErro
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private enum class AbaContextoConversa { DOSSIE, PERSONA }
@@ -137,6 +148,8 @@ fun TelaConversa(
     permissaoAudioInicial: Boolean? = null,
     velocidadeLeituraInicial: Float = VELOCIDADE_LEITURA_PADRAO,
     onAlterarVelocidadeLeitura: (Float) -> Unit = {},
+    duracaoContagemEnvioMs: Long = DURACAO_CONTAGEM_ENVIO_MS,
+    atrasoReaberturaMicrofoneMs: Long = ATRASO_REABERTURA_MICROFONE_MS,
 ) {
     val fabrica =
         remember(caso, inicial.id, cliente, arquivo, treinadorIa) {
@@ -164,6 +177,7 @@ fun TelaConversa(
     }
     val estado by modelo.estado.collectAsState()
     val estadoLista = rememberLazyListState()
+    val focoCompositor = remember { FocusRequester() }
     val contexto = LocalContext.current
     val reconhecedor =
         remember(reconhecedorVoz, contexto) {
@@ -220,6 +234,14 @@ fun TelaConversa(
     var ultimaMensagemLidaAutoId by remember(inicial.id) {
         mutableStateOf(inicial.mensagens.lastOrNull()?.id)
     }
+    var modoMaosLivres by remember(inicial.id) { mutableStateOf(false) }
+    var estadoMaosLivres by remember(inicial.id) { mutableStateOf(EstadoMaosLivres.PAUSADO) }
+    var ativarMaosLivresAposPermissao by remember(inicial.id) { mutableStateOf(false) }
+    var restanteContagemMs by remember(inicial.id, duracaoContagemEnvioMs) {
+        mutableLongStateOf(duracaoContagemEnvioMs)
+    }
+    var geracaoContagem by remember(inicial.id) { mutableIntStateOf(0) }
+    var rearmarDitadoToken by remember(inicial.id) { mutableIntStateOf(0) }
 
     LaunchedEffect(inicial.id, contexto, consentimentoVozInicial, reconhecedor) {
         if (consentimentoVozInicial == null) {
@@ -271,6 +293,11 @@ fun TelaConversa(
     val alturaMinima = with(LocalDensity.current) { 200.dp.roundToPx() }
     val rolagemEntrada = rememberScrollState()
 
+    fun cancelarContagemEnvio() {
+        geracaoContagem++
+        restanteContagemMs = duracaoContagemEnvioMs
+    }
+
     fun pararLeitura() {
         leitor.parar()
         mensagemLendoId = null
@@ -282,18 +309,49 @@ fun TelaConversa(
     ) {
         avisoVoz = null
         mensagemLendoId = mensagem.id
+        if (modoMaosLivres && !fechado) {
+            estadoMaosLivres =
+                proximoEstadoMaosLivres(
+                    estadoMaosLivres,
+                    EventoMaosLivres.RespostaClienteRecebida(fechado = false, iniciarLeitura = true),
+                )
+        }
+        var houveErro = false
         leitor.falar(
             mensagemId = mensagem.id,
             texto = mensagem.texto,
             aoTerminar = {
                 if (mensagemLendoId == mensagem.id) {
                     mensagemLendoId = null
+                    if (modoMaosLivres) {
+                        val proximo =
+                            proximoEstadoMaosLivres(
+                                estadoMaosLivres,
+                                EventoMaosLivres.LeituraConcluida(
+                                    houveErro = houveErro,
+                                    fechado = fechado,
+                                ),
+                            )
+                        if (proximo == EstadoMaosLivres.OUVINDO) {
+                            rearmarDitadoToken++
+                        } else {
+                            estadoMaosLivres = proximo
+                        }
+                    }
                 }
             },
             aoErro = { erro ->
+                houveErro = true
                 avisoVoz = erro
                 if (mensagemLendoId == mensagem.id) {
                     mensagemLendoId = null
+                }
+                if (modoMaosLivres) {
+                    estadoMaosLivres =
+                        proximoEstadoMaosLivres(
+                            estadoMaosLivres,
+                            EventoMaosLivres.InterrupcaoExterna,
+                        )
                 }
             },
             velocidade = velocidade,
@@ -328,11 +386,12 @@ fun TelaConversa(
     fun iniciarDitado() {
         pararLeitura()
         avisoVoz = null
-        rascunhoAntesDitado = estado.texto
+        rascunhoAntesDitado = modelo.estado.value.texto
         gravandoVoz = true
         ditadoPendente = true
         // Cada ditado tem a sua geração: retorno atrasado do anterior não mexe no atual.
         val geracao = ++geracaoDitado
+        var houveErro = false
         medidorRitmo = if (ritmoAutorizado(contexto)) MedidorRitmo(SystemClock::elapsedRealtime) else null
         reconhecedor.iniciar(
             aoParcial = { parcial ->
@@ -349,9 +408,17 @@ fun TelaConversa(
             },
             aoErro = { erro ->
                 if (geracao == geracaoDitado) {
+                    houveErro = true
                     avisoVoz = erro
                     gravandoVoz = false
                     ditadoPendente = false
+                    if (modoMaosLivres) {
+                        estadoMaosLivres =
+                            proximoEstadoMaosLivres(
+                                estadoMaosLivres,
+                                EventoMaosLivres.InterrupcaoExterna,
+                            )
+                    }
                 }
             },
             aoEncerrar = {
@@ -359,6 +426,22 @@ fun TelaConversa(
                     gravandoVoz = false
                     ditadoPendente = false
                     entregarRitmo()
+                    if (modoMaosLivres) {
+                        val proximo =
+                            proximoEstadoMaosLivres(
+                                estadoMaosLivres,
+                                EventoMaosLivres.DitadoEncerrado(
+                                    textoAtual = modelo.estado.value.texto,
+                                    houveErro = houveErro,
+                                    fechado = fechado,
+                                ),
+                            )
+                        estadoMaosLivres = proximo
+                        if (proximo == EstadoMaosLivres.CONTAGEM_ENVIO) {
+                            restanteContagemMs = duracaoContagemEnvioMs
+                            geracaoContagem++
+                        }
+                    }
                 }
             },
         )
@@ -388,11 +471,86 @@ fun TelaConversa(
         modelo.editar(rascunhoAntesDitado)
     }
 
+    fun pausarMaosLivres(motivoAviso: String? = null) {
+        cancelarContagemEnvio()
+        interromperDitado()
+        pararLeitura()
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
+        if (motivoAviso != null) avisoVoz = motivoAviso
+    }
+
+    fun sairParaTeclado() {
+        cancelarContagemEnvio()
+        interromperDitado()
+        pararLeitura()
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
+        modoMaosLivres = false
+    }
+
+    fun editarContagemMaosLivres() {
+        cancelarContagemEnvio()
+        interromperDitado()
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.EditarContagem)
+        modoMaosLivres = false
+    }
+
+    fun cancelarContagemMaosLivres() {
+        cancelarContagemEnvio()
+        medidorRitmo = null
+        interromperDitado()
+        modelo.editar(rascunhoAntesDitado)
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.CancelarContagem)
+    }
+
+    fun retomarMaosLivres() {
+        if (fechado) return
+        avisoVoz = null
+        cancelarContagemEnvio()
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Retomar)
+        iniciarDitado()
+    }
+
+    fun interromperEFalar() {
+        if (fechado) return
+        avisoVoz = null
+        cancelarContagemEnvio()
+        pararLeitura()
+        estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.InterromperEFalar)
+        iniciarDitado()
+    }
+
+    fun iniciarMaosLivresAutorizado() {
+        ativarMaosLivresAposPermissao = false
+        if (fechado || emEdicao) return
+        modoMaosLivres = true
+        if (leitor.disponivel) {
+            leituraAutomatica = true
+        }
+        val proximo =
+            proximoEstadoMaosLivres(
+                estadoMaosLivres,
+                EventoMaosLivres.Ativar(
+                    carregando = modelo.estado.value.carregando,
+                    lendo = mensagemLendoId != null,
+                    fechado = fechado,
+                ),
+            )
+        estadoMaosLivres = proximo
+        if (proximo == EstadoMaosLivres.OUVINDO) {
+            iniciarDitado()
+        }
+    }
+
     val solicitarPermissaoAudio =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
             if (concedida) {
-                iniciarDitado()
+                if (ativarMaosLivresAposPermissao) {
+                    iniciarMaosLivresAutorizado()
+                } else {
+                    iniciarDitado()
+                }
             } else {
+                ativarMaosLivresAposPermissao = false
                 avisoVoz = "Permissão de microfone negada. Continue digitando."
             }
         }
@@ -407,17 +565,17 @@ fun TelaConversa(
                     ) == PackageManager.PERMISSION_GRANTED
                 )
         if (temPermissao) {
-            iniciarDitado()
+            if (ativarMaosLivresAposPermissao) {
+                iniciarMaosLivresAutorizado()
+            } else {
+                iniciarDitado()
+            }
         } else {
             solicitarPermissaoAudio.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    fun tocarMicrofone() {
-        if (gravandoVoz) {
-            pararDitado()
-            return
-        }
+    fun verificarDisponibilidadeEConsentimentoParaVoz(paraMaosLivres: Boolean): Boolean {
         if (!disponibilidadeCarregada && reconhecedor is ReconhecedorVozAndroid) {
             val (disponivel, local) = reconhecedor.verificarDisponibilidade()
             ditadoDisponivel = disponivel
@@ -425,21 +583,45 @@ fun TelaConversa(
             disponibilidadeCarregada = true
         }
         if (!ditadoDisponivel) {
+            ativarMaosLivresAposPermissao = false
             avisoVoz = "Reconhecimento de voz indisponível neste aparelho. Continue digitando."
-            return
+            return false
         }
         if (!consentimentoCarregado && consentimentoVozInicial == null) {
             consentimentoVozDado = consentimentoDitadoRegistrado(contexto)
             consentimentoCarregado = true
         }
+        ativarMaosLivresAposPermissao = paraMaosLivres
         if (!consentimentoVozDado) {
             mostrarConsentimentoVoz = true
+            return false
+        }
+        return true
+    }
+
+    fun tocarMicrofone() {
+        if (gravandoVoz) {
+            pararDitado()
             return
         }
-        iniciarComPermissao()
+        if (verificarDisponibilidadeEConsentimentoParaVoz(paraMaosLivres = false)) {
+            iniciarComPermissao()
+        }
+    }
+
+    fun alternarModoMaosLivres() {
+        if (modoMaosLivres) {
+            sairParaTeclado()
+            return
+        }
+        if (fechado || emEdicao) return
+        if (verificarDisponibilidadeEConsentimentoParaVoz(paraMaosLivres = true)) {
+            iniciarComPermissao()
+        }
     }
 
     fun enviarMensagem() {
+        cancelarContagemEnvio()
         interromperDitado()
         geracaoDitado++
         pararLeitura()
@@ -447,6 +629,7 @@ fun TelaConversa(
     }
 
     fun iniciarEdicaoMensagem(mensagemId: String) {
+        if (modoMaosLivres) sairParaTeclado()
         interromperDitado()
         pararLeitura()
         confirmarReenvioEdicao = false
@@ -471,11 +654,21 @@ fun TelaConversa(
 
     fun cancelarTurno() {
         pararLeitura()
+        if (modoMaosLivres) {
+            estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
+        }
         modelo.cancelar()
     }
 
     val voltarOuCancelar: () -> Unit = {
         when {
+            modoMaosLivres && estadoMaosLivres != EstadoMaosLivres.PAUSADO -> {
+                if (estado.carregando) {
+                    cancelarTurno()
+                } else {
+                    pausarMaosLivres()
+                }
+            }
             gravandoVoz -> {
                 interromperDitado()
                 pararLeitura()
@@ -488,6 +681,7 @@ fun TelaConversa(
                 cancelarEdicaoMensagem()
             }
             else -> {
+                if (modoMaosLivres) sairParaTeclado()
                 interromperDitado()
                 pararLeitura()
                 onVoltar()
@@ -499,8 +693,121 @@ fun TelaConversa(
     BackHandler(onBack = voltarOuCancelar)
     // Em segundo plano, microfone e leitura param; o texto já ditado continua no campo.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        interromperDitado()
-        pararLeitura()
+        if (modoMaosLivres) {
+            pausarMaosLivres()
+        } else {
+            interromperDitado()
+            pararLeitura()
+        }
+    }
+
+    DisposableEffect(modoMaosLivres, contexto) {
+        if (!modoMaosLivres) {
+            onDispose { }
+        } else {
+            val receptor =
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        context: Context?,
+                        intent: Intent?,
+                    ) {
+                        if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && modoMaosLivres) {
+                            pausarMaosLivres("Fone desconectado. Modo mãos livres pausado.")
+                        }
+                    }
+                }
+            val registrado =
+                runCatching {
+                    ContextCompat.registerReceiver(
+                        contexto.applicationContext,
+                        receptor,
+                        IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                        ContextCompat.RECEIVER_NOT_EXPORTED,
+                    )
+                    true
+                }.getOrDefault(false)
+            onDispose {
+                if (registrado) {
+                    runCatching { contexto.applicationContext.unregisterReceiver(receptor) }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(modoMaosLivres, estadoMaosLivres, geracaoContagem) {
+        if (!modoMaosLivres || estadoMaosLivres != EstadoMaosLivres.CONTAGEM_ENVIO) return@LaunchedEffect
+        var restante = duracaoContagemEnvioMs
+        restanteContagemMs = restante
+        while (restante > 0L) {
+            val passo = minOf(PASSO_CONTAGEM_ENVIO_MS, restante)
+            delay(passo)
+            restante -= passo
+            restanteContagemMs = restante
+        }
+        val atual = modelo.estado.value
+        val sessaoFechada =
+            atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
+        if (
+            modoMaosLivres &&
+            estadoMaosLivres == EstadoMaosLivres.CONTAGEM_ENVIO &&
+            !sessaoFechada &&
+            !atual.carregando &&
+            atual.texto.isNotBlank()
+        ) {
+            estadoMaosLivres =
+                proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ContagemConcluida)
+            enviarMensagem()
+        }
+    }
+
+    LaunchedEffect(rearmarDitadoToken) {
+        if (rearmarDitadoToken == 0) return@LaunchedEffect
+        delay(atrasoReaberturaMicrofoneMs)
+        if (
+            modoMaosLivres &&
+            estadoMaosLivres == EstadoMaosLivres.CLIENTE_FALANDO &&
+            !fechado &&
+            !modelo.estado.value.carregando &&
+            mensagemLendoId == null
+        ) {
+            estadoMaosLivres = EstadoMaosLivres.OUVINDO
+            iniciarDitado()
+        }
+    }
+
+    LaunchedEffect(fechado) {
+        if (fechado && modoMaosLivres) {
+            cancelarContagemEnvio()
+            interromperDitado()
+            estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.SessaoFechada)
+            modoMaosLivres = false
+        }
+    }
+
+    LaunchedEffect(estado.carregando, estado.erro, mensagemLendoId, modoMaosLivres) {
+        if (!modoMaosLivres) return@LaunchedEffect
+        if (estado.carregando) {
+            if (estadoMaosLivres != EstadoMaosLivres.CLIENTE_PENSANDO) {
+                estadoMaosLivres = EstadoMaosLivres.CLIENTE_PENSANDO
+            }
+        } else if (estadoMaosLivres == EstadoMaosLivres.CLIENTE_PENSANDO) {
+            if (estado.erro != null) {
+                estadoMaosLivres =
+                    proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ErroRespostaCliente)
+            } else if (mensagemLendoId == null && (!leituraAutomatica || !leitor.disponivel)) {
+                estadoMaosLivres =
+                    proximoEstadoMaosLivres(
+                        estadoMaosLivres,
+                        EventoMaosLivres.RespostaClienteRecebida(fechado = fechado, iniciarLeitura = false),
+                    )
+            }
+        }
+    }
+
+    LaunchedEffect(estado.editandoMensagemId, mostrarCompositor) {
+        if (estado.editandoMensagemId != null && mostrarCompositor && !estado.carregando) {
+            focoCompositor.requestFocus()
+        }
     }
 
     LaunchedEffect(estado.sessao.mensagens.size, estado.carregando) {
@@ -541,9 +848,11 @@ fun TelaConversa(
                 falas = falasDoGerente(estado.sessao),
                 limiteFalas = cliente.limiteFalas,
                 emLinhaUnica = telaBaixa,
-                mostrarDica = !fechado && !estado.carregando,
+                mostrarDica = !fechado && !estado.carregando && !emEdicao,
                 mostrarLeituraAutomatica = leitor.disponivel,
                 leituraAutomaticaAtiva = leituraAutomatica,
+                mostrarMaosLivres = !fechado && !emEdicao && ditadoDisponivel,
+                maosLivresAtivo = modoMaosLivres,
                 velocidadeLeitura = velocidadeLeitura,
                 onVoltar = voltarOuCancelar,
                 onAbrirDica = modelo::abrirDica,
@@ -551,8 +860,15 @@ fun TelaConversa(
                 onAlternarLeituraAutomatica = {
                     val novoEstado = !leituraAutomatica
                     leituraAutomatica = novoEstado
-                    if (!novoEstado) pararLeitura()
+                    if (!novoEstado) {
+                        pararLeitura()
+                        if (modoMaosLivres && estadoMaosLivres == EstadoMaosLivres.CLIENTE_FALANDO) {
+                            estadoMaosLivres =
+                                proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
+                        }
+                    }
                 },
+                onAlternarMaosLivres = ::alternarModoMaosLivres,
                 onAlternarVelocidadeLeitura = ::alternarVelocidadeLeitura,
             )
         }
@@ -637,11 +953,13 @@ fun TelaConversa(
                     Text(if (emEdicao) "Reenviar" else "Enviar")
                 }
             }
-            // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
-            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando
+            // Nunca avalia com resposta pendente, em edição ou no limite de falas: a avaliação espera o último turno chegar.
+            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando && !emEdicao
             val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
                 OutlinedButton(
                     onClick = {
+                        cancelarContagemEnvio()
+                        if (modoMaosLivres) pausarMaosLivres()
                         interromperDitado()
                         if (fechado) {
                             pararLeitura()
@@ -693,7 +1011,8 @@ fun TelaConversa(
                     }
                 }
             }
-            if (gravandoVoz) {
+            val mostrarBarraMaosLivres = modoMaosLivres && mostrarCompositor
+            if (gravandoVoz && !mostrarBarraMaosLivres) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(Raios.sm),
@@ -732,7 +1051,7 @@ fun TelaConversa(
                     }
                 }
             }
-            if (estado.carregando) {
+            if (estado.carregando && !mostrarBarraMaosLivres) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -753,7 +1072,22 @@ fun TelaConversa(
                     onCancelar = ::cancelarEdicaoMensagem,
                 )
             }
-            if (mostrarCompositor) {
+            if (mostrarBarraMaosLivres) {
+                BarraModoMaosLivres(
+                    estado = estadoMaosLivres,
+                    transcricao = estado.texto,
+                    restanteContagemMs = restanteContagemMs,
+                    duracaoContagemMs = duracaoContagemEnvioMs,
+                    compacta = telaBaixa || semEspaco,
+                    onEditar = ::editarContagemMaosLivres,
+                    onCancelarContagem = ::cancelarContagemMaosLivres,
+                    onCancelarTurno = ::cancelarTurno,
+                    onInterromperEFalar = ::interromperEFalar,
+                    onPausar = { pausarMaosLivres() },
+                    onRetomar = ::retomarMaosLivres,
+                    onTeclado = ::sairParaTeclado,
+                )
+            } else if (mostrarCompositor) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -765,7 +1099,10 @@ fun TelaConversa(
                             interromperDitado()
                             modelo.editar(novo)
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .focusRequester(focoCompositor),
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
                     )
@@ -795,7 +1132,7 @@ fun TelaConversa(
                 }
             }
             // Sem espaço, Enviar já está ao lado do campo e Encerrar, no alto desta parte rolável.
-            if (telaBaixa && mostrarCompositor && mostrarAvaliar && !semEspaco) {
+            if (telaBaixa && mostrarCompositor && !mostrarBarraMaosLivres && mostrarAvaliar && !semEspaco) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -804,7 +1141,7 @@ fun TelaConversa(
                     botaoAvaliar(Modifier.weight(1f))
                 }
             } else {
-                if (mostrarCompositor && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
+                if (mostrarCompositor && !mostrarBarraMaosLivres && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
                 estado.sessao.encerramento?.let {
                     Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -884,7 +1221,10 @@ fun TelaConversa(
 
     if (mostrarConsentimentoVoz) {
         AlertDialog(
-            onDismissRequest = { mostrarConsentimentoVoz = false },
+            onDismissRequest = {
+                mostrarConsentimentoVoz = false
+                ativarMaosLivresAposPermissao = false
+            },
             title = { Text("Usar ditado por voz") },
             text = {
                 Text(
@@ -907,7 +1247,12 @@ fun TelaConversa(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mostrarConsentimentoVoz = false }) {
+                TextButton(
+                    onClick = {
+                        mostrarConsentimentoVoz = false
+                        ativarMaosLivresAposPermissao = false
+                    },
+                ) {
                     Text("Agora não")
                 }
             },
@@ -936,6 +1281,7 @@ fun TelaConversa(
                 carregandoDicaIa = estado.carregandoDicaIa,
                 erroDicaIa = estado.erroDicaIa,
                 onAplicarDica = { sugestao ->
+                    if (modoMaosLivres) sairParaTeclado()
                     interromperDitado()
                     modelo.aplicarDica(sugestao)
                 },
@@ -959,11 +1305,14 @@ private fun CabecalhoConversa(
     mostrarDica: Boolean,
     mostrarLeituraAutomatica: Boolean,
     leituraAutomaticaAtiva: Boolean,
+    mostrarMaosLivres: Boolean,
+    maosLivresAtivo: Boolean,
     velocidadeLeitura: Float,
     onVoltar: () -> Unit,
     onAbrirDica: () -> Unit,
     onAbrirContexto: () -> Unit,
     onAlternarLeituraAutomatica: () -> Unit,
+    onAlternarMaosLivres: () -> Unit,
     onAlternarVelocidadeLeitura: () -> Unit,
 ) {
     // Os mesmos elementos aparecem em uma linha (celular deitado) ou em duas (em pé); só o contêiner muda.
@@ -1047,6 +1396,17 @@ private fun CabecalhoConversa(
                 alternavel = true,
                 onClick = onAlternarLeituraAutomatica,
             )
+        }
+        if (mostrarMaosLivres) {
+            BotaoAcaoCabecalho(
+                texto = "Modo mãos livres",
+                icone = IconesContraprova.Microfone,
+                selecionado = maosLivresAtivo,
+                alternavel = true,
+                onClick = onAlternarMaosLivres,
+            )
+        }
+        if (mostrarLeituraAutomatica) {
             PilulaVelocidadeLeitura(
                 velocidade = velocidadeLeitura,
                 onClick = onAlternarVelocidadeLeitura,
@@ -1552,19 +1912,14 @@ private fun BolhaMensagem(
                         )
                     }
                 }
-                if (ehGerente && mostrarEditar) {
+                if (ehGerente && mostrarEditar && !editando) {
                     val descricaoEditar = numeroFalaGerente?.let { "Editar fala $it" } ?: "Editar fala"
                     TextButton(
                         onClick = onEditar,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         colors =
                             ButtonDefaults.textButtonColors(
-                                contentColor =
-                                    if (editando) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         modifier =
                             Modifier
@@ -1978,6 +2333,346 @@ private fun FolhaDicaTreinador(
             }
 
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun BarraModoMaosLivres(
+    estado: EstadoMaosLivres,
+    transcricao: String,
+    restanteContagemMs: Long,
+    duracaoContagemMs: Long,
+    compacta: Boolean,
+    onEditar: () -> Unit,
+    onCancelarContagem: () -> Unit,
+    onCancelarTurno: () -> Unit,
+    onInterromperEFalar: () -> Unit,
+    onPausar: () -> Unit,
+    onRetomar: () -> Unit,
+    onTeclado: () -> Unit,
+) {
+    val rotuloStatus = rotuloEstadoMaosLivres(estado, restanteContagemMs)
+    val iconeStatus =
+        when (estado) {
+            EstadoMaosLivres.OUVINDO,
+            EstadoMaosLivres.CONTAGEM_ENVIO,
+            -> IconesContraprova.Microfone
+            EstadoMaosLivres.CLIENTE_PENSANDO -> IconesContraprova.IaBrilho
+            EstadoMaosLivres.CLIENTE_FALANDO -> IconesContraprova.AltoFalante
+            EstadoMaosLivres.PAUSADO -> IconesContraprova.Pausar
+        }
+    val pausado = estado == EstadoMaosLivres.PAUSADO
+    val corFundo =
+        if (pausado) {
+            MaterialTheme.colorScheme.surfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        }
+    val corBorda =
+        if (pausado) {
+            MaterialTheme.colorScheme.outlineVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+    val corIcone =
+        if (pausado) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+
+    Surface(
+        color = corFundo,
+        shape = RoundedCornerShape(Raios.lg),
+        border = BorderStroke(1.dp, corBorda),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (compacta) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .semantics(mergeDescendants = true) {
+                                    liveRegion = LiveRegionMode.Polite
+                                },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = iconeStatus,
+                            contentDescription = null,
+                            tint = corIcone,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = rotuloStatus,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    when (estado) {
+                        EstadoMaosLivres.CLIENTE_FALANDO -> {
+                            FilledTonalButton(
+                                onClick = onInterromperEFalar,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Interromper e falar", maxLines = 1)
+                            }
+                        }
+                        EstadoMaosLivres.PAUSADO -> {
+                            FilledTonalButton(
+                                onClick = onRetomar,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Retomar", maxLines = 1)
+                            }
+                        }
+                        else -> {
+                            OutlinedButton(
+                                onClick = onPausar,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Pausar", maxLines = 1)
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = onTeclado,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Teclado,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Teclado", maxLines = 1)
+                    }
+                }
+                if (estado == EstadoMaosLivres.CONTAGEM_ENVIO) {
+                    LinearProgressIndicator(
+                        progress = { progressoContagemEnvio(restanteContagemMs, duracaoContagemMs) },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp),
+                    )
+                } else if (estado == EstadoMaosLivres.CLIENTE_PENSANDO) {
+                    LinearProgressIndicator(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp),
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = iconeStatus,
+                        contentDescription = null,
+                        tint = corIcone,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = rotuloStatus,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                when (estado) {
+                    EstadoMaosLivres.CONTAGEM_ENVIO -> {
+                        LinearProgressIndicator(
+                            progress = { progressoContagemEnvio(restanteContagemMs, duracaoContagemMs) },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.primaryContainer,
+                        )
+                    }
+                    EstadoMaosLivres.CLIENTE_PENSANDO -> {
+                        LinearProgressIndicator(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.primaryContainer,
+                        )
+                    }
+                    else -> Unit
+                }
+
+                val textoPreview =
+                    transcricao.takeIf { it.isNotBlank() }
+                        ?: when (estado) {
+                            EstadoMaosLivres.OUVINDO -> "Fale naturalmente em português (pt-BR)…"
+                            EstadoMaosLivres.CLIENTE_PENSANDO -> "Aguardando a resposta do cliente…"
+                            EstadoMaosLivres.CLIENTE_FALANDO -> "Toque em Interromper e falar para responder antes do fim."
+                            EstadoMaosLivres.PAUSADO -> "Modo mãos livres pausado. Toque em Retomar ou mude para o teclado."
+                            EstadoMaosLivres.CONTAGEM_ENVIO -> ""
+                        }
+                if (textoPreview.isNotBlank()) {
+                    Text(
+                        text = textoPreview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color =
+                            if (transcricao.isNotBlank()) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                    )
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when (estado) {
+                        EstadoMaosLivres.CONTAGEM_ENVIO -> {
+                            FilledTonalButton(
+                                onClick = onEditar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Editar")
+                            }
+                            OutlinedButton(
+                                onClick = onCancelarContagem,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Cancelar")
+                            }
+                            OutlinedButton(
+                                onClick = onPausar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Pausar")
+                            }
+                        }
+                        EstadoMaosLivres.CLIENTE_FALANDO -> {
+                            Button(
+                                onClick = onInterromperEFalar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = IconesContraprova.Microfone,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Interromper e falar")
+                            }
+                            OutlinedButton(
+                                onClick = onPausar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Pausar")
+                            }
+                        }
+                        EstadoMaosLivres.CLIENTE_PENSANDO -> {
+                            OutlinedButton(
+                                onClick = onCancelarTurno,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Cancelar")
+                            }
+                            OutlinedButton(
+                                onClick = onPausar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Pausar")
+                            }
+                        }
+                        EstadoMaosLivres.OUVINDO -> {
+                            OutlinedButton(
+                                onClick = onPausar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Pausar")
+                            }
+                        }
+                        EstadoMaosLivres.PAUSADO -> {
+                            Button(
+                                onClick = onRetomar,
+                                shape = CircleShape,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = IconesContraprova.Microfone,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Retomar")
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = onTeclado,
+                        shape = CircleShape,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = IconesContraprova.Teclado,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Teclado")
+                    }
+                }
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 package contraprova.progresso
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
@@ -208,6 +211,53 @@ class TelasProgressoComposeTest {
         compose.onNodeWithContentDescription("Quarta-feira: protegido pela proteção semanal").assertIsDisplayed()
         compose.onNodeWithText("Proteção semanal usada na quarta · Nova proteção na segunda").assertIsDisplayed()
         compose.onNodeWithText("3 semanas seguidas na meta").assertIsDisplayed()
+    }
+
+    @Test
+    fun cartaoSequenciaExibeProtecaoPendenteNoTemaEscuroEAdaptaRotulosEmFontScaleAlto() {
+        val sequencia =
+            ResumoSequencia(
+                diasConsecutivos = 3,
+                melhorSequenciaDias = 12,
+                semanasConsecutivasNaMeta = 2,
+                praticouHoje = false,
+                protecaoUsadaNaSemana = false,
+                protecaoPendenteHoje = true,
+                diaProtecaoPendente = DayOfWeek.THURSDAY,
+                diasDaSemana =
+                    listOf(
+                        DiaSemanaSequencia(DayOfWeek.MONDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.TUESDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.WEDNESDAY, EstadoDiaSequencia.PRATICADO),
+                        DiaSemanaSequencia(DayOfWeek.THURSDAY, EstadoDiaSequencia.PROTECAO_PENDENTE),
+                        DiaSemanaSequencia(DayOfWeek.FRIDAY, EstadoDiaSequencia.VAZIO, ehHoje = true),
+                        DiaSemanaSequencia(DayOfWeek.SATURDAY, EstadoDiaSequencia.VAZIO),
+                        DiaSemanaSequencia(DayOfWeek.SUNDAY, EstadoDiaSequencia.VAZIO),
+                    ),
+            )
+
+        compose.setContent {
+            val densidadeBase = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(densidadeBase.density, fontScale = 2.0f),
+            ) {
+                ContraprovaTema(ModoTema.ESCURO) {
+                    CartaoSequenciaPratica(sequencia = sequencia)
+                }
+            }
+        }
+
+        compose
+            .onNodeWithContentDescription(
+                "Quinta-feira: proteção semanal pendente — pratique hoje para proteger",
+            ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Segunda-feira: praticado").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Pratique hoje para ativar a proteção de quinta · Proteção ainda disponível",
+            ).assertIsDisplayed()
+        compose.onNodeWithText("D", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("T", useUnmergedTree = true).assertIsDisplayed()
     }
 
     private class ServicoProgressoFicticio(

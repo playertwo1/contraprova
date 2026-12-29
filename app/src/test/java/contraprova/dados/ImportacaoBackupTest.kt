@@ -1,8 +1,32 @@
 package contraprova.dados
 
+import contraprova.analise.ArquivoSessoes
+import contraprova.analise.Avaliacao
+import contraprova.analise.SessaoAnalise
+import contraprova.caso.ArquivoCasos
+import contraprova.caso.Caso
+import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.AvaliacaoConversa
+import contraprova.conversa.SessaoConversa
+import contraprova.progresso.ArquivoProgresso
+import contraprova.progresso.CicloProgresso
+import contraprova.progresso.EntradaDiario
+import contraprova.progresso.ItemRevisao
+import contraprova.progresso.MapaPontosCegos
+import contraprova.progresso.MapeadorPontosCegos
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.PontoChave
+import contraprova.progresso.RespostaRevisao
+import contraprova.progresso.ServicoProgressoPadrao
+import contraprova.progresso.TrechoAtivo
+import contraprova.progresso.alternarSuspensao
+import contraprova.progresso.responder
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 class ImportacaoBackupTest {
     private fun resumo(
@@ -509,5 +533,381 @@ class ImportacaoBackupTest {
             listOf("2026-11-18", "2026-12-02", "2026-12-09"),
             planoMesclado.pacote.configuracao.diasProtegidosSequencia,
         )
+    }
+
+    @Test fun importacaoRemoveDiaProtegidoQueFoiPraticadoEmOutroAparelhoEMantemProtecaoValidaNaSemana() {
+        val zonaSp = ZoneId.of("America/Sao_Paulo")
+        val quartaEmMs =
+            LocalDate
+                .of(2026, 12, 9)
+                .atTime(LocalTime.of(14, 0))
+                .atZone(zonaSp)
+                .toInstant()
+                .toEpochMilli()
+        val avaliacaoQuarta =
+            Avaliacao(
+                criterios = emptyList(),
+                total = 80,
+                observado = emptyList(),
+                inferencia = emptyList(),
+                desconhecido = emptyList(),
+                desfechosAlternativos = emptyList(),
+                avaliadaEm = quartaEmMs,
+            )
+        // Aparelho A protegeu quarta (09/12); Aparelho B praticou quarta (09/12) e protegeu sexta (11/12)
+        val aparelhoA =
+            DadosBackup(
+                casos = listOf(casoFicticio("c1")),
+                configuracao =
+                    ConfigApp(
+                        diasProtegidosSequencia = listOf("2026-12-09"),
+                    ),
+            )
+        val aparelhoB =
+            DadosBackup(
+                casos = listOf(casoFicticio("c1")),
+                analises = listOf(analiseFicticia("a1", "c1").copy(avaliacao = avaliacaoQuarta)),
+                configuracao =
+                    ConfigApp(
+                        diasProtegidosSequencia = listOf("2026-12-11"),
+                    ),
+            )
+
+        val plano = planejarImportacao(aparelhoB, aparelhoA, referencias, zona = zonaSp)
+        assertEquals(
+            listOf("2026-12-11"),
+            plano.pacote.configuracao.diasProtegidosSequencia,
+        )
+
+        // Sessão de conversa avaliada também exclui o dia protegido; sessão sem avaliação não exclui
+        val tercaEmMs =
+            LocalDate
+                .of(2026, 12, 15)
+                .atTime(LocalTime.of(10, 0))
+                .atZone(zonaSp)
+                .toInstant()
+                .toEpochMilli()
+        val conversaAvaliadaTerca =
+            conversaFicticia("v1", "c1").copy(
+                avaliacao =
+                    AvaliacaoConversa(
+                        criterios = emptyList(),
+                        total = 85,
+                        resumo = "Resumo fictício",
+                        comentarios = emptyList(),
+                        avaliadaEm = tercaEmMs,
+                    ),
+            )
+        val analiseSemAvaliacao = analiseFicticia("a2", "c1", atualizadaEm = tercaEmMs)
+        val planoConversa =
+            planejarImportacao(
+                recebido =
+                    DadosBackup(
+                        casos = listOf(casoFicticio("c1")),
+                        conversas = listOf(conversaAvaliadaTerca),
+                        analises = listOf(analiseSemAvaliacao),
+                        configuracao = ConfigApp(diasProtegidosSequencia = listOf("2026-12-17")),
+                    ),
+                atual =
+                    DadosBackup(
+                        casos = listOf(casoFicticio("c1")),
+                        configuracao = ConfigApp(diasProtegidosSequencia = listOf("2026-12-15")),
+                    ),
+                idsDeReferencia = referencias,
+                zona = zonaSp,
+            )
+        assertEquals(
+            listOf("2026-12-17"),
+            planoConversa.pacote.configuracao.diasProtegidosSequencia,
+        )
+    }
+
+    @Test fun revisaoComLapsoMaisRecenteSubstituiEtapaMaiorNoBackupENaImportacaoDireta() =
+        runBlocking {
+            val dia = 24L * 60 * 60 * 1000
+            val local =
+                ItemRevisao(
+                    id = "r-lapso",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s1:ciclo_caixa",
+                    texto = "revisar ciclo",
+                    etapa = 2,
+                    proximaEm = 10 * dia,
+                    resposta = RespostaRevisao.ACERTEI,
+                    respostas = listOf(RespostaRevisao.ACERTEI, RespostaRevisao.ACERTEI),
+                    atualizadoEm = 5 * dia,
+                )
+            val lapso = responder(local, RespostaRevisao.NAO_LEMBREI, agora = 10 * dia)
+            assertEquals(0, lapso.etapa)
+            assertEquals(10 * dia, lapso.atualizadoEm)
+
+            val plano =
+                planejarImportacao(
+                    DadosBackup(revisoes = listOf(lapso)),
+                    DadosBackup(revisoes = listOf(local)),
+                )
+            val mesclada = plano.pacote.revisoes.single()
+            assertEquals(0, mesclada.etapa)
+            assertEquals(RespostaRevisao.NAO_LEMBREI, mesclada.resposta)
+            assertEquals(
+                listOf(RespostaRevisao.ACERTEI, RespostaRevisao.ACERTEI, RespostaRevisao.NAO_LEMBREI),
+                mesclada.respostas,
+            )
+            assertEquals(1, resumo(plano, "Revisão").substituidos)
+            assertEquals(listOf(true), plano.conflitos.map { it.backupSubstitui })
+
+            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(local), agora = { 10 * dia })
+            servico.importarRevisoes(listOf(lapso))
+            assertEquals(lapso, arquivo.revisoes().single())
+        }
+
+    @Test fun revisaoParcialAntecipadaMaisRecentePreservaRespostasMesmoComProximaEmAnterior() =
+        runBlocking {
+            val dia = 24L * 60 * 60 * 1000
+            val local =
+                ItemRevisao(
+                    id = "r-parcial",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s1:ciclo_caixa",
+                    texto = "revisar ciclo",
+                    etapa = 2,
+                    proximaEm = 20 * dia,
+                    resposta = RespostaRevisao.ACERTEI,
+                    respostas = listOf(RespostaRevisao.ACERTEI, RespostaRevisao.ACERTEI),
+                    atualizadoEm = 5 * dia,
+                )
+            // Estudo antecipado no dia 6 com resposta PARCIAL: etapa permanece 2 e proximaEm recua para 6 + 8 = 14 dias.
+            val parcialAntecipada = responder(local, RespostaRevisao.PARCIAL, agora = 6 * dia)
+            assertEquals(2, parcialAntecipada.etapa)
+            assertTrue(parcialAntecipada.proximaEm < local.proximaEm)
+            assertEquals(6 * dia, parcialAntecipada.atualizadoEm)
+
+            val plano =
+                planejarImportacao(
+                    DadosBackup(revisoes = listOf(parcialAntecipada)),
+                    DadosBackup(revisoes = listOf(local)),
+                )
+            val mesclada = plano.pacote.revisoes.single()
+            assertEquals(parcialAntecipada, mesclada)
+            assertEquals(
+                listOf(RespostaRevisao.ACERTEI, RespostaRevisao.ACERTEI, RespostaRevisao.PARCIAL),
+                mesclada.respostas,
+            )
+            assertEquals(1, resumo(plano, "Revisão").substituidos)
+
+            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(local), agora = { 6 * dia })
+            servico.importarRevisoes(listOf(parcialAntecipada))
+            assertEquals(parcialAntecipada, arquivo.revisoes().single())
+        }
+
+    @Test fun revisaoSuspensaEReativadaMaisRecenteSubstituiComMesmaEtapaEProximaEm() =
+        runBlocking {
+            val base = revisaoFicticia("r-susp", etapa = 1, proximaEm = 500L, atualizadoEm = 100L)
+            val suspensa = alternarSuspensao(base, suspenso = true, agora = 200L)
+            assertEquals(base.etapa, suspensa.etapa)
+            assertEquals(base.proximaEm, suspensa.proximaEm)
+
+            val planoSuspender =
+                planejarImportacao(
+                    DadosBackup(revisoes = listOf(suspensa)),
+                    DadosBackup(revisoes = listOf(base)),
+                )
+            assertTrue(
+                planoSuspender.pacote.revisoes
+                    .single()
+                    .suspenso,
+            )
+            assertEquals(1, resumo(planoSuspender, "Revisão").substituidos)
+
+            val reativada = alternarSuspensao(suspensa, suspenso = false, agora = 300L)
+            val planoReativar =
+                planejarImportacao(
+                    DadosBackup(revisoes = listOf(reativada)),
+                    DadosBackup(revisoes = listOf(suspensa)),
+                )
+            assertFalse(
+                planoReativar.pacote.revisoes
+                    .single()
+                    .suspenso,
+            )
+            assertEquals(1, resumo(planoReativar, "Revisão").substituidos)
+
+            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(suspensa), agora = { 300L })
+            servico.importarRevisoes(listOf(reativada))
+            assertFalse(arquivo.revisoes().single().suspenso)
+        }
+
+    @Test fun desfazerRevisaoAvancaTimestampEVenceEstadoSubstituidoNaMesclagem() =
+        runBlocking {
+            val dia = 24L * 60 * 60 * 1000
+            var relogio = 10 * dia
+            val original =
+                ItemRevisao(
+                    id = "r-undo",
+                    origem = OrigemRevisao.PONTO_CEGO,
+                    referencia = "s1:ciclo_caixa",
+                    texto = "revisar ciclo",
+                    etapa = 1,
+                    proximaEm = 10 * dia,
+                    resposta = RespostaRevisao.ACERTEI,
+                    respostas = listOf(RespostaRevisao.ACERTEI),
+                    atualizadoEm = 5 * dia,
+                )
+            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(original), agora = { relogio })
+
+            servico.responderRevisao(original.id, RespostaRevisao.ACERTEI, agora = relogio)
+            val respondida = arquivo.revisoes().single()
+            assertEquals(2, respondida.etapa)
+            assertEquals(10 * dia, respondida.atualizadoEm)
+
+            // Usuário desfaz pouco depois; o snapshot restaurado recebe carimbo mais recente que a resposta.
+            relogio = 10 * dia + 5_000L
+            servico.restaurarRevisao(original)
+            val restaurada = arquivo.revisoes().single()
+            assertEquals(1, restaurada.etapa)
+            assertEquals(listOf(RespostaRevisao.ACERTEI), restaurada.respostas)
+            assertEquals(10 * dia + 5_000L, restaurada.atualizadoEm)
+
+            val plano =
+                planejarImportacao(
+                    DadosBackup(revisoes = listOf(restaurada)),
+                    DadosBackup(revisoes = listOf(respondida)),
+                )
+            assertEquals(restaurada, plano.pacote.revisoes.single())
+            assertEquals(1, resumo(plano, "Revisão").substituidos)
+        }
+
+    @Test fun backupLegadoSemAtualizadoEmDecodificaComoZeroEUsaDesempateDeterministico() {
+        val jsonLegado =
+            """{"formato":"contraprova-backup","versao":4,"casos":[],"analises":[],"conversas":[],"mapas":[],"revisoes":[{"id":"r-leg","origem":"PONTO_CEGO","referencia":"ciclo_caixa","texto":"revisar","etapa":2,"proximaEm":900,"respostas":["ACERTEI","ACERTEI"]}],"diario":[],"ciclos":[],"trechos":[],"exerciciosRapidos":[],"configuracao":{}}"""
+        val lido = lerBackup(jsonLegado)
+        val legada = lido.revisoes.single()
+        assertEquals(0L, legada.atualizadoEm)
+
+        // Qualquer registro com atualizadoEm > 0 vence um registro legado, mesmo com etapa menor.
+        val comCarimbo = revisaoFicticia("r-leg", etapa = 0, proximaEm = 100, atualizadoEm = 50L)
+        val planoCarimboVence =
+            planejarImportacao(
+                DadosBackup(revisoes = listOf(comCarimbo)),
+                DadosBackup(revisoes = listOf(legada)),
+            )
+        assertEquals(comCarimbo, planoCarimboVence.pacote.revisoes.single())
+        assertEquals(1, resumo(planoCarimboVence, "Revisão").substituidos)
+
+        val planoLocalComCarimboMantido =
+            planejarImportacao(
+                DadosBackup(revisoes = listOf(legada)),
+                DadosBackup(revisoes = listOf(comCarimbo)),
+            )
+        assertEquals(comCarimbo, planoLocalComCarimboMantido.pacote.revisoes.single())
+        assertEquals(1, resumo(planoLocalComCarimboMantido, "Revisão").mantidos)
+
+        // Sem carimbo nos dois lados, desempata por respostas.size -> etapa -> proximaEm.
+        val legadaMenosRespostas =
+            legada.copy(
+                etapa = 3,
+                proximaEm = 1_500,
+                respostas = listOf(RespostaRevisao.ACERTEI),
+            )
+        val planoPorRespostas =
+            planejarImportacao(
+                DadosBackup(revisoes = listOf(legada)),
+                DadosBackup(revisoes = listOf(legadaMenosRespostas)),
+            )
+        assertEquals(legada, planoPorRespostas.pacote.revisoes.single())
+        assertEquals(1, resumo(planoPorRespostas, "Revisão").substituidos)
+
+        val legadaMesmaEtapaMaisTardia = legada.copy(proximaEm = 1_200)
+        val planoPorProximaEm =
+            planejarImportacao(
+                DadosBackup(revisoes = listOf(legadaMesmaEtapaMaisTardia)),
+                DadosBackup(revisoes = listOf(legada)),
+            )
+        assertEquals(legadaMesmaEtapaMaisTardia, planoPorProximaEm.pacote.revisoes.single())
+        assertEquals(1, resumo(planoPorProximaEm, "Revisão").substituidos)
+    }
+
+    private fun criarServicoProgressoMemoria(
+        revisoesIniciais: List<ItemRevisao>,
+        agora: () -> Long,
+    ): Pair<ServicoProgressoPadrao, ArquivoProgresso> {
+        val arquivo =
+            object : ArquivoProgresso {
+                private var itens = revisoesIniciais
+
+                override suspend fun salvarMapa(mapa: MapaPontosCegos) = Unit
+
+                override suspend fun mapas(): List<MapaPontosCegos> = emptyList()
+
+                override suspend fun revisoes(): List<ItemRevisao> = itens
+
+                override suspend fun salvarRevisoes(itens: List<ItemRevisao>) {
+                    this.itens = itens
+                }
+
+                override suspend fun diario(): List<EntradaDiario> = emptyList()
+
+                override suspend fun salvarDiario(entradas: List<EntradaDiario>) = Unit
+
+                override suspend fun ciclos(): List<CicloProgresso> = emptyList()
+
+                override suspend fun salvarCiclos(itens: List<CicloProgresso>) = Unit
+
+                override suspend fun trechos(): Map<String, List<TrechoAtivo>> = emptyMap()
+
+                override suspend fun salvarTrecho(
+                    sessaoId: String,
+                    trecho: TrechoAtivo,
+                ) = Unit
+            }
+        val servico =
+            ServicoProgressoPadrao(
+                arquivo = arquivo,
+                casos =
+                    object : ArquivoCasos {
+                        override suspend fun salvar(caso: Caso) = Unit
+
+                        override suspend fun buscar(id: String): Caso? = null
+
+                        override suspend fun listar(): List<Caso> = emptyList()
+
+                        override suspend fun marcarFraco(
+                            id: String,
+                            motivo: String,
+                            agora: Long,
+                        ) = Unit
+                    },
+                sessoes =
+                    object : ArquivoSessoes {
+                        override suspend fun salvar(sessao: SessaoAnalise) = Unit
+
+                        override suspend fun buscar(id: String): SessaoAnalise? = null
+
+                        override suspend fun listar(): List<SessaoAnalise> = emptyList()
+
+                        override suspend fun doCaso(casoId: String): SessaoAnalise? = null
+                    },
+                conversas =
+                    object : ArquivoConversas {
+                        override suspend fun salvar(sessao: SessaoConversa) = Unit
+
+                        override suspend fun buscar(id: String): SessaoConversa? = null
+
+                        override suspend fun listar(): List<SessaoConversa> = emptyList()
+
+                        override suspend fun doCaso(casoId: String): SessaoConversa? = null
+                    },
+                mapeador =
+                    object : MapeadorPontosCegos {
+                        override val catalogo: List<PontoChave> = emptyList()
+
+                        override suspend fun mapear(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ): MapaPontosCegos = throw UnsupportedOperationException()
+                    },
+                agora = agora,
+            )
+        return servico to arquivo
     }
 }
