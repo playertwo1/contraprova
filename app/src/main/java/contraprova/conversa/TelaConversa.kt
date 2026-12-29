@@ -71,6 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -164,6 +166,7 @@ fun TelaConversa(
     }
     val estado by modelo.estado.collectAsState()
     val estadoLista = rememberLazyListState()
+    val focoCompositor = remember { FocusRequester() }
     val contexto = LocalContext.current
     val reconhecedor =
         remember(reconhecedorVoz, contexto) {
@@ -503,6 +506,12 @@ fun TelaConversa(
         pararLeitura()
     }
 
+    LaunchedEffect(estado.editandoMensagemId, mostrarCompositor) {
+        if (estado.editandoMensagemId != null && mostrarCompositor && !estado.carregando) {
+            focoCompositor.requestFocus()
+        }
+    }
+
     LaunchedEffect(estado.sessao.mensagens.size, estado.carregando) {
         val alvo =
             ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
@@ -541,7 +550,7 @@ fun TelaConversa(
                 falas = falasDoGerente(estado.sessao),
                 limiteFalas = cliente.limiteFalas,
                 emLinhaUnica = telaBaixa,
-                mostrarDica = !fechado && !estado.carregando,
+                mostrarDica = !fechado && !estado.carregando && !emEdicao,
                 mostrarLeituraAutomatica = leitor.disponivel,
                 leituraAutomaticaAtiva = leituraAutomatica,
                 velocidadeLeitura = velocidadeLeitura,
@@ -637,8 +646,8 @@ fun TelaConversa(
                     Text(if (emEdicao) "Reenviar" else "Enviar")
                 }
             }
-            // Nunca avalia com resposta pendente, nem no limite de falas: a avaliação espera o último turno chegar.
-            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando
+            // Nunca avalia com resposta pendente, em edição ou no limite de falas: a avaliação espera o último turno chegar.
+            val mostrarAvaliar = podeAvaliar(estado.sessao) && !estado.carregando && !emEdicao
             val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
                 OutlinedButton(
                     onClick = {
@@ -765,7 +774,10 @@ fun TelaConversa(
                             interromperDitado()
                             modelo.editar(novo)
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .focusRequester(focoCompositor),
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
                     )
@@ -1552,19 +1564,14 @@ private fun BolhaMensagem(
                         )
                     }
                 }
-                if (ehGerente && mostrarEditar) {
+                if (ehGerente && mostrarEditar && !editando) {
                     val descricaoEditar = numeroFalaGerente?.let { "Editar fala $it" } ?: "Editar fala"
                     TextButton(
                         onClick = onEditar,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         colors =
                             ButtonDefaults.textButtonColors(
-                                contentColor =
-                                    if (editando) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         modifier =
                             Modifier

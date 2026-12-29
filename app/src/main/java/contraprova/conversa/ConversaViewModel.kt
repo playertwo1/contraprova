@@ -48,6 +48,7 @@ class ConversaViewModel(
         if (inicial.mensagens.any { it.id == salvo.get<String>(CHAVE_FALA_ENVIADA) }) esquecerRascunho()
         val editandoSalvo = salvo.get<String>(CHAVE_EDITANDO_ID)
         if (editandoSalvo != null && contextoEdicaoMensagem(inicial, editandoSalvo) == null) {
+            salvo[CHAVE_RASCUNHO] = salvo.get<String>(CHAVE_RASCUNHO_PRE_EDICAO) ?: ""
             salvo.remove<String>(CHAVE_EDITANDO_ID)
             salvo.remove<String>(CHAVE_RASCUNHO_PRE_EDICAO)
         }
@@ -93,6 +94,8 @@ class ConversaViewModel(
         if (atual.carregando || respostaPendente?.isActive == true) return
         val contexto = contextoEdicaoMensagem(atual.sessao, mensagemId) ?: return
         if (atual.editandoMensagemId == mensagemId) return
+        dicaIaPendente?.cancel()
+        dicaIaPendente = null
         if (atual.editandoMensagemId == null) {
             salvo[CHAVE_RASCUNHO_PRE_EDICAO] = atual.texto
             ritmoAntesEdicao = ritmoAcumulado
@@ -105,6 +108,8 @@ class ConversaViewModel(
                 editandoMensagemId = mensagemId,
                 texto = contexto.textoOriginal,
                 erro = null,
+                folhaDicaAberta = false,
+                carregandoDicaIa = false,
             )
     }
 
@@ -145,7 +150,7 @@ class ConversaViewModel(
         val atual = _estado.value
         val fechado =
             atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
-        if (fechado || atual.carregando) return
+        if (fechado || atual.carregando || atual.editandoMensagemId != null) return
         val local = treinadorLocal.gerar(caso, atual.sessao)
         _estado.value =
             atual.copy(
@@ -168,6 +173,7 @@ class ConversaViewModel(
     fun solicitarDicaIa() {
         if (dicaIaPendente?.isActive == true) return
         val atual = _estado.value
+        if (atual.editandoMensagemId != null) return
         val servicoIa = treinadorIa
         if (servicoIa == null) {
             _estado.value =
@@ -226,13 +232,14 @@ class ConversaViewModel(
 
     /** Preenche o rascunho de fala sem enviar automaticamente e registra o uso da dica na sessão. */
     fun aplicarDica(sugestao: String) {
+        val atual = _estado.value
+        if (atual.editandoMensagemId != null) return
         val limpa = sugestao.trim()
         if (limpa.isEmpty()) return
         ritmoAcumulado = null
         salvo[CHAVE_RASCUNHO] = limpa
         dicaIaPendente?.cancel()
         dicaIaPendente = null
-        val atual = _estado.value
         val atualizada =
             atual.sessao.copy(
                 dicasUsadas = atual.sessao.dicasUsadas + 1,

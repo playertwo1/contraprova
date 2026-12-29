@@ -1067,6 +1067,86 @@ class TelaConversaTest {
         compose.runOnIdle { assertNull(arquivo.sessao?.encerramento) }
     }
 
+    @Test fun entrarEmEdicaoOcultaDicaERemoveEditarDaBolhaEditadaEFocaCompositor() {
+        val inicial =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Primeira fala", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Primeira resposta.", 2),
+                        Mensagem("g2", Autor.GERENTE, "Segunda fala", 3),
+                        Mensagem("c2", Autor.CLIENTE, "Segunda resposta.", 4),
+                    ),
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = inicial,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Dica").assertIsDisplayed()
+        compose.onNodeWithText("Encerrar e avaliar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Editar fala 1").performClick()
+
+        compose.onNodeWithText("Dica").assertDoesNotExist()
+        compose.onNodeWithText("Encerrar e avaliar").assertDoesNotExist()
+        compose.onNodeWithText("Contexto").assertIsDisplayed()
+        compose.onNodeWithText("Leitura automática").assertIsDisplayed()
+        compose.onNodeWithText("Editando").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Editar fala 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Editar fala 2").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+
+        compose.onNodeWithText("Cancelar edição").performClick()
+
+        compose.onNodeWithText("Dica").assertIsDisplayed()
+        compose.onNodeWithText("Encerrar e avaliar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Editar fala 1").assertIsDisplayed()
+    }
+
+    @Test fun edicaoEmSessaoFechadaOcultaVerAvaliacaoAteCancelar() {
+        val encerrada =
+            sessao().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Fala que encerrou", 1),
+                        Mensagem("c1", Autor.CLIENTE, "Encerramos por hoje.", 2),
+                    ),
+                encerramento = "Objetivo alcançado",
+            )
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = encerrada,
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = ReconhecedorFalso(),
+                leitorVoz = LeitorFalso(),
+            )
+        }
+        compose.onNodeWithText("Ver avaliação").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Editar fala 1").performClick()
+
+        compose.onNodeWithText("Ver avaliação").assertDoesNotExist()
+        compose.onNodeWithText("Reenviar").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+
+        compose.onNodeWithText("Cancelar edição").performClick()
+
+        compose.onNodeWithText("Ver avaliação").assertIsDisplayed()
+        compose.onNodeWithText("Reenviar").assertDoesNotExist()
+    }
+
     private class ReconhecedorFalso(
         override val disponivel: Boolean = true,
         override val reconhecimentoLocalDisponivel: Boolean = true,
