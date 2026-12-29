@@ -177,7 +177,7 @@ fun TelaDossie(
 private fun SecoesDossie(caso: Caso) {
     Secao("Empresa") {
         Linha("Razão social", caso.empresa.razaoSocial)
-        Linha("História", caso.empresa.historia)
+        Linha("História", caso.empresa.historia, corrido = true)
         Linha("Ano de fundação", caso.empresa.fundadaEm.toString())
         Linha("Funcionários", "${caso.empresa.funcionarios} pessoas")
     }
@@ -186,7 +186,7 @@ private fun SecoesDossie(caso: Caso) {
         Linha("Valor solicitado", formatarReais(caso.pedido.valor))
         Linha("Prazo", "${caso.pedido.prazoMeses} meses")
         Linha("Carência", "${caso.pedido.carenciaMeses} meses")
-        Linha("Finalidade", caso.pedido.finalidade)
+        Linha("Finalidade", caso.pedido.finalidade, corrido = true)
     }
     Secao("DRE · ${caso.dre.periodo}") {
         val periodo = caso.dre.periodo
@@ -226,11 +226,9 @@ private fun SecoesDossie(caso: Caso) {
         caso.dividas.forEach { divida ->
             Linha(
                 divida.credor,
-                "Saldo ${formatarReais(
-                    divida.saldo,
-                )} em ${caso.balanco.dataBase} · parcela mensal ${formatarReais(
-                    divida.parcelaMensal,
-                )} · vencimento ${divida.vencimentoFinal}",
+                "Saldo ${formatarReais(divida.saldo)} em ${caso.balanco.dataBase} · parcela mensal " +
+                    "${formatarReais(divida.parcelaMensal)} · vencimento ${divida.vencimentoFinal}",
+                corrido = true,
             )
         }
     }
@@ -239,9 +237,8 @@ private fun SecoesDossie(caso: Caso) {
         caso.garantias.forEach {
             Linha(
                 it.tipo,
-                "${it.descricao} · avaliação ${formatarReais(
-                    it.valorAvaliado,
-                )} em ${caso.balanco.dataBase}",
+                "${it.descricao} · avaliação ${formatarReais(it.valorAvaliado)} em ${caso.balanco.dataBase}",
+                corrido = true,
             )
         }
     }
@@ -267,6 +264,7 @@ private fun Linha(
     rotulo: String,
     valor: String,
     periodo: String? = null,
+    corrido: Boolean = false,
 ) {
     val texto = if (periodo == null) valor else "$valor · $periodo"
     Row(
@@ -280,7 +278,7 @@ private fun Linha(
         Text(
             texto,
             modifier = Modifier.weight(1f),
-            style = if (texto.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
+            style = if (!corrido && texto.any(Char::isDigit)) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
         )
     }
 }

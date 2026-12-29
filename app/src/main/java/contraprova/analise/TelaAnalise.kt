@@ -23,6 +23,7 @@ import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
+import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.Fileira
 import contraprova.ui.LocalTintas
@@ -538,7 +539,7 @@ private fun ConteudoInvestigacao(
         modifier = Modifier.fillMaxWidth(),
     )
     investigador.sugestoes(caso, sessao).forEach { sugestao ->
-        SuggestionChip(onClick = { onPergunta(sugestao) }, label = { Text(sugestao) })
+        SuggestionChip(onClick = { onPergunta(sugestao) }, label = { Text(sugestao, Modifier.padding(vertical = Espacamento.sm)) })
     }
     Botao(enabled = !carregando && pergunta.isNotBlank(), onClick = onInvestigar) {
         Text(if (carregando) "Investigando…" else "Perguntar")
