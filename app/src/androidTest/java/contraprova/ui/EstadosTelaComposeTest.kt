@@ -1,5 +1,9 @@
 package contraprova.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
@@ -156,6 +160,48 @@ class EstadosTelaComposeTest {
             .onNodeWithContentDescription(
                 "Sequência atual: 4 dias seguidos. Proteção semanal disponível.",
             ).assertIsDisplayed()
+    }
+
+    @Test
+    fun telaInicioAbreProgressoAoTocarNoResumoDeSequencia() {
+        var abriuProgresso = 0
+        val progresso =
+            object : ProgressoBase() {
+                override suspend fun resumoInicio(agora: Long): ResumoInicio =
+                    ResumoInicio(
+                        metricas =
+                            MetricasD9(
+                                sessoesNaSemana = 2,
+                                metaSemanal = 3,
+                                sequencia =
+                                    ResumoSequencia(
+                                        diasConsecutivos = 4,
+                                        melhorSequenciaDias = 7,
+                                        protecaoUsadaNaSemana = false,
+                                    ),
+                            ),
+                    )
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaInicio(
+                    progresso = progresso,
+                    onAbrirProgresso = { abriuProgresso++ },
+                )
+            }
+        }
+
+        val descricao = "Sequência atual: 4 dias seguidos. Proteção semanal disponível."
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("4 dias seguidos").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNodeWithContentDescription(descricao)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
+
+        assertEquals(1, abriuProgresso)
     }
 
     @Test

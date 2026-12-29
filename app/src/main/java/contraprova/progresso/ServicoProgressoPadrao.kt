@@ -167,7 +167,7 @@ class ServicoProgressoPadrao(
                 tempos = trechosAtuais,
                 diasProtegidosSalvos = diasSalvos,
             )
-        if (resultado.houveNovaProtecao && config != null) {
+        if (resultado.houveNovaProtecao && resultado.resumo.praticouHoje && config != null) {
             config.atualizar { atual ->
                 val mesclados =
                     normalizarDiasProtegidos(

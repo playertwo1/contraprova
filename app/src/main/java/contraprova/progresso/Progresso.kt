@@ -255,6 +255,7 @@ data class MetricasCiclo(
 enum class EstadoDiaSequencia {
     PRATICADO,
     PROTEGIDO,
+    PROTECAO_PENDENTE,
     VAZIO,
 }
 
@@ -273,6 +274,8 @@ data class ResumoSequencia(
     val praticouHoje: Boolean = false,
     val protecaoUsadaNaSemana: Boolean = false,
     val diaProtecaoNaSemana: DayOfWeek? = null,
+    val protecaoPendenteHoje: Boolean = false,
+    val diaProtecaoPendente: DayOfWeek? = null,
     val diasDaSemana: List<DiaSemanaSequencia> = emptyList(),
 )
 

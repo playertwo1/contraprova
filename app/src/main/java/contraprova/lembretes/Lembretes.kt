@@ -146,6 +146,7 @@ fun decidirLembrete(
     metaSemanal: Int = META_SESSOES_SEMANA,
     diasConsecutivos: Int = 0,
     praticouHoje: Boolean = false,
+    protecaoPendenteHoje: Boolean = false,
 ): ConteudoLembrete? {
     if (!config.lembretesAtivos) return null
     val minimoRevisoes = config.lembreteMinimoRevisoes.coerceAtLeast(1)
@@ -163,6 +164,19 @@ fun decidirLembrete(
         )
     }
     if (diasConsecutivos > 0 && !praticouHoje) {
+        if (protecaoPendenteHoje) {
+            val mensagem =
+                if (diasConsecutivos == 1) {
+                    "Pratique hoje para ativar a proteção semanal de ontem e manter seu 1 dia seguido."
+                } else {
+                    "Pratique hoje para ativar a proteção semanal de ontem e manter sua sequência de $diasConsecutivos dias seguidos."
+                }
+            return ConteudoLembrete(
+                titulo = "Proteja sua sequência hoje",
+                mensagem = mensagem,
+                destino = DestinoLembrete.INICIO,
+            )
+        }
         val mensagem =
             if (diasConsecutivos == 1) {
                 "Você está há 1 dia seguido praticando. Faça uma sessão hoje para manter sua sequência."

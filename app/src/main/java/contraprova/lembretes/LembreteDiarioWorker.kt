@@ -58,6 +58,7 @@ internal suspend fun decidirLembreteDoDia(
         metaSemanal = META_SESSOES_SEMANA,
         diasConsecutivos = sequencia.diasConsecutivos,
         praticouHoje = sequencia.praticouHoje,
+        protecaoPendenteHoje = sequencia.protecaoPendenteHoje,
     )
 }
 

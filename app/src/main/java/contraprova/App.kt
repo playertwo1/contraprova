@@ -3,6 +3,7 @@ package contraprova
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -1057,6 +1059,7 @@ fun App(
                                 onNovoCaso = abrirNovoCaso,
                                 onAbrirRevisoes = { rota = Rota.REVISOES },
                                 onAbrirCasosReferencia = { rota = Rota.CASOS_REFERENCIA },
+                                onAbrirProgresso = { rota = Rota.PROGRESSO },
                                 conectada = conectada,
                                 onAbrirConta = { abrirContaManual(Rota.INICIO) },
                             )
@@ -1202,6 +1205,7 @@ internal fun TelaInicio(
     onNovoCaso: () -> Unit = {},
     onAbrirRevisoes: () -> Unit = {},
     onAbrirCasosReferencia: () -> Unit = {},
+    onAbrirProgresso: () -> Unit = {},
     conectada: Boolean = true,
     onAbrirConta: () -> Unit = {},
 ) {
@@ -1295,7 +1299,10 @@ internal fun TelaInicio(
                     )} nesta semana",
                     style = MaterialTheme.typography.titleLarge,
                 )
-                ResumoSequenciaInicio(metricas.sequencia)
+                ResumoSequenciaInicio(
+                    sequencia = metricas.sequencia,
+                    onAbrirProgresso = onAbrirProgresso,
+                )
                 if (inicioOfflineVazio) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(
@@ -1496,98 +1503,122 @@ internal fun sessaoConversaPertenceAoCaso(
 @Composable
 internal fun ResumoSequenciaInicio(
     sequencia: ResumoSequencia,
+    onAbrirProgresso: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val cores = LocalCoresContraprova.current
     val textoDias = textoDiasSeguidos(sequencia.diasConsecutivos)
     val textoProtecao =
-        if (sequencia.protecaoUsadaNaSemana) {
-            "Proteção usada"
-        } else {
-            "Proteção disponível"
+        when {
+            sequencia.protecaoUsadaNaSemana -> "Proteção usada"
+            sequencia.protecaoPendenteHoje -> "Proteção pendente"
+            else -> "Proteção disponível"
         }
     val descricaoCompleta =
-        if (sequencia.protecaoUsadaNaSemana) {
-            "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
-        } else {
-            "Sequência atual: $textoDias. Proteção semanal disponível."
+        when {
+            sequencia.protecaoUsadaNaSemana ->
+                "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
+            sequencia.protecaoPendenteHoje ->
+                "Sequência atual: $textoDias. Pratique hoje para ativar a proteção semanal."
+            else ->
+                "Sequência atual: $textoDias. Proteção semanal disponível."
         }
+    val destaqueAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
     val fundoProtecao =
-        if (sequencia.protecaoUsadaNaSemana) {
+        if (destaqueAviso) {
             cores.warningContainer
         } else {
             cores.successContainer
         }
     val bordaProtecao =
-        if (sequencia.protecaoUsadaNaSemana) {
+        if (destaqueAviso) {
             cores.warning.copy(alpha = 0.6f)
         } else {
             cores.success.copy(alpha = 0.4f)
         }
     val corTextoProtecao =
-        if (sequencia.protecaoUsadaNaSemana) {
+        if (destaqueAviso) {
             cores.onWarningContainer
         } else {
             cores.onSuccessContainer
         }
 
-    FlowRow(
+    Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(Raios.sm))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "Abrir progresso",
+                    onClick = onAbrirProgresso,
+                ).padding(vertical = 4.dp)
                 .semantics(mergeDescendants = true) {
                     contentDescription = descricaoCompleta
                 },
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(Raios.sm))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = IconesContraprova.Chama,
-                contentDescription = null,
-                tint =
-                    if (sequencia.diasConsecutivos > 0) {
-                        cores.onSuccessContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = textoDias,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(Raios.sm))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = IconesContraprova.Chama,
+                    contentDescription = null,
+                    tint =
+                        if (sequencia.diasConsecutivos > 0) {
+                            cores.success
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = textoDias,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Row(
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(Raios.sm))
+                        .background(fundoProtecao)
+                        .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.sm))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = IconesContraprova.Escudo,
+                    contentDescription = null,
+                    tint = corTextoProtecao,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = textoProtecao,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = corTextoProtecao,
+                )
+            }
         }
-        Row(
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(Raios.sm))
-                    .background(fundoProtecao)
-                    .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.sm))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = IconesContraprova.Escudo,
-                contentDescription = null,
-                tint = corTextoProtecao,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = textoProtecao,
-                style = MaterialTheme.typography.labelMedium,
-                color = corTextoProtecao,
-            )
-        }
+        Icon(
+            imageVector = IconesContraprova.SetaDireita,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
