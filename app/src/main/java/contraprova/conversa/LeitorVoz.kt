@@ -408,18 +408,13 @@ internal class LeitorVozAndroid internal constructor(
         erro: String? = null,
     ) {
         if (utteranceId == null) return
-        val encerramento =
+        val (focoAtual, callbacks) =
             synchronized(trava) {
                 if (utteranceId != utteranceAtual) return
-                val aoErro = aoErroAtual
-                val aoTerminar = aoTerminarAtual
-                utteranceAtual = null
-                aoTerminarAtual = null
-                aoErroAtual = null
-                Triple(foco, aoErro, aoTerminar)
+                foco to limparFalaAtual()
             }
-        encerramento.first?.soltar()
-        despacharCallbacks(encerramento.second, erro, encerramento.third)
+        focoAtual?.soltar()
+        despacharCallbacks(callbacks.first, erro, callbacks.second)
     }
 
     private fun executarFala(pedido: PedidoFala) {
@@ -445,12 +440,7 @@ internal class LeitorVozAndroid internal constructor(
             val callbacks =
                 synchronized(trava) {
                     if (utteranceAtual != idFala) return
-                    val aoErro = aoErroAtual
-                    val aoTerminar = aoTerminarAtual
-                    utteranceAtual = null
-                    aoTerminarAtual = null
-                    aoErroAtual = null
-                    aoErro to aoTerminar
+                    limparFalaAtual()
                 }
             runCatching { motorAtual.parar() }
             despacharCallbacks(
@@ -488,12 +478,7 @@ internal class LeitorVozAndroid internal constructor(
         val (motorAtual, focoAtual, callbacks) =
             synchronized(trava) {
                 if (utteranceAtual != idFala) return
-                val aoErro = aoErroAtual
-                val aoTerminar = aoTerminarAtual
-                utteranceAtual = null
-                aoTerminarAtual = null
-                aoErroAtual = null
-                Triple(tts, foco, aoErro to aoTerminar)
+                Triple(tts, foco, limparFalaAtual())
             }
         runCatching { motorAtual?.parar() }
         focoAtual?.soltar()
@@ -504,9 +489,7 @@ internal class LeitorVozAndroid internal constructor(
         val (motorAtual, focoAtual) =
             synchronized(trava) {
                 pendente = null
-                utteranceAtual = null
-                aoTerminarAtual = null
-                aoErroAtual = null
+                limparFalaAtual()
                 tts to foco
             }
         runCatching { motorAtual?.parar() }
@@ -519,9 +502,7 @@ internal class LeitorVozAndroid internal constructor(
                 liberado = true
                 pronto = false
                 pendente = null
-                utteranceAtual = null
-                aoTerminarAtual = null
-                aoErroAtual = null
+                limparFalaAtual()
                 val atual = tts
                 tts = null
                 atual to foco
@@ -529,6 +510,14 @@ internal class LeitorVozAndroid internal constructor(
         runCatching { motorAtual?.parar() }
         focoAtual?.soltar()
         runCatching { motorAtual?.encerrar() }
+    }
+
+    private fun limparFalaAtual(): Pair<((String) -> Unit)?, (() -> Unit)?> {
+        val callbacks = aoErroAtual to aoTerminarAtual
+        utteranceAtual = null
+        aoTerminarAtual = null
+        aoErroAtual = null
+        return callbacks
     }
 
     private fun despacharCallbacks(

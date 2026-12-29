@@ -3,14 +3,19 @@ package contraprova.conversa
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -24,6 +29,7 @@ import contraprova.ui.Espacamento
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.Titulo
+import contraprova.ui.pagina
 import java.util.UUID
 
 /** Linha do ritmo no replay, por exemplo "Ritmo: 42 s · 128 palavras por minuto · 2 pausas". */
@@ -56,13 +62,8 @@ fun TelaReplay(
             resumoEntrega.entregasPorTurno.associateBy { it.mensagemId }
         }
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.pagina(),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.md),
     ) {
         BotaoTexto(onClick = onVoltar) { Text("← Resultado") }
         Titulo("Replay comentado")
@@ -75,68 +76,62 @@ fun TelaReplay(
                 }
             }
             val entrega = if (m.autor == Autor.GERENTE) entregaPorMensagem[m.id] else null
-            Card(
-                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(ancora),
-                border = if (destacada) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                colors =
-                    if (destacada) {
-                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                    } else {
-                        CardDefaults.cardColors()
-                    },
+            Cartao(
+                modifier = Modifier.bringIntoViewRequester(ancora),
+                cor = if (destacada) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                borda = if (destacada) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                recuo = 14.dp,
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        if (entrega?.alertaMonologo == true) {
-                            Surface(
-                                shape = CircleShape,
-                                color = cores.warningContainer,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    if (entrega?.alertaMonologo == true) {
+                        Surface(
+                            shape = CircleShape,
+                            color = cores.warningContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Espacamento.sm, vertical = Espacamento.xs),
+                                horizontalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = Espacamento.sm, vertical = Espacamento.xs),
-                                    horizontalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = IconesContraprova.Alerta,
-                                        contentDescription = null,
-                                        tint = cores.onWarningContainer,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = "Monólogo longo · ${formatarDetalheEntregaTurno(entrega)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = cores.onWarningContainer,
-                                    )
-                                }
+                                Icon(
+                                    imageVector = IconesContraprova.Alerta,
+                                    contentDescription = null,
+                                    tint = cores.onWarningContainer,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Monólogo longo · ${formatarDetalheEntregaTurno(entrega)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cores.onWarningContainer,
+                                )
                             }
                         }
                     }
-                    Text(m.texto)
-                    m.ritmo?.let { Text(textoRitmo(it), style = MaterialTheme.typography.bodySmall) }
-                    entrega?.let { turno ->
-                        textoViciosTurno(turno)?.let { linhaVicios ->
-                            Apoio(linhaVicios, estilo = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    BotaoTexto(onClick = {
-                        val agora = System.currentTimeMillis()
-                        repetirAPartirDe(
-                            sessao,
-                            m.id,
-                            UUID.randomUUID().toString(),
-                            agora,
-                        )?.let(onRepetir)
-                    }) { Text("Repetir a partir daqui") }
                 }
+                Text(m.texto)
+                m.ritmo?.let { Text(textoRitmo(it), style = MaterialTheme.typography.bodySmall) }
+                entrega?.let { turno ->
+                    textoViciosTurno(turno)?.let { linhaVicios ->
+                        Apoio(linhaVicios, estilo = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                BotaoTexto(onClick = {
+                    val agora = System.currentTimeMillis()
+                    repetirAPartirDe(
+                        sessao,
+                        m.id,
+                        UUID.randomUUID().toString(),
+                        agora,
+                    )?.let(onRepetir)
+                }) { Text("Repetir a partir daqui") }
             }
             sessao.avaliacao
                 ?.comentarios

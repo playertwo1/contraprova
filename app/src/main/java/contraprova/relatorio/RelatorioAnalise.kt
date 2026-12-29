@@ -1,6 +1,7 @@
 package contraprova.relatorio
 
 import contraprova.analise.AVISO_CONFIANCA
+import contraprova.analise.Avaliacao
 import contraprova.analise.Criterio
 import contraprova.analise.OpcaoDecisao
 import contraprova.analise.SessaoAnalise
@@ -30,119 +31,10 @@ fun montarRelatorioAnalise(
     val subtitulo = "Data: $dataSessao · Rubrica D8 (${Criterio.entries.size} critérios · 100 pontos)"
 
     val textoConfianca = textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois)
-    val decisaoRotulo = rotuloOpcaoDecisao(sessao.decisao.opcao)
 
-    // Seção 1: Resumo e pontuação
-    val blocosResumo =
-        buildList {
-            add(BlocoRelatorio.CabecalhoSecao("Resumo e pontuação"))
-            add(BlocoRelatorio.Paragrafo("Pontuação total: ${avaliacao.total}/100", destaque = true))
-            decisaoRotulo?.let {
-                add(BlocoRelatorio.Paragrafo("Decisão registrada: $it."))
-            }
-            add(BlocoRelatorio.Paragrafo(textoConfianca))
-            add(BlocoRelatorio.Paragrafo(AVISO_CONFIANCA, secundario = true))
-        }
-
-    // Seção 2: Critérios e citações (nota sempre pareada com evidência)
-    val citacoes = citacoesDaAnalise(sessao)
-    val blocosCriterios =
-        buildList {
-            add(BlocoRelatorio.CabecalhoSecao("Critérios e citações"))
-            avaliacao.criterios.forEach { nota ->
-                val lacuna = lacunaDaNota(nota)
-                val alvos =
-                    citacoes
-                        .filter { it.criterio == nota.criterio }
-                        .map { it.alvo }
-                        .distinctBy { it.id }
-                val linhasEvidencia =
-                    buildList {
-                        add("Evidência citada: “${nota.evidencia}”")
-                        alvos.forEach { alvo ->
-                            if (alvo.texto.trim() != nota.evidencia.trim()) {
-                                add("${alvo.rotulo}: “${alvo.texto}”")
-                            }
-                        }
-                    }
-                add(
-                    BlocoRelatorio.BlocoCriterio(
-                        nome = nota.criterio.rotulo,
-                        notaTexto = "${nota.pontos}/${nota.criterio.maximo}",
-                        justificativa = nota.comentario,
-                        ajusteApp = textoAjusteNota(nota),
-                        citacoes = linhasEvidencia,
-                        detalhes =
-                            listOf(
-                                "O que ficou incerto" to lacuna.incerto,
-                                "Por que importa" to lacuna.porqueImporta,
-                                "Pergunta alternativa" to lacuna.perguntaAlternativa,
-                            ),
-                    ),
-                )
-            }
-        }
-
-    // Seção 3: Pontos cegos e desfechos
-    val blocosPontosCegos =
-        buildList {
-            add(BlocoRelatorio.CabecalhoSecao("Pontos cegos e desfechos"))
-            if (mapaPontosCegos != null) {
-                val esquecidosTexto =
-                    mapaPontosCegos.esquecidosAplicaveis().map { id ->
-                        pontoDoCatalogo(id)?.texto ?: id
-                    }
-                if (esquecidosTexto.isNotEmpty()) {
-                    add(
-                        BlocoRelatorio.ListaItens(
-                            titulo = "Pontos cegos identificados (${esquecidosTexto.size})",
-                            itens = esquecidosTexto,
-                        ),
-                    )
-                } else {
-                    add(
-                        BlocoRelatorio.Paragrafo(
-                            "Nenhum ponto cego aplicável ficou sem cobertura no mapa desta análise.",
-                            secundario = true,
-                        ),
-                    )
-                }
-                if (mapaPontosCegos.riscosDoCaso.isNotEmpty()) {
-                    add(
-                        BlocoRelatorio.ListaItens(
-                            titulo = "Riscos próprios do caso",
-                            itens = mapaPontosCegos.riscosDoCaso,
-                        ),
-                    )
-                }
-            } else {
-                add(
-                    BlocoRelatorio.Paragrafo(
-                        "Mapa de pontos cegos ainda não foi gerado localmente para esta análise.",
-                        secundario = true,
-                    ),
-                )
-            }
-            if (avaliacao.observado.isNotEmpty()) {
-                add(BlocoRelatorio.ListaItens(titulo = "Observado", itens = avaliacao.observado))
-            }
-            if (avaliacao.inferencia.isNotEmpty()) {
-                add(BlocoRelatorio.ListaItens(titulo = "Inferência", itens = avaliacao.inferencia))
-            }
-            if (avaliacao.desconhecido.isNotEmpty()) {
-                add(BlocoRelatorio.ListaItens(titulo = "Desconhecido", itens = avaliacao.desconhecido))
-            }
-            if (avaliacao.desfechosAlternativos.isNotEmpty()) {
-                add(
-                    BlocoRelatorio.ListaItens(
-                        titulo = "Outros desfechos possíveis",
-                        itens = avaliacao.desfechosAlternativos,
-                    ),
-                )
-            }
-        }
-
-    // Seção 4: Procedência do modelo
+    val blocosResumo = blocosResumoAnalise(avaliacao.total, sessao.decisao.opcao, textoConfianca)
+    val blocosCriterios = blocosCriteriosAnalise(sessao, avaliacao)
+    val blocosPontosCegos = blocosPontosCegosAnalise(avaliacao, mapaPontosCegos)
     val blocosProcedencia =
         montarBlocosProcedencia(
             modelo = sessao.modelo,
@@ -200,6 +92,89 @@ fun montarRelatorioAnalise(
         geradoEm = agora,
     )
 }
+
+private fun blocosResumoAnalise(
+    total: Int,
+    opcaoDecisao: OpcaoDecisao?,
+    textoConfianca: String,
+): List<BlocoRelatorio> =
+    buildList {
+        add(BlocoRelatorio.CabecalhoSecao("Resumo e pontuação"))
+        add(BlocoRelatorio.Paragrafo("Pontuação total: $total/100", destaque = true))
+        rotuloOpcaoDecisao(opcaoDecisao)?.let {
+            add(BlocoRelatorio.Paragrafo("Decisão registrada: $it."))
+        }
+        add(BlocoRelatorio.Paragrafo(textoConfianca))
+        add(BlocoRelatorio.Paragrafo(AVISO_CONFIANCA, secundario = true))
+    }
+
+private fun blocosCriteriosAnalise(
+    sessao: SessaoAnalise,
+    avaliacao: Avaliacao,
+): List<BlocoRelatorio> {
+    val citacoes = citacoesDaAnalise(sessao)
+    return buildList {
+        add(BlocoRelatorio.CabecalhoSecao("Critérios e citações"))
+        avaliacao.criterios.forEach { nota ->
+            val lacuna = lacunaDaNota(nota)
+            val alvos =
+                citacoes
+                    .filter { it.criterio == nota.criterio }
+                    .map { it.alvo }
+                    .distinctBy { it.id }
+            val linhasEvidencia =
+                buildList {
+                    add("Evidência citada: “${nota.evidencia}”")
+                    alvos.forEach { alvo ->
+                        if (alvo.texto.trim() != nota.evidencia.trim()) {
+                            add("${alvo.rotulo}: “${alvo.texto}”")
+                        }
+                    }
+                }
+            add(
+                BlocoRelatorio.BlocoCriterio(
+                    nome = nota.criterio.rotulo,
+                    notaTexto = "${nota.pontos}/${nota.criterio.maximo}",
+                    justificativa = nota.comentario,
+                    ajusteApp = textoAjusteNota(nota),
+                    citacoes = linhasEvidencia,
+                    detalhes =
+                        listOf(
+                            "O que ficou incerto" to lacuna.incerto,
+                            "Por que importa" to lacuna.porqueImporta,
+                            "Pergunta alternativa" to lacuna.perguntaAlternativa,
+                        ),
+                ),
+            )
+        }
+    }
+}
+
+private fun blocosPontosCegosAnalise(
+    avaliacao: Avaliacao,
+    mapaPontosCegos: MapaPontosCegos?,
+): List<BlocoRelatorio> =
+    buildList {
+        add(BlocoRelatorio.CabecalhoSecao("Pontos cegos e desfechos"))
+        if (mapaPontosCegos != null) {
+            val esquecidosTexto =
+                mapaPontosCegos.esquecidosAplicaveis().map { id ->
+                    pontoDoCatalogo(id)?.texto ?: id
+                }
+            if (esquecidosTexto.isNotEmpty()) {
+                add(BlocoRelatorio.ListaItens(titulo = "Pontos cegos identificados (${esquecidosTexto.size})", itens = esquecidosTexto))
+            } else {
+                add(BlocoRelatorio.Paragrafo("Nenhum ponto cego aplicável ficou sem cobertura no mapa desta análise.", secundario = true))
+            }
+            listaSeHouver("Riscos próprios do caso", mapaPontosCegos.riscosDoCaso)
+        } else {
+            add(BlocoRelatorio.Paragrafo("Mapa de pontos cegos ainda não foi gerado localmente para esta análise.", secundario = true))
+        }
+        listaSeHouver("Observado", avaliacao.observado)
+        listaSeHouver("Inferência", avaliacao.inferencia)
+        listaSeHouver("Desconhecido", avaliacao.desconhecido)
+        listaSeHouver("Outros desfechos possíveis", avaliacao.desfechosAlternativos)
+    }
 
 private fun rotuloOpcaoDecisao(opcao: OpcaoDecisao?): String? =
     when (opcao) {

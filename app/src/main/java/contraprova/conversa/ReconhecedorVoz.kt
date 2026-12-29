@@ -140,11 +140,15 @@ internal class ReconhecedorVozAndroid private constructor(
         aoErro: (String) -> Unit,
         aoEncerrar: () -> Unit,
     ) {
+        fun falhar(mensagem: String) {
+            aoErro(mensagem)
+            aoEncerrar()
+        }
+
         val (podeUsar, usarLocal) = verificarDisponibilidade()
         val ctx = appContext
         if (!podeUsar || ctx == null) {
-            aoErro("Reconhecimento de voz indisponível neste aparelho. Continue digitando.")
-            aoEncerrar()
+            falhar("Reconhecimento de voz indisponível neste aparelho. Continue digitando.")
             return
         }
         liberar()
@@ -157,8 +161,7 @@ internal class ReconhecedorVozAndroid private constructor(
                 }
             }.getOrNull()
         if (instancia == null) {
-            aoErro("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
-            aoEncerrar()
+            falhar("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
             return
         }
         recognizer = instancia
@@ -181,22 +184,14 @@ internal class ReconhecedorVozAndroid private constructor(
                 }
 
                 override fun onResults(results: Bundle?) {
-                    val texto =
-                        results
-                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull()
-                            .orEmpty()
+                    val texto = results.primeiroTexto()
                     destruirInstancia(instancia)
                     if (texto.isNotBlank()) aoFinal(texto)
                     aoEncerrar()
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
-                    val texto =
-                        partialResults
-                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull()
-                            .orEmpty()
+                    val texto = partialResults.primeiroTexto()
                     if (texto.isNotBlank()) aoParcial(texto)
                 }
 
@@ -218,8 +213,7 @@ internal class ReconhecedorVozAndroid private constructor(
             instancia.startListening(intent)
         }.onFailure {
             destruirInstancia(instancia)
-            aoErro("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
-            aoEncerrar()
+            falhar("Não foi possível iniciar o reconhecimento de voz. Continue digitando.")
         }
     }
 
@@ -239,6 +233,8 @@ internal class ReconhecedorVozAndroid private constructor(
     override fun liberar() {
         cancelar()
     }
+
+    private fun Bundle?.primeiroTexto(): String = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
     private fun destruirInstancia(instancia: SpeechRecognizer) {
         if (recognizer === instancia) {

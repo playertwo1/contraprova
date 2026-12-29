@@ -103,3 +103,11 @@ internal fun montarBlocosProcedencia(
             }
         add(BlocoRelatorio.ListaItens(itens = itens))
     }
+
+/** Acrescenta a lista só quando há itens. */
+internal fun MutableList<BlocoRelatorio>.listaSeHouver(
+    titulo: String,
+    itens: List<String>,
+) {
+    if (itens.isNotEmpty()) add(BlocoRelatorio.ListaItens(titulo, itens))
+}
