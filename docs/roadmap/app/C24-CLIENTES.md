@@ -4,7 +4,7 @@
 
 **Resultado:** o autor escolhe um possível cliente, escolhe o assunto e conversa, sem precisar gerar um caso de crédito.
 
-**Pré-requisito:** C22 em código. Aba Clientes da C23.2. Ficha da [C28](C28-PERSONALIDADE.md).
+**Pré-requisito:** C22 em código. Aba Clientes da C23.2. [C28](C28-PERSONALIDADE.md) em código.
 
 **Origem:** `personas.json`, `cenarios.json` e `PARES_PROIBIDOS` do Negotiation Arena, copiados sem editar aquele repositório (D14). [Comparativo](../../reviews/ARENA-NO-APP-2026-12-29.md).
 

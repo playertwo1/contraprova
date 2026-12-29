@@ -2,7 +2,7 @@
 
 [Roadmap](docs/roadmap/APP.md) · [Fase C22](docs/roadmap/app/C22-LINGUAGEM.md) · [Resultados da C22](docs/reviews/C22.md)
 
-- **Base** — `main` com a v0.3.14 (`versionCode` 17) e, sem publicar, a linguagem "Duas tintas" (C22) e a revisão do código. A C22 espera a medição em aparelho físico (C22.6) e o aceite do autor. Depois: C23, C24, C25 e só então C6, C7 e C8. Proposta aguardando aprovação: [C28](docs/roadmap/app/C28-PERSONALIDADE.md), clientes com personalidade, entre C23 e C24.
+- **Base** — `main` com a v0.3.14 (`versionCode` 17) e, sem publicar, a linguagem "Duas tintas" (C22) e a revisão do código. A C22 espera a medição em aparelho físico (C22.6) e o aceite do autor. Depois: C23, [C28](docs/roadmap/app/C28-PERSONALIDADE.md) (clientes com personalidade), C24, C25 e só então C6, C7 e C8.
 - **Verificação** — Em 29/12, no emulador API 36: `ktlintCheck`, lint, **830 testes unitários** e os dois APKs: PASS. Instrumentados: 271 testes, 264 aprovados e 7 falhas, as mesmas que já existiam antes da revisão ([lista](docs/reviews/C22.md)). Voz real, TalkBack, IA real e aparelho físico: NOT_RUN nesta revisão.
 - **Falha intermitente aberta** — `PercursoConversaTest.repetirPeloReplay…`: a fala é enviada e contada, mas às vezes a lista não rola até a resposta. Repetida isolada, passou 6 de 6. O código da rolagem não mudou.
 - **Aparelho físico** — o pacote de teste `contraprova.android.teste` pode ainda estar instalado no Galaxy SM-S938B; falta conferir e remover.

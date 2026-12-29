@@ -4,7 +4,7 @@
 
 **Resultado:** cada cliente tem história, limites e um jeito que se reconhece sem ver o nome, e reage ao que o gerente fez ao longo da conversa.
 
-**Pré-requisito:** C22 em código. Vale já para as conversas que nascem de um caso; a C24 usa a mesma ficha.
+**Pré-requisito:** C23 em código. Ordem aprovada pelo autor em 29/12/2026: C23 → C28 → C24. Vale já para as conversas que nascem de um caso; a C24 usa a mesma ficha.
 
 **Origem:** [estudo de TinyTroupe, eliza e character card](../../reviews/PERSONALIDADE-CLIENTES-2026-12-29.md). Ideias adaptadas, sem dependência nova.
 

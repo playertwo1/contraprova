@@ -66,15 +66,15 @@ A inclusão das sete fases foi aprovada para planejamento em 16/12/2026. Os resp
 
 Aprovada pelo autor em 29/12/2026: telas e direção, ordem, Clientes na barra no lugar de Ajustes e encontro contando como sessão da semana, fora do indicador de pontos cegos. [Telas, mapa e animações](../../design/v2/README.md) · [O que do Arena já está no app](../reviews/ARENA-NO-APP-2026-12-29.md).
 
-**Sequência aprovada** — C22 → C23 → C24 → C25 antes de C6, C7 e C8. Assim a calibração, a v1.0.0 e o mês de uso real medem o app que vai ficar. C26 e C27 depois de CP8.
+**Sequência aprovada** — C22 → C23 → C28 → C24 → C25 antes de C6, C7 e C8. Assim a calibração, a v1.0.0 e o mês de uso real medem o app que vai ficar. C26 e C27 depois de CP8.
 
-**Inclusão proposta** — [C28](app/C28-PERSONALIDADE.md) entre C23 e C24, a partir do [estudo de personalidade](../reviews/PERSONALIDADE-CLIENTES-2026-12-29.md) pedido pelo autor em 29/12/2026. Fazer antes da C24 evita escrever os 6 clientes duas vezes. A posição na ordem aguarda aprovação.
+**C28 incluída** — [C28](app/C28-PERSONALIDADE.md) entre C23 e C24, a partir do [estudo de personalidade](../reviews/PERSONALIDADE-CLIENTES-2026-12-29.md) pedido pelo autor em 29/12/2026. Fazer antes da C24 evita escrever os 6 clientes duas vezes. Posição aprovada pelo autor em 29/12/2026.
 
 | Fase | Resultado | Checkpoint | Estado | Documento |
 |---|---|---|---|---|
 | C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em código (medição no aparelho e aceite pendentes) | [Linguagem visual](app/C22-LINGUAGEM.md) |
 | C23 | Todas as telas redesenhadas, da abertura aos erros. | CP23 | Não iniciada | [Telas redesenhadas](app/C23-TELAS.md) |
-| C28 | Cada cliente tem história, limites e jeito próprios, e reage ao que o gerente fez. | CP28 | Não iniciada (ordem aguarda aprovação) | [Clientes com personalidade](app/C28-PERSONALIDADE.md) |
+| C28 | Cada cliente tem história, limites e jeito próprios, e reage ao que o gerente fez. | CP28 | Não iniciada | [Clientes com personalidade](app/C28-PERSONALIDADE.md) |
 | C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Não iniciada | [Clientes e encontros](app/C24-CLIENTES.md) |
 | C25 | O nível muda o cliente, e cada tipo de conversa tem sua régua. | CP25 | Não iniciada | [Dificuldade e rubricas](app/C25-DIFICULDADE.md) |
 | C26 | O cliente lembra de você e dá para comparar encontros. | CP26 | Condicional a CP8 | [Caderno do cliente](app/C26-CADERNO.md) |
