@@ -432,7 +432,13 @@ internal fun calcularSequencia(
             .toCollection(linkedSetOf())
 
     val semanasComProtecao = protegidosExistentes.mapTo(HashSet()) { inicioSemanaCivil(it) }
-    val diaCandidato = encontrarDiaParaProtecaoAutomatica(hoje, diasPraticados, protegidosExistentes)
+    val praticouHoje = hoje in diasPraticados
+    val diaCandidato =
+        if (praticouHoje) {
+            encontrarDiaParaProtecaoAutomatica(hoje, diasPraticados, protegidosExistentes)
+        } else {
+            null
+        }
     val houveNovaProtecao =
         if (diaCandidato != null && inicioSemanaCivil(diaCandidato) !in semanasComProtecao) {
             protegidosExistentes.add(diaCandidato)
@@ -440,9 +446,22 @@ internal fun calcularSequencia(
         } else {
             false
         }
+    val diaPendente =
+        if (!praticouHoje) {
+            encontrarDiaPendenteParaProtecao(hoje, diasPraticados, protegidosExistentes)
+                ?.takeIf { inicioSemanaCivil(it) !in semanasComProtecao }
+        } else {
+            null
+        }
 
     val diasProtegidosEfetivos: Set<LocalDate> = protegidosExistentes
-    val diasConsecutivos = contarSequenciaAtual(hoje, diasPraticados, diasProtegidosEfetivos)
+    val diasProtegidosParaContagem =
+        if (diaPendente != null) {
+            diasProtegidosEfetivos + diaPendente
+        } else {
+            diasProtegidosEfetivos
+        }
+    val diasConsecutivos = contarSequenciaAtual(hoje, diasPraticados, diasProtegidosParaContagem)
     val melhorSequencia = calcularMelhorSequencia(diasPraticados, diasProtegidosEfetivos)
     val semanasNaMeta = contarSemanasConsecutivasNaMeta(avaliadas, hoje, zona)
 
@@ -454,6 +473,7 @@ internal fun calcularSequencia(
                 when {
                     dia in diasPraticados -> EstadoDiaSequencia.PRATICADO
                     dia in diasProtegidosEfetivos -> EstadoDiaSequencia.PROTEGIDO
+                    dia == diaPendente -> EstadoDiaSequencia.PROTECAO_PENDENTE
                     else -> EstadoDiaSequencia.VAZIO
                 }
             DiaSemanaSequencia(
@@ -470,9 +490,11 @@ internal fun calcularSequencia(
             diasConsecutivos = diasConsecutivos,
             melhorSequenciaDias = maxOf(melhorSequencia, diasConsecutivos),
             semanasConsecutivasNaMeta = semanasNaMeta,
-            praticouHoje = hoje in diasPraticados,
+            praticouHoje = praticouHoje,
             protecaoUsadaNaSemana = diaProtegidoNaSemana != null,
             diaProtecaoNaSemana = diaProtegidoNaSemana?.dayOfWeek,
+            protecaoPendenteHoje = diaPendente != null,
+            diaProtecaoPendente = diaPendente?.dayOfWeek,
             diasDaSemana = diasDaSemana,
         )
     return ResultadoSequencia(
@@ -485,25 +507,17 @@ internal fun calcularSequencia(
 private fun inicioSemanaCivil(dia: LocalDate): LocalDate = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 /**
- * Identifica um único dia sem prática que pode ser protegido automaticamente para preservar a sequência ativa:
- * - Se hoje ainda não teve prática: verifica se ontem faltou e anteontem foi praticado.
- * - Se hoje teve prática: percorre para trás até a primeira lacuna dentro da semana atual (ou ontem)
- *   e só protege se o dia imediatamente anterior à lacuna tiver prática.
+ * Identifica um único dia sem prática que pode ser protegido automaticamente após a prática de hoje:
+ * percorre para trás a partir de ontem até a primeira lacuna dentro da semana atual (ou ontem)
+ * e só protege se o dia imediatamente anterior à lacuna tiver prática.
  */
 private fun encontrarDiaParaProtecaoAutomatica(
     hoje: LocalDate,
     diasPraticados: Set<LocalDate>,
     protegidos: Set<LocalDate>,
 ): LocalDate? {
-    if (diasPraticados.isEmpty()) return null
+    if (diasPraticados.isEmpty() || hoje !in diasPraticados) return null
     val ontem = hoje.minusDays(1)
-    if (hoje !in diasPraticados) {
-        return if (ontem !in diasPraticados && ontem !in protegidos && hoje.minusDays(2) in diasPraticados) {
-            ontem
-        } else {
-            null
-        }
-    }
     var cursor = ontem
     val inicioSemanaAtual = inicioSemanaCivil(hoje)
     while (cursor in diasPraticados || cursor in protegidos) {
@@ -512,6 +526,24 @@ private fun encontrarDiaParaProtecaoAutomatica(
     val dentroDaJanelaElegivel = cursor == ontem || !cursor.isBefore(inicioSemanaAtual)
     return if (dentroDaJanelaElegivel && cursor.minusDays(1) in diasPraticados) {
         cursor
+    } else {
+        null
+    }
+}
+
+/**
+ * Identifica se ontem é uma lacuna recuperável com a proteção semanal caso o usuário pratique hoje,
+ * sem consumir nem gravar a proteção antes da prática de hoje.
+ */
+private fun encontrarDiaPendenteParaProtecao(
+    hoje: LocalDate,
+    diasPraticados: Set<LocalDate>,
+    protegidos: Set<LocalDate>,
+): LocalDate? {
+    if (diasPraticados.isEmpty() || hoje in diasPraticados) return null
+    val ontem = hoje.minusDays(1)
+    return if (ontem !in diasPraticados && ontem !in protegidos && hoje.minusDays(2) in diasPraticados) {
+        ontem
     } else {
         null
     }

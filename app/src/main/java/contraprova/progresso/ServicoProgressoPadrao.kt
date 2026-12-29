@@ -116,7 +116,7 @@ class ServicoProgressoPadrao(
                     }
                 resultado to daSemana
             }
-        persistirProtecaoSequencia(resultadoSequencia)
+        persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
         val (analisesDaSemana, conversasDaSemana) = sessoesDaSemana
         if (analisesDaSemana.isEmpty() && conversasDaSemana.isEmpty()) {
             return ResumoLembreteDiario(
@@ -186,7 +186,7 @@ class ServicoProgressoPadrao(
                     )
                 inicio to resultadoSeq
             }
-        persistirProtecaoSequencia(resultadoSequencia)
+        persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
         return resumo
     }
 
@@ -215,7 +215,7 @@ class ServicoProgressoPadrao(
                     agora = agora,
                 )
             }
-        persistirProtecaoSequencia(resultadoSequencia)
+        persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
         return metricas
     }
 
@@ -272,12 +272,16 @@ class ServicoProgressoPadrao(
                     diasProtegidosSalvos = diasSalvos,
                 )
             }
-        persistirProtecaoSequencia(resultado)
+        persistirProtecaoSequencia(resultado, sessoesAtuais, conversasAtuais)
         return resultado.resumo
     }
 
-    private suspend fun persistirProtecaoSequencia(resultado: ResultadoSequencia) {
-        if (resultado.houveNovaProtecao && config != null) {
+    private suspend fun persistirProtecaoSequencia(
+        resultado: ResultadoSequencia,
+        sessoesAtuais: List<SessaoAnalise>,
+        conversasAtuais: List<SessaoConversa>,
+    ) {
+        if (resultado.houveNovaProtecao && resultado.resumo.praticouHoje && config != null) {
             val praticados = diasPraticados(sessoesAtuais, conversasAtuais, zona)
             config.atualizar { atual ->
                 val mesclados =

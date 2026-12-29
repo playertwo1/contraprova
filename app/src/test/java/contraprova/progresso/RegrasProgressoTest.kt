@@ -1,5 +1,6 @@
 package contraprova.progresso
 
+import androidx.compose.ui.graphics.Color
 import contraprova.analise.*
 import contraprova.caso.*
 import contraprova.conversa.*
@@ -16,6 +17,8 @@ import contraprova.dados.TrechoEntidade
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.validarSchemaEstritoCompartilhado
+import contraprova.lembretes.decidirLembreteDoDia
+import contraprova.ui.CoresContraprova
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -643,13 +646,13 @@ class RegrasProgressoTest {
             assertEquals(1, emUtc.resumo.diasConsecutivos)
             assertFalse(emUtc.resumo.praticouHoje)
 
-            // Persistência idempotente em cargas repetidas via ServicoProgressoPadrao
+            // Leituras antes da prática de hoje não gravam proteção; após a prática de hoje gravam uma única vez
             val segunda = emDataHora(2026, 12, 7, 10, 0, zonaSp)
             val terca = emDataHora(2026, 12, 8, 10, 0, zonaSp)
             val quinta = emDataHora(2026, 12, 10, 12, 0, zonaSp)
             var salvamentos = 0
             var atualizacoes = 0
-            var configSalva = ConfigApp()
+            var configSalva = ConfigApp(lembretesAtivos = true)
             val repoConfig =
                 object : RepositorioConfig {
                     override suspend fun carregar(): ConfigApp = configSalva
@@ -681,17 +684,18 @@ class RegrasProgressoTest {
                         agora: Long,
                     ) = Unit
                 }
+            val sessoesLista =
+                mutableListOf(
+                    analise("s1", "c1", segunda, false),
+                    analise("s2", "c2", terca, false),
+                )
             val sessoesArquivo =
                 object : ArquivoSessoes {
                     override suspend fun salvar(sessao: SessaoAnalise) = Unit
 
                     override suspend fun buscar(id: String): SessaoAnalise? = null
 
-                    override suspend fun listar(): List<SessaoAnalise> =
-                        listOf(
-                            analise("s1", "c1", segunda, false),
-                            analise("s2", "c2", terca, false),
-                        )
+                    override suspend fun listar(): List<SessaoAnalise> = sessoesLista.toList()
 
                     override suspend fun doCaso(casoId: String): SessaoAnalise? = null
                 }
@@ -726,11 +730,38 @@ class RegrasProgressoTest {
                     config = repoConfig,
                 )
 
+            // Sem prática hoje: resumoSequencia, resumoInicio, metricas e decidirLembreteDoDia não gravam nada
+            val resumoSemPratica = servico.resumoSequencia(quinta)
+            val inicioSemPratica = servico.resumoInicio(quinta)
+            val metricasSemPratica = servico.metricas(quinta)
+            val lembreteSemPratica = decidirLembreteDoDia(configSalva, servico, quinta)
+
+            assertEquals(2, resumoSemPratica.diasConsecutivos)
+            assertFalse(resumoSemPratica.protecaoUsadaNaSemana)
+            assertTrue(resumoSemPratica.protecaoPendenteHoje)
+            assertEquals(DayOfWeek.WEDNESDAY, resumoSemPratica.diaProtecaoPendente)
+            assertEquals(
+                EstadoDiaSequencia.PROTECAO_PENDENTE,
+                resumoSemPratica.diasDaSemana.first { it.diaSemana == DayOfWeek.WEDNESDAY }.estado,
+            )
+            assertEquals(resumoSemPratica, inicioSemPratica.metricas.sequencia)
+            assertEquals(resumoSemPratica, metricasSemPratica.sequencia)
+            assertNotNull(lembreteSemPratica)
+            assertTrue(lembreteSemPratica!!.mensagem.contains("proteção semanal"))
+            assertEquals(0, salvamentos)
+            assertEquals(0, atualizacoes)
+            assertEquals(emptyList<String>(), configSalva.diasProtegidosSequencia)
+
+            // Após completar uma sessão avaliada na quinta, grava quarta uma única vez e mantém a sequência
+            sessoesLista.add(analise("s3", "c3", quinta, false))
             val primeiraCarga = servico.metricas(quinta)
             val segundaCarga = servico.metricas(quinta)
 
-            assertEquals(2, primeiraCarga.sequencia.diasConsecutivos)
+            assertEquals(3, primeiraCarga.sequencia.diasConsecutivos)
+            assertTrue(primeiraCarga.sequencia.praticouHoje)
             assertTrue(primeiraCarga.sequencia.protecaoUsadaNaSemana)
+            assertFalse(primeiraCarga.sequencia.protecaoPendenteHoje)
+            assertNull(primeiraCarga.sequencia.diaProtecaoPendente)
             assertEquals(DayOfWeek.WEDNESDAY, primeiraCarga.sequencia.diaProtecaoNaSemana)
             assertEquals(primeiraCarga.sequencia, segundaCarga.sequencia)
             assertEquals(0, salvamentos)
@@ -744,7 +775,7 @@ class RegrasProgressoTest {
             val zonaSp = ZoneId.of("America/Sao_Paulo")
             // Cenário de mudança de fuso: 2026-12-08 (terça) estava salvo como protegido, mas no fuso atual
             // a sessão noturna caiu na terça (08/12). O aluno praticou segunda (07/12), terça (08/12) e quarta (09/12),
-            // faltou na quinta (10/12) e abre o app na sexta (11/12).
+            // faltou na quinta (10/12) e praticou na sexta (11/12).
             val segunda = emDataHora(2026, 12, 7, 10, 0, zonaSp)
             val terca = Instant.parse("2026-12-09T01:30:00Z").toEpochMilli() // 08/12 22:30 em São Paulo
             val quarta = emDataHora(2026, 12, 9, 10, 0, zonaSp)
@@ -803,6 +834,7 @@ class RegrasProgressoTest {
                             analise("s1", "c1", segunda, false),
                             analise("s2", "c2", terca, false),
                             analise("s3", "c3", quarta, false),
+                            analise("s4", "c4", sexta, false),
                         )
 
                     override suspend fun doCaso(casoId: String): SessaoAnalise? = null
@@ -841,7 +873,7 @@ class RegrasProgressoTest {
             val primeiraCarga = servico.metricas(sexta)
             val segundaCarga = servico.metricas(sexta)
 
-            assertEquals(3, primeiraCarga.sequencia.diasConsecutivos)
+            assertEquals(4, primeiraCarga.sequencia.diasConsecutivos)
             assertTrue(primeiraCarga.sequencia.protecaoUsadaNaSemana)
             assertEquals(DayOfWeek.THURSDAY, primeiraCarga.sequencia.diaProtecaoNaSemana)
             assertEquals(primeiraCarga.sequencia, segundaCarga.sequencia)
@@ -851,6 +883,113 @@ class RegrasProgressoTest {
                 configSalva.diasProtegidosSequencia,
             )
         }
+
+    @Test
+    fun faltarOntemEHojeZeraSequenciaSemConsumirProtecaoDaSemana() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        // Praticou segunda 07/12 e terça 08/12; faltou quarta 09/12 e quinta 10/12; hoje é sexta 11/12 sem prática
+        val analises =
+            listOf(
+                analise("a1", "c1", emDataHora(2026, 12, 7, 10, 0, zona), false),
+                analise("a2", "c2", emDataHora(2026, 12, 8, 10, 0, zona), false),
+            )
+        val sexta = emDataHora(2026, 12, 11, 18, 0, zona)
+
+        val resultado = calcularSequencia(analises, emptyList(), sexta, zona)
+
+        assertEquals(0, resultado.resumo.diasConsecutivos)
+        assertEquals(2, resultado.resumo.melhorSequenciaDias)
+        assertFalse(resultado.resumo.protecaoUsadaNaSemana)
+        assertFalse(resultado.resumo.protecaoPendenteHoje)
+        assertNull(resultado.resumo.diaProtecaoPendente)
+        assertFalse(resultado.houveNovaProtecao)
+        assertEquals(emptyList<String>(), resultado.diasProtegidosAtualizados)
+    }
+
+    @Test
+    fun rotuloDiaSemanaBannerPendenteECoresDiaPraticadoAtendemAcessibilidade() {
+        assertEquals("Seg", rotuloDiaSemana(DayOfWeek.MONDAY, 1.0f))
+        assertEquals("Qui", rotuloDiaSemana(DayOfWeek.THURSDAY, 1.3f))
+        assertEquals("S", rotuloDiaSemana(DayOfWeek.MONDAY, 1.5f))
+        assertEquals("Q", rotuloDiaSemana(DayOfWeek.THURSDAY, 2.0f))
+        assertEquals("D", rotuloDiaSemana(DayOfWeek.SUNDAY, 2.0f))
+
+        val textoPendente =
+            textoStatusProtecaoSemanal(
+                ResumoSequencia(
+                    diasConsecutivos = 3,
+                    protecaoPendenteHoje = true,
+                    diaProtecaoPendente = DayOfWeek.THURSDAY,
+                ),
+            )
+        assertEquals(
+            "Pratique hoje para ativar a proteção de quinta · Proteção ainda disponível",
+            textoPendente,
+        )
+
+        val coresEscuro =
+            CoresContraprova(
+                success = Color(0xFF34D399),
+                onSuccess = Color(0xFF022C22),
+                successContainer = Color(0xFF064E3B),
+                onSuccessContainer = Color(0xFFA7F3D0),
+                danger = Color(0xFFFB7185),
+                onDanger = Color(0xFF4C0519),
+                dangerContainer = Color(0xFF4C0519),
+                onDangerContainer = Color(0xFFFECDD3),
+                warning = Color(0xFFFBBF24),
+                onWarning = Color(0xFF451A03),
+                warningContainer = Color(0xFF451A03),
+                onWarningContainer = Color(0xFFFDE68A),
+            )
+        val coresClaro =
+            CoresContraprova(
+                success = Color(0xFF10B981),
+                onSuccess = Color(0xFF022C22),
+                successContainer = Color(0xFFECFDF5),
+                onSuccessContainer = Color(0xFF047857),
+                danger = Color(0xFFE11D48),
+                onDanger = Color.White,
+                dangerContainer = Color(0xFFFFF1F2),
+                onDangerContainer = Color(0xFFBE123C),
+                warning = Color(0xFFD97706),
+                onWarning = Color(0xFF2A2A2A),
+                warningContainer = Color(0xFFFFFBEB),
+                onWarningContainer = Color(0xFFB45309),
+            )
+
+        val (fundoEscuro, iconeEscuro) = coresDiaPraticado(coresEscuro)
+        val (fundoClaro, iconeClaro) = coresDiaPraticado(coresClaro)
+        assertEquals(coresEscuro.success, fundoEscuro)
+        assertEquals(coresEscuro.onSuccess, iconeEscuro)
+        assertNotEquals(Color.White, iconeEscuro)
+        assertEquals(coresClaro.success, fundoClaro)
+        assertEquals(coresClaro.onSuccess, iconeClaro)
+        assertNotEquals(Color.White, iconeClaro)
+        assertTrue(contrasteWcag(fundoEscuro, iconeEscuro) >= 7.0)
+        assertTrue(contrasteWcag(fundoClaro, iconeClaro) >= 3.0)
+    }
+
+    private fun contrasteWcag(
+        corA: Color,
+        corB: Color,
+    ): Double {
+        val lumA = luminanciaRelativa(corA)
+        val lumB = luminanciaRelativa(corB)
+        val maior = maxOf(lumA, lumB)
+        val menor = minOf(lumA, lumB)
+        return (maior + 0.05) / (menor + 0.05)
+    }
+
+    private fun luminanciaRelativa(cor: Color): Double {
+        fun canal(valor: Float): Double =
+            if (valor <= 0.03928f) {
+                valor / 12.92
+            } else {
+                Math.pow((valor + 0.055) / 1.055, 2.4)
+            }
+        return 0.2126 * canal(cor.red) + 0.7152 * canal(cor.green) + 0.0722 * canal(cor.blue)
+    }
 
     private fun emDataHora(
         ano: Int,
