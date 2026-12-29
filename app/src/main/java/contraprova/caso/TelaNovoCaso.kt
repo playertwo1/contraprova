@@ -63,12 +63,7 @@ fun TelaNovoCaso(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BotaoVoltarPadrao(
-            onClick =
-                if (estado.gerando) {
-                    modelo.cancelar()
-                } else {
-                    onVoltar
-                },
+            onClick = if (estado.gerando) modelo::cancelar else onVoltar,
         )
         Text(
             "Novo caso",

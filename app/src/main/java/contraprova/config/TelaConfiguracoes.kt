@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,34 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -92,7 +77,6 @@ import contraprova.dados.PROVEDORES_PADRAO
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.RegistroFalhas
 import contraprova.dados.RepositorioConfig
-import contraprova.dados.TAMANHO_MINIMO_SENHA
 import contraprova.dados.TipoProvedorIa
 import contraprova.dados.TrechoBackup
 import contraprova.dados.VELOCIDADES_LEITURA
@@ -100,20 +84,15 @@ import contraprova.dados.abrirBanco
 import contraprova.dados.aplicarProvedorEmTodos
 import contraprova.dados.decifrarBackup
 import contraprova.dados.ehBackupCifrado
-import contraprova.dados.esforcosDisponiveis
 import contraprova.dados.exportarBackup
 import contraprova.dados.formatarVelocidadeLeitura
 import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
-import contraprova.dados.modelosSugeridos
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.dados.planejarImportacao
 import contraprova.ia.Papel
-import contraprova.lembretes.MINIMO_REVISOES_OPCOES
 import contraprova.lembretes.StatusNotificacaoSistema
 import contraprova.lembretes.abrirConfiguracoesNotificacao
-import contraprova.lembretes.formatarHorarioLembrete
-import contraprova.lembretes.formatarResumoAgendamentoLembrete
 import contraprova.lembretes.marcarPermissaoNotificacaoSolicitada
 import contraprova.lembretes.sincronizarLembretes
 import contraprova.lembretes.verificarStatusNotificacao
@@ -123,7 +102,6 @@ import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Raios
 import contraprova.ui.executarEstadoTela
@@ -133,49 +111,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val OUTRO = "__outro__"
-private const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
-
-private fun rotuloPapel(papel: Papel): String =
+internal fun rotuloPapel(papel: Papel): String =
     when (papel) {
         Papel.GERADOR -> "Gerador de casos"
         Papel.PERSONA -> "Personagem do cliente"
         Papel.CONTRAPROVA -> "Contraprova"
         Papel.AVALIADOR -> "Avaliador"
     }
-
-internal class ControleBackupEmAndamento(
-    statusInicial: String? = null,
-) {
-    var statusEmAndamento by mutableStateOf(statusInicial)
-        private set
-
-    val ocupado: Boolean
-        get() = statusEmAndamento != null
-
-    fun iniciar(mensagem: String): Boolean {
-        if (ocupado) return false
-        statusEmAndamento = mensagem
-        return true
-    }
-
-    fun finalizar() {
-        statusEmAndamento = null
-    }
-
-    suspend inline fun executar(
-        mensagem: String,
-        bloco: suspend () -> Unit,
-    ): Boolean {
-        if (!iniciar(mensagem)) return false
-        try {
-            bloco()
-        } finally {
-            finalizar()
-        }
-        return true
-    }
-}
 
 @Composable
 fun TelaConfiguracoes(
@@ -983,631 +925,3 @@ private fun LinhaAcaoAjustes(
         )
     }
 }
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SecaoLembretes(
-    config: ConfigApp,
-    statusNotificacao: StatusNotificacaoSistema,
-    permissaoNegadaNaSessao: Boolean,
-    aoAlternarAtivos: (Boolean) -> Unit,
-    aoAbrirConfiguracoesSistema: () -> Unit,
-    aoAbrirHorario: () -> Unit,
-    aoSelecionarMinimoRevisoes: (Int) -> Unit,
-    aoAlternarMetaSemanal: (Boolean) -> Unit,
-) {
-    val lembretesEfetivamenteAtivos = config.lembretesAtivos && statusNotificacao.podeNotificar
-    val exibirBannerRecuperacao = statusNotificacao.bloqueadaNoSistema || permissaoNegadaNaSessao
-
-    Text(
-        "Lembretes",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
-    )
-    Spacer(Modifier.height(Espacamento.sm))
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.padrao),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .toggleable(
-                        value = lembretesEfetivamenteAtivos,
-                        role = Role.Switch,
-                        onValueChange = aoAlternarAtivos,
-                    ).padding(Espacamento.lg),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
-                    Text(
-                        "Lembretes diários de prática",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(Espacamento.xs))
-                    Text(
-                        "Avise quando houver revisões pendentes ou sessões restantes na semana.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = lembretesEfetivamenteAtivos,
-                    onCheckedChange = null,
-                )
-            }
-            AnimatedVisibility(visible = exibirBannerRecuperacao) {
-                BannerRecuperacaoNotificacoes(
-                    canalSilenciado = statusNotificacao == StatusNotificacaoSistema.CANAL_SILENCIADO,
-                    aoAbrirConfiguracoes = aoAbrirConfiguracoesSistema,
-                    modifier =
-                        Modifier.padding(
-                            start = Espacamento.lg,
-                            end = Espacamento.lg,
-                            bottom = Espacamento.lg,
-                        ),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            AnimatedVisibility(visible = lembretesEfetivamenteAtivos) {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable(onClick = aoAbrirHorario)
-                            .padding(Espacamento.lg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            "Horário preferido",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                        ) {
-                            Text(
-                                formatarHorarioLembrete(config.lembreteHora, config.lembreteMinuto),
-                                style = MaterialTheme.typography.numero,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Icon(
-                                imageVector = IconesContraprova.SetaDireita,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(Espacamento.lg),
-                        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    ) {
-                        Text(
-                            "Avisar a partir de",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                        ) {
-                            MINIMO_REVISOES_OPCOES.forEach { minimo ->
-                                val selecionado = config.lembreteMinimoRevisoes == minimo
-                                val rotulo = if (minimo == 1) "1 revisão" else "$minimo revisões"
-                                FilterChip(
-                                    selected = selecionado,
-                                    onClick = { aoSelecionarMinimoRevisoes(minimo) },
-                                    label = { Text(if (selecionado) "✓ $rotulo" else rotulo) },
-                                )
-                            }
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .toggleable(
-                                value = config.lembreteMetaSemanal,
-                                role = Role.Switch,
-                                onValueChange = aoAlternarMetaSemanal,
-                            ).padding(Espacamento.lg),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
-                            Text(
-                                "Lembrete da meta semanal",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(Espacamento.xs))
-                            Text(
-                                "Lembrar quando faltarem sessões para completar 3 por semana.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = config.lembreteMetaSemanal,
-                            onCheckedChange = null,
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(visible = !lembretesEfetivamenteAtivos) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Espacamento.lg, vertical = Espacamento.md)
-                            .semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                ) {
-                    Icon(
-                        imageVector = IconesContraprova.Relogio,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = formatarResumoAgendamentoLembrete(config),
-                        style = MaterialTheme.typography.numero,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BannerRecuperacaoNotificacoes(
-    canalSilenciado: Boolean,
-    aoAbrirConfiguracoes: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cores = LocalCoresContraprova.current
-    val titulo = if (canalSilenciado) "Canal de lembretes silenciado" else "Notificações bloqueadas no Android"
-    val descricao =
-        if (canalSilenciado) {
-            "O canal de lembretes está silenciado nas configurações do Android. Reative o canal para voltar a receber avisos."
-        } else {
-            "Ative as notificações do Contraprova nas configurações do aparelho para voltar a receber lembretes."
-        }
-
-    Surface(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(Raios.padrao),
-        color = cores.warningContainer,
-        contentColor = cores.onWarningContainer,
-        border = BorderStroke(1.dp, cores.warning.copy(alpha = 0.4f)),
-    ) {
-        Column(
-            modifier = Modifier.padding(Espacamento.lg),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Alerta,
-                    contentDescription = null,
-                    tint = cores.warning,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                    Text(
-                        text = titulo,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = cores.onWarningContainer,
-                    )
-                    Text(
-                        text = descricao,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cores.onWarningContainer,
-                    )
-                }
-            }
-            Button(
-                onClick = aoAbrirConfiguracoes,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(Raios.padrao),
-            ) {
-                Text("Abrir configurações")
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DialogoHorarioLembrete(
-    horaInicial: Int,
-    minutoInicial: Int,
-    onConfirmar: (Int, Int) -> Unit,
-    onCancelar: () -> Unit,
-) {
-    val estadoHorario =
-        rememberTimePickerState(
-            initialHour = horaInicial.coerceIn(0, 23),
-            initialMinute = minutoInicial.coerceIn(0, 59),
-            is24Hour = true,
-        )
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text("Horário preferido") },
-        text = { TimePicker(state = estadoHorario) },
-        confirmButton = {
-            TextButton(onClick = { onConfirmar(estadoHorario.hour, estadoHorario.minute) }) {
-                Text("Salvar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancelar) {
-                Text("Cancelar")
-            }
-        },
-    )
-}
-
-@Composable
-private fun DialogoModelo(
-    papel: Papel,
-    provedorAtual: TipoProvedorIa,
-    modeloAtual: String,
-    esforcoAtual: EsforcoRaciocinio,
-    onConfirmar: (TipoProvedorIa, String, EsforcoRaciocinio) -> Unit,
-    onCancelar: () -> Unit,
-) {
-    val eSugerido = modeloAtual in modelosSugeridos(provedorAtual)
-    var provedor by rememberSaveable(papel) { mutableStateOf(provedorAtual) }
-    var selecao by rememberSaveable(papel) { mutableStateOf(if (eSugerido) modeloAtual else OUTRO) }
-    var outroId by rememberSaveable(papel) { mutableStateOf(if (eSugerido) "" else modeloAtual) }
-    var esforco by rememberSaveable(papel) {
-        mutableStateOf(
-            if (esforcoAtual in esforcosDisponiveis(provedorAtual)) esforcoAtual else EsforcoRaciocinio.ALTO,
-        )
-    }
-    val valorFinal = if (selecao == OUTRO) outroId.trim() else selecao
-
-    fun trocarProvedor(novo: TipoProvedorIa) {
-        if (novo == provedor) return
-        provedor = novo
-        val sugeridos = modelosSugeridos(novo)
-        if (selecao != OUTRO && selecao !in sugeridos) selecao = sugeridos.first()
-        if (esforco !in esforcosDisponiveis(novo)) esforco = EsforcoRaciocinio.ALTO
-    }
-
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(rotuloPapel(papel)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Provedor", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    TipoProvedorIa.entries.forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = opcao.rotulo,
-                            selecionada = provedor == opcao,
-                            onSelecionar = { trocarProvedor(opcao) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Modelo", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    (modelosSugeridos(provedor) + OUTRO).forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = if (opcao == OUTRO) "Outro ID" else opcao,
-                            selecionada = selecao == opcao,
-                            onSelecionar = { selecao = opcao },
-                        )
-                    }
-                }
-                if (selecao == OUTRO) {
-                    OutlinedTextField(
-                        value = outroId,
-                        onValueChange = { outroId = it },
-                        singleLine = true,
-                        label = { Text("ID do modelo") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Esforço de raciocínio", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    esforcosDisponiveis(provedor).forEach { opcao ->
-                        OpcaoRadioDialogo(
-                            texto = opcao.rotulo,
-                            selecionada = esforco == opcao,
-                            onSelecionar = { esforco = opcao },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirmar(provedor, valorFinal, esforco) }, enabled = valorFinal.isNotBlank()) {
-                Text("Salvar")
-            }
-        },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
-    )
-}
-
-@Composable
-private fun OpcaoRadioDialogo(
-    texto: String,
-    selecionada: Boolean,
-    onSelecionar: () -> Unit,
-    enabled: Boolean = true,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(
-                selected = selecionada,
-                enabled = enabled,
-                onClick = onSelecionar,
-                role = Role.RadioButton,
-            ).padding(vertical = Espacamento.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selecionada, enabled = enabled, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Text(texto)
-    }
-}
-
-@Composable
-private fun PainelConfirmacaoBackup(
-    titulo: String,
-    mensagem: String,
-    onDispensar: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cores = LocalCoresContraprova.current
-    Card(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        colors =
-            CardDefaults.cardColors(
-                containerColor = cores.successContainer,
-                contentColor = cores.onSuccessContainer,
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(Espacamento.xl),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleLarge,
-                color = cores.onSuccessContainer,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = mensagem,
-                style = MaterialTheme.typography.bodyMedium,
-                color = cores.onSuccessContainer,
-            )
-            OutlinedButton(
-                onClick = onDispensar,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors =
-                    ButtonDefaults.outlinedButtonColors(
-                        contentColor = cores.onSuccessContainer,
-                    ),
-            ) {
-                Text("Dispensar")
-            }
-        }
-    }
-}
-
-@Composable
-internal fun IndicadorBackupEmAndamento(
-    mensagem: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(vertical = Espacamento.xs)
-                .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp,
-        )
-        Text(
-            text = mensagem,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-internal fun DialogoExportar(
-    onConfirmar: (String?) -> Unit,
-    onCancelar: () -> Unit,
-    ocupado: Boolean = false,
-) {
-    var comSenha by rememberSaveable { mutableStateOf(false) }
-    var senha by rememberSaveable { mutableStateOf("") }
-    var confirmacao by rememberSaveable { mutableStateOf("") }
-    val senhaCurta = senha.isNotEmpty() && senha.length < TAMANHO_MINIMO_SENHA
-    val confirmacaoDivergente = confirmacao.isNotEmpty() && senha != confirmacao
-    val senhaValida = senha.length >= TAMANHO_MINIMO_SENHA && senha == confirmacao
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Exportar backup") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "O arquivo inclui o diário e todas as suas anotações. Guarde-o em local seguro.",
-                )
-                Column(Modifier.selectableGroup()) {
-                    listOf(
-                        false to "Sem senha",
-                        true to "Com senha (recomendado)",
-                    ).forEach { (valor, rotulo) ->
-                        OpcaoRadioDialogo(
-                            texto = rotulo,
-                            selecionada = comSenha == valor,
-                            enabled = !ocupado,
-                            onSelecionar = { comSenha = valor },
-                        )
-                    }
-                }
-                if (comSenha) {
-                    OutlinedTextField(
-                        value = senha,
-                        onValueChange = { senha = it },
-                        enabled = !ocupado,
-                        singleLine = true,
-                        isError = senhaCurta,
-                        label = { Text("Senha (mín. $TAMANHO_MINIMO_SENHA caracteres)") },
-                        supportingText = {
-                            if (senhaCurta) {
-                                Text("Use pelo menos $TAMANHO_MINIMO_SENHA caracteres.")
-                            }
-                        },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = confirmacao,
-                        onValueChange = { confirmacao = it },
-                        enabled = !ocupado,
-                        singleLine = true,
-                        isError = confirmacaoDivergente,
-                        label = { Text("Repita a senha") },
-                        supportingText = {
-                            if (confirmacaoDivergente) {
-                                Text("As senhas não conferem.")
-                            }
-                        },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        "Sem a senha não há como recuperar o arquivo.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirmar(if (comSenha) senha else null) },
-                enabled = !ocupado && (!comSenha || senhaValida),
-            ) { Text("Exportar") }
-        },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
-}
-
-@Composable
-internal fun DialogoSenhaImportacao(
-    erro: String?,
-    onConfirmar: (String) -> Unit,
-    onCancelar: () -> Unit,
-    ocupado: Boolean = false,
-    statusOcupado: String? = null,
-) {
-    var senha by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Backup protegido por senha") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            ) {
-                OutlinedTextField(value = senha, onValueChange = {
-                    senha = it
-                }, enabled = !ocupado, singleLine = true, label = {
-                    Text("Senha")
-                }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                if (ocupado) {
-                    IndicadorBackupEmAndamento(statusOcupado ?: "Abrindo backup…")
-                }
-                erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirmar(senha) },
-                enabled = !ocupado && senha.isNotEmpty(),
-            ) { Text("Abrir") }
-        },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
-}
-
-@Composable
-internal fun DialogoPrevia(
-    plano: PlanoImportacao,
-    onConfirmar: () -> Unit,
-    onCancelar: () -> Unit,
-    ocupado: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = { if (!ocupado) onCancelar() },
-        title = { Text("Prévia da importação") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                plano.resumos.forEach { r ->
-                    Text(
-                        "${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                if (plano.conflitos.isEmpty()) {
-                    Text("Nenhum conflito.")
-                } else {
-                    Text(
-                        "Conflitos (vale o registro mais recente):",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    plano.conflitos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
-                        Text(
-                            "• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) {
-                        Text(
-                            "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
-        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
-    )
-}
-
-private const val LIMITE_CONFLITOS_VISIVEIS = 20
