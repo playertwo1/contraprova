@@ -47,219 +47,225 @@ internal fun CartaoSequenciaPratica(
     val textoSemanas = textoSemanasSeguidasNaMeta(sequencia.semanasConsecutivasNaMeta)
 
     Cartao(modifier, espaco = 14.dp) {
-        Text(
-            text = "Sequência de prática",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { heading() },
-        )
+        CabecalhoSequencia(sequencia, textoDias, textoMelhor, cores)
+        GradeDiasSequencia(diasExibidos, cores)
+        RodapeProtecaoSequencia(sequencia, textoProtecao, textoSemanas, cores)
+    }
+}
+
+@Composable
+private fun CabecalhoSequencia(
+    sequencia: ResumoSequencia,
+    textoDias: String,
+    textoMelhor: String,
+    cores: CoresContraprova,
+) {
+    Text(
+        text = "Sequência de prática",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() },
+    )
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "Sequência atual: $textoDias. $textoMelhor."
+                },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = IconesContraprova.Chama,
+                contentDescription = null,
+                tint =
+                    if (sequencia.diasConsecutivos > 0) {
+                        cores.onSuccessContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                modifier = Modifier.size(28.dp),
+            )
+            Text(
+                text = textoDias,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Apoio(textoMelhor, estilo = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun GradeDiasSequencia(
+    diasExibidos: List<DiaSemanaSequencia>,
+    cores: CoresContraprova,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val (fundoPraticado, iconePraticado) = coresDiaPraticado(cores)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        diasExibidos.forEach { dia ->
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = descricaoAcessivelDiaSequencia(dia)
+                        },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CirculoDiaSequencia(dia, fundoPraticado, iconePraticado, cores)
+                Text(
+                    text = rotuloDiaSemana(dia.diaSemana, fontScale),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (dia.ehHoje) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    color =
+                        when {
+                            dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE -> cores.warning
+                            dia.ehHoje -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CirculoDiaSequencia(
+    dia: DiaSemanaSequencia,
+    fundoPraticado: Color,
+    iconePraticado: Color,
+    cores: CoresContraprova,
+) {
+    val fundo =
+        when (dia.estado) {
+            EstadoDiaSequencia.PRATICADO -> fundoPraticado
+            EstadoDiaSequencia.PROTEGIDO -> cores.warningContainer
+            EstadoDiaSequencia.PROTECAO_PENDENTE, EstadoDiaSequencia.VAZIO -> MaterialTheme.colorScheme.surface
+        }
+    val borda =
+        when (dia.estado) {
+            EstadoDiaSequencia.PRATICADO, EstadoDiaSequencia.PROTECAO_PENDENTE -> null
+            EstadoDiaSequencia.PROTEGIDO -> BorderStroke(1.dp, cores.warning)
+            EstadoDiaSequencia.VAZIO ->
+                BorderStroke(
+                    width = if (dia.ehHoje) 1.5.dp else 1.dp,
+                    color = if (dia.ehHoje) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                )
+        }
+    val modificadorBorda =
+        when {
+            dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE ->
+                Modifier.drawBehind {
+                    val espessura = 2.dp.toPx()
+                    drawCircle(
+                        color = cores.warning,
+                        radius = (size.minDimension - espessura) / 2f,
+                        style =
+                            Stroke(
+                                width = espessura,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f),
+                            ),
+                    )
+                }
+            borda != null -> Modifier.border(borda, CircleShape)
+            else -> Modifier
+        }
+    Box(
+        modifier =
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(fundo)
+                .then(modificadorBorda),
+        contentAlignment = Alignment.Center,
+    ) {
+        val (icone, corIcone) =
+            when (dia.estado) {
+                EstadoDiaSequencia.PRATICADO -> IconesContraprova.Check to iconePraticado
+                EstadoDiaSequencia.PROTEGIDO -> IconesContraprova.FlocoNeve to cores.onWarningContainer
+                EstadoDiaSequencia.PROTECAO_PENDENTE -> IconesContraprova.Escudo to cores.warning
+                EstadoDiaSequencia.VAZIO -> return@Box
+            }
+        Icon(imageVector = icone, contentDescription = null, tint = corIcone, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun RodapeProtecaoSequencia(
+    sequencia: ResumoSequencia,
+    textoProtecao: String,
+    textoSemanas: String,
+    cores: CoresContraprova,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val bannerAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
+        val fundoBanner = if (bannerAviso) cores.warningContainer else cores.successContainer
+        val bordaBanner = if (bannerAviso) cores.warning.copy(alpha = 0.6f) else cores.success.copy(alpha = 0.4f)
+        val corTextoBanner = if (bannerAviso) cores.onWarningContainer else cores.onSuccessContainer
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Raios.papel))
+                    .background(fundoBanner)
+                    .border(BorderStroke(1.dp, bordaBanner), RoundedCornerShape(Raios.papel))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = textoProtecao
+                    },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = IconesContraprova.Escudo,
+                contentDescription = null,
+                tint = corTextoBanner,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = textoProtecao,
+                style = MaterialTheme.typography.bodySmall,
+                color = corTextoBanner,
+            )
+        }
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "Sequência atual: $textoDias. $textoMelhor."
+                        contentDescription = textoSemanas
                     },
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Chama,
-                    contentDescription = null,
-                    tint =
-                        if (sequencia.diasConsecutivos > 0) {
-                            cores.onSuccessContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(28.dp),
-                )
-                Text(
-                    text = textoDias,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Apoio(textoMelhor, estilo = MaterialTheme.typography.bodySmall)
-        }
-        val fontScale = LocalDensity.current.fontScale
-        val (fundoPraticado, iconePraticado) = coresDiaPraticado(cores)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            diasExibidos.forEach { dia ->
-                val rotulo = rotuloDiaSemana(dia.diaSemana, fontScale)
-                val descricaoDia = descricaoAcessivelDiaSequencia(dia)
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = descricaoDia
-                            },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val fundo =
-                        when (dia.estado) {
-                            EstadoDiaSequencia.PRATICADO -> fundoPraticado
-                            EstadoDiaSequencia.PROTEGIDO -> cores.warningContainer
-                            EstadoDiaSequencia.PROTECAO_PENDENTE -> MaterialTheme.colorScheme.surface
-                            EstadoDiaSequencia.VAZIO -> MaterialTheme.colorScheme.surface
-                        }
-                    val borda =
-                        when (dia.estado) {
-                            EstadoDiaSequencia.PRATICADO -> null
-                            EstadoDiaSequencia.PROTEGIDO -> BorderStroke(1.dp, cores.warning)
-                            EstadoDiaSequencia.PROTECAO_PENDENTE -> null
-                            EstadoDiaSequencia.VAZIO ->
-                                BorderStroke(
-                                    width = if (dia.ehHoje) 1.5.dp else 1.dp,
-                                    color =
-                                        if (dia.ehHoje) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
-                                )
-                        }
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(fundo)
-                                .then(
-                                    when {
-                                        dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE ->
-                                            Modifier.drawBehind {
-                                                val espessura = 2.dp.toPx()
-                                                drawCircle(
-                                                    color = cores.warning,
-                                                    radius = (size.minDimension - espessura) / 2f,
-                                                    style =
-                                                        Stroke(
-                                                            width = espessura,
-                                                            pathEffect =
-                                                                PathEffect.dashPathEffect(
-                                                                    floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
-                                                                    0f,
-                                                                ),
-                                                        ),
-                                                )
-                                            }
-                                        borda != null -> Modifier.border(borda, CircleShape)
-                                        else -> Modifier
-                                    },
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when (dia.estado) {
-                            EstadoDiaSequencia.PRATICADO -> {
-                                Icon(
-                                    imageVector = IconesContraprova.Check,
-                                    contentDescription = null,
-                                    tint = iconePraticado,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            EstadoDiaSequencia.PROTEGIDO -> {
-                                Icon(
-                                    imageVector = IconesContraprova.FlocoNeve,
-                                    contentDescription = null,
-                                    tint = cores.onWarningContainer,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            EstadoDiaSequencia.PROTECAO_PENDENTE -> {
-                                Icon(
-                                    imageVector = IconesContraprova.Escudo,
-                                    contentDescription = null,
-                                    tint = cores.warning,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            EstadoDiaSequencia.VAZIO -> Unit
-                        }
-                    }
-                    Text(
-                        text = rotulo,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (dia.ehHoje) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        color =
-                            when {
-                                dia.estado == EstadoDiaSequencia.PROTECAO_PENDENTE -> cores.warning
-                                dia.ehHoje -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
-                }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val bannerAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
-            val fundoBanner = if (bannerAviso) cores.warningContainer else cores.successContainer
-            val bordaBanner = if (bannerAviso) cores.warning.copy(alpha = 0.6f) else cores.success.copy(alpha = 0.4f)
-            val corTextoBanner = if (bannerAviso) cores.onWarningContainer else cores.onSuccessContainer
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Raios.papel))
-                        .background(fundoBanner)
-                        .border(BorderStroke(1.dp, bordaBanner), RoundedCornerShape(Raios.papel))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = textoProtecao
-                        },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Escudo,
-                    contentDescription = null,
-                    tint = corTextoBanner,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = textoProtecao,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = corTextoBanner,
-                )
-            }
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = textoSemanas
-                        },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.SeloVerificado,
-                    contentDescription = null,
-                    tint =
-                        if (sequencia.semanasConsecutivasNaMeta > 0) {
-                            cores.onSuccessContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(16.dp),
-                )
-                Apoio(textoSemanas, estilo = MaterialTheme.typography.labelMedium)
-            }
+            Icon(
+                imageVector = IconesContraprova.SeloVerificado,
+                contentDescription = null,
+                tint =
+                    if (sequencia.semanasConsecutivasNaMeta > 0) {
+                        cores.onSuccessContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                modifier = Modifier.size(16.dp),
+            )
+            Apoio(textoSemanas, estilo = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -287,18 +293,18 @@ internal fun coresDiaPraticado(cores: CoresContraprova): Pair<Color, Color> = co
 internal fun rotuloDiaSemana(
     dia: DayOfWeek,
     fontScale: Float,
-): String = if (fontScale > 1.3f) inicialDiaSemana(dia) else siglaDiaSemana(dia)
+): String = infoDia(dia).let { if (fontScale > 1.3f) it.inicial else it.sigla }
 
 internal fun textoStatusProtecaoSemanal(sequencia: ResumoSequencia): String {
     val diaUsado = sequencia.diaProtecaoNaSemana
     val diaPendente = sequencia.diaProtecaoPendente
     return when {
         sequencia.protecaoPendenteHoje && diaPendente != null ->
-            "Pratique hoje para ativar a proteção ${preposicaoDeDiaSemana(diaPendente)} · Proteção ainda disponível"
+            "Pratique hoje para ativar a proteção ${infoDia(diaPendente).de} · Proteção ainda disponível"
         sequencia.protecaoPendenteHoje ->
             "Pratique hoje para ativar a proteção semanal · Proteção ainda disponível"
         sequencia.protecaoUsadaNaSemana && diaUsado != null ->
-            "Proteção semanal usada ${preposicaoDiaSemana(diaUsado)} · Nova proteção na segunda"
+            "Proteção semanal usada ${infoDia(diaUsado).na} · Nova proteção na segunda"
         sequencia.protecaoUsadaNaSemana ->
             "Proteção semanal usada · Nova proteção na segunda"
         else ->
@@ -306,59 +312,23 @@ internal fun textoStatusProtecaoSemanal(sequencia: ResumoSequencia): String {
     }
 }
 
-private fun inicialDiaSemana(dia: DayOfWeek): String =
-    when (dia) {
-        DayOfWeek.MONDAY -> "S"
-        DayOfWeek.TUESDAY -> "T"
-        DayOfWeek.WEDNESDAY -> "Q"
-        DayOfWeek.THURSDAY -> "Q"
-        DayOfWeek.FRIDAY -> "S"
-        DayOfWeek.SATURDAY -> "S"
-        DayOfWeek.SUNDAY -> "D"
-    }
+private data class InfoDia(
+    val inicial: String,
+    val sigla: String,
+    val nome: String,
+    val na: String,
+    val de: String,
+)
 
-private fun siglaDiaSemana(dia: DayOfWeek): String =
+private fun infoDia(dia: DayOfWeek): InfoDia =
     when (dia) {
-        DayOfWeek.MONDAY -> "Seg"
-        DayOfWeek.TUESDAY -> "Ter"
-        DayOfWeek.WEDNESDAY -> "Qua"
-        DayOfWeek.THURSDAY -> "Qui"
-        DayOfWeek.FRIDAY -> "Sex"
-        DayOfWeek.SATURDAY -> "Sáb"
-        DayOfWeek.SUNDAY -> "Dom"
-    }
-
-private fun nomeDiaSemana(dia: DayOfWeek): String =
-    when (dia) {
-        DayOfWeek.MONDAY -> "Segunda-feira"
-        DayOfWeek.TUESDAY -> "Terça-feira"
-        DayOfWeek.WEDNESDAY -> "Quarta-feira"
-        DayOfWeek.THURSDAY -> "Quinta-feira"
-        DayOfWeek.FRIDAY -> "Sexta-feira"
-        DayOfWeek.SATURDAY -> "Sábado"
-        DayOfWeek.SUNDAY -> "Domingo"
-    }
-
-private fun preposicaoDiaSemana(dia: DayOfWeek): String =
-    when (dia) {
-        DayOfWeek.MONDAY -> "na segunda"
-        DayOfWeek.TUESDAY -> "na terça"
-        DayOfWeek.WEDNESDAY -> "na quarta"
-        DayOfWeek.THURSDAY -> "na quinta"
-        DayOfWeek.FRIDAY -> "na sexta"
-        DayOfWeek.SATURDAY -> "no sábado"
-        DayOfWeek.SUNDAY -> "no domingo"
-    }
-
-private fun preposicaoDeDiaSemana(dia: DayOfWeek): String =
-    when (dia) {
-        DayOfWeek.MONDAY -> "de segunda"
-        DayOfWeek.TUESDAY -> "de terça"
-        DayOfWeek.WEDNESDAY -> "de quarta"
-        DayOfWeek.THURSDAY -> "de quinta"
-        DayOfWeek.FRIDAY -> "de sexta"
-        DayOfWeek.SATURDAY -> "de sábado"
-        DayOfWeek.SUNDAY -> "de domingo"
+        DayOfWeek.MONDAY -> InfoDia("S", "Seg", "Segunda-feira", "na segunda", "de segunda")
+        DayOfWeek.TUESDAY -> InfoDia("T", "Ter", "Terça-feira", "na terça", "de terça")
+        DayOfWeek.WEDNESDAY -> InfoDia("Q", "Qua", "Quarta-feira", "na quarta", "de quarta")
+        DayOfWeek.THURSDAY -> InfoDia("Q", "Qui", "Quinta-feira", "na quinta", "de quinta")
+        DayOfWeek.FRIDAY -> InfoDia("S", "Sex", "Sexta-feira", "na sexta", "de sexta")
+        DayOfWeek.SATURDAY -> InfoDia("S", "Sáb", "Sábado", "no sábado", "de sábado")
+        DayOfWeek.SUNDAY -> InfoDia("D", "Dom", "Domingo", "no domingo", "de domingo")
     }
 
 private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
@@ -369,5 +339,5 @@ private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
             EstadoDiaSequencia.PROTECAO_PENDENTE -> "proteção semanal pendente — pratique hoje para proteger"
             EstadoDiaSequencia.VAZIO -> "sem prática"
         }
-    return "${nomeDiaSemana(dia.diaSemana)}: $status"
+    return "${infoDia(dia.diaSemana).nome}: $status"
 }

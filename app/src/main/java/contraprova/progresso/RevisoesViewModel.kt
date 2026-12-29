@@ -255,19 +255,11 @@ class RevisoesViewModel(
                         null
                     }
                 _estado.update { estadoAtual ->
-                    val novoEstadoTela =
-                        (estadoAtual.estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                            val restaurado = sucesso.dados.inserirNaFila(pendente.snapshot, pendente.filaOrigem)
-                            EstadoTela.Sucesso(
-                                if (retencaoRestaurada != null) {
-                                    restaurado.copy(retencao = retencaoRestaurada)
-                                } else {
-                                    restaurado
-                                },
-                            )
-                        } ?: estadoAtual.estadoTela
                     estadoAtual.copy(
-                        estadoTela = novoEstadoTela,
+                        estadoTela =
+                            estadoAtual.comDadosAtualizados(retencaoRestaurada) {
+                                it.inserirNaFila(pendente.snapshot, pendente.filaOrigem)
+                            },
                         eventoRevelacao = eventoRevelacao ?: estadoAtual.eventoRevelacao,
                     )
                 }
@@ -345,19 +337,11 @@ class RevisoesViewModel(
                         manterReveladaAoDesfazer = manterReveladaAoDesfazer,
                     )
                 _estado.update { estadoAtual ->
-                    val novoEstadoTela =
-                        (estadoAtual.estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                            val atualizado = atualizarEstadoLocal(sucesso.dados, momento)
-                            EstadoTela.Sucesso(
-                                if (novaRetencao != null) {
-                                    atualizado.copy(retencao = novaRetencao)
-                                } else {
-                                    atualizado
-                                },
-                            )
-                        } ?: estadoAtual.estadoTela
                     estadoAtual.copy(
-                        estadoTela = novoEstadoTela,
+                        estadoTela =
+                            estadoAtual.comDadosAtualizados(novaRetencao) {
+                                atualizarEstadoLocal(it, momento)
+                            },
                         desfazerPendente = desfazer,
                         eventoRevelacao = eventoOcultar,
                     )
@@ -372,4 +356,13 @@ class RevisoesViewModel(
             }
         }
     }
+
+    private fun EstadoRevisoes.comDadosAtualizados(
+        novaRetencao: RetencaoRevisao?,
+        transformar: (DadosRevisoes) -> DadosRevisoes,
+    ): EstadoTela<DadosRevisoes> =
+        (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+            val atualizado = transformar(sucesso.dados)
+            EstadoTela.Sucesso(if (novaRetencao != null) atualizado.copy(retencao = novaRetencao) else atualizado)
+        } ?: estadoTela
 }

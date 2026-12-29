@@ -5,14 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,7 +40,9 @@ import contraprova.ui.EstadoTela
 import contraprova.ui.Fileira
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Registrando
 import contraprova.ui.Titulo
+import contraprova.ui.pagina
 
 suspend fun GeradorCaso.gerarParaTreino(
     nivel: Nivel,
@@ -115,13 +110,8 @@ fun TelaTreino(
     }
     BackHandler(onBack = { if (estado.gerando) vm.cancelar() else onVoltar() })
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.pagina(Espacamento.xxl),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
         BotaoVoltarPadrao(onClick = { if (estado.gerando) vm.cancelar() else onVoltar() })
         Titulo("Treino de hoje")
@@ -144,8 +134,8 @@ fun TelaTreino(
         }
         BotaoTexto(onClick = onExercicios, enabled = !estado.gerando) { Text("Exercícios de 5 minutos") }
         if (estado.gerando) {
-            Cartao(recuo = 20.dp, espaco = 12.dp) {
-                CircularProgressIndicator()
+            Cartao(recuo = Espacamento.xl, espaco = Espacamento.md) {
+                Registrando()
                 Text("Gerando caso…", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
@@ -188,14 +178,8 @@ fun TelaExerciciosRapidos(
 
     BackHandler(onBack = ::aoVoltar)
     Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.pagina(Espacamento.xxl),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
     ) {
         BotaoVoltarPadrao(onClick = ::aoVoltar)
         Titulo("Exercícios rápidos")
@@ -229,7 +213,7 @@ fun TelaExerciciosRapidos(
                 } else {
                     val atual = estado.exercicio
                     if (atual == null) {
-                        CircularProgressIndicator()
+                        Registrando()
                     } else {
                         Text(atual.tipo.rotulo, style = MaterialTheme.typography.titleLarge)
                         Text("Cerca de ${atual.minutos} minutos · caso fictício da biblioteca")

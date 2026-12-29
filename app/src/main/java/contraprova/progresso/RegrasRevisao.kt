@@ -113,13 +113,9 @@ fun responder(
         when (resposta) {
             RespostaRevisao.NAO_LEMBREI -> 0 to false
             RespostaRevisao.PARCIAL -> item.etapa to false
-            RespostaRevisao.ACERTEI -> {
-                val proxima = item.etapa + 1
-                if (proxima >= 3) 3 to true else proxima to false
-            }
-            RespostaRevisao.FACIL -> {
-                val proxima = item.etapa + 2
-                if (proxima >= 3) 3 to true else proxima to false
+            RespostaRevisao.ACERTEI, RespostaRevisao.FACIL -> {
+                val proxima = item.etapa + if (resposta == RespostaRevisao.FACIL) 2 else 1
+                proxima.coerceAtMost(3) to (proxima >= 3)
             }
         }
     return item.copy(
@@ -149,20 +145,16 @@ fun perguntaDaRevisao(item: ItemRevisao): String =
 fun explicacaoDaRevisao(item: ItemRevisao): String = item.texto
 
 fun retencaoDe(itens: List<ItemRevisao>): RetencaoRevisao {
-    var naoLembrei = 0
-    var parcial = 0
-    var acertei = 0
-    var facil = 0
-    for (item in itens) {
-        for (resposta in item.respostas) {
-            when (resposta) {
-                RespostaRevisao.NAO_LEMBREI -> naoLembrei++
-                RespostaRevisao.PARCIAL -> parcial++
-                RespostaRevisao.ACERTEI -> acertei++
-                RespostaRevisao.FACIL -> facil++
-            }
-        }
-    }
+    val contagens =
+        itens
+            .asSequence()
+            .flatMap { it.respostas.asSequence() }
+            .groupingBy { it }
+            .eachCount()
+    val naoLembrei = contagens[RespostaRevisao.NAO_LEMBREI] ?: 0
+    val parcial = contagens[RespostaRevisao.PARCIAL] ?: 0
+    val acertei = contagens[RespostaRevisao.ACERTEI] ?: 0
+    val facil = contagens[RespostaRevisao.FACIL] ?: 0
     return RetencaoRevisao(
         total = naoLembrei + parcial + acertei + facil,
         naoLembrei = naoLembrei,
@@ -183,10 +175,13 @@ fun textoRetencao(retencao: RetencaoRevisao): String {
     return "Retenção · $partes"
 }
 
+private val ItemRevisao.ativa: Boolean
+    get() = !concluido && !suspenso
+
 fun pendentes(
     itens: List<ItemRevisao>,
     agora: Long,
-): List<ItemRevisao> = itens.filter { !it.concluido && !it.suspenso && it.proximaEm <= agora }.sortedBy { it.proximaEm }
+): List<ItemRevisao> = itens.filter { it.ativa && it.proximaEm <= agora }.sortedBy { it.proximaEm }
 
 /** Revisões agendadas para o futuro (não concluídas e não suspensas), opcionalmente limitadas até [ate]. */
 fun proximas(
@@ -195,7 +190,7 @@ fun proximas(
     ate: Long? = null,
 ): List<ItemRevisao> =
     itens
-        .filter { !it.concluido && !it.suspenso && it.proximaEm > agora && (ate == null || it.proximaEm <= ate) }
+        .filter { it.ativa && it.proximaEm > agora && (ate == null || it.proximaEm <= ate) }
         .sortedBy { it.proximaEm }
 
 /** Revisões suspensas ainda não concluídas, ordenadas pela próxima data agendada. */

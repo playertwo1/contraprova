@@ -9,21 +9,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.montarRelatorioCiclo
 import contraprova.ui.Apoio
+import contraprova.ui.BarraNota
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoExportarRelatorio
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
+import contraprova.ui.DialogoConfirmacao
+import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.RotuloComIcone
 import contraprova.ui.Secao
 import contraprova.ui.Titulo
 import contraprova.ui.executarEstadoTela
@@ -107,11 +113,12 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                                 1,
                             )
                     ).coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { fracao },
+                BarraNota(
+                    fracao = fracao,
                     modifier =
-                        Modifier.fillMaxWidth().semantics {
+                        Modifier.semantics {
                             contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões"
+                            progressBarRangeInfo = ProgressBarRangeInfo(fracao, 0f..1f)
                         },
                 )
                 Apoio("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.")
@@ -157,30 +164,21 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
     cancelar: () -> Unit,
 ) {
     val ciclo = novoCiclo(em, zona)
-    AlertDialog(
-        onDismissRequest = cancelar,
-        title = { Text("Iniciar quatro semanas?", modifier = Modifier.semantics { heading() }) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Início: ${dataCurta(ciclo.inicioMs, zona)} (hoje).")
-                Text("Último dia: ${dataCurta(ciclo.fimMs - 1, zona)}.")
-                Text("Sessões já concluídas hoje entram no ciclo.")
-            }
-        },
-        confirmButton = {
-            BotaoTexto(onClick = confirmar) {
-                Text("Confirmar")
-            }
-        },
-        dismissButton = {
-            BotaoTexto(onClick = cancelar) {
-                Text("Cancelar")
-            }
-        },
-    )
+    DialogoConfirmacao(
+        titulo = "Iniciar quatro semanas?",
+        confirmar = "Confirmar",
+        onConfirmar = confirmar,
+        onDispensar = cancelar,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+        ) {
+            Text("Início: ${dataCurta(ciclo.inicioMs, zona)} (hoje).")
+            Text("Último dia: ${dataCurta(ciclo.fimMs - 1, zona)}.")
+            Text("Sessões já concluídas hoje entram no ciclo.")
+        }
+    }
 }
 
 /** Seção recolhível: os ciclos anteriores só são calculados quando alguém pede. */
@@ -251,21 +249,12 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    BotaoContorno(
+                    BotaoExportarRelatorio(
                         onClick = {
                             relatorioCicloChave = chaveCiclo(m)
                             relatorioCicloGeradoEm = System.currentTimeMillis()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = IconesContraprova.Exportar,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Exportar relatório")
-                    }
+                    )
                 }
             }
             relatorioCicloAnterior?.let { relatorio ->
@@ -316,15 +305,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
     Botao(
         onClick = { relatorioExportacaoEm = System.currentTimeMillis() },
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Icon(
-            imageVector = IconesContraprova.Exportar,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text("Exportar relatório")
-    }
+    ) { RotuloComIcone("Exportar relatório", IconesContraprova.Exportar) }
     BotaoContorno(onClick = {
         resumo = resumoCiclo(m, System.currentTimeMillis(), zona)
     }, modifier = Modifier.fillMaxWidth()) { Text("Gerar resumo do ciclo") }

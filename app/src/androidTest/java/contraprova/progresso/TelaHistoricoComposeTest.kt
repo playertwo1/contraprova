@@ -251,6 +251,8 @@ class TelaHistoricoComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Casos").fetchSemanticsNodes().isNotEmpty()
         }
+        // Antes de rolar: a lista descarta o título quando ele sai da tela.
+        compose.onNode(hasText("Casos") and isHeading()).assertExists()
         val minimo = with(compose.density) { 48.dp.toPx() } - 1f
         val clicaveis = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
         assertTrue(clicaveis.isNotEmpty())
@@ -260,7 +262,6 @@ class TelaHistoricoComposeTest {
             val alvo = no.fetchSemanticsNode().touchBoundsInRoot
             assertTrue("Alvo menor que 48dp", alvo.width >= minimo && alvo.height >= minimo)
         }
-        compose.onNode(hasText("Casos") and isHeading()).assertExists()
     }
 
     private class CasosEmMemoria(
