@@ -574,11 +574,7 @@ internal class FocoLeitura(
 private fun criarDespachantePrincipal(): (() -> Unit) -> Unit {
     val principal = Handler(Looper.getMainLooper())
     return { acao ->
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            acao()
-        } else {
-            principal.post(acao)
-        }
+        if (Looper.myLooper() == Looper.getMainLooper()) acao() else principal.post(acao)
     }
 }
 
@@ -798,9 +794,7 @@ internal class LeitorVozAndroid internal constructor(
         val suportado =
             if (status == TextToSpeech.SUCCESS) {
                 val idioma = runCatching { motorAtual.definirIdioma(localePtBr) }.getOrNull()
-                idioma != null &&
-                    idioma != TextToSpeech.LANG_MISSING_DATA &&
-                    idioma != TextToSpeech.LANG_NOT_SUPPORTED
+                idioma != null && idioma != TextToSpeech.LANG_MISSING_DATA && idioma != TextToSpeech.LANG_NOT_SUPPORTED
             } else {
                 false
             }

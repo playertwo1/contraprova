@@ -5,11 +5,9 @@ import kotlinx.serialization.json.*
 
 private val jsonGemini = Json
 
-private val motivosBloqueio =
-    setOf("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY")
+private val motivosBloqueio = setOf("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY")
 
-private const val MENSAGEM_BLOQUEIO =
-    "O Google AI Studio bloqueou o conteúdo por política de segurança ou termos de uso."
+private const val MENSAGEM_BLOQUEIO = "O Google AI Studio bloqueou o conteúdo por política de segurança ou termos de uso."
 
 private const val MENSAGEM_VAZIA = "Google AI Studio devolveu resposta vazia"
 

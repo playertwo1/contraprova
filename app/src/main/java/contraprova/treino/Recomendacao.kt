@@ -53,9 +53,7 @@ private fun montar(escolha: LeituraCompetencia): RecomendacaoDia {
         escolha.desempenho?.let { "Desempenho médio nas notas: ${(it * 100).toInt()}% do máximo." }
             ?: "Sem nota de rubrica nesta competência."
     val dificuldade =
-        if (escolha.dificuldade >=
-            1.0
-        ) {
+        if (escolha.dificuldade >= 1.0) {
             "A dificuldade é recorrente."
         } else {
             "A dificuldade ainda não se repetiu o bastante para contar como recorrente."

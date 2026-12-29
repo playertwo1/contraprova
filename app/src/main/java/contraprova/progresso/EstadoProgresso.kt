@@ -46,10 +46,7 @@ data class ResumoHistoricoCaso(
 fun mapaCorrespondeASessao(
     mapa: MapaPontosCegos,
     sessao: SessaoAnalise,
-): Boolean =
-    mapa.sessaoId == sessao.id &&
-        mapa.sessaoAtualizadaEm != 0L &&
-        mapa.sessaoAtualizadaEm == sessao.atualizadaEm
+): Boolean = mapa.sessaoId == sessao.id && mapa.sessaoAtualizadaEm != 0L && mapa.sessaoAtualizadaEm == sessao.atualizadaEm
 
 fun escolherCasoDoDia(
     casos: List<Caso>,
@@ -70,8 +67,7 @@ fun filtrarHistorico(
                 FiltroModo.TODOS -> true
                 FiltroModo.ANALISE -> it.id in analise
                 FiltroModo.CONVERSA ->
-                    it.id in
-                        conversa
+                    it.id in conversa
             }
     }
 

@@ -114,8 +114,7 @@ fun FormularioDecisao(
                                             i,
                                             _,
                                             ->
-                                            i !=
-                                                indice
+                                            i != indice
                                         },
                                 ),
                             )
@@ -140,8 +139,7 @@ fun FormularioDecisao(
             valueRange = 0f..100f,
             modifier =
                 Modifier.semantics {
-                    contentDescription =
-                        descricaoConfianca(decisao.confianca)
+                    contentDescription = descricaoConfianca(decisao.confianca)
                 },
         )
         avisoConfianca?.let { aviso ->

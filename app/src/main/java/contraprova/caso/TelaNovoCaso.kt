@@ -65,7 +65,7 @@ fun TelaNovoCaso(
         BotaoVoltarPadrao(
             onClick =
                 if (estado.gerando) {
-                    { modelo.cancelar() }
+                    modelo.cancelar()
                 } else {
                     onVoltar
                 },

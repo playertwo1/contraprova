@@ -24,15 +24,9 @@ class ClienteVirtualIa(
         texto: String,
     ): TurnoCliente {
         // A tela já inclui a fala atual como última mensagem; ela não conta contra o limite.
-        val atualIncluida =
-            sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } ==
-                true
-        val falasAnteriores =
-            sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
-        if (sessao.encerramento != null ||
-            sessao.avaliacao != null ||
-            falasAnteriores >= limiteFalas
-        ) {
+        val atualIncluida = sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } == true
+        val falasAnteriores = sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
+        if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= limiteFalas) {
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
         }
         val persona = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
@@ -109,9 +103,7 @@ class ClienteVirtualIa(
                     resposta.resposta,
                     resposta.fatosRevelados
                         .firstOrNull {
-                            it in
-                                idsValidos &&
-                                it !in revelados
+                            it in idsValidos && it !in revelados
                         }?.let(::listOf)
                         .orEmpty(),
                     resposta.humor,
@@ -181,19 +173,14 @@ internal fun problemaRevelacao(
 ): String? {
     val idsValidos = fatosOcultos.map { it.id }.toSet()
     val novos = declarados.filter { it in idsValidos && it !in jaRevelados }.distinct()
-    if (novos.size >
-        1
-    ) {
+    if (novos.size > 1) {
         return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
     }
     val normalizado = normalizarAlfanumerico(texto)
     val vazados =
         fatosOcultos.filter { fato ->
             val descricao = normalizarAlfanumerico(fato.descricao)
-            fato.id !in jaRevelados &&
-                fato.id !in novos &&
-                descricao.length >= 12 &&
-                descricao in normalizado
+            fato.id !in jaRevelados && fato.id !in novos && descricao.length >= 12 && descricao in normalizado
         }
     if (vazados.isNotEmpty()) {
         return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString {
@@ -206,11 +193,7 @@ internal fun problemaRevelacao(
 /** "false", "não" e "null" mantêm a conversa aberta. Qualquer outro texto é o motivo do encerramento. */
 internal fun motivoEncerramento(encerrar: String): String? {
     val normalizado = normalizarSemAcentos(encerrar.trim())
-    return if (normalizado == "" ||
-        normalizado == "false" ||
-        normalizado == "nao" ||
-        normalizado == "null"
-    ) {
+    return if (normalizado == "" || normalizado == "false" || normalizado == "nao" || normalizado == "null") {
         null
     } else {
         encerrar.trim()

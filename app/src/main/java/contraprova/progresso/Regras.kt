@@ -362,8 +362,7 @@ internal fun sessoesNaSemana(
 ): Int {
     val (de, ate) = limitesSemanaCivil(agora, zona)
     return avaliadas.count {
-        it.avaliadaEm in de until ate &&
-            it.tempoMs?.let(::naFaixaDeSessao) == true
+        it.avaliadaEm in de until ate && it.tempoMs?.let(::naFaixaDeSessao) == true
     }
 }
 
@@ -458,12 +457,7 @@ internal fun calcularSequencia(
         }
 
     val diasProtegidosEfetivos: Set<LocalDate> = protegidosExistentes
-    val diasProtegidosParaContagem =
-        if (diaPendente != null) {
-            diasProtegidosEfetivos + diaPendente
-        } else {
-            diasProtegidosEfetivos
-        }
+    val diasProtegidosParaContagem = if (diaPendente != null) diasProtegidosEfetivos + diaPendente else diasProtegidosEfetivos
     val diasConsecutivos = contarSequenciaAtual(hoje, diasPraticados, diasProtegidosParaContagem)
     val melhorSequencia = calcularMelhorSequencia(diasPraticados, diasProtegidosEfetivos)
     val semanasNaMeta = contarSemanasConsecutivasNaMeta(avaliadas, hoje, zona)
@@ -485,8 +479,7 @@ internal fun calcularSequencia(
                 ehHoje = dia == hoje,
             )
         }
-    val diaProtegidoNaSemana =
-        diasProtegidosEfetivos.firstOrNull { inicioSemanaCivil(it) == inicioSemanaAtual }
+    val diaProtegidoNaSemana = diasProtegidosEfetivos.firstOrNull { inicioSemanaCivil(it) == inicioSemanaAtual }
 
     val resumo =
         ResumoSequencia(
@@ -527,11 +520,7 @@ private fun encontrarDiaParaProtecaoAutomatica(
         cursor = cursor.minusDays(1)
     }
     val dentroDaJanelaElegivel = cursor == ontem || !cursor.isBefore(inicioSemanaAtual)
-    return if (dentroDaJanelaElegivel && cursor.minusDays(1) in diasPraticados) {
-        cursor
-    } else {
-        null
-    }
+    return if (dentroDaJanelaElegivel && cursor.minusDays(1) in diasPraticados) cursor else null
 }
 
 /**
@@ -793,8 +782,7 @@ internal fun calcularCiclo(
                 mapasDisponiveis = analisesDaSemana.count { temMapaAntesDe(it.id, ate) },
                 casosNovos = analisesDaSemana.count { it.id in idsDeCasosNovos },
                 repeticoes =
-                    analisesDaSemana.count { it.id !in idsDeCasosNovos } +
-                        repeticoesDeConversa.count { it in de until ate },
+                    analisesDaSemana.count { it.id !in idsDeCasosNovos } + repeticoesDeConversa.count { it in de until ate },
             )
         }
 
@@ -825,8 +813,7 @@ internal fun calcularCiclo(
     val respostas =
         analises.mapNotNull { s ->
             s.resposta?.takeIf { it.respondidaEm in de until ate }?.let {
-                s.casoId to
-                    it.naoTinhaPensado
+                s.casoId to it.naoTinhaPensado
             }
         }
     val contraprova =

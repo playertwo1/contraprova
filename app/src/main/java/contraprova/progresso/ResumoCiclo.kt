@@ -152,9 +152,7 @@ fun textoSemana(
     if (agora < s.inicioMs) return "Semana ${s.numero}: Ainda não começou"
     val media = s.duracaoMediaMin?.let { minutos(it) } ?: "sem medida"
     val cobertura =
-        if (s.analisesAvaliadas ==
-            0
-        ) {
+        if (s.analisesAvaliadas == 0) {
             "sem análises"
         } else {
             "mapas ${s.mapasDisponiveis} de ${s.analisesAvaliadas} (${percentual(

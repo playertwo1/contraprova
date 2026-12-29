@@ -68,8 +68,7 @@ fun TelaLaboratorio(
     var recarga by remember { mutableIntStateOf(0) }
     LaunchedEffect(recarga) {
         estadoCaso = EstadoTela.Carregando
-        estadoCaso =
-            executarEstadoTela(mensagemPadrao = "Não foi possível carregar o caso do laboratório.") { carregarCaso() }
+        estadoCaso = executarEstadoTela(mensagemPadrao = "Não foi possível carregar o caso do laboratório.") { carregarCaso() }
     }
     val caso = (estadoCaso as? EstadoTela.Sucesso)?.dados
 

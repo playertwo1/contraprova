@@ -265,8 +265,7 @@ fun TelaConversa(
         remember(fatosRevelados, fatoSelecionadoId) {
             fatosRevelados.find { it.id == fatoSelecionadoId }
         }
-    val fechado =
-        estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
+    val fechado = estado.sessao.encerramento != null || falasDoGerente(estado.sessao) >= cliente.limiteFalas
     val infoEdicao =
         remember(estado.sessao, estado.editandoMensagemId) {
             estado.editandoMensagemId?.let { id -> contextoEdicaoMensagem(estado.sessao, id) }
@@ -745,8 +744,7 @@ fun TelaConversa(
             restanteContagemMs = restante
         }
         val atual = modelo.estado.value
-        val sessaoFechada =
-            atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
+        val sessaoFechada = atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
         if (
             modoMaosLivres &&
             estadoMaosLivres == EstadoMaosLivres.CONTAGEM_ENVIO &&
@@ -754,8 +752,7 @@ fun TelaConversa(
             !atual.carregando &&
             atual.texto.isNotBlank()
         ) {
-            estadoMaosLivres =
-                proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ContagemConcluida)
+            estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ContagemConcluida)
             enviarMensagem()
         }
     }
@@ -792,8 +789,7 @@ fun TelaConversa(
             }
         } else if (estadoMaosLivres == EstadoMaosLivres.CLIENTE_PENSANDO) {
             if (estado.erro != null) {
-                estadoMaosLivres =
-                    proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ErroRespostaCliente)
+                estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.ErroRespostaCliente)
             } else if (mensagemLendoId == null && (!leituraAutomatica || !leitor.disponivel)) {
                 estadoMaosLivres =
                     proximoEstadoMaosLivres(
@@ -811,8 +807,7 @@ fun TelaConversa(
     }
 
     LaunchedEffect(estado.sessao.mensagens.size, estado.carregando) {
-        val alvo =
-            ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
+        val alvo = ultimoIndiceRolagemConversa(estado.sessao.mensagens.size) ?: return@LaunchedEffect
         estadoLista.animateScrollToItem(alvo)
     }
 
@@ -863,8 +858,7 @@ fun TelaConversa(
                     if (!novoEstado) {
                         pararLeitura()
                         if (modoMaosLivres && estadoMaosLivres == EstadoMaosLivres.CLIENTE_FALANDO) {
-                            estadoMaosLivres =
-                                proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
+                            estadoMaosLivres = proximoEstadoMaosLivres(estadoMaosLivres, EventoMaosLivres.Pausar)
                         }
                     }
                 },
@@ -877,9 +871,7 @@ fun TelaConversa(
             FaixaFatosRevelados(
                 fatos = fatosRevelados,
                 selecionadoId = fatoSelecionado?.id,
-                aoTocar = { fato ->
-                    fatoSelecionadoId = if (fatoSelecionadoId == fato.id) null else fato.id
-                },
+                aoTocar = { fato -> fatoSelecionadoId = if (fatoSelecionadoId == fato.id) null else fato.id },
             )
             fatoSelecionado?.let { fato ->
                 CartaoFatoSelecionado(
@@ -1112,12 +1104,7 @@ fun TelaConversa(
                             enabled = !estado.carregando,
                         ) {
                             Icon(
-                                imageVector =
-                                    if (gravandoVoz) {
-                                        IconesContraprova.Parar
-                                    } else {
-                                        IconesContraprova.Microfone
-                                    },
+                                imageVector = if (gravandoVoz) IconesContraprova.Parar else IconesContraprova.Microfone,
                                 contentDescription = if (gravandoVoz) "Parar ditado" else "Ditar fala",
                                 tint =
                                     if (gravandoVoz) {
@@ -1472,24 +1459,14 @@ private fun BotaoAcaoCabecalho(
     alternavel: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val corFundo =
-        if (selecionado) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        }
+    val corFundo = if (selecionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
     val corConteudo =
         when {
             selecionado -> MaterialTheme.colorScheme.onPrimaryContainer
             destaque -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         }
-    val corBorda =
-        if (selecionado) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        }
+    val corBorda = if (selecionado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     OutlinedButton(
         onClick = onClick,
         shape = CircleShape,
@@ -1534,24 +1511,14 @@ private fun PilulaVelocidadeLeitura(
 ) {
     val rotulo = formatarVelocidadeLeitura(velocidade)
     val destaque = normalizarVelocidadeLeitura(velocidade) != VELOCIDADE_LEITURA_PADRAO
-    val corFundo =
-        if (destaque) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        }
+    val corFundo = if (destaque) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
     val corConteudo =
         if (destaque) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }
-    val corBorda =
-        if (destaque) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        }
+    val corBorda = if (destaque) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     val descricao = "Velocidade de leitura $rotulo"
     if (compacta) {
         Surface(
@@ -1950,12 +1917,7 @@ private fun BolhaMensagem(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Icon(
-                                imageVector =
-                                    if (estaLendo) {
-                                        IconesContraprova.Parar
-                                    } else {
-                                        IconesContraprova.AltoFalante
-                                    },
+                                imageVector = if (estaLendo) IconesContraprova.Parar else IconesContraprova.AltoFalante,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -2369,18 +2331,8 @@ private fun BarraModoMaosLivres(
         } else {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         }
-    val corBorda =
-        if (pausado) {
-            MaterialTheme.colorScheme.outlineVariant
-        } else {
-            MaterialTheme.colorScheme.primary
-        }
-    val corIcone =
-        if (pausado) {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        } else {
-            MaterialTheme.colorScheme.primary
-        }
+    val corBorda = if (pausado) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
+    val corIcone = if (pausado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
 
     Surface(
         color = corFundo,

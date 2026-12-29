@@ -148,8 +148,7 @@ class ConversaViewModel(
 
     fun abrirDica() {
         val atual = _estado.value
-        val fechado =
-            atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
+        val fechado = atual.sessao.encerramento != null || falasDoGerente(atual.sessao) >= cliente.limiteFalas
         if (fechado || atual.carregando || atual.editandoMensagemId != null) return
         val local = treinadorLocal.gerar(caso, atual.sessao)
         _estado.value =
@@ -277,12 +276,7 @@ class ConversaViewModel(
         val editandoId = atual.editandoMensagemId
         val emEdicao = editandoId != null
         if (!podeEnviar(atual.sessao, cliente.limiteFalas, atual.texto, atual.carregando, editando = emEdicao)) return
-        val sessaoBase =
-            if (editandoId != null) {
-                retrocederAntesDe(atual.sessao, editandoId) ?: return
-            } else {
-                atual.sessao
-            }
+        val sessaoBase = if (editandoId != null) retrocederAntesDe(atual.sessao, editandoId) ?: return else atual.sessao
         dicaIaPendente?.cancel()
         dicaIaPendente = null
         val fala = atual.texto.trim()

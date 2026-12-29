@@ -131,34 +131,22 @@ fun calcularPerfil(
                 } else {
                     janela
                         .count {
-                            it.desempenho <
-                                DESEMPENHO_FRACO
-                        }.toDouble() /
-                        janela.size
+                            it.desempenho < DESEMPENHO_FRACO
+                        }.toDouble() / janela.size
                 }
             val gravidade = if (janela.isEmpty()) 0.0 else janela.map { it.gravidade }.average()
             val dias = todas.lastOrNull()?.let { ((agora - it.em).coerceAtLeast(0L) / DIA_MS).toInt() }
-            val recencia =
-                if (dias ==
-                    null
-                ) {
-                    RECENCIA_SEM_PRATICA
-                } else {
-                    (dias / DIAS_RECORRENCIA_TEMPO).coerceIn(0.0, 1.0)
-                }
+            val recencia = if (dias == null) RECENCIA_SEM_PRATICA else (dias / DIAS_RECORRENCIA_TEMPO).coerceIn(0.0, 1.0)
             val desempenho = if (janela.isEmpty()) null else janela.map { it.desempenho }.average()
             val fracas = janela.filter { it.desempenho < DESEMPENHO_FRACO }
             val recorrente =
                 fracas.groupingBy { it.chave }.eachCount().any {
-                    it.value >=
-                        MINIMO_RECORRENCIA
+                    it.value >= MINIMO_RECORRENCIA
                 }
             val dificuldade = if (recorrente) 1.0 else 0.0
             val termoDificuldade = if (recorrente) 0.45 else 0.0
             val prioridade =
-                0.30 * frequencia + 0.25 * gravidade + 0.20 * recencia +
-                    0.15 * (1.0 - (desempenho ?: 0.5)) +
-                    termoDificuldade
+                0.30 * frequencia + 0.25 * gravidade + 0.20 * recencia + 0.15 * (1.0 - (desempenho ?: 0.5)) + termoDificuldade
             LeituraCompetencia(
                 competencia,
                 prioridade,
@@ -231,8 +219,7 @@ private fun observacoes(
                 OrigemRevisao.PONTO_CEGO -> {
                     val id =
                         item.referencia.substringAfter(':', "").takeIf {
-                            item.referencia.contains(':') &&
-                                it.isNotEmpty()
+                            item.referencia.contains(':') && it.isNotEmpty()
                         }
                             ?: return@forEach
                     val competencia = PONTO_COMPETENCIA[id] ?: return@forEach

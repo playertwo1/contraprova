@@ -99,8 +99,7 @@ fun cifrarBackup(
 fun ehBackupCifrado(texto: String): Boolean =
     try {
         val raiz = Json.parseToJsonElement(texto) as? JsonObject
-        (raiz?.get("formato") as? JsonPrimitive)?.takeIf { it.isString }?.content ==
-            FORMATO_BACKUP_CIFRADO
+        (raiz?.get("formato") as? JsonPrimitive)?.takeIf { it.isString }?.content == FORMATO_BACKUP_CIFRADO
     } catch (e: Exception) {
         false
     }

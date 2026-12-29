@@ -289,10 +289,7 @@ fun TelaContraprova(
                     val sustentoSelecionado = escolha == Escolha.SUSTENTO
                     FilterChip(
                         selected = sustentoSelecionado,
-                        onClick = {
-                            escolha =
-                                Escolha.SUSTENTO
-                        },
+                        onClick = { escolha = Escolha.SUSTENTO },
                         leadingIcon =
                             if (sustentoSelecionado) {
                                 {
@@ -310,10 +307,7 @@ fun TelaContraprova(
                     val revisoSelecionado = escolha == Escolha.REVISO
                     FilterChip(
                         selected = revisoSelecionado,
-                        onClick = {
-                            escolha =
-                                Escolha.REVISO
-                        },
+                        onClick = { escolha = Escolha.REVISO },
                         leadingIcon =
                             if (revisoSelecionado) {
                                 {
@@ -401,8 +395,7 @@ fun TelaContraprova(
     if (confirmarSaida) {
         DialogoRascunhoPendente(
             titulo = "Sair sem enviar a resposta?",
-            mensagem =
-                "Você começou a escrever sua resposta à contraprova. Se sair agora, o rascunho será perdido.",
+            mensagem = "Você começou a escrever sua resposta à contraprova. Se sair agora, o rascunho será perdido.",
             onDescartarEContinuar = {
                 confirmarSaida = false
                 onInicio()

@@ -87,12 +87,7 @@ class AnaliseViewModel(
                 _estado.value =
                     _estado.value.copy(
                         restaurando = false,
-                        erroRecuperacao =
-                            if (mudou) {
-                                null
-                            } else {
-                                "Não foi possível recuperar a análise."
-                            },
+                        erroRecuperacao = if (mudou) null else "Não foi possível recuperar a análise.",
                     )
             }
         }
@@ -108,9 +103,7 @@ class AnaliseViewModel(
             try {
                 if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
                 gravarSeAtual(atualizada)
-                if (_estado.value.sessao ==
-                    atualizada
-                ) {
+                if (_estado.value.sessao == atualizada) {
                     _estado.value = _estado.value.copy(salvando = false)
                 }
             } catch (e: CancellationException) {
@@ -127,9 +120,7 @@ class AnaliseViewModel(
                 throw e
             } catch (e: Exception) {
                 RegistroFalhas.registrar("salvar análise", e)
-                if (_estado.value.sessao ==
-                    atualizada
-                ) {
+                if (_estado.value.sessao == atualizada) {
                     _estado.value =
                         _estado.value.copy(
                             salvando = false,

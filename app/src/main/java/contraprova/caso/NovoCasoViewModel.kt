@@ -26,12 +26,7 @@ data class EstadoNovoCaso(
 ) {
     fun parametros(): ParametrosGeracaoCaso =
         ParametrosGeracaoCaso(
-            setorPersonalizado =
-                if (outroSetorAtivo) {
-                    outroSetorTexto.trim().takeIf(String::isNotEmpty)
-                } else {
-                    setorSelecionado
-                },
+            setorPersonalizado = if (outroSetorAtivo) outroSetorTexto.trim().takeIf(String::isNotEmpty) else setorSelecionado,
             incluirSetoresIncomuns = incluirSetoresIncomuns,
             situacaoCredito = situacaoCredito,
             focoConversa = focoConversa.trim().takeIf(String::isNotEmpty),
@@ -92,12 +87,7 @@ class NovoCasoViewModel(
         job =
             viewModelScope.launch {
                 try {
-                    val caso =
-                        if (usaParametrosPadrao) {
-                            gerador.gerar(nivel)
-                        } else {
-                            gerador.gerar(nivel, parametros)
-                        }
+                    val caso = if (usaParametrosPadrao) gerador.gerar(nivel) else gerador.gerar(nivel, parametros)
                     arquivo.salvar(caso)
                     _estado.value = _estado.value.copy(casoPronto = caso)
                 } catch (cancelamento: CancellationException) {

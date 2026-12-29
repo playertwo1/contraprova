@@ -146,8 +146,7 @@ object Dependencias {
                 )
             arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
             geradorCaso = GeradorCasoIa(provedorIa)
-            investigador =
-                InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+            investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
             arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
             avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
             contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)

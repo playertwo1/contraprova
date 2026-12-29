@@ -38,8 +38,7 @@ import contraprova.ui.numero
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val motivosRapidos =
-    listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
+private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
 
 @Composable
 fun TelaDossie(
@@ -268,9 +267,7 @@ fun TelaDossie(
                 )
             }
         }
-            ?: OutlinedButton(onClick = {
-                dialogo = true
-            }, modifier = Modifier.fillMaxWidth()) { Text("Caso fraco") }
+            ?: OutlinedButton(onClick = { dialogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Caso fraco") }
     }
 
     if (dialogo) {
@@ -281,21 +278,17 @@ fun TelaDossie(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     motivosRapidos.forEach { motivo ->
                         FilterChip(motivoSelecionado == motivo, {
-                            motivoSelecionado =
-                                if (motivoSelecionado == motivo) null else motivo
+                            motivoSelecionado = if (motivoSelecionado == motivo) null else motivo
                         }, { Text(motivo) })
                     }
-                    OutlinedTextField(comentario, {
-                        comentario = it
-                    }, label = {
+                    OutlinedTextField(comentario, { comentario = it }, label = {
                         Text("Comentário (opcional)")
                     }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled =
-                        !salvando && (motivoSelecionado != null || comentario.isNotBlank()),
+                    enabled = !salvando && (motivoSelecionado != null || comentario.isNotBlank()),
                     onClick = {
                         val motivo =
                             listOfNotNull(
@@ -306,9 +299,7 @@ fun TelaDossie(
                     },
                 ) { Text("Confirmar") }
             },
-            dismissButton = {
-                TextButton(onClick = { dialogo = false }, enabled = !salvando) { Text("Cancelar") }
-            },
+            dismissButton = { TextButton(onClick = { dialogo = false }, enabled = !salvando) { Text("Cancelar") } },
         )
     }
 }

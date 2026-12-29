@@ -331,8 +331,7 @@ fun montarRelatorioAnalise(
 ): RelatorioCoaching? {
     val avaliacao = sessao.avaliacao ?: return null
     val dataSessao = formatarDataRelatorio(avaliacao.avaliadaEm, zona)
-    val subtitulo =
-        "Data: $dataSessao · Rubrica D8 (${Criterio.entries.size} critérios · 100 pontos)"
+    val subtitulo = "Data: $dataSessao · Rubrica D8 (${Criterio.entries.size} critérios · 100 pontos)"
 
     val textoConfianca = textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois)
     val decisaoRotulo = rotuloOpcaoDecisao(sessao.decisao.opcao)

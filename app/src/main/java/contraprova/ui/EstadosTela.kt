@@ -149,9 +149,7 @@ fun EstadoVazio(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if ((acaoPrincipal != null && onAcaoPrincipal != null) ||
-                (acaoSecundaria != null && onAcaoSecundaria != null)
-            ) {
+            if ((acaoPrincipal != null && onAcaoPrincipal != null) || (acaoSecundaria != null && onAcaoSecundaria != null)) {
                 Column(
                     modifier =
                         Modifier

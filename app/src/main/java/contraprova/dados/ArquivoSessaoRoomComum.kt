@@ -33,12 +33,7 @@ internal class ArquivoSessaoRoomComum<T>(
 
     suspend fun buscar(id: String): T? {
         val encontrada = repo.buscar(id) ?: return null
-        val entidade =
-            if (filtrarModoNaBusca) {
-                encontrada.takeIf { it.modo == modo } ?: return null
-            } else {
-                encontrada
-            }
+        val entidade = if (filtrarModoNaBusca) encontrada.takeIf { it.modo == modo } ?: return null else encontrada
         return withContext(dispatcher) { decodificar(entidade) }
     }
 

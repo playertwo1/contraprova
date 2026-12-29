@@ -6,10 +6,7 @@ fun podeEnviarResposta(
     escolha: Escolha?,
     argumento: String,
     novaDecisao: Decisao,
-): Boolean =
-    escolha != null &&
-        argumento.trim().length >= 30 &&
-        (escolha != Escolha.REVISO || problemasDecisao(novaDecisao).isEmpty())
+): Boolean = escolha != null && argumento.trim().length >= 30 && (escolha != Escolha.REVISO || problemasDecisao(novaDecisao).isEmpty())
 
 fun rotuloDecisao(decisao: Decisao): String =
     when (decisao.opcao) {

@@ -152,8 +152,7 @@ fun TelaResultadoConversa(
         } catch (e: ErroIa) {
             erroAgenda = e
         } catch (_: Exception) {
-            erroAgenda =
-                ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)
+            erroAgenda = ErroIa("Não foi possível agendar a revisão. Tente de novo.", TipoErroIa.OUTRO)
         }
     }
 
@@ -166,9 +165,7 @@ fun TelaResultadoConversa(
     }
     BackHandler { voltarOuCancelar() }
     LaunchedEffect(s.id, s.avaliacao?.avaliadaEm) {
-        if (s.avaliacao !=
-            null
-        ) {
+        if (s.avaliacao != null) {
             agendar()
         }
     }
@@ -195,34 +192,22 @@ fun TelaResultadoConversa(
         }
         erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
         erroAgenda?.let {
-            PainelErroIa(it, onTentarDeNovo = {
-                scope.launch { agendar() }
-            }, onSecundaria = onSecundaria)
+            PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria)
         }
-        if (cancelada &&
-            !carregando &&
-            s.avaliacao == null &&
-            erro == null
-        ) {
+        if (cancelada && !carregando && s.avaliacao == null && erro == null) {
             Text("A avaliação foi cancelada.")
             Text(
                 "Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = {
-                modelo.avaliar()
-            }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+            Button(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
         }
         s.avaliacao?.let { a ->
             val vinculos = vinculosConversa(a)
             val resumoEntrega = remember(s) { s.resumoEntregaEfetivo() }
             val abrirReplayEm: (String) -> Unit = { mensagemId ->
-                if (onReplayEmMensagem != null) {
-                    onReplayEmMensagem(s, mensagemId)
-                } else {
-                    onReplay(s)
-                }
+                if (onReplayEmMensagem != null) onReplayEmMensagem(s, mensagemId) else onReplay(s)
             }
             PontuacaoTotalResultado(total = a.total)
             textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
@@ -296,9 +281,7 @@ fun TelaResultadoConversa(
                     CartaoComentarioGerente(fala, comentario, comReescrita = true)
                 }
             }
-            if (s.tentativaDe !=
-                null
-            ) {
+            if (s.tentativaDe != null) {
                 val comparacaoEntrega =
                     remember(original, resumoEntrega) {
                         compararEntrega(
@@ -353,9 +336,7 @@ fun TelaResultadoConversa(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (mensagem != null) {
-                            TextButton(onClick = {
-                                estadoAncoras.irPara("mensagem:$id")
-                            }) { Text("Ver a fala citada") }
+                            TextButton(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
                         }
                     }
                 }
@@ -363,8 +344,7 @@ fun TelaResultadoConversa(
             val citadas =
                 vinculos.map { it.mensagemId }.distinct().mapNotNull { id ->
                     s.mensagens.firstOrNull {
-                        it.id ==
-                            id
+                        it.id == id
                     }
                 }
             if (citadas.isNotEmpty()) {
@@ -393,13 +373,9 @@ fun TelaResultadoConversa(
                 }
             }
             BotaoExportarRelatorio(
-                onClick = {
-                    relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios)
-                },
+                onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
             )
-            Button(onClick = {
-                onReplay(s)
-            }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
+            Button(onClick = { onReplay(s) }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
         }
     }
     relatorioExportacao?.let { relatorio ->
@@ -705,8 +681,7 @@ private fun ComparacaoCard(
                 )} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}",
             )
             comparacao.criterios.forEach { linha ->
-                val nome =
-                    criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
+                val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
                 Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
             }
             comparacaoEntrega?.let { delta ->

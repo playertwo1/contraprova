@@ -79,8 +79,7 @@ fun TelaTesteIa(
                         SCHEMA_EMPRESA,
                     )
                 tempoMs = (System.nanoTime() - inicio) / 1_000_000
-                json =
-                    resposta
+                json = resposta
             } catch (
                 e: CancellationException,
             ) {
@@ -88,8 +87,7 @@ fun TelaTesteIa(
             } catch (e: ErroIa) {
                 erro = e
             } catch (_: Exception) {
-                erro =
-                    ErroIa("Não foi possível preparar o teste.", TipoErroIa.OUTRO)
+                erro = ErroIa("Não foi possível preparar o teste.", TipoErroIa.OUTRO)
             } finally {
                 ocupado = false
             }

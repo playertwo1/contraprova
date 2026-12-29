@@ -296,16 +296,11 @@ fun TelaAnalise(
                                 heading()
                             },
                     )
-                    OutlinedTextField(pergunta, {
-                        pergunta = it
-                    }, label = {
+                    OutlinedTextField(pergunta, { pergunta = it }, label = {
                         Text("Faça uma pergunta sobre o caso")
                     }, modifier = Modifier.fillMaxWidth())
                     investigador.sugestoes(caso, sessao).forEach { sugestao ->
-                        SuggestionChip(onClick = {
-                            pergunta =
-                                sugestao
-                        }, label = { Text(sugestao) })
+                        SuggestionChip(onClick = { pergunta = sugestao }, label = { Text(sugestao) })
                     }
 
                     fun investigar() {
@@ -318,9 +313,7 @@ fun TelaAnalise(
                         Text(if (carregando) "Investigando…" else "Perguntar")
                     }
                     if (carregando) {
-                        TextButton(onClick = {
-                            modelo.cancelarInvestigacao()
-                        }) { Text("Cancelar") }
+                        TextButton(onClick = { modelo.cancelarInvestigacao() }) { Text("Cancelar") }
                     }
                     erroInvestigacao?.let {
                         PainelErroIa(it, onTentarDeNovo = ::investigar, onSecundaria = onSecundaria)
@@ -338,8 +331,7 @@ fun TelaAnalise(
                                 p.fatosLiberados
                                     .mapNotNull { id ->
                                         caso.fatosOcultos.find {
-                                            it.id ==
-                                                id
+                                            it.id == id
                                         }
                                     }.forEach {
                                         Text(
@@ -375,9 +367,7 @@ fun TelaAnalise(
                         val ehHipotese = tipoNota == TipoNota.HIPOTESE
                         FilterChip(
                             selected = ehHipotese,
-                            onClick = {
-                                tipoNotaNome = TipoNota.HIPOTESE.name
-                            },
+                            onClick = { tipoNotaNome = TipoNota.HIPOTESE.name },
                             leadingIcon =
                                 if (ehHipotese) {
                                     {
@@ -395,10 +385,7 @@ fun TelaAnalise(
                         val ehContradicao = tipoNota == TipoNota.CONTRADICAO
                         FilterChip(
                             selected = ehContradicao,
-                            onClick = {
-                                tipoNotaNome =
-                                    TipoNota.CONTRADICAO.name
-                            },
+                            onClick = { tipoNotaNome = TipoNota.CONTRADICAO.name },
                             leadingIcon =
                                 if (ehContradicao) {
                                     {
@@ -425,14 +412,7 @@ fun TelaAnalise(
                         )
                         sessao.perguntas.forEach { p ->
                             FilterChip(p.id in citadas, {
-                                citadas =
-                                    if (p.id in
-                                        citadas
-                                    ) {
-                                        citadas - p.id
-                                    } else {
-                                        citadas + p.id
-                                    }
+                                citadas = if (p.id in citadas) citadas - p.id else citadas + p.id
                             }, { Text(p.texto) })
                         }
                     }
@@ -446,15 +426,11 @@ fun TelaAnalise(
                                 System.currentTimeMillis(),
                             )
                         val notas =
-                            if (editandoNota ==
-                                null
-                            ) {
+                            if (editandoNota == null) {
                                 sessao.notas + nota
                             } else {
                                 sessao.notas.map {
-                                    if (it.id ==
-                                        editandoNota
-                                    ) {
+                                    if (it.id == editandoNota) {
                                         nota
                                     } else {
                                         it
@@ -464,73 +440,50 @@ fun TelaAnalise(
                         atualizar(sessao.copy(notas = notas))
                         textoNota = ""
                         citadas = emptyList()
-                        notaEmEdicaoId =
-                            ""
+                        notaEmEdicaoId = ""
                     }) {
                         Text(
-                            if (editandoNota ==
-                                null
-                            ) {
-                                "Adicionar anotação"
-                            } else {
-                                "Salvar alteração"
-                            },
+                            if (editandoNota == null) "Adicionar anotação" else "Salvar alteração",
                         )
                     }
-                    if (editandoNota !=
-                        null
-                    ) {
+                    if (editandoNota != null) {
                         TextButton(onClick = {
                             notaEmEdicaoId = ""
                             textoNota = ""
-                            citadas =
-                                emptyList()
+                            citadas = emptyList()
                         }) { Text("Cancelar edição") }
                     }
                     sessao.notas.forEach { n ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(
-                                    if (n.tipo ==
-                                        TipoNota.HIPOTESE
-                                    ) {
-                                        "Hipótese"
-                                    } else {
-                                        "Contradição"
-                                    },
+                                    if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição",
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 Text(n.texto)
                                 n.citaPerguntas
                                     .mapNotNull { id ->
                                         sessao.perguntas.find {
-                                            it.id ==
-                                                id
+                                            it.id == id
                                         }
                                     }.forEach { Text("↳ ${it.texto}") }
                                 Row {
                                     TextButton(onClick = {
-                                        textoNota =
-                                            n.texto
+                                        textoNota = n.texto
                                         tipoNotaNome = n.tipo.name
                                         citadas = n.citaPerguntas
-                                        notaEmEdicaoId =
-                                            n.id
+                                        notaEmEdicaoId = n.id
                                     }) { Text("Editar") }
                                     TextButton(onClick = {
                                         atualizar(
                                             sessao.copy(
-                                                notas =
-                                                    sessao.notas - n,
+                                                notas = sessao.notas - n,
                                             ),
                                         )
-                                        if (editandoNota ==
-                                            n.id
-                                        ) {
+                                        if (editandoNota == n.id) {
                                             notaEmEdicaoId = ""
                                             textoNota = ""
-                                            citadas =
-                                                emptyList()
+                                            citadas = emptyList()
                                         }
                                     }) { Text("Remover") }
                                 }
@@ -587,12 +540,8 @@ fun TelaAnalise(
     }
     val destinoAtual = destinoPendente?.let { nome -> DestinoPendenteAnalise.entries.find { it.name == nome } }
     destinoAtual?.let { destino ->
-        val ehPergunta =
-            destino == DestinoPendenteAnalise.VOLTAR_DOSSIE ||
-                destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES
-        val ehNota =
-            destino == DestinoPendenteAnalise.VOLTAR_INVESTIGACAO ||
-                destino == DestinoPendenteAnalise.AVANCAR_DECISAO
+        val ehPergunta = destino == DestinoPendenteAnalise.VOLTAR_DOSSIE || destino == DestinoPendenteAnalise.AVANCAR_HIPOTESES
+        val ehNota = destino == DestinoPendenteAnalise.VOLTAR_INVESTIGACAO || destino == DestinoPendenteAnalise.AVANCAR_DECISAO
         val tituloDialogo =
             when {
                 ehPergunta -> "Pergunta ainda não enviada"

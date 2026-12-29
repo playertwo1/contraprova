@@ -20,8 +20,7 @@ fun podeEnviar(
         sessao.avaliacao == null &&
         texto.isNotBlank() &&
         (
-            editando ||
-                (sessao.encerramento == null && falasDoGerente(sessao) < limite)
+            editando || (sessao.encerramento == null && falasDoGerente(sessao) < limite)
         )
 
 fun podeAvaliar(sessao: SessaoConversa): Boolean = falasDoGerente(sessao) > 0

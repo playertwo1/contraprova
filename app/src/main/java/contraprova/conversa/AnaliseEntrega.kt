@@ -81,8 +81,7 @@ fun calcularResumoEntrega(sessao: SessaoConversa): ResumoEntrega {
             }
             val duracaoMs = ritmo?.duracaoMs
             val alertaMonologo =
-                palavras > LIMITE_PALAVRAS_MONOLOGO ||
-                    (duracaoMs != null && duracaoMs > LIMITE_DURACAO_MONOLOGO_MS)
+                palavras > LIMITE_PALAVRAS_MONOLOGO || (duracaoMs != null && duracaoMs > LIMITE_DURACAO_MONOLOGO_MS)
             entregasPorTurno +=
                 EntregaTurno(
                     mensagemId = mensagem.id,
@@ -99,12 +98,7 @@ fun calcularResumoEntrega(sessao: SessaoConversa): ResumoEntrega {
     }
 
     val totalPalavras = palavrasGerente + palavrasCliente
-    val percentualGerente =
-        if (totalPalavras == 0) {
-            0
-        } else {
-            (palavrasGerente * 100.0 / totalPalavras).roundToInt().coerceIn(0, 100)
-        }
+    val percentualGerente = if (totalPalavras == 0) 0 else (palavrasGerente * 100.0 / totalPalavras).roundToInt().coerceIn(0, 100)
     val percentualCliente = if (totalPalavras == 0) 0 else 100 - percentualGerente
 
     val ritmoMedioPpm =
@@ -195,21 +189,13 @@ internal fun formatarPausasLongas(pausas: Int): String =
 internal fun formatarDetalheMonologo(maiorTurno: MaiorTurnoFala): String {
     val palavrasTexto = formatarPalavras(maiorTurno.palavras)
     val segundos = maiorTurno.duracaoMs?.let { (it / 1000L).toInt() }
-    return if (segundos != null && segundos > 0) {
-        "$palavrasTexto · $segundos s seguidos"
-    } else {
-        palavrasTexto
-    }
+    return if (segundos != null && segundos > 0) "$palavrasTexto · $segundos s seguidos" else palavrasTexto
 }
 
 internal fun formatarDetalheEntregaTurno(entrega: EntregaTurno): String {
     val palavrasTexto = formatarPalavras(entrega.palavras)
     val segundos = entrega.duracaoMs?.let { (it / 1000L).toInt() }
-    return if (segundos != null && segundos > 0) {
-        "$palavrasTexto · $segundos s"
-    } else {
-        palavrasTexto
-    }
+    return if (segundos != null && segundos > 0) "$palavrasTexto · $segundos s" else palavrasTexto
 }
 
 /** Resumo inline de vícios de linguagem em uma fala do gerente no replay. */

@@ -97,9 +97,7 @@ internal fun <T : Any, K : Any> mesclarMaisRecente(
 
 private fun trecho(texto: String) =
     texto.replace('\n', ' ').let {
-        if (it.length >
-            40
-        ) {
+        if (it.length > 40) {
             it.take(40) + "…"
         } else {
             it
@@ -168,10 +166,7 @@ fun planejarImportacao(
     idsDeReferencia: Set<String> = emptySet(),
     zona: ZoneId = ZoneId.systemDefault(),
 ): PlanoImportacao {
-    val casos =
-        mesclarMaisRecente("Caso", atual.casos, recebido.casos, {
-            it.id
-        }, ordemCaso, { it.empresa.nomeFantasia })
+    val casos = mesclarMaisRecente("Caso", atual.casos, recebido.casos, { it.id }, ordemCaso, { it.empresa.nomeFantasia })
     val analises =
         mesclarMaisRecente("Análise", atual.analises, recebido.analises, {
             it.id
@@ -186,10 +181,7 @@ fun planejarImportacao(
         }, ordemMapa, { "Mapa da sessão ${trecho(it.sessaoId)}" })
     val revisoes = mesclarRevisoes(atual.revisoes, recebido.revisoes)
     val diario = mesclarDiario(atual.diario, recebido.diario)
-    val ciclos =
-        mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, {
-            it.id
-        }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
+    val ciclos = mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, { it.id }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
     val trechosAtivos =
         mesclarMaisRecente("Trecho", atual.trechos, recebido.trechos, {
             it.id
@@ -231,8 +223,7 @@ fun planejarImportacao(
     )
     exigir(
         recebido.revisoes.count {
-            it.origem == OrigemRevisao.CONVERSA &&
-                it.referencia !in idsMensagens
+            it.origem == OrigemRevisao.CONVERSA && it.referencia !in idsMensagens
         },
         "revisão(ões) apontam para mensagens de conversa que não existem",
     )
@@ -244,9 +235,7 @@ fun planejarImportacao(
     )
     exigir(
         recebido.exerciciosRapidos.count {
-            it.id.isBlank() ||
-                it.respondidoEm <= 0 ||
-                it.casoReferenciaId !in idsDeReferencia
+            it.id.isBlank() || it.respondidoEm <= 0 || it.casoReferenciaId !in idsDeReferencia
         },
         "exercício(s) rápido(s) com identificador, data ou caso de referência inválido",
     )
@@ -256,8 +245,7 @@ fun planejarImportacao(
         recebido.configuracao.copy(
             diasProtegidosSequencia =
                 normalizarDiasProtegidos(
-                    atual.configuracao.diasProtegidosSequencia +
-                        recebido.configuracao.diasProtegidosSequencia,
+                    atual.configuracao.diasProtegidosSequencia + recebido.configuracao.diasProtegidosSequencia,
                     diasExcluidos = diasPraticadosNaImportacao,
                 ),
         )

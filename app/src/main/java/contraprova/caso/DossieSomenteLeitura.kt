@@ -34,22 +34,8 @@ import contraprova.ui.numero
 /** Conteúdo somente leitura do dossiê de um caso, reutilizado nas folhas de contexto da análise e da conversa. */
 @Composable
 fun ConteudoDossieSomenteLeitura(caso: Caso) {
-    val margemTexto =
-        if (caso.dre.receitaLiquida >
-            0
-        ) {
-            formatarPercentual(margemEbitda(caso))
-        } else {
-            "—"
-        }
-    val coberturaTexto =
-        if (caso.fluxo.servicoDividaComPedido >
-            0
-        ) {
-            formatarVezes(coberturaDivida(caso))
-        } else {
-            "—"
-        }
+    val margemTexto = if (caso.dre.receitaLiquida > 0) formatarPercentual(margemEbitda(caso)) else "—"
+    val coberturaTexto = if (caso.fluxo.servicoDividaComPedido > 0) formatarVezes(coberturaDivida(caso)) else "—"
 
     SecaoContexto("Pedido") {
         LinhaContexto("Linha", caso.pedido.linha)
@@ -109,8 +95,7 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
             "Cobertura da dívida com pedido",
             coberturaTexto,
             divisoria = false,
-            destaque =
-                caso.fluxo.servicoDividaComPedido > 0,
+            destaque = caso.fluxo.servicoDividaComPedido > 0,
         )
     }
 

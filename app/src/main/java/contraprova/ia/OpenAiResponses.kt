@@ -84,8 +84,7 @@ fun montarPedidoOpenAiResponses(
     }.toString()
 }
 
-private val codigosAutenticacao =
-    setOf("invalid_api_key", "invalid_token", "unauthorized", "authentication_error")
+private val codigosAutenticacao = setOf("invalid_api_key", "invalid_token", "unauthorized", "authentication_error")
 
 private const val MENSAGEM_SALDO = "Saldo insuficiente ou limite de cobrança atingido. Confira o faturamento da conta OpenAI."
 private const val MENSAGEM_TEMPORARIO = "A OpenAI limitou as requisições por um instante. Aguarde alguns segundos e tente de novo."

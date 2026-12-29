@@ -14,8 +14,7 @@ fun formatarPercentual(valor: Double): String =
         .getPercentInstance(localePtBr)
         .apply {
             minimumFractionDigits = 1
-            maximumFractionDigits =
-                1
+            maximumFractionDigits = 1
         }.format(valor)
 
 /** Formata múltiplos com uma casa decimal. */
@@ -24,7 +23,5 @@ fun formatarVezes(valor: Double): String =
         .getNumberInstance(localePtBr)
         .apply {
             minimumFractionDigits = 1
-            maximumFractionDigits =
-                1
-        }.format(valor) +
-        "x"
+            maximumFractionDigits = 1
+        }.format(valor) + "x"

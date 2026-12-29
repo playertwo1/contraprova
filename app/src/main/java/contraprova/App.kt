@@ -238,9 +238,7 @@ internal fun DialogoContaNecessaria(
             title = { Text(acao.titulo) },
             text = { Text(acao.descricao) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    aoConectar(acao)
-                }) { Text("Conectar conta") }
+                androidx.compose.material3.TextButton(onClick = { aoConectar(acao) }) { Text("Conectar conta") }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = aoContinuarOffline) {
@@ -264,13 +262,9 @@ internal fun DialogoAvisoCota(
             title = { Text("Aviso de cota") },
             text = { Text(texto) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    aoConfirmar(acao)
-                }) { Text("Começar mesmo assim") }
+                androidx.compose.material3.TextButton(onClick = { aoConfirmar(acao) }) { Text("Começar mesmo assim") }
             },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = aoDispensar) { Text("Voltar") }
-            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = aoDispensar) { Text("Voltar") } },
         )
     }
 }
@@ -289,8 +283,7 @@ fun App(
     ContraprovaTema(configApp.modoTema) {
         var conectada by remember {
             mutableStateOf(
-                Dependencias.conta.estado() != EstadoConta.DESCONECTADA ||
-                    Dependencias.contaGemini.conectada(),
+                Dependencias.conta.estado() != EstadoConta.DESCONECTADA || Dependencias.contaGemini.conectada(),
             )
         }
         var rota by remember {
@@ -423,16 +416,12 @@ fun App(
                             mostrarAviso = avisoInicial != null
                             acaoAvisoPendente =
                                 AcaoAvisoPendente(ModoInicioAviso.ANALISE, caso.id).takeIf {
-                                    avisoInicial !=
-                                        null
+                                    avisoInicial != null
                                 }
-                            if (avisoInicial ==
-                                null
-                            ) {
+                            if (avisoInicial == null) {
                                 iniciarAnalise(caso, {
                                     sessaoSelecionada = it
-                                    rota =
-                                        Rota.ANALISE
+                                    rota = Rota.ANALISE
                                 }, Dependencias.arquivoSessoes)
                             }
                         }
@@ -461,32 +450,23 @@ fun App(
                         if (existente != null && sessaoConversaPertenceAoCaso(caso.id, existente)) {
                             conversaSelecionada = existente
                             rota =
-                                if (existente.persona ==
-                                    null
-                                ) {
+                                if (existente.persona == null) {
                                     Rota.PERSONA
-                                } else if (existente.avaliacao !=
-                                    null
-                                ) {
+                                } else if (existente.avaliacao != null) {
                                     Rota.RESULTADO_CONVERSA
                                 } else {
                                     Rota.CONVERSA
                                 }
                         } else {
                             avisoInicial = Dependencias.avisoCota.aviso()
-                            mostrarAviso =
-                                avisoInicial != null
+                            mostrarAviso = avisoInicial != null
                             acaoAvisoPendente =
                                 AcaoAvisoPendente(ModoInicioAviso.CONVERSA, caso.id).takeIf {
-                                    avisoInicial !=
-                                        null
+                                    avisoInicial != null
                                 }
-                            if (avisoInicial ==
-                                null
-                            ) {
+                            if (avisoInicial == null) {
                                 iniciarConversa(caso, Dependencias.arquivoConversas) {
-                                    conversaSelecionada =
-                                        it
+                                    conversaSelecionada = it
                                     rota = Rota.PERSONA
                                 }
                             }
@@ -530,8 +510,7 @@ fun App(
             erroAcaoCaso = null
         }
         androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id, rota) {
-            temAnaliseDoCaso =
-                casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
+            temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
         }
         androidx.compose.runtime.LaunchedEffect(rota) {
             if (rota == Rota.TREINO) {
@@ -685,8 +664,7 @@ fun App(
                                 Dependencias.provedorIa,
                                 Dependencias.repositorioConfig,
                                 {
-                                    val padrao =
-                                        if (estadoNavegacao.veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO
+                                    val padrao = if (estadoNavegacao.veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO
                                     navegacao.definirVeioDeAjustesTeste(false)
                                     rota = navegacao.desempilharRetorno(padrao = padrao)
                                 },
@@ -718,16 +696,14 @@ fun App(
                         Rota.CASOS_REFERENCIA ->
                             TelaCasosReferencia(voltarInicio) { ref ->
                                 scope.launch {
-                                    casoSelecionado =
-                                        garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos)
+                                    casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos)
                                     navegacao.empilharRetorno(Rota.CASOS_REFERENCIA)
                                     rota = Rota.DOSSIÊ
                                 }
                             }
                         Rota.PROGRESSO ->
                             TelaProgresso(Dependencias.progresso, voltarInicio) {
-                                rota =
-                                    Rota.DIARIO
+                                rota = Rota.DIARIO
                             }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
                         Rota.REVISOES -> {
@@ -845,9 +821,7 @@ fun App(
                                         TelaCasoGerado(caso, onAnalisar = {
                                             navegacao.empilharRetorno(Rota.CASO_GERADO)
                                             rota = Rota.DOSSIÊ
-                                        }, onVoltar = voltarInicio, onConversar = {
-                                            abrirConversa(caso)
-                                        })
+                                        }, onVoltar = voltarInicio, onConversar = { abrirConversa(caso) })
                                     }
                                 }
                             } ?: run { rota = Rota.INICIO }
@@ -859,11 +833,8 @@ fun App(
                                     { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
                                     onComecarAnalise = { abrirAnalise(caso) },
                                     textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise",
-                                    onConversar = {
-                                        abrirConversa(caso)
-                                    },
-                                    acoesBloqueadas =
-                                        iniciandoAcaoDossie || mostrarAviso || dialogoContaPendente != null,
+                                    onConversar = { abrirConversa(caso) },
+                                    acoesBloqueadas = iniciandoAcaoDossie || mostrarAviso || dialogoContaPendente != null,
                                     erroAcao = erroAcaoCaso,
                                     onDispensarErroAcao = { erroAcaoCaso = null },
                                 )
@@ -871,24 +842,17 @@ fun App(
                         Rota.ANALISE -> {
                             val caso = casoSelecionado
                             val sessao = sessaoSelecionada
-                            if (caso != null &&
-                                sessao != null &&
-                                sessao.casoId == caso.id
-                            ) {
+                            if (caso != null && sessao != null && sessao.casoId == caso.id) {
                                 TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, {
-                                    rota =
-                                        Rota.DOSSIÊ
+                                    rota = Rota.DOSSIÊ
                                 }, voltarInicio, { atual ->
                                     sessaoSelecionada = atual
                                     navegacao.empilharRetorno(Rota.ANALISE)
-                                    rota =
-                                        Rota.MAPA
+                                    rota = Rota.MAPA
                                 }, {
                                     navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
                                     rota = Rota.AJUSTES
-                                }, { atual ->
-                                    Dependencias.progresso.mapaDaSessao(atual.id, atual.atualizadaEm)
-                                })
+                                }, { atual -> Dependencias.progresso.mapaDaSessao(atual.id, atual.atualizadaEm) })
                             } else {
                                 rota = Rota.INICIO
                             }
@@ -896,9 +860,7 @@ fun App(
                         Rota.MAPA -> {
                             val c = casoSelecionado
                             val s = sessaoSelecionada
-                            if (c != null &&
-                                s != null
-                            ) {
+                            if (c != null && s != null) {
                                 TelaMapaPontosCegos(
                                     s.id,
                                     c,
@@ -908,8 +870,7 @@ fun App(
                                     { id ->
                                         contraprova.progresso.CATALOGO_PONTOS
                                             .find {
-                                                it.id ==
-                                                    id
+                                                it.id == id
                                             }?.texto
                                             ?: id
                                     },
@@ -930,19 +891,14 @@ fun App(
                         Rota.PERSONA -> {
                             val c = casoSelecionado
                             val s = conversaSelecionada
-                            if (c != null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
+                            if (c != null && s != null && sessaoConversaPertenceAoCaso(c.id, s)) {
                                 TelaPersona(c, s, Dependencias.geradorPersona, Dependencias.arquivoConversas, {
-                                    conversaSelecionada =
-                                        it
+                                    conversaSelecionada = it
                                 }, {
                                     conversaSelecionada = it
                                     rota = Rota.CONVERSA
                                 }, voltarInicio) {
-                                    rota =
-                                        Rota.AJUSTES
+                                    rota = Rota.AJUSTES
                                 }
                             } else {
                                 rota = Rota.INICIO
@@ -951,28 +907,19 @@ fun App(
                         Rota.CONVERSA -> {
                             val c = casoSelecionado
                             val s = conversaSelecionada
-                            if (c != null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
+                            if (c != null && s != null && sessaoConversaPertenceAoCaso(c.id, s)) {
                                 TelaConversa(
                                     caso = c,
                                     inicial = s,
                                     cliente = Dependencias.clienteVirtual,
                                     arquivo = Dependencias.arquivoConversas,
-                                    onSessao = {
-                                        conversaSelecionada =
-                                            it
-                                    },
+                                    onSessao = { conversaSelecionada = it },
                                     onAvaliar = {
                                         conversaSelecionada = it
                                         rota = Rota.RESULTADO_CONVERSA
                                     },
                                     onVoltar = voltarInicio,
-                                    onSecundaria = {
-                                        rota =
-                                            Rota.AJUSTES
-                                    },
+                                    onSecundaria = { rota = Rota.AJUSTES },
                                     treinadorIa = Dependencias.treinadorConversa,
                                     velocidadeLeituraInicial = configApp.velocidadeLeitura,
                                     onAlterarVelocidadeLeitura = { novaVelocidade ->
@@ -997,19 +944,13 @@ fun App(
                         Rota.RESULTADO_CONVERSA -> {
                             val c = casoSelecionado
                             val s = conversaSelecionada
-                            if (c !=
-                                null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
+                            if (c != null && s != null && sessaoConversaPertenceAoCaso(c.id, s)) {
                                 TelaResultadoConversa(
                                     caso = c,
                                     inicial = s,
                                     avaliador = Dependencias.avaliadorConversa,
                                     arquivo = Dependencias.arquivoConversas,
-                                    onSessao = {
-                                        conversaSelecionada = it
-                                    },
+                                    onSessao = { conversaSelecionada = it },
                                     onReplay = {
                                         mensagemFocoReplay = null
                                         conversaSelecionada = it
@@ -1017,9 +958,7 @@ fun App(
                                     },
                                     onVoltar = voltarInicio,
                                     aposAvaliar = { Dependencias.progresso.aposConversa(it) },
-                                    onSecundaria = {
-                                        rota = Rota.AJUSTES
-                                    },
+                                    onSecundaria = { rota = Rota.AJUSTES },
                                     onReplayEmMensagem = { atual, mensagemId ->
                                         mensagemFocoReplay = mensagemId
                                         conversaSelecionada = atual
@@ -1039,14 +978,7 @@ fun App(
                                             Dependencias.arquivoConversas.salvar(nova)
                                             mensagemFocoReplay = null
                                             conversaSelecionada = nova
-                                            rota =
-                                                if (nova.persona ==
-                                                    null
-                                                ) {
-                                                    Rota.PERSONA
-                                                } else {
-                                                    Rota.CONVERSA
-                                                }
+                                            rota = if (nova.persona == null) Rota.PERSONA else Rota.CONVERSA
                                         }
                                     },
                                     mensagemDestacadaId = mensagemFocoReplay,
@@ -1124,8 +1056,7 @@ fun App(
                                 when (pendente.modo) {
                                     ModoInicioAviso.ANALISE ->
                                         iniciarAnalise(caso, {
-                                            sessaoSelecionada =
-                                                it
+                                            sessaoSelecionada = it
                                             rota = Rota.ANALISE
                                         }, Dependencias.arquivoSessoes)
                                     ModoInicioAviso.CONVERSA ->
@@ -1133,8 +1064,7 @@ fun App(
                                             caso,
                                             Dependencias.arquivoConversas,
                                         ) {
-                                            conversaSelecionada =
-                                                it
+                                            conversaSelecionada = it
                                             rota = Rota.PERSONA
                                         }
                                 }
@@ -1546,24 +1476,9 @@ internal fun ResumoSequenciaInicio(
                 "Sequência atual: $textoDias. Proteção semanal disponível."
         }
     val destaqueAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
-    val fundoProtecao =
-        if (destaqueAviso) {
-            cores.warningContainer
-        } else {
-            cores.successContainer
-        }
-    val bordaProtecao =
-        if (destaqueAviso) {
-            cores.warning.copy(alpha = 0.6f)
-        } else {
-            cores.success.copy(alpha = 0.4f)
-        }
-    val corTextoProtecao =
-        if (destaqueAviso) {
-            cores.onWarningContainer
-        } else {
-            cores.onSuccessContainer
-        }
+    val fundoProtecao = if (destaqueAviso) cores.warningContainer else cores.successContainer
+    val bordaProtecao = if (destaqueAviso) cores.warning.copy(alpha = 0.6f) else cores.success.copy(alpha = 0.4f)
+    val corTextoProtecao = if (destaqueAviso) cores.onWarningContainer else cores.onSuccessContainer
 
     Row(
         modifier =

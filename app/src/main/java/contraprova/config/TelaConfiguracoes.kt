@@ -261,8 +261,7 @@ internal fun TelaConfiguracoesInterna(
     var permissaoNegadaNaSessao by rememberSaveable { mutableStateOf(false) }
     var aguardandoRetornoConfiguracoes by rememberSaveable { mutableStateOf(false) }
     var sincronizacaoRetomadaPendente by remember { mutableStateOf(false) }
-    val backupDisponivel =
-        casos != null && sessoes != null && conversas != null && progresso != null
+    val backupDisponivel = casos != null && sessoes != null && conversas != null && progresso != null
 
     suspend fun capturarDadosAtuais(): DadosBackup {
         val progressoDao = abrirBanco(appContext).progressoDao()
@@ -507,9 +506,7 @@ internal fun TelaConfiguracoesInterna(
                 val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
                 FilterChip(
                     selected = selecionado,
-                    onClick = {
-                        persistirConfig { it.copy(modoTema = modo) }
-                    },
+                    onClick = { persistirConfig { it.copy(modoTema = modo) } },
                     label = { Text(rotulo) },
                 )
             }
@@ -640,9 +637,7 @@ internal fun TelaConfiguracoesInterna(
             VELOCIDADES_LEITURA.forEach { velocidade ->
                 FilterChip(
                     selected = velocidadeAtual == velocidade,
-                    onClick = {
-                        persistirConfig { it.copy(velocidadeLeitura = velocidade) }
-                    },
+                    onClick = { persistirConfig { it.copy(velocidadeLeitura = velocidade) } },
                     label = {
                         Text(
                             text = formatarVelocidadeLeitura(velocidade),
@@ -813,13 +808,7 @@ internal fun TelaConfiguracoesInterna(
                     senhaExportacao = senha
                     exportacaoComSenha = senha != null
                     exportar.launch(
-                        if (senha !=
-                            null
-                        ) {
-                            "contraprova-backup-cifrado.json"
-                        } else {
-                            "contraprova-backup.json"
-                        },
+                        if (senha != null) "contraprova-backup-cifrado.json" else "contraprova-backup.json",
                     )
                 }
             },
@@ -1116,9 +1105,7 @@ private fun SecaoLembretes(
                                 FilterChip(
                                     selected = selecionado,
                                     onClick = { aoSelecionarMinimoRevisoes(minimo) },
-                                    label = {
-                                        Text(if (selecionado) "✓ $rotulo" else rotulo)
-                                    },
+                                    label = { Text(if (selecionado) "✓ $rotulo" else rotulo) },
                                 )
                             }
                         }
@@ -1188,12 +1175,7 @@ private fun BannerRecuperacaoNotificacoes(
     modifier: Modifier = Modifier,
 ) {
     val cores = LocalCoresContraprova.current
-    val titulo =
-        if (canalSilenciado) {
-            "Canal de lembretes silenciado"
-        } else {
-            "Notificações bloqueadas no Android"
-        }
+    val titulo = if (canalSilenciado) "Canal de lembretes silenciado" else "Notificações bloqueadas no Android"
     val descricao =
         if (canalSilenciado) {
             "O canal de lembretes está silenciado nas configurações do Android. Reative o canal para voltar a receber avisos."
@@ -1263,9 +1245,7 @@ private fun DialogoHorarioLembrete(
     AlertDialog(
         onDismissRequest = onCancelar,
         title = { Text("Horário preferido") },
-        text = {
-            TimePicker(state = estadoHorario)
-        },
+        text = { TimePicker(state = estadoHorario) },
         confirmButton = {
             TextButton(onClick = { onConfirmar(estadoHorario.hour, estadoHorario.minute) }) {
                 Text("Salvar")
@@ -1534,13 +1514,10 @@ internal fun DialogoExportar(
         confirmButton = {
             TextButton(
                 onClick = { onConfirmar(if (comSenha) senha else null) },
-                enabled =
-                    !ocupado && (!comSenha || senhaValida),
+                enabled = !ocupado && (!comSenha || senhaValida),
             ) { Text("Exportar") }
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
-        },
+        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 
@@ -1575,13 +1552,10 @@ internal fun DialogoSenhaImportacao(
         confirmButton = {
             TextButton(
                 onClick = { onConfirmar(senha) },
-                enabled =
-                    !ocupado && senha.isNotEmpty(),
+                enabled = !ocupado && senha.isNotEmpty(),
             ) { Text("Abrir") }
         },
-        dismissButton = {
-            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
-        },
+        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 
@@ -1617,9 +1591,7 @@ internal fun DialogoPrevia(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    if (plano.conflitos.size >
-                        LIMITE_CONFLITOS_VISIVEIS
-                    ) {
+                    if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) {
                         Text(
                             "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
                             style = MaterialTheme.typography.bodySmall,
@@ -1633,12 +1605,8 @@ internal fun DialogoPrevia(
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") }
-        },
+        confirmButton = { TextButton(onClick = onConfirmar, enabled = !ocupado) { Text("Importar") } },
+        dismissButton = { TextButton(onClick = onCancelar, enabled = !ocupado) { Text("Cancelar") } },
     )
 }
 

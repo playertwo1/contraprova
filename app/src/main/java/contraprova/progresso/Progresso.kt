@@ -101,14 +101,7 @@ data class RetencaoRevisao(
             RespostaRevisao.FACIL -> facil
         }
 
-    fun taxa(resposta: RespostaRevisao): Double? =
-        if (total ==
-            0
-        ) {
-            null
-        } else {
-            contagem(resposta).toDouble() / total
-        }
+    fun taxa(resposta: RespostaRevisao): Double? = if (total == 0) null else contagem(resposta).toDouble() / total
 }
 
 /**
@@ -228,13 +221,7 @@ data class ContraprovaCiclo(
     val casosComNaoTinhaPensado: Int,
 ) {
     val proporcao: Double? get() =
-        if (casosComContraprova ==
-            0
-        ) {
-            null
-        } else {
-            casosComNaoTinhaPensado.toDouble() / casosComContraprova
-        }
+        if (casosComContraprova == 0) null else casosComNaoTinhaPensado.toDouble() / casosComContraprova
 }
 
 /** Métricas D9 do ciclo, com totais, denominadores e resultados por semana. */
@@ -313,8 +300,7 @@ interface ArquivoProgresso {
 
     suspend fun mapaPorSessao(sessaoId: String): MapaPontosCegos? =
         mapas().firstOrNull {
-            it.sessaoId ==
-                sessaoId
+            it.sessaoId == sessaoId
         }
 
     suspend fun revisoes(): List<ItemRevisao>
@@ -455,12 +441,7 @@ interface ServicoProgresso {
     ): ResumoLembreteDiario {
         val sequencia = resumoSequencia(agora)
         val sequenciaEmRisco = sequencia.diasConsecutivos > 0 && !sequencia.praticouHoje
-        val naSemana =
-            if (incluirSessoesNaSemana && !sequenciaEmRisco) {
-                sessoesNaSemana(agora)
-            } else {
-                0
-            }
+        val naSemana = if (incluirSessoesNaSemana && !sequenciaEmRisco) sessoesNaSemana(agora) else 0
         return ResumoLembreteDiario(sequencia = sequencia, sessoesNaSemana = naSemana)
     }
 

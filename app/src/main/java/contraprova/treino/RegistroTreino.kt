@@ -54,9 +54,7 @@ class RegistroTreinoRoom(
         copiarArquivoAntigo()
         return dao.listar().mapNotNull { linha ->
             val tipo = TipoExercicioRapido.entries.firstOrNull { it.name == linha.tipo }
-            if (tipo ==
-                null
-            ) {
+            if (tipo == null) {
                 RegistroFalhas.registrar("ler exercício rápido", IllegalStateException())
             }
             tipo?.let {

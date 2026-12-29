@@ -129,11 +129,8 @@ interface ProgressoDao {
 
     /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(
-        "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " +
-            "COALESCE(SUM(parcial), 0) AS parcial, " +
-            "COALESCE(SUM(acertei), 0) AS acertei, " +
-            "COALESCE(SUM(facil), 0) AS facil " +
-            "FROM progresso_revisao",
+        "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " + "COALESCE(SUM(parcial), 0) AS parcial, " +
+            "COALESCE(SUM(acertei), 0) AS acertei, " + "COALESCE(SUM(facil), 0) AS facil " + "FROM progresso_revisao",
     )
     suspend fun retencaoRevisoes(): ContagemRetencao
 

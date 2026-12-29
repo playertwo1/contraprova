@@ -340,8 +340,7 @@ fun TelaExerciciosRapidos(
     if (confirmarSaida && estado.temRascunhoPendente) {
         DialogoRascunhoPendente(
             titulo = "Sair sem enviar a resposta?",
-            mensagem =
-                "Você começou a escrever sua resposta neste exercício. Se sair agora, o rascunho será perdido.",
+            mensagem = "Você começou a escrever sua resposta neste exercício. Se sair agora, o rascunho será perdido.",
             onDescartarEContinuar = {
                 confirmarSaida = false
                 vm.fecharExercicio()

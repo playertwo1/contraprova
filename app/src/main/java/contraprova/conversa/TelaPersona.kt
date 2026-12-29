@@ -146,9 +146,7 @@ fun TelaPersona(
         erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
         if (cancelada && !carregando && sessao.persona == null && erro == null) {
             Text("A criação da persona foi cancelada.")
-            Button(onClick = {
-                gerarPersona()
-            }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
+            Button(onClick = { gerarPersona() }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
         }
         if (podePersonalizar) {
             Card(Modifier.fillMaxWidth()) {

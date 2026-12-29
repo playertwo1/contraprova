@@ -33,8 +33,7 @@ private const val VERSAO_LEGADA = 1
 /** Maior arquivo de backup lido; a checagem acontece antes de carregar o conteúdo inteiro. */
 const val LIMITE_BACKUP_BYTES = 32 * 1024 * 1024
 
-private val SECOES_BASE =
-    listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
+private val SECOES_BASE = listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
 private val SECOES_CICLO = listOf("ciclos", "trechos")
 private const val SECAO_EXERCICIOS = "exerciciosRapidos"
 private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contraprova válido."

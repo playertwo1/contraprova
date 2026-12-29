@@ -81,8 +81,7 @@ fun compararNotas(
 ): ComparacaoNotas {
     val ids =
         (
-            ordem + original?.criterios.orEmpty().map { it.criterioId } +
-                tentativa?.criterios.orEmpty().map { it.criterioId }
+            ordem + original?.criterios.orEmpty().map { it.criterioId } + tentativa?.criterios.orEmpty().map { it.criterioId }
         ).distinct()
     return ComparacaoNotas(
         originalTotal = original?.total,

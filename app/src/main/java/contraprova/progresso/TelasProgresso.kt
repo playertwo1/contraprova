@@ -122,9 +122,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
     sessao: contraprova.analise.SessaoAnalise,
     progresso: ServicoProgresso,
     voltar: () -> Unit,
-    textoDoPonto: (String) -> String = {
-        it
-    },
+    textoDoPonto: (String) -> String = { it },
     tipoDoPonto: (String) -> TipoPonto? = { null },
     onSecundaria: (() -> Unit)? = null,
 ) {
@@ -152,15 +150,11 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: ErroIa) {
-                    if (carga ==
-                        token
-                    ) {
+                    if (carga == token) {
                         erro = e
                     }
                 } catch (_: Exception) {
-                    if (carga ==
-                        token
-                    ) {
+                    if (carga == token) {
                         erro = ErroIa("Não foi possível carregar o mapa.", TipoErroIa.OUTRO)
                     }
                 } finally {
@@ -192,8 +186,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                 )
                 val itens =
                     m.esquecidos.filter {
-                        tipoDoPonto(it) ==
-                            tipo
+                        tipoDoPonto(it) == tipo
                     }
                 if (itens.isEmpty()) {
                     Text("Nenhum ponto registrado.")
@@ -264,12 +257,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
 
     LaunchedEffect(estado.eventoRevelacao?.id) {
         val evento = estado.eventoRevelacao ?: return@LaunchedEffect
-        reveladas =
-            if (evento.revelar) {
-                reveladas + evento.itemId
-            } else {
-                reveladas - evento.itemId
-            }
+        reveladas = if (evento.revelar) reveladas + evento.itemId else reveladas - evento.itemId
         viewModel.consumirEventoRevelacao(evento.id)
     }
 
@@ -368,8 +356,7 @@ internal val LocalAoComporCartaoRevisao = staticCompositionLocalOf<((String) -> 
                     val pendentesFiltradas = dados.pendentes.filtrarPorOrigem(filtroOrigem)
                     val proximasFiltradas = dados.proximas.filtrarPorOrigem(filtroOrigem)
                     val suspensasFiltradas = dados.suspensas.filtrarPorOrigem(filtroOrigem)
-                    val proximasTresDias =
-                        proximasFiltradas.filter { it.proximaEm <= momentoAtual + JANELA_ESTUDAR_PROXIMAS_MS }
+                    val proximasTresDias = proximasFiltradas.filter { it.proximaEm <= momentoAtual + JANELA_ESTUDAR_PROXIMAS_MS }
                     val visiveis =
                         when (filaAtual) {
                             FilaRevisao.PENDENTES -> pendentesFiltradas
@@ -633,8 +620,7 @@ private fun BarraFilasRevisao(
     onSelecionar: (FilaRevisao) -> Unit,
 ) {
     val empilhar = LocalDensity.current.fontScale >= 1.5f
-    val estiloContador =
-        MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    val estiloContador = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     val abas =
         listOf(
             Triple(FilaRevisao.PENDENTES, "Pendentes", pendentes),
@@ -793,11 +779,7 @@ private fun CartaoRevisao(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        if (item.origem == OrigemRevisao.PONTO_CEGO) {
-                            "Ponto cego"
-                        } else {
-                            "Conversa"
-                        },
+                        if (item.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1086,10 +1068,7 @@ private fun BotaoRespostaRevisao(
     }
 
     confirmarEm?.let { em ->
-        DialogoInicioCiclo(em, zona, confirmar = { iniciar(em) }, cancelar = {
-            confirmarEm =
-                null
-        })
+        DialogoInicioCiclo(em, zona, confirmar = { iniciar(em) }, cancelar = { confirmarEm = null })
     }
 
     Pagina("Progresso", voltar, mostrarBotaoVoltar = false) {
@@ -1129,8 +1108,7 @@ private fun BotaoRespostaRevisao(
                     progress = { fracao },
                     modifier =
                         Modifier.fillMaxWidth().semantics {
-                            contentDescription =
-                                "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões"
+                            contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões"
                         },
                 )
                 Text(
@@ -1142,9 +1120,7 @@ private fun BotaoRespostaRevisao(
                 d9.ciclo?.let { PainelCiclo(it, zona, agora) }
                 if (d9.ciclo == null || agora >= d9.ciclo.ciclo.fimMs) {
                     Text(
-                        if (d9.ciclo ==
-                            null
-                        ) {
+                        if (d9.ciclo == null) {
                             "Nenhum ciclo de 4 semanas em andamento."
                         } else {
                             "Este ciclo terminou."
@@ -1365,24 +1341,9 @@ internal fun CartaoSequenciaPratica(
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val bannerAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
-                val fundoBanner =
-                    if (bannerAviso) {
-                        cores.warningContainer
-                    } else {
-                        cores.successContainer
-                    }
-                val bordaBanner =
-                    if (bannerAviso) {
-                        cores.warning.copy(alpha = 0.6f)
-                    } else {
-                        cores.success.copy(alpha = 0.4f)
-                    }
-                val corTextoBanner =
-                    if (bannerAviso) {
-                        cores.onWarningContainer
-                    } else {
-                        cores.onSuccessContainer
-                    }
+                val fundoBanner = if (bannerAviso) cores.warningContainer else cores.successContainer
+                val bordaBanner = if (bannerAviso) cores.warning.copy(alpha = 0.6f) else cores.success.copy(alpha = 0.4f)
+                val corTextoBanner = if (bannerAviso) cores.onWarningContainer else cores.onSuccessContainer
                 Row(
                     modifier =
                         Modifier
@@ -1464,12 +1425,7 @@ internal fun coresDiaPraticado(cores: CoresContraprova): Pair<Color, Color> = co
 internal fun rotuloDiaSemana(
     dia: DayOfWeek,
     fontScale: Float,
-): String =
-    if (fontScale > 1.3f) {
-        inicialDiaSemana(dia)
-    } else {
-        siglaDiaSemana(dia)
-    }
+): String = if (fontScale > 1.3f) inicialDiaSemana(dia) else siglaDiaSemana(dia)
 
 internal fun textoStatusProtecaoSemanal(sequencia: ResumoSequencia): String {
     val diaUsado = sequencia.diaProtecaoNaSemana
@@ -1611,9 +1567,7 @@ private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
                 progresso.ciclosAnteriores()
             }
     }
-    TextButton(onClick = {
-        expandido = !expandido
-    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    TextButton(onClick = { expandido = !expandido }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(if (expandido) "Ocultar ciclos anteriores" else "Ver ciclos anteriores")
     }
     if (!expandido) return
@@ -1632,9 +1586,7 @@ private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
                 Modifier.fillMaxWidth(),
             )
         is EstadoTela.Erro ->
-            PainelErroLocal(titulo = atual.titulo, mensagem = atual.mensagem, onTentarDeNovo = {
-                tentativa++
-            })
+            PainelErroLocal(titulo = atual.titulo, mensagem = atual.mensagem, onTentarDeNovo = { tentativa++ })
         is EstadoTela.Sucesso -> {
             val cicloSelecionado =
                 relatorioCicloChave?.let { chave ->
@@ -1759,9 +1711,7 @@ private fun descricaoAcessivelDiaSequencia(dia: DiaSemanaSequencia): String {
         "Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}",
     )
     Button(
-        onClick = {
-            relatorioExportacaoEm = System.currentTimeMillis()
-        },
+        onClick = { relatorioExportacaoEm = System.currentTimeMillis() },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Icon(

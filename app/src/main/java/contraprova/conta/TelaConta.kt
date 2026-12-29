@@ -247,13 +247,7 @@ fun TelaConta(
         )
         if (conectada) {
             Text(
-                if (estado ==
-                    EstadoConta.CHATGPT
-                ) {
-                    "Conectado com ChatGPT"
-                } else {
-                    "Conectado com chave de API"
-                },
+                if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API",
             )
         } else {
             Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
@@ -386,8 +380,7 @@ fun TelaConta(
                         ) {
                             throw e
                         } catch (_: Exception) {
-                            erro =
-                                true
+                            erro = true
                         } finally {
                             operacaoChave = false
                         }
@@ -413,8 +406,7 @@ fun TelaConta(
                     ) {
                         throw e
                     } catch (_: Exception) {
-                        erro =
-                            true
+                        erro = true
                     } finally {
                         operacaoChave = false
                     }
@@ -455,9 +447,7 @@ fun TelaConta(
                     }
                 }) { Text("Remover chave do Google AI Studio") }
             } else {
-                TextButton(enabled = !ocupado, onClick = {
-                    mostrarChaveGemini = !mostrarChaveGemini
-                }) {
+                TextButton(enabled = !ocupado, onClick = { mostrarChaveGemini = !mostrarChaveGemini }) {
                     Text(
                         if (mostrarChaveGemini) {
                             "Ocultar chave do Google AI Studio"

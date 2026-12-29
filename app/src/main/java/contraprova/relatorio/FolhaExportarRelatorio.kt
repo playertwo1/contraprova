@@ -122,8 +122,7 @@ fun FolhaExportarRelatorio(
                         }
                     }
                     statusErro = true
-                    mensagemStatus =
-                        "Não foi possível concluir o PDF. Verifique o espaço disponível e tente novamente."
+                    mensagemStatus = "Não foi possível concluir o PDF. Verifique o espaço disponível e tente novamente."
                 } finally {
                     processando = false
                 }
@@ -163,8 +162,7 @@ fun FolhaExportarRelatorio(
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.semantics { heading() },
                     )
-                    val rotuloPaginas =
-                        if (paginasEstimadas == 1) "1 página A4" else "$paginasEstimadas páginas A4"
+                    val rotuloPaginas = if (paginasEstimadas == 1) "1 página A4" else "$paginasEstimadas páginas A4"
                     Text(
                         text = "Geração local em PDF · $rotuloPaginas",
                         style = MaterialTheme.typography.bodyMedium,
@@ -411,8 +409,7 @@ fun FolhaExportarRelatorio(
                                         }
                                     }
                                     statusErro = true
-                                    mensagemStatus =
-                                        "Não foi possível preparar o compartilhamento do PDF."
+                                    mensagemStatus = "Não foi possível preparar o compartilhamento do PDF."
                                 } finally {
                                     processando = false
                                 }
@@ -425,8 +422,7 @@ fun FolhaExportarRelatorio(
                     }
                     TextButton(
                         onClick = {
-                            val gerenciador =
-                                context.getSystemService(ClipboardManager::class.java)
+                            val gerenciador = context.getSystemService(ClipboardManager::class.java)
                             if (gerenciador != null) {
                                 gerenciador.setPrimaryClip(
                                     ClipData.newPlainText(

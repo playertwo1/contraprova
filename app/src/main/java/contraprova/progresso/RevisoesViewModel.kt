@@ -244,8 +244,7 @@ class RevisoesViewModel(
         viewModelScope.launch {
             try {
                 progresso.restaurarRevisao(pendente.snapshot)
-                val retencaoRestaurada =
-                    if (pendente.atualizarRetencao) progresso.retencaoRevisoes() else null
+                val retencaoRestaurada = if (pendente.atualizarRetencao) progresso.retencaoRevisoes() else null
                 val eventoRevelacao =
                     if (pendente.manterReveladaAoDesfazer) {
                         EventoRevelacaoRevisao(

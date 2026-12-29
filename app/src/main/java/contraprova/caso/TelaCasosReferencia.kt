@@ -88,9 +88,7 @@ fun TelaCasosReferencia(
             }
             is EstadoTela.Sucesso -> {
                 atual.dados.forEach { caso ->
-                    OutlinedButton(onClick = {
-                        onAbrir(caso)
-                    }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onAbrir(caso) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth()) {
                             Text(
                                 caso.empresa.nomeFantasia,

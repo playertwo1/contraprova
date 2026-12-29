@@ -96,13 +96,7 @@ fun TelaReplay(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (m.autor ==
-                                Autor.GERENTE
-                            ) {
-                                "Gerente"
-                            } else {
-                                "Cliente"
-                            },
+                            if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
                             style = MaterialTheme.typography.labelLarge,
                         )
                         if (entrega?.alertaMonologo == true) {

@@ -259,8 +259,7 @@ class NavegacaoViewModel(
                         "A sessão salva não pertence ao caso selecionado."
                     }
                     exigir(
-                        (idAnalise == null || analise != null) &&
-                            (idConversa == null || conversa != null),
+                        (idAnalise == null || analise != null) && (idConversa == null || conversa != null),
                     ) {
                         "A sessão salva não foi encontrada."
                     }
@@ -276,9 +275,7 @@ class NavegacaoViewModel(
                     throw cancelamento
                 } catch (falha: Exception) {
                     // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
-                    if (sequencia != sequenciaRestauracao ||
-                        !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
-                    ) {
+                    if (sequencia != sequenciaRestauracao || !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)) {
                         return@launch
                     }
                     RegistroFalhas.registrar("restaurar sessão", falha)
@@ -298,9 +295,7 @@ class NavegacaoViewModel(
                 }
 
             // Uma consulta antiga nunca pode substituir uma seleção ou navegação mais nova.
-            if (sequencia != sequenciaRestauracao ||
-                !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)
-            ) {
+            if (sequencia != sequenciaRestauracao || !mesmoContextoDeRestauracao(salvoNoInicio, _estado.value)) {
                 return@launch
             }
 
@@ -421,8 +416,7 @@ class NavegacaoViewModel(
             val tipoResolvido =
                 tipo?.let { nome -> TipoAcaoIaPendente.values().firstOrNull { it.name == nome } }
                     ?: return null
-            val nivelResolvido =
-                nivel?.let { nome -> Nivel.values().firstOrNull { it.name == nome } }
+            val nivelResolvido = nivel?.let { nome -> Nivel.values().firstOrNull { it.name == nome } }
             return when (tipoResolvido) {
                 TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendenteSalva(tipoResolvido)
                 TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendenteSalva(tipoResolvido)

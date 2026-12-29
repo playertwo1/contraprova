@@ -101,8 +101,7 @@ class TreinadorConversaLocal {
                 "Comece pelo motivo do pedido (${emMeioDeFrase(caso.pedido.linha)}) e por onde esse dinheiro entra no dia a dia da ${caso.empresa.nomeFantasia}."
             caso.documentosFaltantes.isNotEmpty() && turnos >= 2 ->
                 "Antes de fechar condições, pergunte quando o dinheiro das vendas entra e como está o que falta entregar (${emMeioDeFrase(caso.documentosFaltantes.first())})."
-            caso.fluxo.servicoDividaComPedido > caso.fluxo.geracaoOperacional &&
-                caso.fluxo.geracaoOperacional > 0 ->
+            caso.fluxo.servicoDividaComPedido > caso.fluxo.geracaoOperacional && caso.fluxo.geracaoOperacional > 0 ->
                 "Com o novo crédito, as parcelas passam do que a operação gera. Veja a folga do mês, o prazo e a carência antes de falar de taxa."
             revelados.isNotEmpty() && turnos < 6 ->
                 "O cliente já abriu um ponto importante. Pergunte quanto isso pesa no caixa e em que meses."
@@ -174,12 +173,7 @@ class TreinadorConversaLocal {
 }
 
 /** Encaixa um rótulo do caso no meio da frase, preservando siglas ("DRE", "BNDES"). */
-internal fun emMeioDeFrase(rotulo: String): String =
-    if (rotulo.getOrNull(1)?.isLowerCase() == true) {
-        rotulo.replaceFirstChar { it.lowercase() }
-    } else {
-        rotulo
-    }
+internal fun emMeioDeFrase(rotulo: String): String = if (rotulo.getOrNull(1)?.isLowerCase() == true) rotulo.replaceFirstChar { it.lowercase() } else rotulo
 
 /**
  * Solicita uma justificativa curta e uma sugestão de fala editável à IA usando exclusivamente
@@ -263,8 +257,7 @@ class TreinadorConversaIa(
             )
         }
         val combinado = "$justificativa $sugestaoFala"
-        val vazamentoDescricao =
-            problemaRevelacao(combinado, emptyList(), caso.fatosOcultos, reveladosIds)
+        val vazamentoDescricao = problemaRevelacao(combinado, emptyList(), caso.fatosOcultos, reveladosIds)
         val vazamentoGatilho = contemGatilhoNaoRevelado(combinado, caso.fatosOcultos, reveladosIds)
         if (vazamentoDescricao != null || vazamentoGatilho) {
             throw ErroIa(

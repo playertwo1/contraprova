@@ -106,8 +106,7 @@ class ServicoProgressoPadrao(
                         zona = zona,
                         diasProtegidosSalvos = diasSalvos,
                     )
-                val sequenciaEmRisco =
-                    resultado.resumo.diasConsecutivos > 0 && !resultado.resumo.praticouHoje
+                val sequenciaEmRisco = resultado.resumo.diasConsecutivos > 0 && !resultado.resumo.praticouHoje
                 val daSemana =
                     if (incluirSessoesNaSemana && !sequenciaEmRisco) {
                         filtrarAvaliadasNaSemana(sessoesAtuais, conversasAtuais, agora)
@@ -304,10 +303,8 @@ class ServicoProgressoPadrao(
         agora: Long,
     ): Pair<List<SessaoAnalise>, List<SessaoConversa>> {
         val (de, ate) = limitesSemanaCivil(agora, zona)
-        val analisesDaSemana =
-            analises.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
-        val conversasDaSemana =
-            conversasAtuais.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        val analisesDaSemana = analises.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        val conversasDaSemana = conversasAtuais.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
         return analisesDaSemana to conversasDaSemana
     }
 
@@ -319,8 +316,7 @@ class ServicoProgressoPadrao(
         val idsCasos = casosAtuais.map { it.id }.toSet()
         val sessoesPorId = sessoesAtuais.associateBy { it.id }
         return mapasAtuais.filter { mapa ->
-            mapa.casoId in idsCasos &&
-                sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
+            mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
         }
     }
 
@@ -483,8 +479,7 @@ class ServicoProgressoPadrao(
     override suspend fun aposConversa(sessao: SessaoConversa) {
         val comentarios =
             sessao.avaliacao?.comentarios.orEmpty().filter {
-                it.tipo ==
-                    contraprova.conversa.TipoComentario.PONTO_FRACO
+                it.tipo == contraprova.conversa.TipoComentario.PONTO_FRACO
             }
         if (comentarios.isEmpty()) return
         val falasPorId = sessao.mensagens.associateBy { it.id }
@@ -515,13 +510,11 @@ class ServicoProgressoPadrao(
     ): MapaPontosCegos? {
         val mapa =
             arquivo.mapaPorSessao(sessaoId)?.takeIf {
-                sessaoAtualizadaEm == null ||
-                    it.sessaoAtualizadaEm == sessaoAtualizadaEm
+                sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm
             }
                 ?: return null
         if (mapa.esquecidos.isEmpty()) return mapa
-        val candidatas =
-            mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
+        val candidatas = mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
         // Checagem barata primeiro: consulta indexada só pelas chaves candidatas, sem ler nem decodificar a tabela.
         val jaExistentes = arquivo.chavesExistentes(OrigemRevisao.PONTO_CEGO, candidatas)
         val incompleta =

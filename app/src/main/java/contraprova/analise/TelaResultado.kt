@@ -190,9 +190,7 @@ fun TelaResultado(
                     },
             )
             BlocoConfianca(sessao, editavel = !somenteLeitura && !carregando, onSessao = onSessao)
-            if (avaliacao !=
-                null
-            ) {
+            if (avaliacao != null) {
                 OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver pontos cegos")
                 }
@@ -347,14 +345,7 @@ internal const val AVISO_CONFIANCA = "Indicador exploratório: mostra só como a
 internal fun variacaoConfianca(
     antes: Int?,
     depois: Int?,
-): Int? =
-    if (antes == null ||
-        depois == null
-    ) {
-        null
-    } else {
-        depois - antes
-    }
+): Int? = if (antes == null || depois == null) null else depois - antes
 
 internal fun textoMudancaConfianca(
     antes: Int?,
@@ -410,8 +401,7 @@ private fun BlocoConfianca(
                     valueRange = 0f..100f,
                     modifier =
                         Modifier.semantics {
-                            contentDescription =
-                                "Confiança depois da contraprova: ${valor.toInt()} por cento"
+                            contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"
                         },
                 )
                 Button(onClick = {
