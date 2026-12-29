@@ -25,6 +25,7 @@
 - `contraprova.conta`: `TelaConta`.
 - `contraprova.config`: `TelaConfiguracoes`.
 - `contraprova.diagnostico`: `TelaTesteIa`.
+- `contraprova.ui`: tema, tintas, tipografia, movimento e componentes de tela. Use-os antes de criar estilo novo; vermelho é o outro lado, nunca erro.
 - `contraprova.laboratorio`: `TelaLaboratorio` e o núcleo simulado da C21; não usa a gravação do app (`IsolamentoLaboratorioTest`).
 
 ## Regras

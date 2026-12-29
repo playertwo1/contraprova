@@ -70,7 +70,7 @@ Aprovada pelo autor em 29/12/2026: telas e direção, ordem, Clientes na barra n
 
 | Fase | Resultado | Checkpoint | Estado | Documento |
 |---|---|---|---|---|
-| C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em andamento | [Linguagem visual](app/C22-LINGUAGEM.md) |
+| C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em código (medição no aparelho e aceite pendentes) | [Linguagem visual](app/C22-LINGUAGEM.md) |
 | C23 | Todas as telas redesenhadas, da abertura aos erros. | CP23 | Não iniciada | [Telas redesenhadas](app/C23-TELAS.md) |
 | C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Não iniciada | [Clientes e encontros](app/C24-CLIENTES.md) |
 | C25 | O nível muda o cliente, e cada tipo de conversa tem sua régua. | CP25 | Não iniciada | [Dificuldade e rubricas](app/C25-DIFICULDADE.md) |
