@@ -187,6 +187,9 @@ class MontadorRelatorioTest {
 
         // Consistência de notas, citações, reescritas e procedência
         assertTrue(textoCompleto.contains("82/100"))
+        assertTrue(textoCompleto.contains("Entrega da fala"))
+        assertTrue(textoCompleto.contains("Equilíbrio de fala:"))
+        assertTrue(textoCompleto.contains("90 ppm"))
         assertTrue(textoCompleto.contains("Escuta e descoberta: 22/25"))
         assertTrue(textoCompleto.contains(falaCitada.texto))
         assertTrue(textoCompleto.contains("Antes de falar de taxa, faz sentido validarmos o ganho trimestral?"))
