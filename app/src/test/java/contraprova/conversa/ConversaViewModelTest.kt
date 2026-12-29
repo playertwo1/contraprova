@@ -826,6 +826,144 @@ class ConversaViewModelTest {
             assertEquals(1, arquivo.salvas.size)
         }
 
+    @Test fun iniciarEdicaoFechaFolhaDeDicaECancelaDicaIaPendente() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2),
+                        ),
+                )
+            var cancelouDicaIa = false
+            val pendente = CompletableDeferred<DicaIaConversa>()
+            val treinadorSuspenso =
+                object : TreinadorConversa {
+                    override suspend fun sugerir(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                    ): DicaIaConversa =
+                        try {
+                            pendente.await()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            cancelouDicaIa = true
+                            throw e
+                        }
+                }
+            val modelo =
+                ConversaViewModel(
+                    caso(),
+                    inicial,
+                    ClienteFalso(CompletableDeferred()),
+                    ArquivoFalso(),
+                    treinadorIa = treinadorSuspenso,
+                )
+
+            modelo.abrirDica()
+            modelo.solicitarDicaIa()
+            advanceUntilIdle()
+            assertTrue(modelo.estado.value.folhaDicaAberta)
+            assertTrue(modelo.estado.value.carregandoDicaIa)
+
+            modelo.iniciarEdicao("g1")
+            advanceUntilIdle()
+
+            assertEquals("g1", modelo.estado.value.editandoMensagemId)
+            assertFalse(modelo.estado.value.folhaDicaAberta)
+            assertFalse(modelo.estado.value.carregandoDicaIa)
+            assertTrue(cancelouDicaIa)
+            assertNull(modelo.estado.value.dicaIa)
+        }
+
+    @Test fun dicasSaoRejeitadasEnquantoEdicaoInlineEstaAtiva() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2),
+                        ),
+                )
+            var chamadasIa = 0
+            val treinadorIa =
+                object : TreinadorConversa {
+                    override suspend fun sugerir(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                    ): DicaIaConversa {
+                        chamadasIa++
+                        return DicaIaConversa("Justificativa", "Sugestão da IA")
+                    }
+                }
+            val arquivo = ArquivoFalso()
+            val modelo =
+                ConversaViewModel(
+                    caso(),
+                    inicial,
+                    ClienteFalso(CompletableDeferred()),
+                    arquivo,
+                    treinadorIa = treinadorIa,
+                )
+
+            modelo.iniciarEdicao("g1")
+            modelo.editar("Texto sendo editado")
+            modelo.abrirDica()
+            modelo.solicitarDicaIa()
+            modelo.aplicarDica("Sugestão que não deve sobrescrever")
+            advanceUntilIdle()
+
+            assertEquals("g1", modelo.estado.value.editandoMensagemId)
+            assertEquals("Texto sendo editado", modelo.estado.value.texto)
+            assertFalse(modelo.estado.value.folhaDicaAberta)
+            assertFalse(modelo.estado.value.carregandoDicaIa)
+            assertNull(modelo.estado.value.dicaIa)
+            assertNull(modelo.estado.value.erroDicaIa)
+            assertEquals(0, modelo.estado.value.sessao.dicasUsadas)
+            assertEquals(0, chamadasIa)
+            assertTrue(arquivo.salvas.isEmpty())
+        }
+
+    @Test fun recriarViewModelComEdicaoInvalidaRestauraRascunhoPreEdicao() =
+        runTest(dispatcher) {
+            val inicial =
+                sessao().copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Fala 1", 1),
+                            Mensagem("c1", Autor.CLIENTE, "Resp 1", 2),
+                        ),
+                )
+            val salvo = SavedStateHandle()
+            val modelo =
+                ConversaViewModel(
+                    caso(),
+                    inicial,
+                    ClienteFalso(CompletableDeferred()),
+                    ArquivoFalso(),
+                    salvo = salvo,
+                )
+            modelo.editar("Rascunho antes da edição")
+            modelo.iniciarEdicao("g1")
+            modelo.editar("Texto editado que ficou obsoleto")
+
+            val recriado =
+                ConversaViewModel(
+                    caso(),
+                    sessao(),
+                    ClienteFalso(CompletableDeferred()),
+                    ArquivoFalso(),
+                    salvo = salvo,
+                )
+
+            assertNull(recriado.estado.value.editandoMensagemId)
+            assertEquals("Rascunho antes da edição", recriado.estado.value.texto)
+            assertEquals("Rascunho antes da edição", salvo.get<String>("conversa.rascunho"))
+            assertNull(salvo.get<String>("conversa.editandoMensagemId"))
+            assertNull(salvo.get<String>("conversa.rascunhoPreEdicao"))
+        }
+
     private class ClienteFalso(
         private val turno: CompletableDeferred<TurnoCliente>,
     ) : ClienteVirtual {
