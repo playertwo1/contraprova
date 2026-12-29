@@ -411,17 +411,18 @@ class ServicoProgressoPadrao(
     override suspend fun suspenderRevisao(
         id: String,
         suspenso: Boolean,
+        agora: Long,
     ) = arquivo.atualizarRevisao(id) {
         if (it.concluido || it.suspenso == suspenso) {
             null
         } else {
-            alternarSuspensao(it, suspenso)
+            alternarSuspensao(it, suspenso, agora)
         }
     }
 
     override suspend fun excluirRevisao(id: String) = arquivo.excluirRevisao(id)
 
-    override suspend fun restaurarRevisao(item: ItemRevisao) = arquivo.salvarRevisao(item)
+    override suspend fun restaurarRevisao(item: ItemRevisao) = arquivo.salvarRevisao(item.copy(atualizadoEm = maxOf(item.atualizadoEm, agora())))
 
     /**
      * Item concluído ou suspenso fica como está. Sem [permitirAntecipada], item ainda não vencido

@@ -98,10 +98,11 @@ class TelaRevisoesComposeTest {
         override suspend fun suspenderRevisao(
             id: String,
             suspenso: Boolean,
+            agora: Long,
         ) {
             itens[id]?.let { atual ->
                 if (!atual.concluido) {
-                    itens[id] = alternarSuspensao(atual, suspenso)
+                    itens[id] = alternarSuspensao(atual, suspenso, this.agora)
                 }
             }
         }

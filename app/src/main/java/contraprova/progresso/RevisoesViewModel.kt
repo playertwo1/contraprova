@@ -197,9 +197,9 @@ class RevisoesViewModel(
             mensagemErroDesfazer = "Não foi possível desfazer a alteração. Tente novamente.",
             mensagemSnackbar = if (suspender) "Revisão suspensa" else "Revisão reativada",
             atualizarRetencao = false,
-            acaoServico = { progresso.suspenderRevisao(item.id, suspender) },
+            acaoServico = { momento -> progresso.suspenderRevisao(item.id, suspender, momento) },
             atualizarEstadoLocal = { dados, momento ->
-                val atualizada = alternarSuspensao(item, suspender)
+                val atualizada = alternarSuspensao(item, suspender, momento)
                 val destino =
                     when {
                         suspender -> FilaRevisao.SUSPENSAS

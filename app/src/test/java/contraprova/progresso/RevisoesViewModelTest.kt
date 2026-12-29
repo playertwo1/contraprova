@@ -331,8 +331,9 @@ class RevisoesViewModelTest {
         override suspend fun suspenderRevisao(
             id: String,
             suspenso: Boolean,
+            agora: Long,
         ) {
-            itens[id]?.let { itens[id] = alternarSuspensao(it, suspenso) }
+            itens[id]?.let { itens[id] = alternarSuspensao(it, suspenso, this.agora) }
         }
 
         override suspend fun excluirRevisao(id: String) {
