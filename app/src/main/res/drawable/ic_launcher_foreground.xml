@@ -1,5 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/contraprova_relevo"
-    android:gravity="fill"
-    android:filter="true" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Escala em torno da origem e só depois a translação para (54,54). -->
+    <group
+        android:pivotX="0"
+        android:pivotY="0"
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="54"
+        android:translateY="54">
+        <group android:translateX="-22">
+            <path
+                android:fillColor="#1F3BB3"
+                android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+        </group>
+        <group
+            android:pivotX="0"
+            android:pivotY="0"
+            android:scaleX="-1"
+            android:translateX="22">
+            <path
+                android:fillColor="#E8452C"
+                android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+        </group>
+        <!-- O pai já está em −22. Dentro dele, escala antes da translação: +44 recoloca o C em +22. -->
+        <group android:translateX="-22">
+            <clip-path android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+            <group
+                android:pivotX="0"
+                android:pivotY="0"
+                android:scaleX="-1"
+                android:translateX="44">
+                <path
+                    android:fillColor="#17161A"
+                    android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+            </group>
+        </group>
+    </group>
+</vector>
