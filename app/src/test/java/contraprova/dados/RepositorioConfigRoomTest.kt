@@ -28,6 +28,8 @@ class RepositorioConfigRoomTest {
             return estado.value[chave]
         }
 
+        override suspend fun comPrefixo(prefixo: String) = estado.value.values.filter { it.chave.startsWith(prefixo) }
+
         override fun observar(chave: String): Flow<DocumentoEntidade?> = estado.map { it[chave] }
 
         fun valorBruto(chave: String): String? = estado.value[chave]?.dados

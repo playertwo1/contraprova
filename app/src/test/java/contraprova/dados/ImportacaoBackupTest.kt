@@ -5,6 +5,7 @@ import contraprova.analise.Avaliacao
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
+import contraprova.caso.MarcasCaso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.AvaliacaoConversa
 import contraprova.conversa.SessaoConversa
@@ -101,6 +102,39 @@ class ImportacaoBackupTest {
         )
         assertEquals(ResumoImportacao("Análise", 0, 1, 1, 0), resumo(plano, "Análise"))
         assertEquals(listOf(true, false), plano.conflitos.map { it.backupSubstitui })
+    }
+
+    @Test fun marcasDoDossieEntramEAsMaisRecentesVencem() {
+        val casos = listOf(casoFicticio("c1"), casoFicticio("c2"))
+        val atual = DadosBackup(casos = casos, marcas = listOf(MarcasCaso("c1", listOf("dre.ebitda"), atualizadaEm = 50)))
+        val recebido =
+            DadosBackup(
+                casos = casos,
+                marcas =
+                    listOf(
+                        MarcasCaso("c1", listOf("dre.receitaLiquida"), atualizadaEm = 40),
+                        MarcasCaso("c2", listOf("pedido.valor"), atualizadaEm = 10),
+                    ),
+            )
+
+        val plano = planejarImportacao(lerBackup(montarBackup(recebido)), atual)
+
+        assertEquals(listOf(listOf("dre.ebitda"), listOf("pedido.valor")), plano.pacote.marcas.map { it.numeros })
+        assertEquals(ResumoImportacao("Marcas", 1, 0, 1, 0), resumo(plano, "Marcas"))
+    }
+
+    @Test fun marcaDeCasoInexistenteRecusaOBackup() {
+        val erro =
+            assertThrows(IllegalArgumentException::class.java) {
+                planejarImportacao(DadosBackup(marcas = listOf(MarcasCaso("sumiu", listOf("pedido.valor")))), DadosBackup())
+            }
+        assertTrue(erro.message.orEmpty().contains("marca(s)"))
+    }
+
+    @Test fun backupSemASecaoDeMarcasContinuaValido() {
+        val semMarcas = montarBackup(DadosBackup()).replace(Regex(""",\s*"marcas": \[\s*]"""), "")
+        assertFalse(semMarcas.contains("marcas"))
+        assertTrue(lerBackup(semMarcas).marcas.isEmpty())
     }
 
     @Test fun empateMantemORegistroAtual() {

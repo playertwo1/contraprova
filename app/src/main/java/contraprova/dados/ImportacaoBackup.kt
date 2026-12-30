@@ -2,6 +2,8 @@ package contraprova.dados
 
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
+import contraprova.caso.MarcasCaso
+import contraprova.caso.paraDocumento
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
@@ -136,6 +138,7 @@ internal val ordemCiclo: Comparator<CicloBackup> =
     compareBy<CicloBackup> {
         it.fimMs
     }.thenBy { it.iniciadoPeloUsuario }
+internal val ordemMarcas: Comparator<MarcasCaso> = compareBy { it.atualizadaEm }
 internal val ordemExercicio: Comparator<RegistroExercicioRapido> = compareBy { it.respondidoEm }
 
 /**
@@ -192,6 +195,11 @@ fun planejarImportacao(
         }, ordemExercicio, { it.tipo.rotulo })
 
     val idsCasos = casos.valores.mapTo(HashSet()) { it.id }
+    val nomesCasos = casos.valores.associate { it.id to it.empresa.nomeFantasia }
+    val marcas =
+        mesclarMaisRecente("Marcas", atual.marcas, recebido.marcas, {
+            it.casoId
+        }, ordemMarcas, { "Marcas de ${trecho(nomesCasos[it.casoId] ?: it.casoId)}" })
     val idsMensagens = conversas.valores.flatMapTo(HashSet()) { s -> s.mensagens.map { it.id } }
     val idsSessoes = HashSet<String>(analises.valores.size + conversas.valores.size)
     analises.valores.forEach { idsSessoes += it.id }
@@ -220,6 +228,12 @@ fun planejarImportacao(
             it.casoId !in idsCasos
         },
         "mapa(s) apontam para casos que não existem",
+    )
+    exigir(
+        recebido.marcas.count {
+            it.casoId !in idsCasos
+        },
+        "marca(s) apontam para casos que não existem",
     )
     exigir(
         recebido.revisoes.count {
@@ -261,6 +275,7 @@ fun planejarImportacao(
             trechos = trechosAtivos.valores,
             exerciciosRapidos = exercicios.valores,
             configuracao = configuracao,
+            marcas = marcas.valores,
         )
     val todos =
         listOf(
@@ -273,6 +288,7 @@ fun planejarImportacao(
             ciclos.resumo to ciclos.conflitos,
             trechosAtivos.resumo to trechosAtivos.conflitos,
             exercicios.resumo to exercicios.conflitos,
+            marcas.resumo to marcas.conflitos,
         )
     return PlanoImportacao(pacote, todos.map { it.first }, todos.flatMap { it.second })
 }
@@ -347,7 +363,7 @@ class ImportadorBackup(
                 },
             trechos = p.trechos.map { TrechoEntidade(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
             exercicios = p.exerciciosRapidos.map { it.paraEntidade() },
-            configuracao = DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
+            documentos = p.marcas.map { it.paraDocumento() } + DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
             aposEtapa = aposEtapa,
         )
     }

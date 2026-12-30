@@ -2,6 +2,7 @@ package contraprova.dados
 
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
+import contraprova.caso.MarcasCaso
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
@@ -67,6 +68,8 @@ private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contrapro
     val trechos: List<TrechoBackup> = emptyList(),
     val exerciciosRapidos: List<RegistroExercicioRapido> = emptyList(),
     val configuracao: ConfigApp = ConfigApp(),
+    /** Opcional: um backup da versão 4 sem esta seção continua válido, e um app antigo a ignora. */
+    val marcas: List<MarcasCaso> = emptyList(),
 )
 
 private val jsonBackup =
