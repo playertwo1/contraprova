@@ -1,10 +1,21 @@
 package contraprova.treino
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -15,9 +26,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
@@ -25,23 +42,33 @@ import contraprova.caso.CasoReferencia
 import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
 import contraprova.caso.Nivel
+import contraprova.caso.TelaGerandoCaso
 import contraprova.caso.rotulo
+import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
-import contraprova.ui.BotaoVoltarPadrao
 import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.Fileira
+import contraprova.ui.Fio
+import contraprova.ui.IconesContraprova
+import contraprova.ui.LinhaIr
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Registrando
+import contraprova.ui.Raios
+import contraprova.ui.Tela
 import contraprova.ui.Titulo
-import contraprova.ui.pagina
+import contraprova.ui.TituloGrande
+import contraprova.ui.TopoTela
+import contraprova.ui.archivo
 
 suspend fun GeradorCaso.gerarParaTreino(
     nivel: Nivel,
@@ -108,46 +135,86 @@ fun TelaTreino(
         onCasoGerado(pronto)
     }
     BackHandler(onBack = { if (estado.gerando) vm.cancelar() else onVoltar() })
-    Column(
-        Modifier.pagina(Espacamento.xxl),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+
+    if (estado.gerando) {
+        TelaGerandoCaso(onCancelar = vm::cancelar)
+        return
+    }
+
+    val tintas = LocalTintas.current
+    Tela(
+        cor = tintas.bandeja,
+        corTopo = tintas.bandeja,
+        corRodape = tintas.papel,
+        topo = { TopoTela("Treino de hoje", onVoltar = onVoltar) },
     ) {
-        BotaoVoltarPadrao(onClick = { if (estado.gerando) vm.cancelar() else onVoltar() })
-        Titulo("Treino de hoje")
-        Text(recomendacao.competencia.rotulo, style = MaterialTheme.typography.titleLarge)
-        Text(recomendacao.justificativa)
-        Text(
-            "O setor do caso recomendado continua sendo sorteado. O foco só diz qual competência praticar.",
-        )
-        Text("Nível de complexidade", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Fileira(entreLinhas = Espacamento.xs) {
-            Nivel.entries.forEach { opcao ->
-                ChipEscolha(opcao.rotulo(), estado.nivel == opcao, { vm.escolherNivel(opcao) }, enabled = !estado.gerando)
-            }
-        }
-        Botao(enabled = !estado.gerando, modifier = Modifier.fillMaxWidth(), onClick = {
-            solicitarGeracao()
-        }) { Text("Gerar caso recomendado") }
-        BotaoContorno(onClick = onLivre, enabled = !estado.gerando, modifier = Modifier.fillMaxWidth()) {
-            Text("Treino livre")
-        }
-        BotaoTexto(onClick = onExercicios, enabled = !estado.gerando) { Text("Exercícios de 5 minutos") }
-        if (estado.gerando) {
-            Cartao(recuo = Espacamento.xl, espaco = Espacamento.md) {
-                Registrando()
-                Text("Gerando caso…", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Gerando um caso fictício para ${recomendacao.competencia.rotulo.lowercase()}. O setor sai do sorteio.",
-                )
-                BotaoContorno(onClick = vm::cancelar) { Text("Cancelar") }
-            }
-        }
-        estado.erro?.let {
-            PainelErroIa(
-                it,
-                onTentarDeNovo = { solicitarGeracao() },
-                onSecundaria = onAbrirAjustes,
+        Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
+            Spacer(Modifier.height(8.dp))
+            TituloGrande(recomendacao.competencia.rotulo)
+            Spacer(Modifier.height(14.dp))
+            Text(recomendacao.justificativa, color = tintas.tinta, style = Escala.corpo)
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "Nível",
+                color = tintas.tinta,
+                style = Escala.apoio.copy(fontFamily = archivo(640), fontWeight = FontWeight(640), fontSize = 16.sp),
             )
+            Spacer(Modifier.height(10.dp))
+            Fileira(entreLinhas = Espacamento.xs) {
+                Nivel.entries.forEach { opcao ->
+                    ChipEscolha(opcao.rotulo(), estado.nivel == opcao, { vm.escolherNivel(opcao) }, enabled = !estado.gerando)
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Botao(
+                enabled = !estado.gerando,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { solicitarGeracao() },
+            ) { Text("Gerar caso para este treino") }
+            estado.erro?.let {
+                Spacer(Modifier.height(16.dp))
+                PainelErroIa(
+                    it,
+                    onTentarDeNovo = { solicitarGeracao() },
+                    onSecundaria = onAbrirAjustes,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .background(tintas.papel),
+        ) {
+            Text(
+                "Ou em 5 minutos",
+                Modifier
+                    .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 18.dp, bottom = 10.dp)
+                    .semantics { heading() },
+                color = tintas.tinta,
+                style = Escala.titulo3,
+            )
+            TipoExercicioRapido.entries.forEachIndexed { indice, tipo ->
+                LinhaIr(
+                    titulo = tipo.rotulo,
+                    onClick = { if (!estado.gerando) onExercicios() },
+                    fio = indice > 0,
+                )
+            }
+            Fio()
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                BotaoTexto(
+                    onClick = onLivre,
+                    enabled = !estado.gerando,
+                    cor = tintas.tinta,
+                ) { Text("Treino livre") }
+            }
         }
     }
 }
@@ -176,94 +243,160 @@ fun TelaExerciciosRapidos(
     }
 
     BackHandler(onBack = ::aoVoltar)
-    Column(
-        Modifier.pagina(Espacamento.xxl),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+    val tintas = LocalTintas.current
+    val bibliotecaEstado = estado.estadoBiblioteca
+    val atual = estado.exercicio
+
+    Tela(
+        cor = tintas.papel,
+        corTopo = tintas.papel,
+        corRodape = tintas.papel,
+        topo = {
+            if (estado.tipoAberto == null) {
+                TopoTela(
+                    titulo = "Exercícios rápidos",
+                    subtitulo = "Cerca de 5 minutos · não entram na meta",
+                    onVoltar = ::aoVoltar,
+                )
+            } else {
+                TopoTela(
+                    titulo = atual?.tipo?.rotulo ?: estado.tipoAberto?.rotulo,
+                    subtitulo = atual?.let { "${it.minutos} minutos · caso fictício da biblioteca" },
+                    onVoltar = ::aoVoltar,
+                )
+            }
+        },
+        rodape =
+            if (bibliotecaEstado is EstadoTela.Sucesso && estado.tipoAberto != null && atual != null) {
+                {
+                    if (!estado.enviado) {
+                        Botao(
+                            onClick = vm::enviarResposta,
+                            enabled = estado.resposta.isNotBlank() && !estado.salvandoRegistro,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Ver uma leitura possível") }
+                    } else {
+                        BotaoContorno(
+                            onClick = vm::fecharExercicio,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Outro exercício") }
+                    }
+                }
+            } else {
+                null
+            },
     ) {
-        BotaoVoltarPadrao(onClick = ::aoVoltar)
-        Titulo("Exercícios rápidos")
-        Text(
-            "Cerca de 5 minutos. Não entram na meta de sessões completas e uma repetição não conta como caso novo.",
-        )
-        when (val bibliotecaEstado = estado.estadoBiblioteca) {
+        when (bibliotecaEstado) {
             EstadoTela.Carregando -> {
                 EstadoCarregamento(
                     mensagem = "Carregando casos de referência…",
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
             is EstadoTela.Erro -> {
-                PainelErroLocal(
-                    titulo = bibliotecaEstado.titulo,
-                    mensagem = bibliotecaEstado.mensagem,
-                    onTentarDeNovo = vm::recarregarBiblioteca,
-                )
+                Box(Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp)) {
+                    PainelErroLocal(
+                        titulo = bibliotecaEstado.titulo,
+                        mensagem = bibliotecaEstado.mensagem,
+                        onTentarDeNovo = vm::recarregarBiblioteca,
+                    )
+                }
             }
+
             is EstadoTela.Sucesso -> {
                 if (estado.tipoAberto == null) {
-                    Text("Escolha um tipo. O caso é fictício e vem da biblioteca de referência.")
+                    Text(
+                        "Escolha um tipo. O caso é fictício e vem da biblioteca de referência.",
+                        Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 12.dp),
+                        color = tintas.tinta2,
+                        style = Escala.apoio,
+                    )
                     TipoExercicioRapido.entries.forEach { tipo ->
-                        BotaoContorno(
-                            onClick = { vm.abrirExercicio(tipo) },
-                            enabled = !estado.abrindoExercicio,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(tipo.rotulo) }
+                        Fio()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !estado.abrindoExercicio, role = Role.Button) {
+                                    vm.abrirExercicio(tipo)
+                                }.heightIn(min = 64.dp)
+                                .padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+                            Arrangement.spacedBy(14.dp),
+                            Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                tipo.rotulo,
+                                Modifier.weight(1f),
+                                color = if (estado.abrindoExercicio) tintas.tinta2 else tintas.tinta,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Icon(IconesContraprova.SetaDireita, contentDescription = null, Modifier.size(22.dp))
+                        }
                     }
+                } else if (atual == null) {
+                    EstadoCarregamento(
+                        mensagem = "Preparando exercício…",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
-                    val atual = estado.exercicio
-                    if (atual == null) {
-                        Registrando()
-                    } else {
-                        Text(atual.tipo.rotulo, style = MaterialTheme.typography.titleLarge)
-                        Text("Cerca de ${atual.minutos} minutos · caso fictício da biblioteca")
-                        Text(atual.enunciado)
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            atual.enunciado,
+                            Modifier.padding(horizontal = MARGEM_TELA),
+                            color = tintas.tinta,
+                            style = Escala.corpo.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                        )
                         if (!estado.enviado) {
                             OutlinedTextField(
                                 estado.resposta,
                                 vm::editarResposta,
                                 label = { Text("Sua resposta") },
-                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(Raios.campo),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
                                 minLines = 3,
                             )
-                            Botao(
-                                onClick = vm::enviarResposta,
-                                enabled = estado.resposta.isNotBlank() && !estado.salvandoRegistro,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Ver uma leitura possível") }
+                            Text(
+                                "Não conta como sessão da semana.",
+                                Modifier.padding(horizontal = MARGEM_TELA),
+                                color = tintas.tinta2,
+                                style = Escala.apoio,
+                            )
                         } else {
                             if (!estado.erroRegistro) {
                                 Text(
                                     "Sua resposta ficou só nesta tela. O app guardou o tipo e o caso, sem criar sessão nem caso novo.",
+                                    Modifier.padding(horizontal = MARGEM_TELA),
+                                    color = tintas.tinta2,
+                                    style = Escala.apoio,
                                 )
                             }
-                            Cartao {
-                                Text(
-                                    "Uma leitura possível",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(atual.devolutiva)
+                            BlocoTinta(tintas.bandeja) {
+                                Text("Uma leitura possível", style = Escala.titulo3)
+                                Text(atual.devolutiva, style = Escala.corpo)
                             }
                             if (estado.erroRegistro) {
-                                PainelErroLocal(
-                                    titulo = "Não foi possível guardar o registro",
-                                    mensagem = "Não foi possível guardar este exercício. Sua resposta não virou caso novo.",
-                                    onTentarDeNovo =
-                                        estado.itemPendenteRegistro?.let {
-                                            { vm.tentarSalvarNovamente() }
-                                        },
-                                    onDispensar = vm::dispensarErroRegistro,
-                                )
+                                Box(Modifier.padding(horizontal = MARGEM_TELA)) {
+                                    PainelErroLocal(
+                                        titulo = "Não foi possível guardar o registro",
+                                        mensagem = "Não foi possível guardar este exercício. Sua resposta não virou caso novo.",
+                                        onTentarDeNovo =
+                                            estado.itemPendenteRegistro?.let {
+                                                { vm.tentarSalvarNovamente() }
+                                            },
+                                        onDispensar = vm::dispensarErroRegistro,
+                                    )
+                                }
                             }
-                            BotaoContorno(
-                                onClick = vm::fecharExercicio,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Outro exercício") }
                         }
                     }
                 }
             }
         }
     }
+
     if (confirmarSaida && estado.temRascunhoPendente) {
         DialogoRascunhoPendente(
             titulo = "Sair sem enviar a resposta?",

@@ -1,6 +1,5 @@
 package contraprova.caso
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,17 +22,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import contraprova.ui.Apoio
 import contraprova.ui.BotaoContorno
-import contraprova.ui.Cartao
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
+import contraprova.ui.Fio
+import contraprova.ui.LocalTintas
 import contraprova.ui.Raios
 import contraprova.ui.Titulo
-import contraprova.ui.numero
 
 /** Conteúdo somente leitura do dossiê de um caso, reutilizado nas folhas de contexto da análise e da conversa. */
 @Composable
 fun ConteudoDossieSomenteLeitura(caso: Caso) {
+    val tintas = LocalTintas.current
     val margemTexto = if (caso.dre.receitaLiquida > 0) formatarPercentual(margemEbitda(caso)) else "—"
     val coberturaTexto = if (caso.fluxo.servicoDividaComPedido > 0) formatarVezes(coberturaDivida(caso)) else "—"
 
@@ -96,16 +94,13 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Dívidas") {
         if (caso.dividas.isEmpty()) {
-            Apoio("Nenhuma dívida informada", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
+            Text("Nenhuma dívida informada", Modifier.padding(vertical = Espacamento.sm), color = tintas.tinta2, style = Escala.apoio)
         } else {
             caso.dividas.forEachIndexed { indice, divida ->
                 LinhaContexto(
                     rotulo = divida.credor,
-                    valor = "Saldo ${formatarReais(
-                        divida.saldo,
-                    )} · parcela ${formatarReais(
-                        divida.parcelaMensal,
-                    )} · venc. ${divida.vencimentoFinal}",
+                    valor =
+                        "Saldo ${formatarReais(divida.saldo)} · parcela ${formatarReais(divida.parcelaMensal)} · venc. ${divida.vencimentoFinal}",
                     divisoria = indice < caso.dividas.lastIndex,
                 )
             }
@@ -114,14 +109,12 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Garantias") {
         if (caso.garantias.isEmpty()) {
-            Apoio("Nenhuma garantia informada", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
+            Text("Nenhuma garantia informada", Modifier.padding(vertical = Espacamento.sm), color = tintas.tinta2, style = Escala.apoio)
         } else {
             caso.garantias.forEachIndexed { indice, garantia ->
                 LinhaContexto(
                     rotulo = garantia.tipo,
-                    valor = "${garantia.descricao} · avaliação ${formatarReais(
-                        garantia.valorAvaliado,
-                    )}",
+                    valor = "${garantia.descricao} · avaliação ${formatarReais(garantia.valorAvaliado)}",
                     divisoria = indice < caso.garantias.lastIndex,
                 )
             }
@@ -130,14 +123,14 @@ fun ConteudoDossieSomenteLeitura(caso: Caso) {
 
     SecaoContexto("Documentos faltantes") {
         if (caso.documentosFaltantes.isEmpty()) {
-            Apoio("Nenhum documento pendente", Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md))
+            Text("Nenhum documento pendente", Modifier.padding(vertical = Espacamento.sm), color = tintas.tinta2, style = Escala.apoio)
         } else {
             Column(
-                modifier = Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.md),
+                modifier = Modifier.padding(vertical = Espacamento.sm),
                 verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
             ) {
                 caso.documentosFaltantes.forEach { documento ->
-                    Text("• $documento", style = MaterialTheme.typography.bodyMedium)
+                    Text("• $documento", color = tintas.tinta, style = Escala.corpo)
                 }
             }
         }
@@ -152,11 +145,12 @@ fun FolhaDossieAnalise(
     onDispensar: () -> Unit,
     onAbrirDossieCompleto: (() -> Unit)? = null,
 ) {
+    val tintas = LocalTintas.current
     val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     ModalBottomSheet(
         onDismissRequest = onDispensar,
         sheetState = estadoFolha,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = tintas.papel,
         shape = RoundedCornerShape(topStart = Raios.folha, topEnd = Raios.folha),
     ) {
         Column(
@@ -167,7 +161,7 @@ fun FolhaDossieAnalise(
                     .padding(horizontal = Espacamento.lg, vertical = Espacamento.sm),
             verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
         ) {
-            Titulo("Dossiê do caso", estilo = MaterialTheme.typography.titleLarge)
+            Titulo("Dossiê do caso", estilo = Escala.titulo2)
             ConteudoDossieSomenteLeitura(caso)
             if (onAbrirDossieCompleto != null) {
                 BotaoContorno(onAbrirDossieCompleto, Modifier.fillMaxWidth()) { Text("Abrir dossiê completo") }
@@ -182,23 +176,19 @@ fun SecaoContexto(
     titulo: String,
     conteudo: @Composable () -> Unit,
 ) {
+    val tintas = LocalTintas.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
     ) {
         Text(
             text = titulo,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Escala.titulo3,
+            color = tintas.tinta,
             modifier = Modifier.semantics { heading() },
         )
-        Cartao(
-            borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            recuo = 0.dp,
-            espaco = 0.dp,
-        ) {
-            conteudo()
-        }
+        Fio()
+        conteudo()
     }
 }
 
@@ -209,6 +199,7 @@ fun LinhaContexto(
     divisoria: Boolean = true,
     destaque: Boolean = false,
 ) {
+    val tintas = LocalTintas.current
     val ehNumerico = valor.any(Char::isDigit)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -216,23 +207,21 @@ fun LinhaContexto(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 44.dp)
-                    .padding(horizontal = Espacamento.md, vertical = Espacamento.sm)
+                    .padding(vertical = Espacamento.sm)
                     .semantics(mergeDescendants = true) {},
             horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Apoio(rotulo, Modifier.weight(1f))
+            Text(rotulo, Modifier.weight(1f), color = tintas.tinta2, style = Escala.apoio)
             Text(
                 text = valor,
-                style = if (ehNumerico) MaterialTheme.typography.numero else MaterialTheme.typography.bodyMedium,
-                color = if (destaque) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                style = if (ehNumerico) Escala.numero else Escala.corpo,
+                color = if (destaque) tintas.azulTexto else tintas.tinta,
                 textAlign = if (ehNumerico) TextAlign.End else TextAlign.Start,
                 modifier = Modifier.weight(1f),
             )
         }
-        if (divisoria) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        }
+        if (divisoria) Fio()
     }
 }
 
