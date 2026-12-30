@@ -6,6 +6,7 @@ import contraprova.analise.Etapa
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.*
 import contraprova.clientes.clientesSalvos
+import contraprova.clientes.encurtarFala
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.Autor
 import contraprova.conversa.Mensagem
@@ -21,6 +22,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavegacaoViewModelTest {
@@ -100,6 +104,22 @@ class NavegacaoViewModelTest {
         assertEquals(listOf("Preciso saber o total.", "Qual é a proposta?"), clientes.map { it.fala })
         assertEquals("Pessoa Fictícia, ${caso.empresa.nomeFantasia}", clientes.first().identificacao)
         assertTrue(clientesSalvos(emptyList(), listOf(antiga)).isEmpty())
+    }
+
+    @Test fun falaLongaDoClienteEncurtaEntrePalavras() {
+        assertEquals("Qual é a proposta?", encurtarFala(" Qual é a proposta? "))
+        assertEquals("Preciso saber…", encurtarFala("Preciso saber, sem rodeio, o total", limite = 17))
+    }
+
+    @Test fun dizQuandoASessaoParouPeloDiaDoCalendario() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+
+        fun em(texto: String) = ZonedDateTime.of(LocalDateTime.parse(texto), zona).toInstant().toEpochMilli()
+        val agora = em("2026-12-29T00:10")
+        assertEquals("hoje", quandoParou(em("2026-12-29T00:05"), agora, zona))
+        assertEquals("ontem", quandoParou(em("2026-12-28T23:50"), agora, zona))
+        assertEquals("há 3 dias", quandoParou(em("2026-12-26T09:00"), agora, zona))
+        assertTrue(quandoParou(em("2026-12-01T09:00"), agora, zona).startsWith("em "))
     }
 
     @Test fun escolheSessaoParadaMaisRecenteComCasoExistente() {

@@ -31,6 +31,16 @@ internal data class ClienteSalvo(
     val identificacao: String get() = "$nome, ${caso.empresa.nomeFantasia}"
 }
 
+/** Só a abertura da fala cabe na lista; o corte fica entre palavras. */
+internal fun encurtarFala(
+    texto: String,
+    limite: Int = 140,
+): String {
+    val limpo = texto.trim()
+    if (limpo.length <= limite) return limpo
+    return limpo.take(limite).substringBeforeLast(' ').trimEnd(',', ';', ':', '.', ' ') + "…"
+}
+
 internal fun clientesSalvos(
     casos: List<Caso>,
     conversas: List<SessaoConversa>,
@@ -40,7 +50,7 @@ internal fun clientesSalvos(
         val caso = porId[sessao.casoId] ?: return@mapNotNull null
         val persona = sessao.persona ?: return@mapNotNull null
         val fala = sessao.mensagens.firstOrNull { it.autor == Autor.CLIENTE } ?: return@mapNotNull null
-        ClienteSalvo(caso, sessao.id, persona.nome, fala.texto)
+        ClienteSalvo(caso, sessao.id, persona.nome, encurtarFala(fala.texto))
     }
 }
 
@@ -71,10 +81,10 @@ internal fun TelaClientes(
             }
         },
     ) {
-        erroAoAbrir?.let { PainelErroLocal(it, onDispensar = onDispensarErro) }
+        erroAoAbrir?.let { PainelErroLocal(it, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), onDispensar = onDispensarErro) }
         when (val atual = estado) {
-            EstadoTela.Carregando -> EstadoCarregamento("Carregando clientes…")
-            is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
+            EstadoTela.Carregando -> EstadoCarregamento("Carregando clientes…", Modifier.fillMaxWidth())
+            is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
             is EstadoTela.Sucesso -> {
                 if (primeiro == null) {
                     Column(Modifier.padding(MARGEM_TELA), Arrangement.spacedBy(16.dp)) {
@@ -87,7 +97,7 @@ internal fun TelaClientes(
                         tintas.vermelho,
                         Modifier.clickable(role = Role.Button) { abrirConversa(primeiro.caso, primeiro.sessaoId) },
                     ) {
-                        Text("“${primeiro.fala}”", style = Escala.titulo1)
+                        Text("“${primeiro.fala}”", style = if (primeiro.fala.length <= 70) Escala.titulo1 else Escala.titulo2)
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             Text(primeiro.identificacao, Modifier.weight(1f), style = Escala.apoio)
                             Icon(IconesContraprova.SetaDireita, null)

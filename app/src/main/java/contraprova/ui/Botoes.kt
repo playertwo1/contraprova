@@ -55,7 +55,7 @@ fun RotuloComIcone(
     Text(texto, maxLines = maxLines)
 }
 
-/** A ação que a tela espera de você. Sobre um bloco vermelho, use a cor fato. */
+/** A ação que a tela espera de você. Sobre um bloco vermelho, use a cor sobreVermelho: preto nos dois temas. */
 @Composable
 fun Botao(
     onClick: () -> Unit,

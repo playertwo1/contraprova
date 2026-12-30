@@ -22,8 +22,11 @@ import contraprova.treino.RecomendacaoDia
 import contraprova.treino.calcularPerfil
 import contraprova.treino.recomendarOuPadrao
 import contraprova.ui.*
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
@@ -84,6 +87,22 @@ internal fun escolherSessaoParada(resumo: ResumoInicio): SessaoParada? {
             .filter { it.avaliacao == null }
             .mapNotNull { sessao -> casos[sessao.casoId]?.let { SessaoParada.Conversa(it, sessao) } }
     return (analises + conversas).maxByOrNull { it.atualizadaEm }
+}
+
+/** "hoje", "ontem", "há 3 dias" ou a data, para dizer quando a sessão ficou parada. */
+internal fun quandoParou(
+    ms: Long,
+    agora: Long = System.currentTimeMillis(),
+    zona: ZoneId = ZoneId.systemDefault(),
+): String {
+    fun dia(instante: Long) = Instant.ofEpochMilli(instante).atZone(zona).toLocalDate()
+    val dias = ChronoUnit.DAYS.between(dia(ms), dia(agora))
+    return when {
+        dias <= 0 -> "hoje"
+        dias == 1L -> "ontem"
+        dias < 7 -> "há $dias dias"
+        else -> "em ${dataCurta(ms, zona)}"
+    }
 }
 
 @Composable
@@ -157,11 +176,11 @@ internal fun TelaInicio(
             }
         },
     ) {
-        avisoRestauracao?.let { PainelErroLocal(it, titulo = "Não foi possível restaurar a sessão", onDispensar = onDispensarAvisoRestauracao) }
-        erroAcao?.let { PainelErroLocal(it, titulo = "Não foi possível abrir a sessão", onDispensar = onDispensarErroAcao) }
+        avisoRestauracao?.let { PainelErroLocal(it, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = "Não foi possível restaurar a sessão", onDispensar = onDispensarAvisoRestauracao) }
+        erroAcao?.let { PainelErroLocal(it, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = "Não foi possível abrir a sessão", onDispensar = onDispensarErroAcao) }
         when (val atual = estadoTela) {
             EstadoTela.Carregando -> EstadoCarregamento("Carregando seu resumo…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
-            is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
+            is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
             is EstadoTela.Sucesso -> {
                 val (resumo, recomendacao) = atual.dados
                 val parada = escolherSessaoParada(resumo)
@@ -177,8 +196,11 @@ internal fun TelaInicio(
                             .padding(18.dp),
                     ) {
                         if (capas.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf(0, 5, 10).mapNotNull { capas.getOrNull(it) }.forEach { CapaCaso(it, 88.dp, decorativa = true) }
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val lado = minOf(maxWidth / 3, 118.dp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf(0, 5, 10).mapNotNull { capas.getOrNull(it) }.forEach { CapaCaso(it, lado, decorativa = true) }
+                                }
                             }
                         }
                         Text(if (capas.isEmpty()) "Casos prontos" else "${capas.size} casos prontos", style = Escala.titulo2)
@@ -194,11 +216,11 @@ internal fun TelaInicio(
                         Arrangement.spacedBy(12.dp),
                     ) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                            CapaCaso(destaque, 112.dp, decorativa = true)
+                            CapaCaso(destaque, 136.dp, decorativa = true)
                             Text(destaque.empresa.nomeFantasia, Modifier.weight(1f).semantics { heading() }, style = Escala.titulo2)
                         }
                         if (parada != null) {
-                            Text(parada.etapa)
+                            Text("${parada.etapa}. Você parou ${quandoParou(parada.atualizadaEm)}.")
                             Botao({ onRetomar(parada) }, Modifier.fillMaxWidth()) { Text("Continuar") }
                         } else {
                             ParDeBotoes {
@@ -213,9 +235,10 @@ internal fun TelaInicio(
                     SemanaInicio(metricas, onAbrirProgresso)
                 }
                 Column(Modifier.fillMaxWidth().background(if (destaque == null) tintas.bandeja else tintas.papel)) {
-                    rotuloEntradaRevisoes(resumo)?.let { LinhaIr(it, onAbrirRevisoes, fio = false) }
+                    val revisoes = rotuloEntradaRevisoes(resumo)
+                    revisoes?.let { LinhaIr(it, onAbrirRevisoes, fio = false) }
                     if (destaque != null || conectada) {
-                        LinhaIr("Treino de hoje", onAbrirTreino, apoio = recomendacao.justificativa)
+                        LinhaIr("Treinar ${recomendacao.competencia.rotulo.lowercase()}", onAbrirTreino, apoio = recomendacao.justificativa, fio = revisoes != null)
                         LinhaIr("Novo caso", onNovoCaso, apoio = "A IA inventa a empresa e os números")
                     }
                     if (destaque != null) LinhaIr("Casos prontos", onAbrirCasosReferencia)

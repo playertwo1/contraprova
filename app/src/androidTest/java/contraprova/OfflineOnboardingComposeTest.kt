@@ -105,7 +105,7 @@ class OfflineOnboardingComposeTest {
                 .isNotEmpty()
         }
         compose.onNodeWithText("Conectar conta de IA").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Treino de hoje").assertDoesNotExist()
+        compose.onNodeWithText("Treinar investigação").assertDoesNotExist()
         compose.onNodeWithText("Novo caso").assertDoesNotExist()
         compose.onNodeWithText("Analisar").assertDoesNotExist()
         compose.onNodeWithText("Histórico de casos").assertDoesNotExist()
@@ -222,8 +222,8 @@ class OfflineOnboardingComposeTest {
                 .isNotEmpty()
         }
         compose.onNodeWithText("Conectar conta de IA").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Treino de hoje").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Treino de hoje").assertCountEquals(1)
+        compose.onNodeWithText("Treinar investigação").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Treinar investigação").assertCountEquals(1)
         compose.onAllNodesWithText("Exercício de 5 minutos").assertCountEquals(1)
         compose.onAllNodesWithText("Novo caso").assertCountEquals(1)
         compose.onAllNodesWithText("Casos prontos").assertCountEquals(1)
@@ -262,7 +262,7 @@ class OfflineOnboardingComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Treino de hoje").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Treinar investigação").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Modo offline").assertDoesNotExist()
         compose.onNodeWithText("Conectar conta de IA").assertDoesNotExist()

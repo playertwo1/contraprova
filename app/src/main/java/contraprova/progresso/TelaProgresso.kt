@@ -122,6 +122,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
             }
             is EstadoTela.Erro -> {
                 PainelErroLocal(
+                    modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp),
                     titulo = atual.titulo,
                     mensagem = atual.mensagem,
                     onTentarDeNovo = { tentativa++ },

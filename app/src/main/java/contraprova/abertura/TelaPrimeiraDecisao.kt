@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.caso.CapaCaso
 import contraprova.caso.CasoReferencia
 import contraprova.caso.PASTA_CASOS_REFERENCIA
@@ -69,8 +70,8 @@ internal fun TelaPrimeiraDecisao(
     if (atual !is EstadoTela.Sucesso) {
         Tela(topo = { Row(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA), Arrangement.End) { BotaoTexto(onConta) { Text("Pular") } } }) {
             when (atual) {
-                EstadoTela.Carregando -> EstadoCarregamento("Abrindo o primeiro caso…")
-                is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
+                EstadoTela.Carregando -> EstadoCarregamento("Abrindo o primeiro caso…", Modifier.fillMaxWidth())
+                is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
                 else -> Unit
             }
         }
@@ -143,13 +144,13 @@ internal fun TelaPrimeiraDecisao(
                 }
             },
             rodape = {
-                Botao(onConta, Modifier.fillMaxWidth(), cor = tintas.fato) { Text("Conectar uma conta de IA") }
+                Botao(onConta, Modifier.fillMaxWidth(), cor = tintas.sobreVermelho) { Text("Conectar uma conta de IA") }
                 BotaoTexto(onOffline, Modifier.fillMaxWidth(), cor = tintas.sobreVermelho) { Text("Treinar sem conta") }
             },
         ) {
             Column(Modifier.padding(horizontal = MARGEM_TELA, vertical = 16.dp), Arrangement.spacedBy(20.dp)) {
                 TituloGrande(titulo)
-                Text(explicacao, style = Escala.corpo)
+                Text(explicacao, style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 25.sp))
                 Text("O treino é este: você decide primeiro e depois escuta o outro lado.", style = Escala.botao)
             }
         }

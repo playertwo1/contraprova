@@ -198,7 +198,7 @@ fun TelaHistorico(
                 }
                 is EstadoTela.Erro -> {
                     item(key = "erro") {
-                        PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
+                        PainelErroLocal(atual.mensagem, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
                     }
                 }
                 is EstadoTela.Sucesso -> {
