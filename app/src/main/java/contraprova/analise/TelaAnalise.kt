@@ -20,6 +20,7 @@ import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.EstadoCarregamento
+import contraprova.ui.IconesContraprova
 import contraprova.ui.PainelErroIa
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -382,7 +383,7 @@ fun TelaAnalise(
                                 if (ehHipotese) {
                                     {
                                         Icon(
-                                            imageVector = IconeCheckAnalise,
+                                            imageVector = IconesContraprova.Check,
                                             contentDescription = null,
                                             modifier = Modifier.size(FilterChipDefaults.IconSize),
                                         )
@@ -403,7 +404,7 @@ fun TelaAnalise(
                                 if (ehContradicao) {
                                     {
                                         Icon(
-                                            imageVector = IconeCheckAnalise,
+                                            imageVector = IconesContraprova.Check,
                                             contentDescription = null,
                                             modifier = Modifier.size(FilterChipDefaults.IconSize),
                                         )
