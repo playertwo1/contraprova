@@ -3,11 +3,8 @@ package contraprova
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,7 +22,8 @@ internal fun ConteinerPrincipalApp(
         bottomBar = {
             if (ABAS.any { it.first == rotaAtual }) BarraNavegacaoPrincipal(rotaAtual, aoSelecionarRota)
         },
-        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
+        // Cada tela pinta até as bordas e aplica as próprias áreas seguras.
+        contentWindowInsets = WindowInsets(0),
     ) { innerPadding ->
         Box(
             Modifier

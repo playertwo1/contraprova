@@ -19,10 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,37 @@ fun Modifier.riscoALapis(avanco: () -> Float): Modifier {
         }
     }
 }
+
+/** Volta a lápis em torno de um número, um pouco maior que ele; [avanco] vai de 0 a 1 e é lido só no desenho. */
+@Composable
+fun Modifier.circuloALapis(avanco: () -> Float): Modifier {
+    val cor = LocalTintas.current.azulTexto
+    val parcial = remember { Path() }
+    return drawWithCache {
+        val folgaX = 13.dp.toPx()
+        val folgaY = 9.dp.toPx()
+        val volta = PathParser().parsePathString(VOLTA_LAPIS).toPath()
+        volta.transform(
+            Matrix().apply {
+                translate(-folgaX, -folgaY)
+                scale((size.width + folgaX * 2) / 200f, (size.height + folgaY * 2) / 100f)
+            },
+        )
+        val medida = PathMeasure().apply { setPath(volta, false) }
+        val traco = Stroke(3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        onDrawWithContent {
+            drawContent()
+            val quanto = avanco()
+            if (quanto > 0f) {
+                parcial.reset()
+                medida.getSegment(0f, medida.length * quanto.coerceAtMost(1f), parcial)
+                drawPath(parcial, cor, style = traco)
+            }
+        }
+    }
+}
+
+private const val VOLTA_LAPIS = "M22 62C2 34 38 9 98 7c62-2 98 17 95 44-3 28-52 43-104 41C38 90 3 74 11 45 17 26 47 12 84 9"
 
 /** Barra inferior só com palavras; a aba aberta leva o risco a lápis. */
 @Composable

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
@@ -54,38 +55,39 @@ fun RotuloComIcone(
     Text(texto, maxLines = maxLines)
 }
 
-/** A ação que a tela espera de você. */
+/** A ação que a tela espera de você. Sobre um bloco vermelho, use a cor fato. */
 @Composable
 fun Botao(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    cor: Color = LocalTintas.current.azul,
     conteudo: @Composable RowScope.() -> Unit,
 ) {
     val toques = remember { MutableInteractionSource() }
     Button(
         onClick,
-        modifier.heightIn(min = 52.dp).carimbo(toques),
+        modifier.heightIn(min = 56.dp).carimbo(toques),
         enabled,
-        colors = ButtonDefaults.buttonColors(LocalTintas.current.azul, LocalTintas.current.sobreAzul),
+        colors = ButtonDefaults.buttonColors(cor, corSobre(cor)),
         contentPadding = RECUO_BOTAO,
         interactionSource = toques,
     ) { ProvideTextStyle(Escala.botao) { conteudo() } }
 }
 
-/** Outro caminho, com o mesmo tamanho e sem disputar com [Botao]. */
+/** Outro caminho, com o mesmo tamanho e sem disputar com [Botao]. Dentro de um bloco de tinta, passe a cor do bloco. */
 @Composable
 fun BotaoContorno(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    cor: Color = MaterialTheme.colorScheme.onSurface,
     conteudo: @Composable RowScope.() -> Unit,
 ) {
     val toques = remember { MutableInteractionSource() }
-    val cor = MaterialTheme.colorScheme.onSurface
     OutlinedButton(
         onClick,
-        modifier.heightIn(min = 52.dp).carimbo(toques),
+        modifier.heightIn(min = 56.dp).carimbo(toques),
         enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = cor),
         border = BorderStroke(2.dp, if (enabled) cor else MaterialTheme.colorScheme.outlineVariant),
@@ -101,12 +103,13 @@ fun BotaoTexto(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = RECUO_TEXTO,
+    cor: Color = MaterialTheme.colorScheme.onSurface,
     conteudo: @Composable RowScope.() -> Unit,
 ) = TextButton(
     onClick,
     modifier.heightIn(min = 48.dp),
     enabled,
-    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    colors = ButtonDefaults.textButtonColors(contentColor = cor),
     contentPadding = contentPadding,
 ) {
     ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline)) { conteudo() }
