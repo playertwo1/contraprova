@@ -120,6 +120,12 @@ class FeedbackTest {
         assertEquals(50L, nova.criadaEm)
 
         assertNull(repetirAPartirDe(original, "nao-existe", "x", 50))
+
+        val trocada = trocarFala(original, "m2", "troca", 60)!!
+        assertEquals(listOf("Qual o prazo?", "Uns 40 dias."), trocada.mensagens.map { it.texto })
+        assertEquals("orig", trocada.tentativaDe)
+        assertTrue(trocarFala(original, "m0", "troca", 60)!!.mensagens.isEmpty())
+        assertNull(trocarFala(original, "nao-existe", "x", 50))
         assertEquals(foto, original)
     }
 

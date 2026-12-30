@@ -382,7 +382,7 @@ class OfflineOnboardingComposeTest {
             }
         }
 
-        compose.onNodeWithText("Gerar caso recomendado").performClick()
+        compose.onNodeWithText("Gerar caso para este treino").performClick()
         compose.waitForIdle()
 
         assertEquals(0, chamadasGerador)

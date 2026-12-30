@@ -277,7 +277,7 @@ fun TelaConversa(
             }
             if (edicao != null && !estado.carregando) BannerEdicaoFala(edicao, ::cancelarEdicao)
             if (maosLivresVisivel) {
-                BarraModoMaosLivres(voz, estado.texto, compacta = true, onCancelarTurno = ::cancelarTurno)
+                BarraModoMaosLivres(voz)
             } else if (comTeclado) {
                 Row(
                     Modifier.fillMaxWidth(),

@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +50,7 @@ import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
 import contraprova.treino.TelaTreino
+import contraprova.treino.TipoExercicioRapido
 import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
@@ -83,6 +85,7 @@ fun App(
         var conectada by remember { mutableStateOf(algumaContaConectada()) }
         var rota by remember { mutableStateOf(resolverRotaParaEstadoConta(rotaDe(estadoNavegacao.rota), conectada)) }
         var dialogoContaPendente by remember { mutableStateOf<AcaoIaPendente?>(null) }
+        var tipoExercicioPendente by rememberSaveable { mutableStateOf<TipoExercicioRapido?>(null) }
         var gerarTreinoNivelPendente by remember { mutableStateOf<Nivel?>(null) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
@@ -585,7 +588,10 @@ fun App(
                                         rota = Rota.CASO_GERADO
                                     },
                                     onLivre = ::abrirNovoCaso,
-                                    onExercicios = { abrirDe(Rota.TREINO, Rota.EXERCICIOS_RAPIDOS) },
+                                    onExercicios = { tipo ->
+                                        tipoExercicioPendente = tipo
+                                        abrirDe(Rota.TREINO, Rota.EXERCICIOS_RAPIDOS)
+                                    },
                                     onVoltar = ::voltarInicio,
                                     onAbrirAjustes = ::irParaAjustes,
                                     onAntesDeGerar = { nivel ->
@@ -615,6 +621,8 @@ fun App(
                                 registro = registroTreino,
                                 onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
                                 modelo = modeloExercicios,
+                                tipoInicial = tipoExercicioPendente,
+                                aoAbrirTipoInicial = { tipoExercicioPendente = null },
                             )
                         }
                         Rota.NOVO_CASO ->

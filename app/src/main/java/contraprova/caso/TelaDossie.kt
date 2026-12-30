@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -276,6 +278,12 @@ private enum class DemonstrativoDossie {
     EMPRESA,
 }
 
+private fun contar(
+    quantos: Int,
+    um: String,
+    varios: String,
+) = "$quantos ${if (quantos == 1) um else varios}"
+
 private val motivosRapidos = listOf("Números estranhos", "Pouco realista", "Fácil demais", "Repetido")
 
 @Composable
@@ -378,10 +386,14 @@ fun TelaDossie(
         }
     }
 
+    // Cada demonstrativo abre no topo; o resumo volta para onde estava.
+    val rolagemResumo = rememberScrollState()
+    val rolagemAberto = key(aberto) { rememberScrollState() }
     Tela(
         cor = tintas.papel,
         corTopo = tintas.papel,
         corRodape = tintas.papel,
+        rolagem = if (aberto == null) rolagemResumo else rolagemAberto,
         topo = {
             TopoTela(
                 titulo = tituloTopo,
@@ -604,14 +616,14 @@ private fun ResumoDossie(
     )
     LinhaIr(
         titulo = "Dívidas e garantias",
-        apoio = "${caso.dividas.size} credor(es), ${caso.garantias.size} garantia(s) · ${caso.fluxo.periodo}",
+        apoio = "${contar(caso.dividas.size, "credor", "credores")}, ${contar(caso.garantias.size, "garantia", "garantias")} · ${caso.fluxo.periodo}",
         onClick = { onAbrirDemonstrativo(DemonstrativoDossie.DIVIDAS_GARANTIAS) },
     )
     val tituloDocs =
-        if (caso.documentosFaltantes.isEmpty()) {
-            "Documentos que faltam"
-        } else {
-            "Faltam ${caso.documentosFaltantes.size} documentos"
+        when (val quantos = caso.documentosFaltantes.size) {
+            0 -> "Documentos que faltam"
+            1 -> "Falta 1 documento"
+            else -> "Faltam $quantos documentos"
         }
     val apoioDocs =
         if (caso.documentosFaltantes.isEmpty()) {

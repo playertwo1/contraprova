@@ -104,7 +104,7 @@ fun TelaTreino(
     arquivo: ArquivoCasos,
     onCasoGerado: (Caso) -> Unit,
     onLivre: () -> Unit,
-    onExercicios: () -> Unit,
+    onExercicios: (TipoExercicioRapido) -> Unit,
     onVoltar: () -> Unit,
     onAbrirAjustes: (() -> Unit)? = null,
     onAntesDeGerar: (Nivel) -> Boolean = { true },
@@ -200,7 +200,7 @@ fun TelaTreino(
             TipoExercicioRapido.entries.forEachIndexed { indice, tipo ->
                 LinhaIr(
                     titulo = tipo.rotulo,
-                    onClick = { if (!estado.gerando) onExercicios() },
+                    onClick = { if (!estado.gerando) onExercicios(tipo) },
                     fio = indice > 0,
                 )
             }
@@ -225,6 +225,8 @@ fun TelaExerciciosRapidos(
     onVoltar: () -> Unit,
     carregar: (suspend () -> List<CasoReferencia>)? = null,
     modelo: ExerciciosRapidosViewModel? = null,
+    tipoInicial: TipoExercicioRapido? = null,
+    aoAbrirTipoInicial: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val vm =
@@ -233,6 +235,12 @@ fun TelaExerciciosRapidos(
         }
     val estado by vm.estado.collectAsState()
     var confirmarSaida by rememberSaveable { mutableStateOf(false) }
+    val bibliotecaPronta = estado.estadoBiblioteca is EstadoTela.Sucesso
+    LaunchedEffect(tipoInicial, bibliotecaPronta) {
+        if (tipoInicial == null || !bibliotecaPronta) return@LaunchedEffect
+        if (estado.tipoAberto == null) vm.abrirExercicio(tipoInicial)
+        aoAbrirTipoInicial()
+    }
 
     fun aoVoltar() {
         when {

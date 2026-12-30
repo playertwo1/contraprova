@@ -275,10 +275,6 @@ fun TelaResultadoConversa(
 
                 CartaoEntregaFala(resumoEntrega, abrirReplayEm)
 
-                Fio()
-                Titulo("Desfecho", estilo = MaterialTheme.typography.titleLarge)
-                Text(s.encerramento ?: "Encerrada por você", style = Escala.corpo)
-
                 ComentariosDoGerente("Ponto forte", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE), comReescrita = false)
                 ComentariosDoGerente("O que melhorar", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO), comReescrita = true)
 
@@ -388,10 +384,10 @@ private fun BlocoProporcaoFala(
         val textoEquilibrio =
             when {
                 totalPalavras == 0 -> "Sem falas registradas."
-                pGerente in 40..54 -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Está dentro da faixa."
                 pGerente == 55 -> "O equilíbrio fica entre 40% e 55% para você. Está no limite."
-                pGerente < 40 -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Você falou abaixo da faixa."
-                else -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Você falou acima da faixa."
+                pGerente in 40..54 -> "O equilíbrio fica entre 40% e 55% para você. Está dentro da faixa, com $pGerente%."
+                pGerente < 40 -> "O equilíbrio fica entre 40% e 55% para você. Faltou falar mais: foram $pGerente%."
+                else -> "O equilíbrio fica entre 40% e 55% para você. Sobrou fala sua: foram $pGerente%."
             }
         Text(
             textoEquilibrio,

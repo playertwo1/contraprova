@@ -1528,7 +1528,7 @@ class TelaConversaTest {
             compose.onAllNodesWithText("Ana está falando").fetchSemanticsNodes().isNotEmpty()
         }
         val estadoNode = compose.onNodeWithText("Ana está falando").fetchSemanticsNode()
-        assertEquals(LiveRegionMode.Polite, estadoNode.parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
+        assertEquals(LiveRegionMode.Polite, estadoNode.config.getOrNull(SemanticsProperties.LiveRegion))
         compose.onNodeWithContentDescription("Sair do modo mãos livres").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Interromper e falar").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Pausar").assertIsDisplayed().assertHeightIsAtLeast(48.dp)

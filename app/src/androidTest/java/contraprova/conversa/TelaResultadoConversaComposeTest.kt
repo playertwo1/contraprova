@@ -43,7 +43,6 @@ class TelaResultadoConversaComposeTest {
         val sessao = sessaoComComentarios(encerramento = "Cliente pediu para encerrar.")
         exibir(sessao)
 
-        exibido("Desfecho")
         exibidoPrimeiro("Cliente pediu para encerrar.")
         exibido("Ponto forte")
         exibidoPrimeiro("“Qual o prazo que precisa?”")
@@ -61,7 +60,6 @@ class TelaResultadoConversaComposeTest {
     fun semDesfechoExplicitoMostraEncerradaPorVoce() {
         exibir(sessaoComComentarios(encerramento = null))
 
-        compose.onNodeWithText("Desfecho").performScrollTo().assertIsDisplayed()
         exibidoPrimeiro("Encerrada por você")
     }
 
@@ -78,7 +76,6 @@ class TelaResultadoConversaComposeTest {
             )
         exibir(sessao(mensagens, encerramento = null, avaliacao = avaliacao))
 
-        compose.onNodeWithText("Desfecho").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ponto forte").assertDoesNotExist()
         compose.onNodeWithText("O que melhorar").assertDoesNotExist()
     }

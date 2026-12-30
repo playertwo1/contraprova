@@ -29,6 +29,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
+import contraprova.clientes.encurtarFala
 import contraprova.ui.ApoioNoBloco
 import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
@@ -176,7 +177,11 @@ fun TelaPersona(
             },
     ) {
         if (persona != null) {
-            val primeiraFala = sessao.mensagens.firstOrNull { it.autor == Autor.CLIENTE }?.texto
+            val primeiraFala =
+                sessao.mensagens
+                    .firstOrNull { it.autor == Autor.CLIENTE }
+                    ?.texto
+                    ?.let(::encurtarFala)
             BlocoTinta(
                 cor = tintas.vermelho,
                 recuo = PaddingValues(start = MARGEM_TELA, end = MARGEM_TELA, top = 6.dp, bottom = 28.dp),
@@ -189,8 +194,8 @@ fun TelaPersona(
                         style =
                             Escala.titulo1.copy(
                                 fontFamily = archivo(560, 92f),
-                                fontSize = 40.sp,
-                                lineHeight = 42.sp,
+                                fontSize = if (primeiraFala.length <= 70) 40.sp else 27.sp,
+                                lineHeight = if (primeiraFala.length <= 70) 42.sp else 31.sp,
                             ),
                     )
                     Spacer(Modifier.height(18.dp))

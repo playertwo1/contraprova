@@ -224,7 +224,7 @@ class RetomadaDoisCasosTest {
     private fun abrirConversaDoCaso(nomeNaLista: String) {
         clicar("Casos")
         clicar(nomeNaLista)
-        clicar("Conversar com o cliente")
+        clicar("Conversar")
     }
 
     private fun achar(texto: String) {

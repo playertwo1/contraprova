@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,12 +59,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import contraprova.ia.ErroIa
-import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
-import contraprova.ui.Fileira
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalAnimacoes
 import contraprova.ui.LocalTintas
@@ -77,6 +76,7 @@ import contraprova.ui.Tela
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 import contraprova.ui.ouDireto
+import contraprova.ui.textoErro
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -125,7 +125,7 @@ internal fun TelaMaosLivres(
             EstadoMaosLivres.OUVINDO, EstadoMaosLivres.CONTAGEM_ENVIO -> 0.28f
             EstadoMaosLivres.PAUSADO -> 0.40f
         }
-    val fracao by animateFloatAsState(fracaoAlvo, Molas.voz.ouDireto(), label = "fronteiraVoz")
+    val fracao = animateFloatAsState(fracaoAlvo, Molas.voz.ouDireto(), label = "fronteiraVoz")
 
     val amplitudeAlvoDp =
         if (!animacoes) {
@@ -137,7 +137,7 @@ internal fun TelaMaosLivres(
                 EstadoMaosLivres.PAUSADO -> 0f
             }
         }
-    val amplitudeDp by animateFloatAsState(amplitudeAlvoDp, Molas.voz.ouDireto(), label = "amplitudeOnda")
+    val amplitudeDp = animateFloatAsState(amplitudeAlvoDp, Molas.voz.ouDireto(), label = "amplitudeOnda")
     val fase =
         if (animacoes && amplitudeAlvoDp > 0f) {
             rememberInfiniteTransition(label = "ondaVoz")
@@ -146,9 +146,9 @@ internal fun TelaMaosLivres(
                     targetValue = (PI * 2.0).toFloat(),
                     animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
                     label = "faseOnda",
-                ).value
+                )
         } else {
-            0f
+            null
         }
 
     Tela(
@@ -173,7 +173,8 @@ internal fun TelaMaosLivres(
     ) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val alturaTotal = maxHeight
-            val alturaVermelha = (alturaTotal * fracao).coerceAtLeast(96.dp)
+            // A fronteira anda no desenho; o texto só muda de lugar quando muda a vez.
+            val alturaVermelha = (alturaTotal * fracaoAlvo).coerceAtLeast(96.dp)
             val alturaAzul = (alturaTotal - alturaVermelha).coerceAtLeast(220.dp)
             val clienteComDestaque = estado == EstadoMaosLivres.CLIENTE_FALANDO || estado == EstadoMaosLivres.CLIENTE_PENSANDO
             val fonteFalaCliente = if (clienteComDestaque) 34.sp else 21.sp
@@ -182,7 +183,7 @@ internal fun TelaMaosLivres(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(alturaVermelha + 32.dp)
+                    .fillMaxHeight()
                     .background(tintas.vermelho),
             ) {
                 CompositionLocalProvider(LocalContentColor provides tintas.sobreVermelho) {
@@ -209,8 +210,10 @@ internal fun TelaMaosLivres(
 
             val caminhoOnda = remember { Path() }
             Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-                val baseY = (size.height * fracao).coerceIn(96.dp.toPx(), size.height - 220.dp.toPx())
-                val ampPx = amplitudeDp.dp.toPx()
+                // Com o teclado ainda aberto sobra pouca altura: a parte azul, com os botões, tem prioridade.
+                val baseY = maxOf(size.height * fracao.value, 96.dp.toPx()).coerceAtMost(maxOf(size.height - 220.dp.toPx(), 0f))
+                val faseAtual = fase?.value ?: 0f
+                val ampPx = amplitudeDp.value.dp.toPx()
                 if (ampPx < 0.5f) {
                     drawRect(
                         color = tintas.azul,
@@ -228,7 +231,7 @@ internal fun TelaMaosLivres(
                         val envoltoria = sin(t * PI.toFloat())
                         val xDp = x / density
                         val deslocamento =
-                            (sin(xDp * 0.045f + fase) + 0.6f * sin(xDp * 0.021f - fase * 1.4f)) * ampPx * envoltoria
+                            (sin(xDp * 0.045f + faseAtual) + 0.6f * sin(xDp * 0.021f - faseAtual * 1.4f)) * ampPx * envoltoria
                         caminhoOnda.lineTo(x, baseY + deslocamento)
                     }
                     caminhoOnda.lineTo(size.width, size.height)
@@ -251,14 +254,11 @@ internal fun TelaMaosLivres(
                     val rotuloEstado by remember(voz, primeiroNome) {
                         derivedStateOf { textoEstadoMaosLivres(voz.estado, primeiroNome, voz.restanteContagemMs) }
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Só a vez é anunciada: ler a transcrição em voz alta entraria no microfone.
                         Text(
                             rotuloEstado,
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = Escala.titulo3.copy(fontFamily = archivo(640)),
                         )
                         val temTranscricao = transcricao.isNotBlank() && (estado == EstadoMaosLivres.OUVINDO || estado == EstadoMaosLivres.CONTAGEM_ENVIO)
@@ -316,7 +316,7 @@ internal fun TelaMaosLivres(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(it.message ?: "Não foi possível enviar a fala.", Modifier.weight(1f), style = Escala.apoio)
+                            Text(textoErro(it.tipo).titulo, Modifier.weight(1f), style = Escala.apoio)
                             BotaoTexto(onTentarDeNovo, cor = tintas.sobreAzul) { Text("Tentar de novo") }
                         }
                     }
@@ -395,9 +395,6 @@ private fun BotaoPrincipalVoz(
 @Composable
 internal fun BarraModoMaosLivres(
     voz: ControleVoz,
-    transcricao: String,
-    compacta: Boolean,
-    onCancelarTurno: () -> Unit,
 ) {
     val estado = voz.estado
     val tintas = LocalTintas.current
@@ -413,48 +410,21 @@ internal fun BarraModoMaosLivres(
         color = tintas.papel,
         border = BorderStroke(2.dp, corVez),
     ) {
-        if (compacta) {
-            Column {
-                Row(
-                    Modifier.padding(horizontal = Espacamento.md, vertical = 6.dp),
-                    Arrangement.spacedBy(Espacamento.sm),
-                    Alignment.CenterVertically,
-                ) {
-                    RotuloVez(voz, Modifier.weight(1f), maxLines = 1)
-                    when (estado) {
-                        EstadoMaosLivres.CLIENTE_FALANDO -> Pilula("Interromper e falar", voz::interromperEFalar)
-                        EstadoMaosLivres.PAUSADO -> Pilula("Retomar", voz::retomar)
-                        else -> Pilula("Pausar", { voz.pausar() })
-                    }
-                    Pilula("Teclado", voz::sairParaTeclado, icone = IconesContraprova.Teclado)
+        Column {
+            Row(
+                Modifier.padding(horizontal = Espacamento.md, vertical = 6.dp),
+                Arrangement.spacedBy(Espacamento.sm),
+                Alignment.CenterVertically,
+            ) {
+                RotuloVez(voz, Modifier.weight(1f), maxLines = 1)
+                when (estado) {
+                    EstadoMaosLivres.CLIENTE_FALANDO -> Pilula("Interromper e falar", voz::interromperEFalar)
+                    EstadoMaosLivres.PAUSADO -> Pilula("Retomar", voz::retomar)
+                    else -> Pilula("Pausar", { voz.pausar() })
                 }
-                AndamentoVez(voz)
+                Pilula("Teclado", voz::sairParaTeclado, icone = IconesContraprova.Teclado)
             }
-        } else {
-            Column(Modifier.padding(Espacamento.lg), verticalArrangement = Arrangement.spacedBy(Espacamento.md)) {
-                RotuloVez(voz, Modifier.fillMaxWidth())
-                AndamentoVez(voz)
-                val temTranscricao = transcricao.isNotBlank()
-                val previa = if (temTranscricao) transcricao else instrucaoMaosLivres(estado)
-                if (previa.isNotEmpty()) {
-                    Text(previa, color = if (temTranscricao) tintas.tinta else tintas.tinta2, style = MaterialTheme.typography.bodyMedium)
-                }
-                Fileira {
-                    when (estado) {
-                        EstadoMaosLivres.CONTAGEM_ENVIO -> {
-                            BotaoContorno(voz::editarContagem) { Text("Editar") }
-                            BotaoContorno(voz::cancelarContagem) { Text("Cancelar") }
-                        }
-                        EstadoMaosLivres.CLIENTE_FALANDO ->
-                            Botao(voz::interromperEFalar) { RotuloComIcone("Interromper e falar", IconesContraprova.Microfone) }
-                        EstadoMaosLivres.CLIENTE_PENSANDO -> BotaoContorno(onCancelarTurno) { Text("Cancelar") }
-                        EstadoMaosLivres.PAUSADO -> Botao(voz::retomar) { RotuloComIcone("Retomar", IconesContraprova.Microfone) }
-                        EstadoMaosLivres.OUVINDO -> Unit
-                    }
-                    if (estado != EstadoMaosLivres.PAUSADO) BotaoContorno({ voz.pausar() }) { Text("Pausar") }
-                    BotaoTexto(voz::sairParaTeclado) { RotuloComIcone("Teclado", IconesContraprova.Teclado) }
-                }
-            }
+            AndamentoVez(voz)
         }
     }
 }

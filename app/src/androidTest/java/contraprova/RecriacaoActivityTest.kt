@@ -23,12 +23,12 @@ class RecriacaoActivityTest {
             clicar("Casos")
             achar("Todos os setores") // o Início também pode mostrar a empresa: espera a lista abrir
             clicar("Padaria Recriação")
-            achar("Conversar com o cliente")
+            achar("Conversar")
 
             cenario.recreate()
             Thread.sleep(2_000) // deixa a restauração terminar antes de olhar a tela
 
-            achar("Conversar com o cliente")
+            achar("Conversar")
         }
     }
 
@@ -44,12 +44,12 @@ class RecriacaoActivityTest {
             clicar("Casos")
             achar("Todos os setores")
             clicar("Padaria Recriação")
-            achar("Conversar com o cliente")
+            achar("Conversar")
 
             cenario.recreate()
             Thread.sleep(2_000) // deixa a restauração terminar antes de olhar a tela
 
-            achar("Conversar com o cliente")
+            achar("Conversar")
         }
     }
 

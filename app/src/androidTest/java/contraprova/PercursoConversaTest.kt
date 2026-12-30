@@ -99,7 +99,7 @@ class PercursoConversaTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             clicar("Casos")
             clicar(NOME_NA_LISTA)
-            clicar("Conversar com o cliente")
+            clicar("Conversar")
 
             achar("$NOME_PERSONA, 46")
             achar("Sócia-proprietária · Oficina Ipê")
@@ -172,12 +172,13 @@ class PercursoConversaTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             clicar("Casos")
             clicar(NOME_NA_LISTA)
-            clicar("Conversar com o cliente")
+            clicar("Conversar")
             esperar(hasContentDescription("Pontuação total: 72 de 100"))
             clicar("Ver replay")
             achar("Replay")
 
-            // Vai para a segunda fala (resposta do cliente antes da proposta fraca).
+            // A terceira fala é a proposta fraca: trocá-la recomeça da resposta anterior do cliente.
+            clicar("Próxima fala")
             clicar("Próxima fala")
             clicar("Trocar esta fala e seguir")
             digitar(REESCRITA_FRACA)

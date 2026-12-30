@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,8 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import contraprova.ui.Apoio
@@ -136,6 +139,7 @@ fun TelaReplay(
                         ?.filter { it.mensagemId == atual.id }
                         .orEmpty()
                 }
+            val minha = atual.autor == Autor.GERENTE
             val palavrasAtual = remember(atual.texto) { contarPalavras(atual.texto) }
             val ehMaiorFala = resumoEntrega.maiorTurno?.mensagemId == atual.id
 
@@ -144,7 +148,12 @@ fun TelaReplay(
                     Modifier
                         .width(54.dp)
                         .fillMaxHeight()
-                        .padding(start = MARGEM_TELA, top = 4.dp, bottom = 8.dp),
+                        .padding(start = MARGEM_TELA, top = 4.dp, bottom = 8.dp)
+                        // O leitor de tela lê a fala antes do índice lateral.
+                        .semantics {
+                            isTraversalGroup = true
+                            traversalIndex = 1f
+                        },
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     mensagens.forEachIndexed { indice, mensagem ->
@@ -175,7 +184,7 @@ fun TelaReplay(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState(indiceSeguro))
+                        .verticalScroll(key(atual.id) { rememberScrollState() })
                         .padding(start = 14.dp, end = MARGEM_TELA, top = 4.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -245,16 +254,13 @@ fun TelaReplay(
 
                     BotaoContorno(
                         onClick = {
+                            val novoId = UUID.randomUUID().toString()
                             val agora = System.currentTimeMillis()
-                            repetirAPartirDe(
-                                sessao,
-                                atual.id,
-                                UUID.randomUUID().toString(),
-                                agora,
-                            )?.let(onRepetir)
+                            val nova = if (minha) trocarFala(sessao, atual.id, novoId, agora) else repetirAPartirDe(sessao, atual.id, novoId, agora)
+                            nova?.let(onRepetir)
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = Espacamento.xs),
-                    ) { Text("Trocar esta fala e seguir") }
+                    ) { Text(if (minha) "Trocar esta fala e seguir" else "Repetir a partir daqui") }
                 }
             }
         }
