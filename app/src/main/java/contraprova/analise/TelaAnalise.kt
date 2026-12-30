@@ -4,12 +4,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
@@ -18,18 +23,27 @@ import contraprova.caso.TelaDossie
 import contraprova.ia.ErroIa
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
+import contraprova.ui.Apoio
+import contraprova.ui.Balao
+import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
-import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
 import contraprova.ui.DialogoRascunhoPendente
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
+import contraprova.ui.EsperaCancelavel
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.Fileira
+import contraprova.ui.Fio
+import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Secao
-import contraprova.ui.Titulo
+import contraprova.ui.Tela
+import contraprova.ui.archivo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -224,147 +238,252 @@ fun TelaAnalise(
             temCondicaoRascunho = temRascunhoCondicao,
         )
     val statusComErro = estado.erro != null || estado.erroRecuperacao != null
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        CabecalhoEtapaAnalise(
-            etapa = sessao.etapa,
-            onVoltar = ::voltarEtapa,
-            subtitulo = statusSalvamento,
-            subtituloErro = statusComErro,
-            onAbrirDossie = { folhaDossie = true },
-        )
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            mensagemErro?.let { mensagem ->
-                BannerErroAnalise(
-                    mensagem = mensagem,
-                    textoAcao = textoAcaoErro,
-                    onAcao = aoTentarErro,
-                )
-            }
+    val tintas = LocalTintas.current
+    val ehInvestigacao = sessao.etapa == Etapa.INVESTIGACAO
+    val corFundo = if (ehInvestigacao) tintas.bandeja else tintas.papel
+    val rolagem = rememberScrollState()
+
+    val enviarPergunta = {
+        val texto = pergunta.trim()
+        if (texto.isNotBlank() && !carregando) {
+            perguntasAoEnviar = sessao.perguntas.size
+            modelo.investigar(caso, investigador, texto)
+        }
+    }
+    val avancarInvestigacao = {
+        if (pergunta.isNotBlank()) {
+            destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
+        } else {
+            atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
+        }
+    }
+    val avancarHipoteses = {
+        if (textoNota.isNotBlank()) {
+            destinoPendente = DestinoPendenteAnalise.AVANCAR_DECISAO.name
+        } else {
+            atualizar(sessao.copy(etapa = Etapa.DECISAO))
+        }
+    }
+    val concluirDecisao = {
+        if (temRascunhoCondicao) {
+            destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
+        } else {
+            atualizar(sessao.avancarComDecisao(Etapa.CONTRAPROVA))
+        }
+    }
+
+    Tela(
+        cor = corFundo,
+        corTopo = corFundo,
+        corRodape = tintas.papel,
+        arranjo = if (ehInvestigacao) Arrangement.spacedBy(12.dp, Alignment.Bottom) else Arrangement.spacedBy(14.dp),
+        rolagem = rolagem,
+        topo = {
+            CabecalhoEtapaAnalise(
+                etapa = sessao.etapa,
+                onVoltar = ::voltarEtapa,
+                subtitulo = statusSalvamento,
+                subtituloErro = statusComErro,
+                onAbrirDossie = { folhaDossie = true },
+                nomeCaso = caso.empresa.nomeFantasia,
+                corFundo = corFundo,
+            )
+        },
+        rodape = {
             when (sessao.etapa) {
                 Etapa.INVESTIGACAO -> {
-                    ConteudoInvestigacao(
-                        caso = caso,
-                        sessao = sessao,
-                        investigador = investigador,
-                        pergunta = pergunta,
-                        onPergunta = { pergunta = it },
-                        carregando = carregando,
-                        erro = erroInvestigacao,
-                        onInvestigar = {
-                            val texto = pergunta.trim()
-                            if (texto.isNotBlank() && !carregando) {
-                                perguntasAoEnviar = sessao.perguntas.size
-                                modelo.investigar(caso, investigador, texto)
-                            }
-                        },
-                        onCancelar = modelo::cancelarInvestigacao,
-                        onSecundaria = onSecundaria,
-                        onAvancar = {
-                            if (pergunta.isNotBlank()) {
-                                destinoPendente = DestinoPendenteAnalise.AVANCAR_HIPOTESES.name
-                            } else {
-                                atualizar(sessao.copy(etapa = Etapa.HIPOTESES))
-                            }
-                        },
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        OutlinedTextField(
+                            value = pergunta,
+                            onValueChange = { pergunta = it },
+                            label = { Text("Pergunte sobre o caso") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledIconButton(
+                            onClick = enviarPergunta,
+                            enabled = !carregando && pergunta.isNotBlank(),
+                            modifier = Modifier.size(56.dp),
+                            shape = CircleShape,
+                            colors =
+                                IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = tintas.azul,
+                                    contentColor = tintas.sobreAzul,
+                                    disabledContainerColor = tintas.fio,
+                                    disabledContentColor = tintas.tinta2,
+                                ),
+                        ) {
+                            Icon(IconesContraprova.Enviar, contentDescription = "Enviar pergunta")
+                        }
+                    }
+                    BotaoTexto(
+                        onClick = avancarInvestigacao,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Já tenho o que preciso, seguir") }
                 }
 
                 Etapa.HIPOTESES -> {
-                    Titulo("Hipóteses e contradições")
+                    Botao(onClick = avancarHipoteses, modifier = Modifier.fillMaxWidth()) {
+                        Text("Ir para a decisão")
+                    }
+                }
+
+                Etapa.DECISAO -> {
+                    Botao(
+                        enabled = podeConcluir(sessao.decisao),
+                        onClick = concluirDecisao,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Concluir decisão") }
+                }
+
+                Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
+            }
+        },
+    ) {
+        mensagemErro?.let { mensagem ->
+            BannerErroAnalise(
+                mensagem = mensagem,
+                textoAcao = textoAcaoErro,
+                onAcao = aoTentarErro,
+            )
+        }
+        when (sessao.etapa) {
+            Etapa.INVESTIGACAO -> {
+                ConteudoInvestigacao(
+                    caso = caso,
+                    sessao = sessao,
+                    investigador = investigador,
+                    onSugestao = { pergunta = it },
+                    carregando = carregando,
+                    erro = erroInvestigacao,
+                    onInvestigar = enviarPergunta,
+                    onCancelar = modelo::cancelarInvestigacao,
+                    onSecundaria = onSecundaria,
+                )
+            }
+
+            Etapa.HIPOTESES -> {
+                Text(
+                    "O que não fecha neste caso?",
+                    Modifier.padding(horizontal = MARGEM_TELA, vertical = 2.dp).semantics { heading() },
+                    style = Escala.titulo2,
+                )
+                val perguntasPorId = remember(sessao.perguntas) { sessao.perguntas.asReversed().associateBy { it.id } }
+                sessao.notas.forEach { n ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Fio()
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MARGEM_TELA, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição",
+                                color = if (n.tipo == TipoNota.HIPOTESE) tintas.azulTexto else tintas.vermelhoTexto,
+                                style = Escala.apoio.copy(fontFamily = archivo(620), fontWeight = FontWeight(620)),
+                            )
+                            Text(
+                                n.texto,
+                                style = Escala.corpo.copy(fontFamily = archivo(520), fontWeight = FontWeight(520)),
+                            )
+                            n.citaPerguntas.mapNotNull(perguntasPorId::get).forEach {
+                                Apoio("↳ ${it.texto}")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BotaoTexto(
+                                    onClick = {
+                                        textoNota = n.texto
+                                        tipoNotaNome = n.tipo.name
+                                        citadas = n.citaPerguntas
+                                        notaEmEdicaoId = n.id
+                                    },
+                                    cor = tintas.azulTexto,
+                                ) { Text("Editar") }
+                                BotaoTexto(
+                                    onClick = {
+                                        atualizar(sessao.copy(notas = sessao.notas - n))
+                                        if (editandoNota == n.id) descartarNotaRascunho()
+                                    },
+                                    cor = tintas.tinta2,
+                                ) { Text("Remover") }
+                            }
+                        }
+                    }
+                }
+                Fio()
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedTextField(
+                        textoNota,
+                        { textoNota = it },
+                        label = { Text("Anotação") },
+                        placeholder = { Text("Escreva outra") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Fileira(Modifier.fillMaxWidth()) {
                         val ehHipotese = tipoNota == TipoNota.HIPOTESE
                         ChipEscolha("Hipótese", ehHipotese, { tipoNotaNome = TipoNota.HIPOTESE.name })
                         val ehContradicao = tipoNota == TipoNota.CONTRADICAO
                         ChipEscolha("Contradição", ehContradicao, { tipoNotaNome = TipoNota.CONTRADICAO.name })
                     }
-                    OutlinedTextField(textoNota, {
-                        textoNota = it
-                    }, label = { Text("Anotação") }, modifier = Modifier.fillMaxWidth())
                     if (sessao.perguntas.isNotEmpty()) {
                         Secao("Perguntas relacionadas")
-                        sessao.perguntas.forEach { p ->
-                            ChipEscolha(p.texto, p.id in citadas, {
-                                citadas = if (p.id in citadas) citadas - p.id else citadas + p.id
-                            })
-                        }
-                    }
-                    Botao(enabled = textoNota.isNotBlank(), onClick = {
-                        atualizar(sessaoComNota(sessao))
-                        descartarNotaRascunho()
-                    }) {
-                        Text(
-                            if (editandoNota == null) "Adicionar anotação" else "Salvar alteração",
-                        )
-                    }
-                    if (editandoNota != null) {
-                        BotaoTexto(onClick = ::descartarNotaRascunho) { Text("Cancelar edição") }
-                    }
-                    val perguntasPorId = remember(sessao.perguntas) { sessao.perguntas.asReversed().associateBy { it.id } }
-                    sessao.notas.forEach { n ->
-                        Cartao(recuo = 12.dp, espaco = 0.dp) {
-                            Text(
-                                if (n.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(n.texto)
-                            n.citaPerguntas.mapNotNull(perguntasPorId::get).forEach { Text("↳ ${it.texto}") }
-                            Row {
-                                BotaoTexto(onClick = {
-                                    textoNota = n.texto
-                                    tipoNotaNome = n.tipo.name
-                                    citadas = n.citaPerguntas
-                                    notaEmEdicaoId = n.id
-                                }) { Text("Editar") }
-                                BotaoTexto(onClick = {
-                                    atualizar(sessao.copy(notas = sessao.notas - n))
-                                    if (editandoNota == n.id) descartarNotaRascunho()
-                                }) { Text("Remover") }
+                        Fileira(Modifier.fillMaxWidth()) {
+                            sessao.perguntas.forEach { p ->
+                                ChipEscolha(p.texto, p.id in citadas, {
+                                    citadas = if (p.id in citadas) citadas - p.id else citadas + p.id
+                                })
                             }
                         }
                     }
-                    Botao(onClick = {
-                        if (textoNota.isNotBlank()) {
-                            destinoPendente = DestinoPendenteAnalise.AVANCAR_DECISAO.name
-                        } else {
-                            atualizar(sessao.copy(etapa = Etapa.DECISAO))
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Seguir para decisão") }
+                    BotaoContorno(
+                        enabled = textoNota.isNotBlank(),
+                        onClick = {
+                            atualizar(sessaoComNota(sessao))
+                            descartarNotaRascunho()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        cor = tintas.azulTexto,
+                    ) {
+                        Text(if (editandoNota == null) "Adicionar anotação" else "Salvar alteração")
+                    }
+                    if (editandoNota != null) {
+                        BotaoTexto(
+                            onClick = ::descartarNotaRascunho,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Cancelar edição") }
+                    }
                 }
+                Spacer(Modifier.height(6.dp))
+            }
 
-                Etapa.DECISAO -> {
-                    Titulo("Decisão")
-                    Text(
-                        "Recusar-se a decidir sem dados essenciais é válido",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Etapa.DECISAO -> {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     FormularioDecisao(
                         decisao = sessao.decisao,
                         onDecisao = { atualizar(sessao.copy(decisao = it), true) },
                         chaveRascunho = sessao.id,
-                        rotuloConfianca = { "Confiança antes da contraprova: $it%" },
-                        descricaoConfianca = { "Confiança antes da contraprova: $it por cento" },
+                        rotuloConfianca = { "Sua confiança" },
+                        descricaoConfianca = { "Confiança, $it por cento" },
                         avisoConfianca = alertaConfianca(caso, sessao),
                         condicaoRascunho = rascunhoCondicao,
                         onCondicaoRascunho = { rascunhoCondicao = it },
                     )
-                    Botao(enabled = podeConcluir(sessao.decisao), onClick = {
-                        if (temRascunhoCondicao) {
-                            destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
-                        } else {
-                            atualizar(sessao.avancarComDecisao(Etapa.CONTRAPROVA))
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Concluir decisão") }
+                    Apoio("Recusar-se a decidir sem dados essenciais é válido")
                 }
-
-                Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
+                Spacer(Modifier.height(6.dp))
             }
+
+            Etapa.CONTRAPROVA, Etapa.RESULTADO, Etapa.CONCLUIDA -> Unit
         }
     }
     val destinoAtual = destinoPendente?.let { nome -> DestinoPendenteAnalise.entries.find { it.name == nome } }
@@ -472,7 +591,7 @@ private fun ResultadoNaAnalise(
                             WindowInsets.safeDrawing.only(
                                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                             ),
-                        ).padding(horizontal = 20.dp, vertical = 8.dp),
+                        ),
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -520,42 +639,63 @@ private fun ConteudoInvestigacao(
     caso: Caso,
     sessao: SessaoAnalise,
     investigador: Investigador,
-    pergunta: String,
-    onPergunta: (String) -> Unit,
+    onSugestao: (String) -> Unit,
     carregando: Boolean,
     erro: ErroIa?,
     onInvestigar: () -> Unit,
     onCancelar: () -> Unit,
     onSecundaria: (() -> Unit)?,
-    onAvancar: () -> Unit,
 ) {
     val fatosPorId = remember(caso.fatosOcultos) { caso.fatosOcultos.asReversed().associateBy { it.id } }
     val tintas = LocalTintas.current
-    Titulo("Investigar")
-    OutlinedTextField(
-        pergunta,
-        onPergunta,
-        label = { Text("Faça uma pergunta sobre o caso") },
-        modifier = Modifier.fillMaxWidth(),
-    )
-    investigador.sugestoes(caso, sessao).forEach { sugestao ->
-        SuggestionChip(onClick = { onPergunta(sugestao) }, label = { Text(sugestao, Modifier.padding(vertical = Espacamento.sm)) })
-    }
-    Botao(enabled = !carregando && pergunta.isNotBlank(), onClick = onInvestigar) {
-        Text(if (carregando) "Investigando…" else "Perguntar")
-    }
-    if (carregando) BotaoTexto(onClick = onCancelar) { Text("Cancelar") }
-    erro?.let { PainelErroIa(it, onTentarDeNovo = onInvestigar, onSecundaria = onSecundaria) }
-    sessao.perguntas.forEach { p ->
-        Cartao {
-            Text("Você perguntou", style = MaterialTheme.typography.labelLarge)
-            Text(p.texto)
-            Text("Resposta", style = MaterialTheme.typography.labelLarge)
-            Text(p.resposta)
-            p.fatosLiberados.mapNotNull(fatosPorId::get).forEach {
-                Text("Fato novo · ${it.descricao}", color = tintas.fato)
+    val sugestoes = remember(caso.id, sessao.perguntas.size) { investigador.sugestoes(caso, sessao) }
+
+    if (sugestoes.isNotEmpty()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            sugestoes.forEach { sugestao ->
+                SuggestionChip(
+                    onClick = { onSugestao(sugestao) },
+                    label = { Text(sugestao, Modifier.padding(vertical = Espacamento.sm)) },
+                )
             }
         }
     }
-    Botao(onClick = onAvancar, modifier = Modifier.fillMaxWidth()) { Text("Seguir para hipóteses") }
+
+    sessao.perguntas.forEach { p ->
+        Balao(meu = true, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
+            Text(p.texto)
+        }
+        Balao(meu = false, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
+            Text(p.resposta)
+        }
+        p.fatosLiberados.mapNotNull(fatosPorId::get).forEach { fato ->
+            BlocoTinta(cor = tintas.fato) {
+                Text(
+                    "Fato novo",
+                    color = LocalContentColor.current.copy(alpha = 0.8f),
+                    style = Escala.apoio,
+                )
+                Text(
+                    fato.descricao,
+                    style = Escala.titulo2.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                )
+            }
+        }
+    }
+
+    if (carregando) {
+        EsperaCancelavel(
+            "Investigando…",
+            onCancelar,
+            Modifier.padding(horizontal = MARGEM_TELA),
+        )
+    }
+    erro?.let {
+        Box(Modifier.padding(horizontal = MARGEM_TELA)) {
+            PainelErroIa(it, onTentarDeNovo = onInvestigar, onSecundaria = onSecundaria)
+        }
+    }
 }

@@ -68,3 +68,17 @@ fun statusSalvamentoAnalise(
         temCondicaoRascunho -> "Condição ainda não salva"
         else -> "Salvo"
     }
+
+/** Decide se o movimento de virada 3D da contraprova deve tocar agora. */
+fun deveTocarViradaContraprova(
+    geradaEm: Long?,
+    ultimaViradaExibidaEm: Long?,
+    emResposta: Boolean,
+    animacoesLigadas: Boolean,
+    jaRespondida: Boolean = false,
+): Boolean =
+    animacoesLigadas &&
+        !emResposta &&
+        !jaRespondida &&
+        geradaEm != null &&
+        ultimaViradaExibidaEm != geradaEm

@@ -296,4 +296,41 @@ class EstadoTelasTest {
             ),
         )
     }
+
+    @Test fun viradaContraprovaTocaUmaVezPorContraprovaNovaERespeitaAnimacoesEResponta() {
+        assertTrue(
+            deveTocarViradaContraprova(
+                geradaEm = 100L,
+                ultimaViradaExibidaEm = null,
+                emResposta = false,
+                animacoesLigadas = true,
+                jaRespondida = false,
+            ),
+        )
+        // Não repete ao girar o aparelho ou voltar da resposta para a mesma contraprova.
+        assertFalse(
+            deveTocarViradaContraprova(
+                geradaEm = 100L,
+                ultimaViradaExibidaEm = 100L,
+                emResposta = false,
+                animacoesLigadas = true,
+                jaRespondida = false,
+            ),
+        )
+        // Toca de novo se uma nova contraprova for gerada com outro timestamp.
+        assertTrue(
+            deveTocarViradaContraprova(
+                geradaEm = 200L,
+                ultimaViradaExibidaEm = 100L,
+                emResposta = false,
+                animacoesLigadas = true,
+                jaRespondida = false,
+            ),
+        )
+        // Não toca na tela de resposta, em contraprova já respondida, sem animações ou sem contraprova.
+        assertFalse(deveTocarViradaContraprova(100L, null, emResposta = true, animacoesLigadas = true))
+        assertFalse(deveTocarViradaContraprova(100L, null, emResposta = false, animacoesLigadas = false))
+        assertFalse(deveTocarViradaContraprova(100L, null, emResposta = false, animacoesLigadas = true, jaRespondida = true))
+        assertFalse(deveTocarViradaContraprova(null, null, emResposta = false, animacoesLigadas = true))
+    }
 }
