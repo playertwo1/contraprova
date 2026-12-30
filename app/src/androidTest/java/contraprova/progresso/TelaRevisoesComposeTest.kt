@@ -10,18 +10,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.Density
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
@@ -173,23 +170,24 @@ class TelaRevisoesComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("“Qual o faturamento mensal da empresa?”").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("O que você investigaria sobre concentração de clientes?").assertIsDisplayed()
+        compose.onNodeWithText("1 de 2").assertIsDisplayed()
         compose.onNodeWithText("A pergunta foi fechada demais.").assertDoesNotExist()
         compose.onNodeWithText("Acertei").assertDoesNotExist()
 
-        compose.onAllNodesWithText("Mostrar resposta")[0].performClick()
-        compose.onNodeWithText("Explicação").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar resposta").performClick()
+        compose.onNodeWithText("Uma boa resposta passa por").assertIsDisplayed()
         compose.onNodeWithText("A pergunta foi fechada demais.").assertIsDisplayed()
-        compose.onNodeWithText("1 dia").assertIsDisplayed()
+        compose.onNodeWithText("volta em 1 dia").assertIsDisplayed()
         compose.onNodeWithText("2 dias").assertIsDisplayed()
         compose.onNodeWithText("3 dias").assertIsDisplayed()
         compose.onNodeWithText("4 dias").assertIsDisplayed()
 
-        compose.onNodeWithText("Acertei").performScrollTo().performClick()
+        compose.onNodeWithText("Acertei").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("“Qual o faturamento mensal da empresa?”").assertDoesNotExist()
+        compose.onNodeWithText("O que você investigaria sobre concentração de clientes?").assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(1, servico.chamadasPendentes)
             assertEquals(2, servico.chamadasRetencao)
@@ -207,7 +205,7 @@ class TelaRevisoesComposeTest {
     }
 
     @Test
-    fun telaRevisoesVirtualizaCemCartoesIsolaRecomposicoesERolaAteChave() {
+    fun telaRevisoesCompoeUmaPerguntaPorVezEAvancaEntreCartoes() {
         val itens =
             List(100) { indice ->
                 ItemRevisao(
@@ -241,16 +239,10 @@ class TelaRevisoesComposeTest {
         compose.waitForIdle()
 
         val composicoesIniciais = composicoes.toMap()
-        assertTrue(
-            "Esperava virtualização dos 100 cartões, mas foram compostos ${composicoesIniciais.size}",
-            composicoesIniciais.size < itens.size,
-        )
-        assertTrue("rev-0" in composicoesIniciais)
-        assertTrue("rev-1" in composicoesIniciais)
-        assertFalse("rev-99" in composicoesIniciais)
+        assertEquals(setOf("rev-0"), composicoesIniciais.keys)
         compose.onNodeWithText("“Fala da revisão 99”").assertDoesNotExist()
 
-        compose.onAllNodesWithText("Mostrar resposta")[0].performClick()
+        compose.onNodeWithText("Mostrar resposta").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Explicação da revisão 0.").fetchSemanticsNodes().isNotEmpty()
         }
@@ -260,18 +252,13 @@ class TelaRevisoesComposeTest {
             "Esperava recomposição do cartão revelado rev-0",
             (composicoes["rev-0"] ?: 0) > (composicoesIniciais["rev-0"] ?: 0),
         )
-        composicoesIniciais.keys
-            .filter { it != "rev-0" }
-            .forEach { id ->
-                assertEquals(
-                    "Cartão não alterado $id não deveria recompor ao revelar rev-0",
-                    composicoesIniciais[id],
-                    composicoes[id],
-                )
-            }
+        assertFalse("rev-1" in composicoes)
 
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey("rev-99")
-        compose.onNodeWithText("“Fala da revisão 99”").assertIsDisplayed()
+        compose.onNodeWithText("Próxima").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("“Fala da revisão 1”").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("2 de 100").assertIsDisplayed()
     }
 
     @Test
@@ -316,14 +303,15 @@ class TelaRevisoesComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Pendentes (2)").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Próximas (1)").assertIsDisplayed()
-        compose.onNodeWithText("Suspensas (0)").assertIsDisplayed()
+        compose.onNodeWithText("Pendentes (2)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Próximas (1)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Suspensas (0)").performScrollTo().assertIsDisplayed()
 
         // Filtrar por Ponto cego atualiza contadores e lista exibida.
-        compose.onNode(hasText("Ponto cego") and isSelectable()).performClick()
-        compose.onNodeWithText("Pendentes (1)").assertIsDisplayed()
+        compose.onNode(hasText("Ponto cego") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Pendentes (1)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("“Fala pendente”").assertDoesNotExist()
-        compose.onNodeWithText("O que você investigaria sobre concentração de clientes?").assertIsDisplayed()
+        compose.onNodeWithText("O que você investigaria sobre concentração de clientes?").performScrollTo().assertIsDisplayed()
 
         // Suspender o único cartão de Ponto cego mantendo Conversa pendente exibe estado vazio do filtro com "Mostrar todas".
         compose.onNodeWithContentDescription("Mais opções").performClick()
@@ -331,11 +319,11 @@ class TelaRevisoesComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Nenhuma revisão pendente neste filtro.").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Mostrar todas").assertIsDisplayed()
-        compose.onNodeWithText("Suspensas (1)").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar todas").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Suspensas (1)").performScrollTo().assertIsDisplayed()
 
         // Limpar o filtro restaura a conversa pendente e mostra o banner Estudar próximas (3 dias).
-        compose.onNodeWithText("Mostrar todas").performClick()
+        compose.onNodeWithText("Mostrar todas").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("“Fala pendente”").fetchSemanticsNodes().isNotEmpty()
         }
@@ -345,16 +333,16 @@ class TelaRevisoesComposeTest {
         }
 
         // Voltar para Suspensas, reativar e excluir com desfazer.
-        compose.onNodeWithText("Suspensas (1)").performClick()
+        compose.onNodeWithText("Suspensas (1)").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Reativar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodesWithContentDescription("Mais opções")[0].performClick()
+        compose.onNodeWithContentDescription("Mais opções").performClick()
         compose.onNodeWithText("Excluir").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Suspensas (0)").assertIsDisplayed()
+        compose.onNodeWithText("Suspensas (0)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Desfazer").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Suspensas (1)").fetchSemanticsNodes().isNotEmpty()
@@ -422,19 +410,19 @@ class TelaRevisoesComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Mostrar resposta").performScrollTo().performClick()
+        compose.onNodeWithText("Mostrar resposta").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Não lembrei").fetchSemanticsNodes().isNotEmpty()
         }
 
-        val naoLembrei = compose.onNodeWithText("Não lembrei").performScrollTo().getUnclippedBoundsInRoot()
-        val parcial = compose.onNodeWithText("Parcial").performScrollTo().getUnclippedBoundsInRoot()
-        val acertei = compose.onNodeWithText("Acertei").performScrollTo().getUnclippedBoundsInRoot()
-        val facil = compose.onNodeWithText("Fácil").performScrollTo().getUnclippedBoundsInRoot()
+        val naoLembrei = compose.onNodeWithText("Não lembrei").getUnclippedBoundsInRoot()
+        val parcial = compose.onNodeWithText("Em parte").getUnclippedBoundsInRoot()
+        val acertei = compose.onNodeWithText("Acertei").getUnclippedBoundsInRoot()
+        val facil = compose.onNodeWithText("Foi fácil").getUnclippedBoundsInRoot()
 
-        assertTrue("Esperava Parcial abaixo de Não lembrei em fonte 200%", parcial.top >= naoLembrei.bottom)
-        assertTrue("Esperava Acertei abaixo de Parcial em fonte 200%", acertei.top >= parcial.bottom)
-        assertTrue("Esperava Fácil abaixo de Acertei em fonte 200%", facil.top >= acertei.bottom)
+        assertTrue("Esperava Em parte abaixo de Não lembrei em fonte 200%", parcial.top >= naoLembrei.bottom)
+        assertTrue("Esperava Acertei abaixo de Em parte em fonte 200%", acertei.top >= parcial.bottom)
+        assertTrue("Esperava Foi fácil abaixo de Acertei em fonte 200%", facil.top >= acertei.bottom)
     }
 
     @Test
@@ -540,18 +528,18 @@ class TelaRevisoesComposeTest {
             compose.onAllNodesWithText("Próximas (1)").fetchSemanticsNodes().isNotEmpty()
         }
 
-        compose.onNodeWithText("Próximas (1)").performClick()
-        compose.onNodeWithText("Próximas revisões").assertIsDisplayed()
-        compose.onNode(hasText("Conversa") and isSelectable()).performClick()
-        compose.onNodeWithText("Nenhuma revisão programada neste filtro.").assertIsDisplayed()
-        compose.onNodeWithText("Mostrar todas").performClick()
-        compose.onNodeWithText("O que você investigaria sobre ciclo de caixa?").assertIsDisplayed()
+        compose.onNodeWithText("Próximas (1)").performScrollTo().performClick()
+        compose.onNodeWithText("O que você investigaria sobre ciclo de caixa?").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Conversa") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Nenhuma revisão programada neste filtro.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Mostrar todas").performScrollTo().performClick()
+        compose.onNodeWithText("O que você investigaria sobre ciclo de caixa?").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Suspensas (1)").performClick()
-        compose.onNodeWithText("Revisões suspensas").assertIsDisplayed()
-        compose.onNode(hasText("Conversa") and isSelectable()).performClick()
-        compose.onNodeWithText("Nenhuma revisão suspensa neste filtro.").assertIsDisplayed()
-        compose.onNodeWithText("Mostrar todas").performClick()
+        compose.onNodeWithText("Suspensas (1)").performScrollTo().performClick()
+        compose.onNodeWithText("Reativar").assertIsDisplayed()
+        compose.onNode(hasText("Conversa") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Nenhuma revisão suspensa neste filtro.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Mostrar todas").performScrollTo().performClick()
         compose.onNodeWithText("Reativar").assertIsDisplayed()
     }
 
@@ -588,6 +576,7 @@ class TelaRevisoesComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Estudar próximas").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Estudar próximas").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Estudar próximas (3 dias)").assertDoesNotExist()
 
         // Suspender a única pendente leva ao estado vazio de PENDENTES com botão "Estudar próximas".

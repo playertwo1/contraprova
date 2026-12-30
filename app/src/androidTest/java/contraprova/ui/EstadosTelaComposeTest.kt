@@ -536,17 +536,17 @@ class EstadosTelaComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().size == 2
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
-        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
+        compose.onNodeWithText("1 de 2").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar resposta").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size == 2
+            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(1, chamadasRetencao.get())
         assertEquals(1, chamadasPendentes.get())
 
-        compose.onAllNodesWithText("Acertei")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Acertei").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
@@ -554,7 +554,8 @@ class EstadosTelaComposeTest {
         compose.waitForIdle()
         assertEquals(2, chamadasRetencao.get())
         assertEquals(2, chamadasPendentes.get())
-        assertEquals(1, compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size)
+        compose.onNodeWithText("1 de 1").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar resposta").assertIsDisplayed()
     }
 
     @Test
@@ -627,7 +628,7 @@ class EstadosTelaComposeTest {
                 .isNotEmpty()
         }
         compose.onNode(hasSetTextAction()).performTextInput("Perguntar sobre prazo de estoque")
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
@@ -670,7 +671,7 @@ class EstadosTelaComposeTest {
         assertEquals(1, chamadasDiario.get())
 
         compose.onNode(hasSetTextAction()).performTextInput("Nova anotação do comitê")
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Nova anotação do comitê").fetchSemanticsNodes().isNotEmpty()

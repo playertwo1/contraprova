@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.dados.ConfigApp
@@ -37,20 +38,39 @@ import contraprova.dados.TipoProvedorIa
 import contraprova.dados.esforcosDisponiveis
 import contraprova.dados.modelosSugeridos
 import contraprova.ia.Papel
-import contraprova.ui.Apoio
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
 import contraprova.ui.Fileira
+import contraprova.ui.Fio
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Secao
+import contraprova.ui.Pilula
 
 private const val OUTRO = "__outro__"
 
+internal fun tituloPapelModelo(papel: Papel): String =
+    when (papel) {
+        Papel.GERADOR -> "Quem inventa os casos"
+        Papel.PERSONA -> "Quem faz o cliente"
+        Papel.CONTRAPROVA -> "Quem contesta"
+        Papel.AVALIADOR -> "Quem dá a nota"
+    }
+
+internal fun descricaoPapelModelo(papel: Papel): String =
+    when (papel) {
+        Papel.GERADOR -> "Escreve a empresa e os números"
+        Papel.PERSONA -> "Fala com você e guarda segredos"
+        Papel.CONTRAPROVA -> "Defende o lado oposto"
+        Papel.AVALIADOR -> "Precisa citar suas frases"
+    }
+
 @Composable
-internal fun SecaoModelos(
+internal fun ConteudoModelosPorPapel(
     estadoConfig: EstadoTela<ConfigApp>,
     openAiConectada: Boolean,
     geminiConectada: Boolean,
@@ -59,81 +79,115 @@ internal fun SecaoModelos(
     aoAplicarProvedor: (TipoProvedorIa) -> Unit,
     aoEditarPapel: (Papel) -> Unit,
 ) {
-    Secao("Modelos por papel")
-    Spacer(Modifier.height(8.dp))
-
-    when (val atual = estadoConfig) {
-        EstadoTela.Carregando -> {
-            EstadoCarregamento(
-                mensagem = "Carregando configurações…",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        is EstadoTela.Erro -> {
-            PainelErroLocal(
-                titulo = atual.titulo,
-                mensagem = "Não foi possível carregar as configurações.",
-                onTentarDeNovo = aoRecarregar,
-            )
-        }
-
-        is EstadoTela.Sucesso -> {
-            val c = atual.dados
-            val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
-            val statusGemini = if (geminiConectada) "conectada" else "desconectada"
-            Apoio("OpenAI: $statusOpenAi · Google AI Studio: $statusGemini", estilo = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(Espacamento.sm))
-            Fileira {
-                BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.OPENAI) }) {
-                    Text("Usar OpenAI em todos")
-                }
-                BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.GEMINI) }) {
-                    Text("Usar Google AI Studio em todos")
-                }
+    val tintas = LocalTintas.current
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = "Use o modelo mais forte no cliente e na contraprova. São os dois que mais mudam o treino.",
+            color = tintas.tinta,
+            style = Escala.corpo,
+            modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 16.dp),
+        )
+        when (estadoConfig) {
+            EstadoTela.Carregando -> {
+                EstadoCarregamento(
+                    mensagem = "Carregando configurações…",
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            BotaoTexto(onClick = abrirConta) {
-                Text("Gerenciar chaves em Conta")
+
+            is EstadoTela.Erro -> {
+                PainelErroLocal(
+                    titulo = estadoConfig.titulo,
+                    mensagem = "Não foi possível carregar as configurações.",
+                    onTentarDeNovo = aoRecarregar,
+                    modifier = Modifier.padding(horizontal = MARGEM_TELA),
+                )
             }
-            Spacer(Modifier.height(Espacamento.xs))
-            Papel.entries.forEach { papel ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = { aoEditarPapel(papel) })
-                        .semantics(mergeDescendants = true) {}
-                        .padding(vertical = Espacamento.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+
+            is EstadoTela.Sucesso -> {
+                val c = estadoConfig.dados
+                val statusOpenAi = if (openAiConectada) "conectada" else "desconectada"
+                val statusGemini = if (geminiConectada) "conectada" else "desconectada"
+
+                Papel.entries.forEach { papel ->
+                    val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
+                    val modelo = c.modelos[papel].orEmpty()
+                    val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
+                    val provedorConectado =
+                        when (provedor) {
+                            TipoProvedorIa.OPENAI -> openAiConectada
+                            TipoProvedorIa.GEMINI -> geminiConectada
+                        }
+                    Fio()
                     Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button, onClick = { aoEditarPapel(papel) })
+                                .padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(rotuloPapel(papel), style = MaterialTheme.typography.bodyLarge)
-                        val provedor = c.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)
-                        val modelo = c.modelos[papel].orEmpty()
-                        val esforco = c.esforcos[papel] ?: ESFORCOS_PADRAO.getValue(papel)
-                        val provedorConectado =
-                            when (provedor) {
-                                TipoProvedorIa.OPENAI -> openAiConectada
-                                TipoProvedorIa.GEMINI -> geminiConectada
+                        Text(
+                            text = tituloPapelModelo(papel),
+                            style = Escala.titulo3,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            text = descricaoPapelModelo(papel),
+                            color = tintas.tinta2,
+                            style = Escala.apoio,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Fileira {
+                            Pilula(
+                                texto = provedor.rotulo,
+                                onClick = { aoEditarPapel(papel) },
+                                altura = 44.dp,
+                            )
+                            if (modelo.isNotBlank()) {
+                                Pilula(
+                                    texto = modelo,
+                                    onClick = { aoEditarPapel(papel) },
+                                    altura = 44.dp,
+                                )
                             }
-                        Apoio("${provedor.rotulo} · $modelo · Esforço: ${esforco.rotulo}")
+                            Pilula(
+                                texto = "Esforço ${esforco.rotulo.lowercase()}",
+                                onClick = { aoEditarPapel(papel) },
+                                altura = 44.dp,
+                            )
+                        }
                         if (!provedorConectado) {
                             Text(
-                                "Sem credencial conectada",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error,
+                                text = "Sem credencial conectada",
+                                style = Escala.apoio,
+                                color = tintas.tinta,
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }
+                }
+                Fio()
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Text(
-                        "Alterar",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = Espacamento.sm),
+                        text = "OpenAI: $statusOpenAi · Google AI Studio: $statusGemini",
+                        color = tintas.tinta2,
+                        style = Escala.apoio,
                     )
+                    Fileira {
+                        BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.OPENAI) }) {
+                            Text("Usar OpenAI em todos")
+                        }
+                        BotaoContorno(onClick = { aoAplicarProvedor(TipoProvedorIa.GEMINI) }) {
+                            Text("Usar Google AI Studio em todos")
+                        }
+                    }
+                    BotaoTexto(onClick = abrirConta) {
+                        Text("Gerenciar chaves em Conta")
+                    }
                 }
             }
         }
@@ -169,7 +223,7 @@ internal fun DialogoModelo(
     }
 
     DialogoComAcoesTexto(
-        titulo = rotuloPapel(papel),
+        titulo = tituloPapelModelo(papel),
         confirmar = "Salvar",
         onConfirmar = { onConfirmar(provedor, valorFinal, esforco) },
         onDispensar = onCancelar,
@@ -245,10 +299,16 @@ internal fun DialogoComAcoesTexto(
     podeConfirmar: Boolean = true,
     ocupado: Boolean = false,
     corpo: @Composable () -> Unit,
-) = AlertDialog(
-    onDismissRequest = { if (!ocupado) onDispensar() },
-    title = { Text(titulo) },
-    text = corpo,
-    confirmButton = { BotaoTexto(onConfirmar, enabled = podeConfirmar && !ocupado) { Text(confirmar) } },
-    dismissButton = { BotaoTexto(onDispensar, enabled = !ocupado) { Text(dispensar) } },
-)
+) {
+    val tintas = LocalTintas.current
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) onDispensar() },
+        containerColor = tintas.papel,
+        titleContentColor = tintas.tinta,
+        textContentColor = tintas.tinta,
+        title = { Text(titulo) },
+        text = corpo,
+        confirmButton = { BotaoTexto(onConfirmar, enabled = podeConfirmar && !ocupado) { Text(confirmar) } },
+        dismissButton = { BotaoTexto(onDispensar, enabled = !ocupado) { Text(dispensar) } },
+    )
+}

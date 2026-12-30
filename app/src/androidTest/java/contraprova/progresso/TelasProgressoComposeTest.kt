@@ -71,15 +71,15 @@ class TelasProgressoComposeTest {
         }
         compose.onNodeWithText("Validar garantia real no comitê").assertIsDisplayed()
 
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Registrando…").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Guardando…").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Registrando…").assertIsDisplayed()
+        compose.onNodeWithText("Guardando…").assertIsDisplayed()
 
         liberacaoRegistro.complete(Unit)
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Registrar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Guardar").fetchSemanticsNodes().isNotEmpty()
         }
     }
 

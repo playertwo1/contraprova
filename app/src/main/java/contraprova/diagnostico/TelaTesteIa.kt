@@ -3,12 +3,11 @@ package contraprova.diagnostico
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.dados.EsforcoRaciocinio
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.TipoProvedorIa
@@ -26,19 +26,51 @@ import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
 import contraprova.ui.Botao
-import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Escala
+import contraprova.ui.LinhaDado
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
-import contraprova.ui.Titulo
+import contraprova.ui.Registrando
+import contraprova.ui.Simbolo
+import contraprova.ui.Tela
+import contraprova.ui.TituloGrande
+import contraprova.ui.TopoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.Locale
 
-private const val SCHEMA_EMPRESA = """{"type":"object","properties":{"empresa":{"type":"string"},"setor":{"type":"string"}},"required":["empresa","setor"],"additionalProperties":false}"""
+private const val SCHEMA_EMPRESA =
+    """{"type":"object","properties":{"empresa":{"type":"string"},"setor":{"type":"string"}},"required":["empresa","setor"],"additionalProperties":false}"""
+
+private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 
 private data class ModeloUsado(
     val modelo: String,
     val provedor: TipoProvedorIa,
     val esforco: EsforcoRaciocinio,
 )
+
+private fun formatarTempoTeste(tempoMs: Long): String =
+    if (tempoMs >= 1_000L) {
+        String.format(PT_BR, "%.1f s", tempoMs / 1000.0)
+    } else {
+        "$tempoMs ms"
+    }
+
+private fun extrairEmpresa(json: String): String? =
+    runCatching {
+        Json
+            .parseToJsonElement(json)
+            .jsonObject["empresa"]
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
 @Composable
 fun TelaTesteIa(
@@ -48,6 +80,7 @@ fun TelaTesteIa(
     onSecundaria: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val tintas = LocalTintas.current
     var ocupado by remember { mutableStateOf(false) }
     var modelo by remember { mutableStateOf<ModeloUsado?>(null) }
     var json by remember { mutableStateOf<String?>(null) }
@@ -80,9 +113,7 @@ fun TelaTesteIa(
                     )
                 tempoMs = (System.nanoTime() - inicio) / 1_000_000
                 json = resposta
-            } catch (
-                e: CancellationException,
-            ) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: ErroIa) {
                 erro = e
@@ -94,28 +125,97 @@ fun TelaTesteIa(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    Tela(
+        cor = tintas.papel,
+        topo = { TopoTela("Testar a IA", onVoltar = onVoltar) },
+        rodape = {
+            Botao(
+                enabled = !ocupado,
+                onClick = ::testar,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    when {
+                        ocupado -> "Consultando…"
+                        json != null || erro != null -> "Testar de novo"
+                        else -> "Testar a IA"
+                    },
+                )
+            }
+        },
     ) {
-        BotaoVoltarPadrao(onClick = onVoltar)
-        Titulo("Teste de IA")
-        Botao(enabled = !ocupado, onClick = ::testar) {
-            Text(if (ocupado) "Consultando…" else "Testar IA")
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            when {
+                ocupado -> {
+                    Registrando(Modifier.size(160.dp, 120.dp))
+                    Spacer(Modifier.height(4.dp))
+                    TituloGrande("Consultando a IA…")
+                    Text(
+                        text = "Pedimos uma empresa inventada para conferir se a resposta chega no formato certo.",
+                        color = tintas.tinta2,
+                        style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp),
+                    )
+                    modelo?.let { TabelaModeloTeste(it, null, null) }
+                }
+                erro != null -> {
+                    PainelErroIa(
+                        erro = erro!!,
+                        onTentarDeNovo = ::testar,
+                        onSecundaria = onSecundaria,
+                    )
+                    modelo?.let { TabelaModeloTeste(it, null, null) }
+                }
+                json != null -> {
+                    val respostaJson = json!!
+                    val empresa = remember(respostaJson) { extrairEmpresa(respostaJson) }
+                    Simbolo(Modifier.size(160.dp, 120.dp), fora = { 0f })
+                    Spacer(Modifier.height(4.dp))
+                    TituloGrande("Está respondendo.")
+                    Text(
+                        text = "Pedimos uma empresa inventada e a resposta chegou no formato certo.",
+                        color = tintas.tinta,
+                        style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp),
+                    )
+                    modelo?.let { TabelaModeloTeste(it, tempoMs, empresa) }
+                    if (empresa == null) {
+                        Text(respostaJson, color = tintas.tinta2, style = Escala.apoio)
+                    }
+                }
+                else -> {
+                    Simbolo(Modifier.size(160.dp, 120.dp), fora = { 0f })
+                    Spacer(Modifier.height(4.dp))
+                    TituloGrande("Conferir se a IA responde.")
+                    Text(
+                        text = "Pedimos uma empresa inventada para conferir se o provedor e o modelo respondem no formato certo.",
+                        color = tintas.tinta2,
+                        style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp),
+                    )
+                }
+            }
         }
+    }
+}
 
-        erro?.let { PainelErroIa(it, onTentarDeNovo = ::testar, onSecundaria = onSecundaria) }
-        modelo?.let {
-            Text("Modelo usado: ${it.modelo} (${it.provedor.rotulo} · Esforço: ${it.esforco.rotulo})")
+@Composable
+private fun TabelaModeloTeste(
+    usado: ModeloUsado,
+    tempoMs: Long?,
+    empresa: String?,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        var primeiro = true
+        if (tempoMs != null) {
+            LinhaDado("Tempo", formatarTempoTeste(tempoMs), fio = false)
+            primeiro = false
         }
-        tempoMs?.let { Text("Tempo: $it ms") }
-        json?.let {
-            Text("JSON recebido", style = MaterialTheme.typography.titleMedium)
-            Text(it, style = MaterialTheme.typography.bodyMedium)
+        LinhaDado("Provedor", usado.provedor.rotulo, fio = !primeiro)
+        LinhaDado("Modelo", usado.modelo)
+        LinhaDado("Esforço", usado.esforco.rotulo)
+        if (empresa != null) {
+            LinhaDado("Empresa", empresa)
         }
     }
 }

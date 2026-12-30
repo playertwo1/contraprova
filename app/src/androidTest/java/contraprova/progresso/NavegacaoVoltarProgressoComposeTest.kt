@@ -60,7 +60,7 @@ class NavegacaoVoltarProgressoComposeTest {
             }
         }
 
-        compose.onNodeWithText("Diário").assertIsDisplayed()
+        compose.onNodeWithText("O que você levou para o trabalho?").assertIsDisplayed()
         compose.runOnUiThread {
             compose.activity.onBackPressedDispatcher.onBackPressed()
         }

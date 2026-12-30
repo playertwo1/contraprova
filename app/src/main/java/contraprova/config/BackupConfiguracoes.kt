@@ -5,14 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,21 +26,31 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import contraprova.dados.PlanoImportacao
 import contraprova.dados.TAMANHO_MINIMO_SENHA
-import contraprova.ui.Apoio
+import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
-import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
+import contraprova.ui.Fio
 import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.ParDeBotoes
+import contraprova.ui.Raios
 import contraprova.ui.Registrando
-import contraprova.ui.Secao
+import contraprova.ui.TituloGrande
+import contraprova.ui.archivo
 
-internal const val AVISO_BACKUP = "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
+internal const val AVISO_BACKUP =
+    "O backup leva casos, sessões, anotações, o diário \"levei para o trabalho\" e o histórico dos exercícios rápidos. Sem senha, o arquivo fica legível para quem o abrir. Credenciais da conta não entram no arquivo."
 
 internal class ControleBackupEmAndamento(
     statusInicial: String? = null,
@@ -82,37 +93,45 @@ internal fun SecaoBackup(
     aoImportar: () -> Unit,
     aoDispensarFeedback: () -> Unit,
 ) {
-    Secao("Backup")
-    Apoio(AVISO_BACKUP, estilo = MaterialTheme.typography.bodySmall)
-    BotaoTexto(
-        enabled = !controle.ocupado,
-        onClick = { if (!controle.ocupado) aoExportar() },
-    ) { Text("Exportar backup") }
-    BotaoTexto(
-        enabled = !controle.ocupado,
-        onClick = { if (!controle.ocupado) aoImportar() },
-    ) { Text("Importar backup") }
-    controle.statusEmAndamento?.let { status ->
-        IndicadorBackupEmAndamento(status)
-    }
-    feedbackBackup?.let { feedback ->
-        Spacer(Modifier.height(Espacamento.sm))
-        when (feedback) {
-            is FeedbackBackup.Erro -> {
-                PainelErroLocal(
-                    titulo = feedback.titulo,
-                    mensagem = feedback.mensagem,
-                    onDispensar = aoDispensarFeedback,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+    val tintas = LocalTintas.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(AVISO_BACKUP, color = tintas.tinta2, style = Escala.corpo)
+        ParDeBotoes {
+            BotaoContorno(
+                enabled = !controle.ocupado,
+                onClick = { if (!controle.ocupado) aoImportar() },
+                modifier = Modifier.weight(1f),
+            ) { Text("Importar backup") }
+            Botao(
+                enabled = !controle.ocupado,
+                onClick = { if (!controle.ocupado) aoExportar() },
+                modifier = Modifier.weight(1f),
+            ) { Text("Exportar backup") }
+        }
+        controle.statusEmAndamento?.let { status ->
+            IndicadorBackupEmAndamento(status)
+        }
+        feedbackBackup?.let { feedback ->
+            when (feedback) {
+                is FeedbackBackup.Erro -> {
+                    PainelErroLocal(
+                        titulo = feedback.titulo,
+                        mensagem = feedback.mensagem,
+                        onDispensar = aoDispensarFeedback,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
 
-            is FeedbackBackup.Sucesso -> {
-                PainelConfirmacaoBackup(
-                    titulo = feedback.titulo,
-                    mensagem = feedback.mensagem,
-                    onDispensar = aoDispensarFeedback,
-                )
+                is FeedbackBackup.Sucesso -> {
+                    PainelConfirmacaoBackup(
+                        titulo = feedback.titulo,
+                        mensagem = feedback.mensagem,
+                        onDispensar = aoDispensarFeedback,
+                    )
+                }
             }
         }
     }
@@ -134,12 +153,12 @@ internal fun PainelConfirmacaoBackup(
     ) {
         Text(
             text = titulo,
-            style = MaterialTheme.typography.titleLarge,
+            style = Escala.titulo3,
             color = tintas.azulTexto,
             modifier = Modifier.semantics { heading() },
         )
-        Text(mensagem, style = MaterialTheme.typography.bodyMedium, color = tintas.azulTexto)
-        BotaoContorno(onDispensar) { Text("Dispensar") }
+        Text(mensagem, style = Escala.corpo, color = tintas.azulTexto)
+        BotaoContorno(onDispensar, cor = tintas.azulTexto) { Text("Dispensar") }
     }
 }
 
@@ -148,6 +167,7 @@ internal fun IndicadorBackupEmAndamento(
     mensagem: String,
     modifier: Modifier = Modifier,
 ) {
+    val tintas = LocalTintas.current
     Row(
         modifier =
             modifier
@@ -157,8 +177,8 @@ internal fun IndicadorBackupEmAndamento(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
     ) {
-        Registrando(Modifier.size(18.dp))
-        Apoio(mensagem)
+        Registrando(Modifier.size(20.dp))
+        Text(mensagem, color = tintas.tinta2, style = Escala.apoio)
     }
 }
 
@@ -232,7 +252,7 @@ internal fun DialogoExportar(
                 )
                 Text(
                     "Sem a senha não há como recuperar o arquivo.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = Escala.apoio,
                 )
             }
         }
@@ -247,6 +267,7 @@ internal fun DialogoSenhaImportacao(
     ocupado: Boolean = false,
     statusOcupado: String? = null,
 ) {
+    val tintas = LocalTintas.current
     var senha by rememberSaveable { mutableStateOf("") }
     DialogoComAcoesTexto(
         titulo = "Backup protegido por senha",
@@ -272,7 +293,7 @@ internal fun DialogoSenhaImportacao(
             if (ocupado) {
                 IndicadorBackupEmAndamento(statusOcupado ?: "Abrindo backup…")
             }
-            erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            erro?.let { Text(it, color = tintas.tinta, style = Escala.apoio) }
         }
     }
 }
@@ -284,46 +305,141 @@ internal fun DialogoPrevia(
     onCancelar: () -> Unit,
     ocupado: Boolean = false,
 ) {
-    DialogoComAcoesTexto(
-        titulo = "Prévia da importação",
-        confirmar = "Importar",
-        onConfirmar = onConfirmar,
-        onDispensar = onCancelar,
-        ocupado = ocupado,
+    val tintas = LocalTintas.current
+    val entram = plano.resumos.sumOf { it.novos }
+    val trocam = plano.resumos.sumOf { it.substituidos }
+    val resumoPrincipal =
+        if (entram == 0 && trocam == 0) {
+            "Nenhum registro novo para importar."
+        } else {
+            val textoEntram = if (entram == 1) "1 registro entra" else "$entram registros entram"
+            val textoTrocam = if (trocam == 1) "1 é trocado" else "$trocam são trocados"
+            "$textoEntram e $textoTrocam."
+        }
+    val trocados = plano.conflitos.filter { it.backupSubstitui }
+    val mantidos = plano.conflitos.filterNot { it.backupSubstitui }
+
+    Dialog(
+        onDismissRequest = { if (!ocupado) onCancelar() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            plano.resumos.forEach { r ->
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            shape = RoundedCornerShape(Raios.folha),
+            color = tintas.papel,
+            contentColor = tintas.tinta,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Text(
-                    "${r.tipo}: ${r.novos} novo(s), ${r.substituidos} substituído(s) pelo backup, ${r.mantidos} mantido(s) por serem mais recentes, ${r.iguais} igual(is).",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Prévia da importação",
+                    style = Escala.titulo3,
+                    color = tintas.tinta2,
+                    modifier = Modifier.semantics { heading() },
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            if (plano.conflitos.isEmpty()) {
-                Text("Nenhum conflito.")
-            } else {
-                Text(
-                    "Conflitos (vale o registro mais recente):",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                plano.conflitos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TituloGrande(resumoPrincipal)
+                    if (plano.resumos.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "entram",
+                                color = tintas.tinta2,
+                                style = Escala.apoio,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(64.dp),
+                            )
+                            Text(
+                                text = "trocam",
+                                color = tintas.tinta2,
+                                style = Escala.apoio,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(64.dp),
+                            )
+                        }
+                        plano.resumos.forEach { r ->
+                            Fio()
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(r.tipo, Modifier.weight(1f), style = Escala.corpo)
+                                Text(
+                                    text = r.novos.toString(),
+                                    style = Escala.numero.copy(fontFamily = archivo(640), fontWeight = FontWeight(640)),
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.width(64.dp),
+                                )
+                                Text(
+                                    text = r.substituidos.toString(),
+                                    style = Escala.numero.copy(fontFamily = archivo(640), fontWeight = FontWeight(640)),
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.width(64.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (plano.conflitos.isEmpty()) {
+                        Text("Nenhum conflito.", color = tintas.tinta2, style = Escala.corpo)
+                    } else {
+                        if (trocados.isNotEmpty()) {
+                            Text(
+                                text = "Trocados pela versão do arquivo",
+                                style = Escala.titulo3,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                            trocados.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
+                                Text("${it.tipo}: ${it.rotulo}", style = Escala.corpo)
+                                Fio()
+                            }
+                        }
+                        if (mantidos.isNotEmpty()) {
+                            Text(
+                                text = "Mantidos por serem mais recentes",
+                                style = Escala.titulo3,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                            mantidos.take(LIMITE_CONFLITOS_VISIVEIS).forEach {
+                                Text("${it.tipo}: ${it.rotulo}", style = Escala.corpo)
+                                Fio()
+                            }
+                        }
+                        val exibidos = minOf(trocados.size, LIMITE_CONFLITOS_VISIVEIS) + minOf(mantidos.size, LIMITE_CONFLITOS_VISIVEIS)
+                        if (plano.conflitos.size > exibidos) {
+                            Text(
+                                "… e mais ${plano.conflitos.size - exibidos} conflito(s).",
+                                color = tintas.tinta2,
+                                style = Escala.apoio,
+                            )
+                        }
+                    }
                     Text(
-                        "• ${it.tipo} “${it.rotulo}”: ${if (it.backupSubstitui) "o backup é mais recente e substitui" else "o atual é mais recente e fica"}",
-                        style = MaterialTheme.typography.bodySmall,
+                        "Se algo falhar no meio, nada muda. Modelos e tema do arquivo substituem os atuais.",
+                        color = tintas.tinta2,
+                        style = Escala.apoio,
                     )
                 }
-                if (plano.conflitos.size > LIMITE_CONFLITOS_VISIVEIS) {
-                    Text(
-                        "… e mais ${plano.conflitos.size - LIMITE_CONFLITOS_VISIVEIS} conflito(s).",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                ParDeBotoes {
+                    BotaoContorno(
+                        onClick = onCancelar,
+                        enabled = !ocupado,
+                        modifier = Modifier.weight(0.8f),
+                    ) { Text("Cancelar") }
+                    Botao(
+                        onClick = onConfirmar,
+                        enabled = !ocupado,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Importar") }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Os modelos e o tema do backup substituem os atuais. A importação é tudo ou nada: se algo falhar, nada muda.",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }

@@ -6,26 +6,16 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -87,31 +76,61 @@ import contraprova.lembretes.sincronizarLembretes
 import contraprova.lembretes.verificarStatusNotificacao
 import contraprova.progresso.ServicoProgresso
 import contraprova.treino.abrirRegistroTreino
-import contraprova.ui.Apoio
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
-import contraprova.ui.Cartao
 import contraprova.ui.ChipEscolha
-import contraprova.ui.Espacamento
+import contraprova.ui.Escala
 import contraprova.ui.EstadoTela
 import contraprova.ui.Fileira
-import contraprova.ui.IconesContraprova
+import contraprova.ui.Fio
+import contraprova.ui.LinhaIr
 import contraprova.ui.LinhaLigaDesliga
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Secao
-import contraprova.ui.Titulo
+import contraprova.ui.Tela
+import contraprova.ui.TopoTela
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal fun rotuloPapel(papel: Papel): String =
-    when (papel) {
-        Papel.GERADOR -> "Gerador de casos"
-        Papel.PERSONA -> "Personagem do cliente"
-        Papel.CONTRAPROVA -> "Contraprova"
-        Papel.AVALIADOR -> "Avaliador"
+private enum class SubtelaAjustes {
+    NENHUMA,
+    MODELOS,
+    BACKUP,
+}
+
+internal fun rotuloPapel(papel: Papel): String = tituloPapelModelo(papel)
+
+private fun rotuloTema(modo: ModoTema): String =
+    when (modo) {
+        ModoTema.SISTEMA -> "Do sistema"
+        ModoTema.CLARO -> "Claro"
+        ModoTema.ESCURO -> "Escuro"
     }
+
+private fun resumoConta(
+    openAiConectada: Boolean,
+    geminiConectada: Boolean,
+): String =
+    when {
+        openAiConectada && geminiConectada -> "OpenAI e Google AI Studio conectadas"
+        openAiConectada -> "OpenAI conectada"
+        geminiConectada -> "Google AI Studio conectado"
+        else -> "Nenhuma conta conectada"
+    }
+
+private fun resumoModelos(config: ConfigApp): String {
+    val openAi = Papel.entries.count { (config.provedores[it] ?: PROVEDORES_PADRAO.getValue(it)) == TipoProvedorIa.OPENAI }
+    val gemini = Papel.entries.size - openAi
+    return when {
+        openAi == Papel.entries.size -> "OpenAI nos quatro papéis"
+        gemini == Papel.entries.size -> "Google AI Studio nos quatro papéis"
+        else -> "OpenAI em $openAi, Google em $gemini"
+    }
+}
 
 @Composable
 fun TelaConfiguracoes(
@@ -150,7 +169,6 @@ fun TelaConfiguracoes(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TelaConfiguracoesInterna(
     repo: RepositorioConfig,
@@ -180,6 +198,7 @@ internal fun TelaConfiguracoesInterna(
     val controle = controleBackup ?: viewModel.controleBackup
     val estadoConfig = viewModel.estadoConfig
     var chaveRecarga by remember { mutableIntStateOf(0) }
+    var subtela by rememberSaveable { mutableStateOf(SubtelaAjustes.NENHUMA) }
     var papelEditando by rememberSaveable { mutableStateOf<Papel?>(null) }
     var erroSalvar by rememberSaveable { mutableStateOf<String?>(null) }
     val configCarregada = (estadoConfig as? EstadoTela.Sucesso)?.dados
@@ -291,7 +310,13 @@ internal fun TelaConfiguracoesInterna(
             }
         }
 
-    BackHandler(onBack = onVoltar)
+    BackHandler(onBack = {
+        if (subtela != SubtelaAjustes.NENHUMA) {
+            subtela = SubtelaAjustes.NENHUMA
+        } else {
+            onVoltar()
+        }
+    })
 
     // Room executa suspend fora da thread principal.
     LaunchedEffect(repo, chaveRecarga) {
@@ -398,133 +423,212 @@ internal fun TelaConfiguracoesInterna(
         persistirConfig { it.aplicarProvedorEmTodos(provedor) }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-    ) {
-        Titulo("Ajustes")
-        Spacer(Modifier.height(Espacamento.md))
-        SecaoContaEConexao(
-            abrirConta = abrirConta,
-            testarIa = testarIa,
-        )
-        Spacer(Modifier.height(Espacamento.md))
-        Secao("Aparência")
-        Fileira(Modifier.selectableGroup()) {
-            ModoTema.entries.forEach { modo ->
-                val selecionado = (configCarregada ?: configAtual).modoTema == modo
-                val rotulo = modo.name.lowercase().replaceFirstChar { it.uppercase() }
-                ChipEscolha(rotulo, selecionado, { persistirConfig { it.copy(modoTema = modo) } })
+    val tintas = LocalTintas.current
+    val configVisivel = configCarregada ?: configAtual
+
+    when (subtela) {
+        SubtelaAjustes.MODELOS -> {
+            Tela(
+                cor = tintas.papel,
+                topo = {
+                    TopoTela(
+                        titulo = "Modelos por papel",
+                        onVoltar = { subtela = SubtelaAjustes.NENHUMA },
+                    )
+                },
+                rodape = {
+                    BotaoContorno(
+                        onClick = testarIa,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Testar a IA") }
+                },
+            ) {
+                ConteudoModelosPorPapel(
+                    estadoConfig = estadoConfig,
+                    openAiConectada = openAiConectada,
+                    geminiConectada = geminiConectada,
+                    abrirConta = abrirConta,
+                    aoRecarregar = { chaveRecarga++ },
+                    aoAplicarProvedor = ::aplicarProvedorEmTodosPapeis,
+                    aoEditarPapel = { papelEditando = it },
+                )
             }
         }
-        erroSalvar?.let { mensagem ->
-            Spacer(Modifier.height(8.dp))
-            PainelErroLocal(
-                titulo = "Não foi possível salvar",
-                mensagem = mensagem,
-                onDispensar = { erroSalvar = null },
-            )
+        SubtelaAjustes.BACKUP -> {
+            Tela(
+                cor = tintas.papel,
+                topo = {
+                    TopoTela(
+                        titulo = "Backup",
+                        onVoltar = { subtela = SubtelaAjustes.NENHUMA },
+                    )
+                },
+            ) {
+                SecaoBackup(
+                    controle = controle,
+                    feedbackBackup = viewModel.feedbackBackup,
+                    aoExportar = { dialogoExportar = true },
+                    aoImportar = { importar.launch(arrayOf("application/json")) },
+                    aoDispensarFeedback = viewModel::limparFeedbackBackup,
+                )
+            }
         }
-        val configVisivel = configCarregada ?: configAtual
-        Spacer(Modifier.height(Espacamento.md))
-        SecaoLembretes(
-            config = configVisivel,
-            statusNotificacao = statusNotificacao,
-            permissaoNegadaNaSessao = permissaoNegadaNaSessao,
-            aoAlternarAtivos = { ativar ->
-                if (ativar) {
-                    val statusAtual = consultarStatusNotificacao(context)
-                    statusNotificacao = statusAtual
-                    when (statusAtual) {
-                        StatusNotificacaoSistema.AUTORIZADA -> {
+        SubtelaAjustes.NENHUMA -> {
+            Tela(
+                cor = tintas.papel,
+                topo = {
+                    TopoTela(
+                        titulo = "Ajustes",
+                        onVoltar = onVoltar,
+                    )
+                },
+            ) {
+                if (estadoConfig is EstadoTela.Erro) {
+                    PainelErroLocal(
+                        titulo = estadoConfig.titulo,
+                        mensagem = "Não foi possível carregar as configurações.",
+                        onTentarDeNovo = { chaveRecarga++ },
+                        modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp),
+                    )
+                }
+                LinhaIr(
+                    titulo = "Conta de IA",
+                    apoio = resumoConta(openAiConectada, geminiConectada),
+                    fio = false,
+                    onClick = abrirConta,
+                )
+                val faltaCredencial =
+                    Papel.entries.any { papel ->
+                        when (configVisivel.provedores[papel] ?: PROVEDORES_PADRAO.getValue(papel)) {
+                            TipoProvedorIa.OPENAI -> !openAiConectada
+                            TipoProvedorIa.GEMINI -> !geminiConectada
+                        }
+                    }
+                LinhaIr(
+                    titulo = "Modelos por papel",
+                    apoio = resumoModelos(configVisivel),
+                    destaque = if (faltaCredencial) "Falta credencial conectada" else null,
+                    onClick = { subtela = SubtelaAjustes.MODELOS },
+                )
+                LinhaIr(
+                    titulo = "Testar a IA",
+                    apoio = "Verificar conexão com o provedor",
+                    onClick = testarIa,
+                )
+                FaixaBandeja()
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Tema",
+                        style = Escala.titulo3,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Fileira(Modifier.selectableGroup()) {
+                        ModoTema.entries.forEach { modo ->
+                            val selecionado = configVisivel.modoTema == modo
+                            ChipEscolha(rotuloTema(modo), selecionado, { persistirConfig { it.copy(modoTema = modo) } })
+                        }
+                    }
+                    erroSalvar?.let { mensagem ->
+                        PainelErroLocal(
+                            titulo = "Não foi possível salvar",
+                            mensagem = mensagem,
+                            onDispensar = { erroSalvar = null },
+                        )
+                    }
+                }
+                SecaoLembretes(
+                    config = configVisivel,
+                    statusNotificacao = statusNotificacao,
+                    permissaoNegadaNaSessao = permissaoNegadaNaSessao,
+                    aoAlternarAtivos = { ativar ->
+                        if (ativar) {
+                            val statusAtual = consultarStatusNotificacao(context)
+                            statusNotificacao = statusAtual
+                            when (statusAtual) {
+                                StatusNotificacaoSistema.AUTORIZADA -> {
+                                    permissaoNegadaNaSessao = false
+                                    persistirConfig(atualizarLembretes = true) {
+                                        it.copy(lembretesAtivos = true)
+                                    }
+                                }
+
+                                StatusNotificacaoSistema.SOLICITAR_PERMISSAO -> {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        marcarPermissaoNotificacaoSolicitada(context)
+                                        pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        aoSincronizarLembretes(appContext, configVisivel)
+                                    }
+                                }
+
+                                StatusNotificacaoSistema.BLOQUEADA_APP,
+                                StatusNotificacaoSistema.CANAL_SILENCIADO,
+                                -> {
+                                    aoSincronizarLembretes(appContext, configVisivel)
+                                }
+                            }
+                        } else {
                             permissaoNegadaNaSessao = false
+                            aguardandoRetornoConfiguracoes = false
                             persistirConfig(atualizarLembretes = true) {
-                                it.copy(lembretesAtivos = true)
+                                it.copy(lembretesAtivos = false)
                             }
                         }
-
-                        StatusNotificacaoSistema.SOLICITAR_PERMISSAO -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                marcarPermissaoNotificacaoSolicitada(context)
-                                pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                aoSincronizarLembretes(appContext, configVisivel)
-                            }
+                    },
+                    aoAbrirConfiguracoesSistema = {
+                        aguardandoRetornoConfiguracoes = true
+                        aoAbrirConfiguracoesNotificacao(context, statusNotificacao)
+                    },
+                    aoAbrirHorario = { dialogoHorarioLembrete = true },
+                    aoSelecionarMinimoRevisoes = { minimo ->
+                        persistirConfig(atualizarLembretes = true) {
+                            it.copy(lembreteMinimoRevisoes = minimo)
                         }
-
-                        StatusNotificacaoSistema.BLOQUEADA_APP,
-                        StatusNotificacaoSistema.CANAL_SILENCIADO,
-                        -> {
-                            aoSincronizarLembretes(appContext, configVisivel)
+                    },
+                    aoAlternarMetaSemanal = { ativo ->
+                        persistirConfig(atualizarLembretes = true) {
+                            it.copy(lembreteMetaSemanal = ativo)
                         }
-                    }
-                } else {
-                    permissaoNegadaNaSessao = false
-                    aguardandoRetornoConfiguracoes = false
-                    persistirConfig(atualizarLembretes = true) {
-                        it.copy(lembretesAtivos = false)
-                    }
+                    },
+                )
+                Fio()
+                SecaoLeitura(configVisivel.velocidadeLeitura) { velocidade ->
+                    persistirConfig { it.copy(velocidadeLeitura = velocidade) }
                 }
-            },
-            aoAbrirConfiguracoesSistema = {
-                aguardandoRetornoConfiguracoes = true
-                aoAbrirConfiguracoesNotificacao(context, statusNotificacao)
-            },
-            aoAbrirHorario = { dialogoHorarioLembrete = true },
-            aoSelecionarMinimoRevisoes = { minimo ->
-                persistirConfig(atualizarLembretes = true) {
-                    it.copy(lembreteMinimoRevisoes = minimo)
+                if (ditadoAutorizado) {
+                    Fio()
+                    SecaoDitado(
+                        ditadoRetirado = ditadoRetirado,
+                        ritmoGuardado = ritmoGuardado,
+                        aoAlterarRitmo = {
+                            ritmoGuardado = it
+                            definirRitmoAutorizado(context, it)
+                        },
+                        aoRetirarAutorizacao = {
+                            retirarConsentimentoDitado(context)
+                            ditadoRetirado = true
+                        },
+                    )
                 }
-            },
-            aoAlternarMetaSemanal = { ativo ->
-                persistirConfig(atualizarLembretes = true) {
-                    it.copy(lembreteMetaSemanal = ativo)
+                FaixaBandeja()
+                LinhaIr(
+                    titulo = "Backup",
+                    apoio = "Exportar ou importar, com senha",
+                    fio = false,
+                    onClick = { subtela = SubtelaAjustes.BACKUP },
+                )
+                if (exibirLaboratorio) {
+                    LinhaIr(
+                        titulo = "Laboratório",
+                        apoio = "Só na versão de teste",
+                        onClick = abrirLaboratorio,
+                    )
                 }
-            },
-        )
-        Spacer(Modifier.height(Espacamento.md))
-        SecaoBackup(
-            controle = controle,
-            feedbackBackup = viewModel.feedbackBackup,
-            aoExportar = { dialogoExportar = true },
-            aoImportar = { importar.launch(arrayOf("application/json")) },
-            aoDispensarFeedback = viewModel::limparFeedbackBackup,
-        )
-        Spacer(Modifier.height(Espacamento.md))
-        SecaoLeitura(configVisivel.velocidadeLeitura) { velocidade ->
-            persistirConfig { it.copy(velocidadeLeitura = velocidade) }
-        }
-        if (ditadoAutorizado) {
-            Spacer(Modifier.height(8.dp))
-            SecaoDitado(
-                ditadoRetirado = ditadoRetirado,
-                ritmoGuardado = ritmoGuardado,
-                aoAlterarRitmo = {
-                    ritmoGuardado = it
-                    definirRitmoAutorizado(context, it)
-                },
-                aoRetirarAutorizacao = {
-                    retirarConsentimentoDitado(context)
-                    ditadoRetirado = true
-                },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        SecaoModelos(
-            estadoConfig = estadoConfig,
-            openAiConectada = openAiConectada,
-            geminiConectada = geminiConectada,
-            abrirConta = abrirConta,
-            aoRecarregar = { chaveRecarga++ },
-            aoAplicarProvedor = ::aplicarProvedorEmTodosPapeis,
-            aoEditarPapel = { papelEditando = it },
-        )
-        if (exibirLaboratorio) {
-            Spacer(Modifier.height(Espacamento.lg))
-            SecaoDiagnosticoDebug(abrirLaboratorio = abrirLaboratorio)
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 
@@ -606,11 +710,10 @@ internal fun TelaConfiguracoesInterna(
         }
     }
 
-    if (dialogoHorarioLembrete && (configCarregada ?: configAtual).lembretesAtivos && statusNotificacao.podeNotificar) {
-        val baseHorario = configCarregada ?: configAtual
+    if (dialogoHorarioLembrete && configVisivel.lembretesAtivos && statusNotificacao.podeNotificar) {
         DialogoHorarioLembrete(
-            horaInicial = baseHorario.lembreteHora,
-            minutoInicial = baseHorario.lembreteMinuto,
+            horaInicial = configVisivel.lembreteHora,
+            minutoInicial = configVisivel.lembreteMinuto,
             onConfirmar = { hora, minuto ->
                 dialogoHorarioLembrete = false
                 persistirConfig(atualizarLembretes = true) {
@@ -623,21 +726,37 @@ internal fun TelaConfiguracoesInterna(
 }
 
 @Composable
+private fun FaixaBandeja() =
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .background(LocalTintas.current.bandeja),
+    )
+
+@Composable
 private fun SecaoLeitura(
     velocidadeLeitura: Float,
     aoAlterarVelocidade: (Float) -> Unit,
 ) {
-    Secao("Leitura em voz alta")
-    Apoio("Velocidade padrão ao ouvir as falas do cliente nas conversas.", estilo = MaterialTheme.typography.bodySmall)
-    Spacer(Modifier.height(Espacamento.xs))
-    Fileira(Modifier.selectableGroup()) {
-        val velocidadeAtual = normalizarVelocidadeLeitura(velocidadeLeitura)
-        VELOCIDADES_LEITURA.forEach { velocidade ->
-            ChipEscolha(
-                rotulo = formatarVelocidadeLeitura(velocidade),
-                marcado = velocidadeAtual == velocidade,
-                onClick = { aoAlterarVelocidade(velocidade) },
-            )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Velocidade da voz do cliente",
+            style = Escala.titulo3,
+            modifier = Modifier.semantics { heading() },
+        )
+        Fileira(Modifier.selectableGroup()) {
+            val velocidadeAtual = normalizarVelocidadeLeitura(velocidadeLeitura)
+            VELOCIDADES_LEITURA.forEach { velocidade ->
+                ChipEscolha(
+                    rotulo = formatarVelocidadeLeitura(velocidade),
+                    marcado = velocidadeAtual == velocidade,
+                    onClick = { aoAlterarVelocidade(velocidade) },
+                )
+            }
         }
     }
 }
@@ -649,81 +768,27 @@ private fun SecaoDitado(
     aoAlterarRitmo: (Boolean) -> Unit,
     aoRetirarAutorizacao: () -> Unit,
 ) {
-    Secao("Ditado por voz")
+    val tintas = LocalTintas.current
     if (ditadoRetirado) {
-        Text("Autorização retirada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = "Autorização retirada.",
+            color = tintas.tinta2,
+            style = Escala.apoio,
+            modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 14.dp),
+        )
     } else {
-        Apoio(
-            "Você autorizou o ditado nas conversas. Se retirar a autorização, o app pergunta de novo antes de usar o microfone.",
-            estilo = MaterialTheme.typography.bodySmall,
-        )
-        LinhaLigaDesliga(
-            titulo = "Guardar o ritmo das falas ditadas",
-            ligado = ritmoGuardado,
-            onMudar = aoAlterarRitmo,
-            apoio = "Duração, pausas e palavras por minuto, só neste aparelho e no seu backup. Não muda a nota e não vai para a IA.",
-        )
-        BotaoTexto(onClick = aoRetirarAutorizacao) { Text("Retirar autorização") }
-    }
-}
-
-@Composable
-private fun SecaoContaEConexao(
-    abrirConta: () -> Unit,
-    testarIa: () -> Unit,
-) {
-    Secao("Conta e conexão")
-    Spacer(Modifier.height(Espacamento.sm))
-    Cartao(
-        borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        recuo = 0.dp,
-        espaco = 0.dp,
-    ) {
-        LinhaAcaoAjustes("Conta", "OpenAI e Google AI Studio", abrirConta)
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LinhaAcaoAjustes("Testar IA", "Verificar conexão com o provedor", testarIa)
-    }
-}
-
-@Composable
-private fun SecaoDiagnosticoDebug(abrirLaboratorio: () -> Unit) {
-    Secao("Diagnóstico (debug)")
-    Spacer(Modifier.height(Espacamento.sm))
-    Cartao(borda = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), recuo = 0.dp) {
-        LinhaAcaoAjustes("Laboratório de IA", "Executar pares simulados de regressão", abrirLaboratorio)
-    }
-}
-
-@Composable
-private fun LinhaAcaoAjustes(
-    titulo: String,
-    subtitulo: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics(mergeDescendants = true) {}
-                .padding(Espacamento.lg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(Modifier.weight(1f).padding(end = Espacamento.md)) {
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleMedium,
+        Column(Modifier.fillMaxWidth()) {
+            LinhaLigaDesliga(
+                titulo = "Guardar o ritmo das falas",
+                ligado = ritmoGuardado,
+                onMudar = aoAlterarRitmo,
+                apoio = "Fica só neste aparelho, não muda a nota",
+                recuo = PaddingValues(horizontal = MARGEM_TELA, vertical = 12.dp),
             )
-            Spacer(Modifier.height(Espacamento.xs))
-            Apoio(subtitulo, estilo = MaterialTheme.typography.bodySmall)
+            BotaoTexto(
+                onClick = aoRetirarAutorizacao,
+                modifier = Modifier.padding(horizontal = MARGEM_TELA - 12.dp),
+            ) { Text("Retirar autorização") }
         }
-        Icon(
-            imageVector = IconesContraprova.SetaDireita,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
