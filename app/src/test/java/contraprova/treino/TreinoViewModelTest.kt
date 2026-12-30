@@ -1,14 +1,11 @@
 package contraprova.treino
 
-import contraprova.caso.ArquivoCasos
-import contraprova.caso.Balanco
+import contraprova.caso.ArquivoMemoria
 import contraprova.caso.Caso
-import contraprova.caso.Dre
-import contraprova.caso.Empresa
-import contraprova.caso.FluxoCaixa
-import contraprova.caso.GeradorCaso
+import contraprova.caso.GeradorControlado
+import contraprova.caso.GeradorSuspenso
 import contraprova.caso.Nivel
-import contraprova.caso.Pedido
+import contraprova.caso.casoTeste
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
@@ -42,7 +39,7 @@ class TreinoViewModelTest {
 
     @Test fun sucessoGuardaOCasoEMantemONivel() =
         runTest(dispatcher) {
-            val caso = caso()
+            val caso = casoTeste()
             val arquivo = ArquivoMemoria()
             val gerador = GeradorControlado(caso)
             val modelo = TreinoViewModel(gerador, arquivo)
@@ -71,7 +68,7 @@ class TreinoViewModelTest {
             for (tipo in tipos) {
                 val modelo =
                     TreinoViewModel(
-                        GeradorControlado(caso(), ErroIa("falha-$tipo", tipo)),
+                        GeradorControlado(casoTeste(), ErroIa("falha-$tipo", tipo)),
                         ArquivoMemoria(),
                     )
                 modelo.escolherNivel(Nivel.INTERMEDIARIO)
@@ -97,7 +94,7 @@ class TreinoViewModelTest {
         runTest(dispatcher) {
             val modelo =
                 TreinoViewModel(
-                    GeradorControlado(caso(), IllegalStateException("boom")),
+                    GeradorControlado(casoTeste(), IllegalStateException("boom")),
                     ArquivoMemoria(),
                 )
             modelo.escolherNivel(Nivel.AVANCADO)
@@ -137,7 +134,7 @@ class TreinoViewModelTest {
         runTest(dispatcher) {
             val modelo =
                 TreinoViewModel(
-                    GeradorControlado(caso(), CancellationException("giro")),
+                    GeradorControlado(casoTeste(), CancellationException("giro")),
                     ArquivoMemoria(),
                 )
             modelo.gerar(foco = "liquidez")
@@ -161,7 +158,7 @@ class TreinoViewModelTest {
         }
 
     @Test fun atualizarRecomendacaoPreservaRecomendacaoNoEstado() {
-        val modelo = TreinoViewModel.Factory(GeradorControlado(caso()), ArquivoMemoria()).create(TreinoViewModel::class.java)
+        val modelo = TreinoViewModel.Factory(GeradorControlado(casoTeste()), ArquivoMemoria()).create(TreinoViewModel::class.java)
         val rec =
             RecomendacaoDia(
                 competencia = Competencia.entries.first(),
@@ -172,63 +169,4 @@ class TreinoViewModelTest {
         modelo.atualizarRecomendacao(rec)
         assertEquals(rec, modelo.estado.value.recomendacao)
     }
-
-    private class GeradorControlado(
-        private val caso: Caso,
-        private val erro: Exception? = null,
-    ) : GeradorCaso {
-        var nivelRecebido: Nivel? = null
-
-        override suspend fun gerar(nivel: Nivel): Caso {
-            nivelRecebido = nivel
-            erro?.let { throw it }
-            return caso
-        }
-    }
-
-    private class GeradorSuspenso(
-        private val gate: CompletableDeferred<Caso>,
-    ) : GeradorCaso {
-        var chamadas = 0
-
-        override suspend fun gerar(nivel: Nivel): Caso {
-            chamadas += 1
-            return gate.await()
-        }
-    }
-
-    private class ArquivoMemoria : ArquivoCasos {
-        private val casos = linkedMapOf<String, Caso>()
-
-        override suspend fun salvar(caso: Caso) {
-            casos[caso.id] = caso
-        }
-
-        override suspend fun buscar(id: String): Caso? = casos[id]
-
-        override suspend fun listar(): List<Caso> = casos.values.toList()
-
-        override suspend fun marcarFraco(
-            id: String,
-            motivo: String,
-            agora: Long,
-        ) = Unit
-    }
-
-    private fun caso() =
-        Caso(
-            id = "c1",
-            empresa = Empresa("A", "A Ltda", "setor", "Cidade/UF", 2000, 3, "hist"),
-            nivel = Nivel.INICIANTE,
-            incomum = false,
-            pedido = Pedido("giro", 10, 12, "uso", 0),
-            dre = Dre("p", 1, 0, 1, 0, 0, 1, 0, 0, 1),
-            balanco = Balanco("d", 1, 0, 1, 0, 0, 1, 1, 0, 0, 0),
-            fluxo = FluxoCaixa("p", 1, 1, 1),
-            dividas = emptyList(),
-            garantias = emptyList(),
-            documentosFaltantes = emptyList(),
-            fatosOcultos = emptyList(),
-            criadoEm = 1L,
-        )
 }
