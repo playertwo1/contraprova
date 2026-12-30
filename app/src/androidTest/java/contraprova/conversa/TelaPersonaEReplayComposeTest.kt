@@ -11,6 +11,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -118,11 +119,46 @@ class TelaPersonaEReplayComposeTest {
         compose.onNodeWithText("Tentar de novo").assertIsDisplayed().performClick()
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Começar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Ana Fictícia").assertIsDisplayed()
+        compose.onNodeWithText("Ana Fictícia, 42").assertIsDisplayed()
         assertEquals(2, tentativas.get())
         assertEquals(personaPronta, arquivo.salva?.persona)
+    }
+
+    @Test
+    fun personaMostraCamposSemVazarNaoAceitaEMostraPrimeiraFalaQuandoExiste() {
+        val comFala =
+            sessaoSemPersona().copy(
+                persona = personaFicticia(),
+                mensagens =
+                    listOf(
+                        Mensagem("g1", Autor.GERENTE, "Bom dia", 1L),
+                        Mensagem("c1", Autor.CLIENTE, "Preciso fechar antes de fevereiro.", 2L),
+                    ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = comFala,
+                    gerador =
+                        object : GeradorPersona {
+                            override suspend fun gerar(caso: Caso): PersonaCliente = error("Não esperado")
+                        },
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("“Preciso fechar antes de fevereiro.”").assertIsDisplayed()
+        compose.onNodeWithText("Ana Fictícia, 42").assertIsDisplayed()
+        compose.onNodeWithText("Jeito").assertIsDisplayed()
+        compose.onNodeWithText("prudente").assertIsDisplayed()
+        compose.onNodeWithText("garantia real").assertDoesNotExist()
     }
 
     @Test
@@ -212,7 +248,7 @@ class TelaPersonaEReplayComposeTest {
         }
 
         compose.onNodeWithText("Criando uma persona para este caso…").assertIsDisplayed()
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitForIdle()
 
         assertTrue(cancelada)
@@ -231,7 +267,37 @@ class TelaPersonaEReplayComposeTest {
             }
         }
 
-        compose.onNode(hasText("Replay comentado") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Replay") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun replayAbreNaMensagemDestacadaENavegaPorBotoesEBlocosLaterais() {
+        val sessao =
+            sessaoSemPersona().copy(
+                mensagens =
+                    listOf(
+                        Mensagem("m1", Autor.GERENTE, "Primeira fala curta", 1L),
+                        Mensagem("m2", Autor.CLIENTE, "Resposta do cliente com detalhes importantes", 2L),
+                        Mensagem("m3", Autor.GERENTE, "Terceira fala bem mais longa para propor próximo passo", 3L),
+                    ),
+            )
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaReplay(
+                    sessao = sessao,
+                    mensagemDestacadaId = "m2",
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("“Resposta do cliente com detalhes importantes”").assertIsDisplayed()
+        compose.onNodeWithText("Próxima fala").performClick()
+        compose.onNodeWithText("“Terceira fala bem mais longa para propor próximo passo”").assertIsDisplayed()
+        compose.onNodeWithText("Anterior").performClick()
+        compose.onNodeWithText("“Resposta do cliente com detalhes importantes”").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Fala 1 de 3, você, 4 palavras").performClick()
+        compose.onNodeWithText("“Primeira fala curta”").assertIsDisplayed()
     }
 
     @Test
@@ -403,7 +469,6 @@ class TelaPersonaEReplayComposeTest {
                 .isNotEmpty()
         }
 
-        // Sai da tela e volta depois com snapshot atualizado.
         compose.runOnUiThread { mostrar = false }
         compose.waitForIdle()
 
@@ -414,9 +479,9 @@ class TelaPersonaEReplayComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Começar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Ana Fictícia").assertIsDisplayed()
+        compose.onNodeWithText("Ana Fictícia, 42").assertIsDisplayed()
         assertEquals(2, tentativas.get())
         assertEquals(personaPronta, arquivo.salva?.persona)
         assertEquals(1, arquivo.salva?.dicasUsadas)
@@ -458,7 +523,7 @@ class TelaPersonaEReplayComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Começar conversa").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Começar").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         assertEquals(1, recebidas.size)
@@ -476,11 +541,7 @@ class TelaPersonaEReplayComposeTest {
 
         override suspend fun listar(): List<SessaoConversa> = listOfNotNull(salva)
 
-        override suspend fun doCaso(casoId: String): SessaoConversa? =
-            salva?.takeIf {
-                it.casoId ==
-                    casoId
-            }
+        override suspend fun doCaso(casoId: String): SessaoConversa? = salva?.takeIf { it.casoId == casoId }
     }
 
     private fun sessaoSemPersona() =

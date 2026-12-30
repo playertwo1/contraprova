@@ -1,36 +1,53 @@
 package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.ui.Apoio
-import contraprova.ui.BotaoTexto
-import contraprova.ui.Cartao
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
-import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
-import contraprova.ui.Titulo
-import contraprova.ui.pagina
+import contraprova.ui.Etiqueta
+import contraprova.ui.Fio
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
+import contraprova.ui.ParDeBotoes
+import contraprova.ui.Secao
+import contraprova.ui.Tela
+import contraprova.ui.TopoTela
+import contraprova.ui.archivo
 import java.util.UUID
+
+/** Pesos proporcionais ao tamanho (em palavras, mínimo 1) para a coluna lateral de falas do replay. */
+internal fun pesosBlocosReplay(mensagens: List<Mensagem>): List<Float> = mensagens.map { mensagem -> contarPalavras(mensagem.texto).coerceAtLeast(1).toFloat() }
 
 /** Linha do ritmo no replay, por exemplo "Ritmo: 42 s · 128 palavras por minuto · 2 pausas". */
 internal fun textoRitmo(ritmo: RitmoFala): String {
@@ -45,112 +62,201 @@ internal fun textoRitmo(ritmo: RitmoFala): String {
     return partes.joinToString(" · ")
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelaReplay(
     sessao: SessaoConversa,
-    onRepetir: (SessaoConversa) -> Unit = {
-    },
+    onRepetir: (SessaoConversa) -> Unit = {},
     mensagemDestacadaId: String? = null,
     onVoltar: () -> Unit,
 ) {
     BackHandler(onBack = onVoltar)
-    val cores = LocalCoresContraprova.current
-    val resumoEntrega = remember(sessao) { sessao.resumoEntregaEfetivo() }
-    val entregaPorMensagem =
-        remember(resumoEntrega) {
-            resumoEntrega.entregasPorTurno.associateBy { it.mensagemId }
+    val tintas = LocalTintas.current
+    val mensagens = sessao.mensagens
+    val indiceInicial =
+        remember(sessao.id, mensagemDestacadaId, mensagens) {
+            val achado = mensagemDestacadaId?.let { id -> mensagens.indexOfFirst { it.id == id } } ?: -1
+            if (achado >= 0) achado else 0
         }
-    Column(
-        Modifier.pagina(),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-    ) {
-        BotaoTexto(onClick = onVoltar) { Text("← Resultado") }
-        Titulo("Replay comentado")
-        sessao.mensagens.forEach { m ->
-            val destacada = mensagemDestacadaId != null && m.id == mensagemDestacadaId
-            val ancora = remember(m.id) { BringIntoViewRequester() }
-            LaunchedEffect(destacada) {
-                if (destacada) {
-                    ancora.bringIntoView()
+    var indiceAtual by rememberSaveable(sessao.id, mensagemDestacadaId) { mutableIntStateOf(indiceInicial) }
+    val indiceSeguro = if (mensagens.isEmpty()) 0 else indiceAtual.coerceIn(0, mensagens.lastIndex)
+
+    val resumoEntrega = remember(sessao) { sessao.resumoEntregaEfetivo() }
+    val entregaPorMensagem = remember(resumoEntrega) { resumoEntrega.entregasPorTurno.associateBy { it.mensagemId } }
+    val pesos = remember(mensagens) { pesosBlocosReplay(mensagens) }
+    val subtituloTopo =
+        remember(sessao.persona?.nome, sessao.avaliacao?.total) {
+            val nome = sessao.persona?.nome ?: "Cliente"
+            sessao.avaliacao?.total?.let { "$nome, $it de 100" } ?: nome
+        }
+
+    Tela(
+        cor = tintas.papel,
+        rolagem = null,
+        topo = {
+            TopoTela(
+                titulo = "Replay",
+                subtitulo = subtituloTopo,
+                onVoltar = onVoltar,
+            )
+        },
+        rodape =
+            if (mensagens.isNotEmpty()) {
+                {
+                    ParDeBotoes {
+                        BotaoContorno(
+                            onClick = { if (indiceSeguro > 0) indiceAtual = indiceSeguro - 1 },
+                            modifier = Modifier.weight(1f),
+                            enabled = indiceSeguro > 0,
+                        ) { Text("Anterior") }
+                        Botao(
+                            onClick = { if (indiceSeguro < mensagens.lastIndex) indiceAtual = indiceSeguro + 1 },
+                            modifier = Modifier.weight(1f),
+                            enabled = indiceSeguro < mensagens.lastIndex,
+                        ) { Text("Próxima fala") }
+                    }
                 }
-            }
-            val entrega = if (m.autor == Autor.GERENTE) entregaPorMensagem[m.id] else null
-            Cartao(
-                modifier = Modifier.bringIntoViewRequester(ancora),
-                cor = if (destacada) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                borda = if (destacada) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                recuo = 14.dp,
+            } else {
+                null
+            },
+    ) {
+        if (mensagens.isEmpty()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(MARGEM_TELA),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Apoio("Nenhuma fala registrada nesta conversa.")
+            }
+        } else {
+            val atual = mensagens[indiceSeguro]
+            val entrega = if (atual.autor == Autor.GERENTE) entregaPorMensagem[atual.id] else null
+            val comentarios =
+                remember(sessao.avaliacao, atual.id) {
+                    sessao.avaliacao
+                        ?.comentarios
+                        ?.filter { it.mensagemId == atual.id }
+                        .orEmpty()
+                }
+            val palavrasAtual = remember(atual.texto) { contarPalavras(atual.texto) }
+            val ehMaiorFala = resumoEntrega.maiorTurno?.mensagemId == atual.id
+
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .width(54.dp)
+                        .fillMaxHeight()
+                        .padding(start = MARGEM_TELA, top = 4.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    mensagens.forEachIndexed { indice, mensagem ->
+                        val selecionada = indice == indiceSeguro
+                        val corBloco = if (mensagem.autor == Autor.GERENTE) tintas.azul else tintas.vermelho
+                        val quem = if (mensagem.autor == Autor.GERENTE) "você" else "cliente"
+                        val palavras = contarPalavras(mensagem.texto)
+                        Box(
+                            Modifier
+                                .weight(pesos[indice])
+                                .fillMaxWidth()
+                                .alpha(if (selecionada) 1f else 0.32f)
+                                .background(corBloco)
+                                .clickable(
+                                    onClickLabel = "Ir para fala ${indice + 1}",
+                                    role = Role.Tab,
+                                ) { indiceAtual = indice }
+                                .semantics {
+                                    selected = selecionada
+                                    contentDescription =
+                                        "Fala ${indice + 1} de ${mensagens.size}, $quem, ${formatarPalavras(palavras)}"
+                                },
+                        )
+                    }
+                }
+
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState(indiceSeguro))
+                        .padding(start = 14.dp, end = MARGEM_TELA, top = 4.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    val rotuloFala =
+                        buildString {
+                            append("Fala ${indiceSeguro + 1} de ${mensagens.size}")
+                            if (ehMaiorFala) {
+                                append(". Sua maior, com ${formatarPalavras(palavrasAtual)}")
+                            } else {
+                                append(" · ")
+                                append(if (atual.autor == Autor.GERENTE) "Você" else (sessao.persona?.nome ?: "Cliente"))
+                            }
+                        }
+                    Text(rotuloFala, color = tintas.tinta2, style = Escala.apoio)
+
                     Text(
-                        if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
-                        style = MaterialTheme.typography.labelLarge,
+                        "“${atual.texto}”",
+                        style =
+                            Escala.corpo.copy(
+                                fontFamily = archivo(520),
+                                fontSize = 23.sp,
+                                lineHeight = 32.sp,
+                            ),
                     )
+
                     if (entrega?.alertaMonologo == true) {
-                        Surface(
-                            shape = CircleShape,
-                            color = cores.warningContainer,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = Espacamento.sm, vertical = Espacamento.xs),
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = IconesContraprova.Alerta,
-                                    contentDescription = null,
-                                    tint = cores.onWarningContainer,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = "Monólogo longo · ${formatarDetalheEntregaTurno(entrega)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = cores.onWarningContainer,
-                                )
+                        Etiqueta("Monólogo longo · ${formatarDetalheEntregaTurno(entrega)}")
+                    }
+                    atual.ritmo?.let { Text(textoRitmo(it), color = tintas.tinta2, style = Escala.apoio) }
+                    entrega?.let { turno ->
+                        textoViciosTurno(turno)?.let { linhaVicios ->
+                            Apoio(linhaVicios, estilo = Escala.apoio)
+                        }
+                    }
+
+                    comentarios.forEach { comentario ->
+                        Fio()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Secao(
+                                when (comentario.tipo) {
+                                    TipoComentario.PONTO_FORTE -> "Ponto forte"
+                                    TipoComentario.PONTO_FRACO -> "Dava para melhorar"
+                                    TipoComentario.NEUTRO -> "Observação"
+                                },
+                            )
+                            Text(comentario.texto, style = Escala.corpo)
+                            comentario.reescrita?.takeIf { it.isNotBlank() }?.let { reescrita ->
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp)
+                                            .semantics { contentDescription = "Como poderia ser: $reescrita" },
+                                    shape = FORMA_GERENTE,
+                                    color = tintas.azulClaro,
+                                    contentColor = tintas.tinta,
+                                ) {
+                                    Text(
+                                        reescrita,
+                                        Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                                        style = Escala.corpo.copy(fontSize = 17.sp),
+                                    )
+                                }
                             }
                         }
                     }
+
+                    BotaoContorno(
+                        onClick = {
+                            val agora = System.currentTimeMillis()
+                            repetirAPartirDe(
+                                sessao,
+                                atual.id,
+                                UUID.randomUUID().toString(),
+                                agora,
+                            )?.let(onRepetir)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = Espacamento.xs),
+                    ) { Text("Trocar esta fala e seguir") }
                 }
-                Text(m.texto)
-                m.ritmo?.let { Text(textoRitmo(it), style = MaterialTheme.typography.bodySmall) }
-                entrega?.let { turno ->
-                    textoViciosTurno(turno)?.let { linhaVicios ->
-                        Apoio(linhaVicios, estilo = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                BotaoTexto(onClick = {
-                    val agora = System.currentTimeMillis()
-                    repetirAPartirDe(
-                        sessao,
-                        m.id,
-                        UUID.randomUUID().toString(),
-                        agora,
-                    )?.let(onRepetir)
-                }) { Text("Repetir a partir daqui") }
             }
-            sessao.avaliacao
-                ?.comentarios
-                ?.filter {
-                    it.mensagemId == m.id
-                }?.forEach { c ->
-                    Cartao(cor = MaterialTheme.colorScheme.secondaryContainer, recuo = 14.dp, espaco = 6.dp) {
-                        Text(
-                            when (c.tipo) {
-                                TipoComentario.PONTO_FORTE -> "Ponto forte"
-                                TipoComentario.PONTO_FRACO -> "Ponto fraco"
-                                TipoComentario.NEUTRO -> "Neutro"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(c.texto)
-                        c.reescrita?.takeIf { it.isNotBlank() }?.let { Text("Como poderia ser: $it") }
-                    }
-                }
         }
     }
 }

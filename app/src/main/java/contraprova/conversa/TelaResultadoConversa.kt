@@ -1,39 +1,73 @@
 package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
+import contraprova.caso.Nivel
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioConversa
 import contraprova.ui.Apoio
+import contraprova.ui.ApoioNoBloco
+import contraprova.ui.BarraNota
 import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
-import contraprova.ui.BotaoExportarRelatorio
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoIcone
 import contraprova.ui.BotaoTexto
-import contraprova.ui.BotaoVoltarPadrao
-import contraprova.ui.CabecalhoCriterioResultado
 import contraprova.ui.Cartao
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EsperaCancelavel
 import contraprova.ui.Etiqueta
+import contraprova.ui.Fio
+import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
-import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.ParDeBotoes
 import contraprova.ui.Secao
+import contraprova.ui.Tela
 import contraprova.ui.Titulo
+import contraprova.ui.TopoTela
 import contraprova.ui.VinculoCriterioResultado
+import contraprova.ui.archivo
 import contraprova.ui.formatarAjusteNota
-import contraprova.ui.pagina
 import contraprova.ui.rememberEstadoAncorasResultado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -69,6 +103,7 @@ fun TelaResultadoConversa(
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
     var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
     val estadoAncoras = rememberEstadoAncorasResultado(inicial.id)
+    val tintas = LocalTintas.current
 
     suspend fun agendar() {
         try {
@@ -89,96 +124,290 @@ fun TelaResultadoConversa(
         if (s.avaliacao != null) agendar()
     }
     LaunchedEffect(s.tentativaDe) { original = s.tentativaDe?.let { arquivo.buscar(it) } }
-    Column(
-        Modifier.pagina(),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+
+    Tela(
+        cor = tintas.papel,
+        topo = {
+            TopoTela(
+                titulo = if (s.avaliacao != null) (s.persona?.nome ?: caso.empresa.nomeFantasia) else "Resultado da conversa",
+                subtitulo = if (s.avaliacao != null) "${caso.pedido.linha}, ${caso.nivel.rotuloNivel()}" else null,
+                onVoltar = ::voltarOuCancelar,
+            ) {
+                if (s.avaliacao != null) {
+                    BotaoIcone(
+                        IconesContraprova.Exportar,
+                        "Exportar em PDF",
+                        onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
+                    )
+                }
+            }
+        },
+        rodape =
+            if (s.avaliacao != null) {
+                {
+                    ParDeBotoes {
+                        BotaoContorno(
+                            onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Exportar PDF") }
+                        Botao(
+                            onClick = { onReplay(s) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Ver replay") }
+                    }
+                }
+            } else {
+                null
+            },
     ) {
-        BotaoVoltarPadrao(onClick = ::voltarOuCancelar)
-        Titulo("Resultado da conversa")
-        if (carregando) EsperaCancelavel("Avaliando a conversa…", modelo::cancelar)
-        erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
-        erroAgenda?.let {
-            PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria)
+        if (carregando || erro != null || erroAgenda != null || (estado.cancelada && s.avaliacao == null)) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = Espacamento.md),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+            ) {
+                if (carregando) EsperaCancelavel("Avaliando a conversa…", modelo::cancelar)
+                erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
+                erroAgenda?.let {
+                    PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria)
+                }
+                if (estado.cancelada && !carregando && s.avaliacao == null && erro == null) {
+                    Text("A avaliação foi cancelada.", style = Escala.corpo)
+                    Apoio("Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.")
+                    Botao(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
+                }
+            }
         }
-        if (estado.cancelada && !carregando && s.avaliacao == null && erro == null) {
-            Text("A avaliação foi cancelada.")
-            Apoio("Conclua a avaliação da conversa para liberar a exportação do relatório em PDF.")
-            Botao(onClick = { modelo.avaliar() }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar de novo") }
-        }
+
         s.avaliacao?.let { a ->
             val vinculos = remember(a) { vinculosConversa(a) }
             val criterios = avaliador.criterios.associateBy { it.id }
             val mensagens = remember(s.mensagens) { s.mensagens.associateBy { it.id } }
             val resumoEntrega = remember(s) { s.resumoEntregaEfetivo() }
+            val primeiroNomeCliente =
+                remember(s.persona?.nome) {
+                    s.persona
+                        ?.nome
+                        ?.trim()
+                        ?.split(Regex("\\s+"))
+                        ?.firstOrNull()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: "Cliente"
+                }
             val abrirReplayEm: (String) -> Unit = { mensagemId ->
                 if (onReplayEmMensagem != null) onReplayEmMensagem(s, mensagemId) else onReplay(s)
             }
-            PontuacaoTotalResultado(total = a.total)
-            textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
-                Etiqueta(rotulo)
-            }
-            Text(a.resumo)
-            val falasBase = falasDoResumo(a, s.mensagens)
-            if (falasBase.isEmpty()) {
-                Apoio("Este resumo não cita falas da conversa.")
-            } else {
-                Text("Baseado em", style = MaterialTheme.typography.labelLarge)
-                falasBase.forEach { fala ->
-                    Apoio("${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”")
-                }
-            }
-            CartaoEntregaFala(resumoEntrega, abrirReplayEm)
-            Titulo("Desfecho", estilo = MaterialTheme.typography.titleLarge)
-            Text(s.encerramento ?: "Encerrada por você")
-            ComentariosDoGerente("Ponto forte", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE), comReescrita = false)
-            ComentariosDoGerente("O que melhorar", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO), comReescrita = true)
-            if (s.tentativaDe != null) {
-                ComparacaoCard(
-                    comparacao = remember(original, a) { compararNotas(original?.avaliacao, a, avaliador.criterios.map { it.id }) },
-                    criterios = avaliador.criterios,
-                    entrega = remember(original, resumoEntrega) { compararEntrega(original?.resumoEntregaEfetivo(), resumoEntrega) },
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MARGEM_TELA, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    "${a.total}",
+                    Modifier.semantics { contentDescription = "Pontuação total: ${a.total} de 100" },
+                    style = Escala.nota.copy(fontSize = 96.sp, lineHeight = 82.sp),
                 )
-            }
-            Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
-            a.criterios.forEach { n ->
-                val c = criterios[n.criterioId]
-                val lacuna = lacunaDoCriterio(n, avaliador.criterios)
-                CartaoAncoradoResultado("criterio:${n.criterioId}", estadoAncoras) {
-                    CabecalhoCriterioResultado(c?.nome ?: n.criterioId, n.nota, c?.maximo ?: 0)
-                    Text(n.justificativa)
-                    textoAjusteConversa(n)?.let { Apoio(it) }
-                    BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
-                    mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
-                        val mensagem = mensagens[id]
-                        Apoio("“${mensagem?.texto ?: id}”")
-                        if (mensagem != null) {
-                            BotaoTexto(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
-                        }
-                    }
-                }
-            }
-            val citadas = vinculos.map { it.mensagemId }.distinct().mapNotNull(mensagens::get)
-            if (citadas.isNotEmpty()) {
-                Titulo("Falas citadas", estilo = MaterialTheme.typography.titleLarge)
-                citadas.forEach { m ->
-                    CartaoItemCitadoResultado(
-                        id = "mensagem:${m.id}",
-                        rotulo = if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
-                        texto = m.texto,
-                        criteriosVinculados =
-                            criteriosDaMensagem(vinculos, m.id).map { criterioId ->
-                                VinculoCriterioResultado("criterio:$criterioId", criterios[criterioId]?.nome ?: criterioId)
-                            },
-                        estadoAncoras = estadoAncoras,
+                Column(Modifier.weight(1f).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        s.encerramento ?: "Encerrada por você",
+                        style = Escala.corpo.copy(fontFamily = archivo(520), fontSize = 17.sp, lineHeight = 22.sp),
                     )
                 }
             }
-            BotaoExportarRelatorio({ relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) })
-            Botao(onClick = { onReplay(s) }, modifier = Modifier.fillMaxWidth()) { Text("Ver replay comentado") }
+
+            BlocoProporcaoFala(resumoEntrega, primeiroNomeCliente)
+
+            Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
+                a.criterios.forEach { n ->
+                    val c = criterios[n.criterioId]
+                    val nomeCriterio = c?.nome ?: n.criterioId
+                    val maximo = c?.maximo ?: 0
+                    Fio()
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { estadoAncoras.irPara("criterio:${n.criterioId}") }
+                            .padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Text(nomeCriterio, Modifier.weight(1f), style = Escala.corpo)
+                            Text(
+                                buildAnnotatedString {
+                                    withStyle(Escala.corpo.copy(fontFamily = archivo(680)).toSpanStyle()) {
+                                        append("${n.nota}")
+                                    }
+                                    withStyle(Escala.corpo.copy(color = tintas.tinta2).toSpanStyle()) {
+                                        append(" de $maximo")
+                                    }
+                                },
+                                Modifier.semantics { contentDescription = "$nomeCriterio: ${n.nota} de $maximo pontos" },
+                            )
+                        }
+                        if (maximo > 0) BarraNota(n.nota.toFloat() / maximo)
+                    }
+                }
+            }
+
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MARGEM_TELA, vertical = Espacamento.lg),
+                verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+            ) {
+                textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
+                    Etiqueta(rotulo)
+                }
+                Text(a.resumo, style = Escala.corpo)
+                val falasBase = falasDoResumo(a, s.mensagens)
+                if (falasBase.isEmpty()) {
+                    Apoio("Este resumo não cita falas da conversa.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Baseado em", style = MaterialTheme.typography.labelLarge)
+                        falasBase.forEach { fala ->
+                            Apoio("${if (fala.autor == Autor.GERENTE) "Você" else "Cliente"}: “${fala.texto}”")
+                        }
+                    }
+                }
+
+                CartaoEntregaFala(resumoEntrega, abrirReplayEm)
+
+                Fio()
+                Titulo("Desfecho", estilo = MaterialTheme.typography.titleLarge)
+                Text(s.encerramento ?: "Encerrada por você", style = Escala.corpo)
+
+                ComentariosDoGerente("Ponto forte", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FORTE), comReescrita = false)
+                ComentariosDoGerente("O que melhorar", comentariosDoGerente(a, s.mensagens, TipoComentario.PONTO_FRACO), comReescrita = true)
+
+                if (s.tentativaDe != null) {
+                    ComparacaoCard(
+                        comparacao = remember(original, a) { compararNotas(original?.avaliacao, a, avaliador.criterios.map { it.id }) },
+                        criterios = avaliador.criterios,
+                        entrega = remember(original, resumoEntrega) { compararEntrega(original?.resumoEntregaEfetivo(), resumoEntrega) },
+                    )
+                }
+
+                Fio()
+                Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
+                a.criterios.forEach { n ->
+                    val c = criterios[n.criterioId]
+                    val lacuna = lacunaDoCriterio(n, avaliador.criterios)
+                    CartaoAncoradoResultado("criterio:${n.criterioId}", estadoAncoras) {
+                        Text(c?.nome ?: n.criterioId, style = MaterialTheme.typography.titleMedium)
+                        Text(n.justificativa, style = Escala.corpo)
+                        textoAjusteConversa(n)?.let { Apoio(it) }
+                        BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
+                        mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
+                            val mensagem = mensagens[id]
+                            Apoio("“${mensagem?.texto ?: id}”")
+                            if (mensagem != null) {
+                                BotaoTexto(onClick = { estadoAncoras.irPara("mensagem:$id") }) { Text("Ver a fala citada") }
+                            }
+                        }
+                    }
+                }
+
+                val citadas = vinculos.map { it.mensagemId }.distinct().mapNotNull(mensagens::get)
+                if (citadas.isNotEmpty()) {
+                    Titulo("Falas citadas", estilo = MaterialTheme.typography.titleLarge)
+                    citadas.forEach { m ->
+                        CartaoItemCitadoResultado(
+                            id = "mensagem:${m.id}",
+                            rotulo = if (m.autor == Autor.GERENTE) "Gerente" else "Cliente",
+                            texto = m.texto,
+                            criteriosVinculados =
+                                criteriosDaMensagem(vinculos, m.id).map { criterioId ->
+                                    VinculoCriterioResultado("criterio:$criterioId", criterios[criterioId]?.nome ?: criterioId)
+                                },
+                            estadoAncoras = estadoAncoras,
+                        )
+                    }
+                }
+            }
         }
     }
     relatorioExportacao?.let { FolhaExportarRelatorio(it, onDispensar = { relatorioExportacao = null }) }
 }
+
+@Composable
+private fun BlocoProporcaoFala(
+    resumo: ResumoEntrega,
+    primeiroNomeCliente: String,
+) {
+    val tintas = LocalTintas.current
+    val pGerente = resumo.percentualGerente
+    val pCliente = resumo.percentualCliente
+    val totalPalavras = resumo.palavrasGerente + resumo.palavrasCliente
+    val descricao =
+        if (totalPalavras > 0) {
+            "Equilíbrio de fala: você falou $pGerente%, $primeiroNomeCliente falou $pCliente%."
+        } else {
+            "Sem falas registradas para calcular equilíbrio."
+        }
+
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+        if (totalPalavras > 0) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .heightIn(min = 96.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = descricao },
+            ) {
+                if (pGerente > 0) {
+                    BlocoTinta(
+                        cor = tintas.azul,
+                        modifier = Modifier.weight(pGerente.toFloat()).fillMaxHeight(),
+                        recuo = PaddingValues(start = MARGEM_TELA, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                        arranjo = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (pGerente >= 18) {
+                            Text("$pGerente%", style = Escala.titulo2)
+                            ApoioNoBloco("Você falou")
+                        }
+                    }
+                }
+                if (pCliente > 0) {
+                    BlocoTinta(
+                        cor = tintas.vermelho,
+                        modifier = Modifier.weight(pCliente.toFloat()).fillMaxHeight(),
+                        recuo = PaddingValues(start = 16.dp, end = MARGEM_TELA, top = 14.dp, bottom = 14.dp),
+                        arranjo = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (pCliente >= 18) {
+                            Text("$pCliente%", style = Escala.titulo2)
+                            ApoioNoBloco("$primeiroNomeCliente falou")
+                        }
+                    }
+                }
+            }
+        }
+        val textoEquilibrio =
+            when {
+                totalPalavras == 0 -> "Sem falas registradas."
+                pGerente in 40..54 -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Está dentro da faixa."
+                pGerente == 55 -> "O equilíbrio fica entre 40% e 55% para você. Está no limite."
+                pGerente < 40 -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Você falou abaixo da faixa."
+                else -> "O equilíbrio fica entre 40% e 55% para você ($pGerente% vs $pCliente%). Você falou acima da faixa."
+            }
+        Text(
+            textoEquilibrio,
+            Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 12.dp),
+            color = tintas.tinta2,
+            style = Escala.apoio,
+        )
+    }
+}
+
+private fun Nivel.rotuloNivel(): String =
+    when (this) {
+        Nivel.INICIANTE -> "iniciante"
+        Nivel.INTERMEDIARIO -> "intermediário"
+        Nivel.AVANCADO -> "avançado"
+    }
 
 /** Falas que sustentam o resumo, na ordem da conversa. Ids que não existem na sessão ficam de fora. */
 private fun falasDoResumo(
@@ -208,14 +437,15 @@ private fun ComentariosDoGerente(
     comReescrita: Boolean,
 ) {
     if (comentarios.isEmpty()) return
+    Fio()
     Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
     comentarios.forEach { (fala, comentario) ->
-        Cartao {
+        Cartao(cor = LocalTintas.current.bandeja) {
             Apoio("“${fala.texto}”")
-            Text(comentario.texto)
+            Text(comentario.texto, style = Escala.corpo)
             comentario.reescrita?.takeIf { comReescrita && it.isNotBlank() }?.let {
                 Text("Reescrita", style = MaterialTheme.typography.labelLarge)
-                Text(it)
+                Text(it, style = Escala.corpo)
             }
         }
     }
@@ -226,7 +456,7 @@ private fun ComparacaoCard(
     comparacao: ComparacaoNotas,
     criterios: List<CriterioConversa>,
     entrega: ComparacaoEntrega?,
-) = Cartao(espaco = 6.dp) {
+) = Cartao(cor = LocalTintas.current.bandeja, espaco = 6.dp) {
     Secao("Comparação com a tentativa original")
     Text("Original: ${notaOuSem(comparacao.originalTotal)} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}")
     comparacao.criterios.forEach { linha ->
@@ -243,7 +473,6 @@ private fun ComparacaoCard(
     }
 }
 
-/** Uma medida nas duas tentativas; some quando falta uma delas. */
 @Composable
 private fun LinhaDelta(
     rotulo: String,

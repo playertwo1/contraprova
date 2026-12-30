@@ -1,12 +1,14 @@
 package contraprova.conversa
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -15,14 +17,15 @@ import androidx.compose.ui.unit.sp
 import contraprova.ui.Apoio
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Cartao
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.Etiqueta
 import contraprova.ui.Fileira
+import contraprova.ui.Fio
 import contraprova.ui.LocalTintas
-import contraprova.ui.Titulo
+import contraprova.ui.Secao
 import contraprova.ui.numero
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CartaoEntregaFala(
     resumo: ResumoEntrega,
@@ -35,32 +38,12 @@ internal fun CartaoEntregaFala(
             lineHeight = 28.sp,
             fontWeight = FontWeight.Bold,
         )
-    Cartao(espaco = Espacamento.lg) {
-        Titulo("Entrega da fala", estilo = MaterialTheme.typography.titleLarge)
-        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
-            Apoio("Equilíbrio de fala", estilo = MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth()) {
-                Text(
-                    "Você ${resumo.percentualGerente}% · ${formatarPalavras(resumo.palavrasGerente)}",
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                    "Cliente ${resumo.percentualCliente}% · ${formatarPalavras(resumo.palavrasCliente)}",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            val descricaoBarra =
-                "Equilíbrio de fala: você ${resumo.percentualGerente}%, ${formatarPalavras(resumo.palavrasGerente)}; " +
-                    "cliente ${resumo.percentualCliente}%, ${formatarPalavras(resumo.palavrasCliente)}"
-            Canvas(Modifier.fillMaxWidth().height(16.dp).semantics { contentDescription = descricaoBarra }) {
-                val total = resumo.percentualGerente + resumo.percentualCliente
-                drawRect(if (total > 0) tintas.vermelho else tintas.fio)
-                if (total > 0) drawRect(tintas.azul, size = Size(size.width * resumo.percentualGerente / total, size.height))
-            }
-            Apoio("Meta equilibrada: 40–55% você", estilo = MaterialTheme.typography.bodySmall)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+    ) {
+        Fio()
+        Secao("Entrega da fala")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
@@ -74,22 +57,20 @@ internal fun CartaoEntregaFala(
                     Text(
                         text = "${resumo.ritmoMedioPpm} ppm",
                         style = estiloMetricaGrande,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = tintas.tinta,
                         modifier =
                             Modifier.semantics {
                                 contentDescription = "Ritmo médio: ${resumo.ritmoMedioPpm} palavras por minuto"
                             },
                     )
-                    Apoio(formatarPausasLongas(resumo.pausasLongas), estilo = MaterialTheme.typography.bodySmall)
+                    Apoio(formatarPausasLongas(resumo.pausasLongas), estilo = Escala.apoio)
                 } else {
                     Apoio(
                         "—",
-                        Modifier.semantics {
-                            contentDescription = "Ritmo médio indisponível"
-                        },
+                        Modifier.semantics { contentDescription = "Ritmo médio indisponível" },
                         estilo = estiloMetricaGrande,
                     )
-                    Apoio("Requer ditado por voz com ritmo autorizado.", estilo = MaterialTheme.typography.bodySmall)
+                    Apoio("Requer ditado por voz com ritmo autorizado.", estilo = Escala.apoio)
                 }
             }
             Column(
@@ -100,7 +81,7 @@ internal fun CartaoEntregaFala(
                 Text(
                     text = "${resumo.totalVicios}",
                     style = estiloMetricaGrande,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = tintas.tinta,
                     modifier =
                         Modifier.semantics {
                             contentDescription = "Vícios de linguagem: ${resumo.totalVicios}"
@@ -111,7 +92,7 @@ internal fun CartaoEntregaFala(
                         resumo.topVicios.take(4).forEach { Etiqueta("${it.termo} ×${it.ocorrencias}") }
                     }
                 } else {
-                    Apoio("Nenhum vício detectado", estilo = MaterialTheme.typography.bodySmall)
+                    Apoio("Nenhum vício detectado", estilo = Escala.apoio)
                 }
             }
         }
@@ -120,12 +101,14 @@ internal fun CartaoEntregaFala(
                 Cartao(cor = tintas.bandeja, espaco = Espacamento.xs) {
                     Text("Monólogo longo no turno ${maior.indiceTurno}", style = MaterialTheme.typography.titleMedium)
                     Text(formatarDetalheMonologo(maior), style = MaterialTheme.typography.bodyMedium)
-                    BotaoTexto({ onVerNoReplay(maior.mensagemId) }, contentPadding = PaddingValues(vertical = 4.dp)) { Text("Ver no replay →") }
+                    BotaoTexto({ onVerNoReplay(maior.mensagemId) }, contentPadding = PaddingValues(vertical = 4.dp)) {
+                        Text("Ver no replay →")
+                    }
                 }
             } else {
                 Apoio(
                     "Maior turno: turno ${maior.indiceTurno} (${formatarDetalheMonologo(maior)}) · sem monólogo longo.",
-                    estilo = MaterialTheme.typography.bodySmall,
+                    estilo = Escala.apoio,
                 )
             }
         }

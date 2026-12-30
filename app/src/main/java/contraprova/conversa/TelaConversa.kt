@@ -2,6 +2,7 @@ package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,22 +13,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +51,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.createSavedStateHandle
@@ -59,17 +63,19 @@ import contraprova.caso.Caso
 import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.progresso.RegistrarTempoAtivo
-import contraprova.ui.Botao
-import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.DialogoConfirmacao
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EsperaCancelavel
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.Molas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Raios
+import contraprova.ui.RotuloComIcone
+import contraprova.ui.Tela
 import contraprova.ui.ouDireto
 
 @Composable
@@ -96,7 +102,6 @@ fun TelaConversa(
         viewModel(key = "conversa-${inicial.id}") {
             ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa, salvo = createSavedStateHandle())
         }
-    // O ViewModel sobrevive à recriação; o callback da tela não: registra ao entrar e solta ao sair.
     DisposableEffect(modelo, onSessao) {
         modelo.definirAoSessao(onSessao)
         onDispose { modelo.definirAoSessao(null) }
@@ -136,12 +141,11 @@ fun TelaConversa(
 
     var mostrarContexto by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var abaContexto by rememberSaveable(inicial.id) { mutableStateOf(AbaContextoConversa.DOSSIE) }
-    var fatoSelecionadoId by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
+    var fatosAbertos by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var confirmarAvaliacao by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var confirmarReenvioEdicao by rememberSaveable(inicial.id) { mutableStateOf(false) }
 
     val fatosRevelados = remember(caso.fatosOcultos, sessao.fatosRevelados) { resolverFatosRevelados(caso, sessao.fatosRevelados) }
-    val fatoSelecionado = remember(fatosRevelados, fatoSelecionadoId) { fatosRevelados.find { it.id == fatoSelecionadoId } }
     val numerosFalas =
         remember(sessao.mensagens) {
             sessao.mensagens
@@ -153,9 +157,7 @@ fun TelaConversa(
     val edicao = remember(sessao, estado.editandoMensagemId) { estado.edicao() }
     val mostrarCompositor = !fechado || edicao != null
 
-    // Celular deitado tem pouca altura: cabeçalho e ações ficam em uma linha só para sobrar espaço para as mensagens.
     val telaBaixa = LocalConfiguration.current.screenHeightDp < 480
-    // Deitado com o teclado aberto sobram uns 120 dp: ficam só o campo e Enviar, e o resto da parte de baixo rola.
     var semEspaco by remember { mutableStateOf(false) }
     val alturaMinima = with(LocalDensity.current) { 200.dp.roundToPx() }
 
@@ -236,84 +238,33 @@ fun TelaConversa(
         ultimoIndiceRolagemConversa(sessao.mensagens.size)?.let { estadoLista.animateScrollToItem(it) }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .imePadding()
-            .onSizeChanged { semEspaco = it.height < alturaMinima },
-    ) {
-        if (!semEspaco) {
-            CabecalhoConversa(
-                sessao = sessao,
-                nomeEmpresa = caso.empresa.nomeFantasia,
-                limiteFalas = cliente.limiteFalas,
-                voz = voz,
-                emLinhaUnica = telaBaixa,
-                mostrarDica = !fechado && !estado.carregando && edicao == null,
-                mostrarMaosLivres = !fechado && edicao == null && voz.ditadoDisponivel,
-                onVoltar = ::voltar,
-                onAbrirDica = modelo::abrirDica,
-                onAbrirContexto = { mostrarContexto = true },
-            )
-            if (fatosRevelados.isNotEmpty()) {
-                FaixaFatosRevelados(fatosRevelados, fatoSelecionado) { fato ->
-                    fatoSelecionadoId = fato.id.takeIf { it != fatoSelecionadoId }
-                }
-            }
-        }
+    val maosLivresVisivel = voz.maosLivres && mostrarCompositor
+    val tintas = LocalTintas.current
 
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            estadoLista,
-            contentPadding = PaddingValues(Espacamento.lg),
-            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            if (sessao.mensagens.isEmpty()) item(key = "abertura-conversa") { CartaoAberturaConversa(caso, sessao.persona?.nome) }
-            val podeEditar = sessao.avaliacao == null && !estado.carregando
-            itemsIndexed(sessao.mensagens, key = { _, it -> it.id }) { indice, mensagem ->
-                val doGerente = mensagem.autor == Autor.GERENTE
-                val emEdicao = edicao?.takeUnless { estado.carregando }
-                BolhaMensagem(
-                    mensagem = mensagem,
-                    modifier = Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), fadeOutSpec = null),
-                    voz = voz.takeIf { !doGerente && it.leituraDisponivel },
-                    editando = emEdicao?.mensagemId == mensagem.id,
-                    esmaecida = emEdicao != null && indice > emEdicao.indice,
-                    numeroFala = numerosFalas[mensagem.id],
-                    onEditar = { iniciarEdicao(mensagem.id) }.takeIf { podeEditar && doGerente },
-                )
-            }
-        }
-
-        // Invertida: começa pelo campo, que fica embaixo; avisos longos são vistos rolando para cima.
+    if (maosLivresVisivel && !telaBaixa && !semEspaco) {
+        TelaMaosLivres(
+            sessao = sessao,
+            limiteFalas = cliente.limiteFalas,
+            voz = voz,
+            transcricao = estado.texto,
+            erro = estado.erro,
+            onTentarDeNovo = ::enviarMensagem,
+            onCancelarTurno = ::cancelarTurno,
+        )
+    } else {
         val rolagemEntrada = rememberScrollState()
-        // O teclado abriu ou fechou e os botões mudaram de lugar: o campo e Enviar voltam à vista.
         LaunchedEffect(semEspaco) { rolagemEntrada.scrollTo(0) }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(if (telaBaixa || semEspaco) Modifier.verticalScroll(rolagemEntrada, reverseScrolling = true) else Modifier)
-                .padding(horizontal = Espacamento.lg, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val botaoEnviar: @Composable (Modifier) -> Unit = { modificador ->
-                Botao(
-                    onClick = ::enviarOuConfirmarReenvio,
-                    enabled = podeEnviar(sessao, cliente.limiteFalas, estado.texto, estado.carregando, editando = edicao != null),
-                    modifier = modificador,
-                ) { Text(if (edicao != null) "Reenviar" else "Enviar") }
-            }
-            // Nunca avalia com resposta pendente, em edição ou no limite de falas: a avaliação espera o último turno chegar.
+
+        val entradaCompositor: @Composable () -> Unit = {
+            val podeEnviarAgora = podeEnviar(sessao, cliente.limiteFalas, estado.texto, estado.carregando, editando = edicao != null)
             val mostrarAvaliar = podeAvaliar(sessao) && !estado.carregando && edicao == null
-            val botaoAvaliar: @Composable (Modifier) -> Unit = { modificador ->
-                BotaoContorno(::encerrarEAvaliar, modificador) { Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar") }
-            }
-            val maosLivresVisivel = voz.maosLivres && mostrarCompositor
             val comTeclado = mostrarCompositor && !maosLivresVisivel
 
-            if (semEspaco && mostrarAvaliar) botaoAvaliar(Modifier.fillMaxWidth())
+            if (semEspaco && mostrarAvaliar) {
+                BotaoTexto(::encerrarEAvaliar, Modifier.fillMaxWidth()) {
+                    Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
+                }
+            }
             estado.erro?.let { PainelErroIa(it, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria) }
             voz.aviso?.let { AvisoVoz(it, voz::fecharAviso) }
             AnimatedVisibility(
@@ -326,41 +277,159 @@ fun TelaConversa(
             }
             if (edicao != null && !estado.carregando) BannerEdicaoFala(edicao, ::cancelarEdicao)
             if (maosLivresVisivel) {
-                BarraModoMaosLivres(voz, estado.texto, compacta = telaBaixa || semEspaco, onCancelarTurno = ::cancelarTurno)
-            } else if (mostrarCompositor) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Espacamento.sm), verticalAlignment = Alignment.CenterVertically) {
+                BarraModoMaosLivres(voz, estado.texto, compacta = true, onCancelarTurno = ::cancelarTurno)
+            } else if (comTeclado) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     OutlinedTextField(
                         value = estado.texto,
                         onValueChange = {
                             voz.interromperDitado()
                             modelo.editar(it)
                         },
-                        modifier = Modifier.weight(1f).focusRequester(focoCompositor),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .focusRequester(focoCompositor)
+                                .animateContentSize(Molas.campo.ouDireto()),
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
+                        maxLines = 5,
+                        shape = RoundedCornerShape(Raios.campo),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = tintas.papel,
+                                unfocusedContainerColor = tintas.papel,
+                                disabledContainerColor = tintas.papel,
+                                focusedBorderColor = tintas.azulTexto,
+                                unfocusedBorderColor = tintas.tinta2,
+                            ),
                     )
-                    if (voz.ditadoDisponivel) {
-                        IconButton(onClick = voz::tocarMicrofone, enabled = !estado.carregando) {
-                            if (voz.gravando) {
-                                Icon(IconesContraprova.Parar, "Parar ditado", tint = LocalTintas.current.azulTexto)
-                            } else {
-                                Icon(IconesContraprova.Microfone, "Ditar fala")
-                            }
-                        }
-                    }
-                    if (semEspaco) botaoEnviar(Modifier)
+                    BotaoEnviarRedondo(
+                        editando = edicao != null,
+                        habilitado = podeEnviarAgora,
+                        onClick = ::enviarOuConfirmarReenvio,
+                    )
                 }
             }
-            // Sem espaço, Enviar já está ao lado do campo e Encerrar, no alto desta parte rolável.
-            if (telaBaixa && comTeclado && mostrarAvaliar && !semEspaco) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
-                    botaoEnviar(Modifier.weight(1f))
-                    botaoAvaliar(Modifier.weight(1f))
+            sessao.encerramento?.let { Text("O cliente encerrou: $it", style = Escala.apoio) }
+            if (!semEspaco && (comTeclado || mostrarAvaliar)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (comTeclado && voz.ditadoDisponivel) {
+                        BotaoTexto(
+                            onClick = voz::tocarMicrofone,
+                            enabled = !estado.carregando,
+                            modifier =
+                                Modifier.semantics {
+                                    contentDescription = if (voz.gravando) "Parar ditado" else "Ditar fala"
+                                },
+                            cor = if (voz.gravando) tintas.azulTexto else tintas.tinta,
+                        ) {
+                            RotuloComIcone(
+                                if (voz.gravando) "Parar ditado" else "Ditar",
+                                if (voz.gravando) IconesContraprova.Parar else IconesContraprova.Microfone,
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier)
+                    }
+                    if (mostrarAvaliar) {
+                        BotaoTexto(::encerrarEAvaliar) {
+                            Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
+                        }
+                    }
+                }
+            } else if (semEspaco && comTeclado && voz.ditadoDisponivel) {
+                BotaoTexto(
+                    onClick = voz::tocarMicrofone,
+                    enabled = !estado.carregando,
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = if (voz.gravando) "Parar ditado" else "Ditar fala"
+                        },
+                ) {
+                    RotuloComIcone("Ditar", IconesContraprova.Microfone)
+                }
+            }
+        }
+
+        Tela(
+            modifier = Modifier.onSizeChanged { semEspaco = it.height < alturaMinima },
+            cor = tintas.bandeja,
+            corTopo = tintas.papel,
+            corRodape = tintas.papel,
+            rolagem = null,
+            topo =
+                if (!semEspaco) {
+                    {
+                        CabecalhoConversa(
+                            sessao = sessao,
+                            limiteFalas = cliente.limiteFalas,
+                            voz = voz,
+                            mostrarDica = !fechado && !estado.carregando && edicao == null,
+                            mostrarMaosLivres = !fechado && edicao == null && voz.ditadoDisponivel,
+                            onVoltar = ::voltar,
+                            onAbrirDica = modelo::abrirDica,
+                            onAbrirContexto = { mostrarContexto = true },
+                        )
+                    }
+                } else {
+                    null
+                },
+            rodape =
+                if (!semEspaco) {
+                    { entradaCompositor() }
+                } else {
+                    null
+                },
+        ) {
+            if (!semEspaco && fatosRevelados.isNotEmpty()) {
+                FaixaFatosRevelados(fatosRevelados, fatosAbertos) { fatosAbertos = !fatosAbertos }
+            }
+            if (!semEspaco) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    estadoLista,
+                    contentPadding = PaddingValues(horizontal = MARGEM_TELA, vertical = Espacamento.lg),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (sessao.mensagens.isEmpty()) {
+                        item(key = "abertura-conversa") { CartaoAberturaConversa(caso, sessao.persona?.nome) }
+                    }
+                    val podeEditar = sessao.avaliacao == null && !estado.carregando
+                    itemsIndexed(sessao.mensagens, key = { _, it -> it.id }) { indice, mensagem ->
+                        val doGerente = mensagem.autor == Autor.GERENTE
+                        val emEdicao = edicao?.takeUnless { estado.carregando }
+                        BolhaMensagem(
+                            mensagem = mensagem,
+                            modifier = Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), fadeOutSpec = null),
+                            voz = voz.takeIf { !doGerente && it.leituraDisponivel },
+                            editando = emEdicao?.mensagemId == mensagem.id,
+                            esmaecida = emEdicao != null && indice > emEdicao.indice,
+                            numeroFala = numerosFalas[mensagem.id],
+                            onEditar = { iniciarEdicao(mensagem.id) }.takeIf { podeEditar && doGerente },
+                        )
+                    }
                 }
             } else {
-                if (comTeclado && !semEspaco) botaoEnviar(Modifier.fillMaxWidth())
-                sessao.encerramento?.let { Text("O cliente encerrou: $it", style = MaterialTheme.typography.bodyMedium) }
-                if (mostrarAvaliar && !semEspaco) botaoAvaliar(Modifier.fillMaxWidth())
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(tintas.papel)
+                        .verticalScroll(rolagemEntrada, reverseScrolling = true)
+                        .padding(horizontal = MARGEM_TELA, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    entradaCompositor()
+                }
             }
         }
     }
@@ -426,6 +495,34 @@ fun TelaConversa(
 }
 
 @Composable
+private fun BotaoEnviarRedondo(
+    editando: Boolean,
+    habilitado: Boolean,
+    onClick: () -> Unit,
+) {
+    val tintas = LocalTintas.current
+    val rotulo = if (editando) "Reenviar fala" else "Enviar fala"
+    Surface(
+        onClick = onClick,
+        enabled = habilitado,
+        modifier =
+            Modifier
+                .size(56.dp)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = rotulo
+                },
+        shape = CircleShape,
+        color = if (habilitado) tintas.azul else tintas.fio,
+        contentColor = if (habilitado) tintas.sobreAzul else tintas.tinta2,
+    ) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Icon(IconesContraprova.Enviar, contentDescription = null, Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
 private fun AvisoVoz(
     aviso: String,
     onFechar: () -> Unit,
@@ -459,7 +556,6 @@ private fun FaixaGravando(voz: ControleVoz) {
         ) {
             Icon(IconesContraprova.Microfone, null, Modifier.size(18.dp), tintas.azulTexto)
             Text("Gravando · pt-BR", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            // A faixa ainda responde ao toque enquanto some; depois do ditado, Cancelar apagaria o que foi digitado.
             BotaoTexto({ if (voz.gravando) voz.pararDitado() }) { Text("Parar") }
             BotaoTexto({ if (voz.gravando) voz.cancelarDitado() }) { Text("Cancelar") }
         }
