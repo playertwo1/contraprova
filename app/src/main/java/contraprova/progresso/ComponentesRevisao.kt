@@ -31,23 +31,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import contraprova.ui.BotaoTexto
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
+import contraprova.ui.Fio
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalTintas
 import contraprova.ui.Raios
@@ -63,31 +59,10 @@ internal fun BannerAcaoRevisao(
     onAcao: () -> Unit,
 ) {
     val tintas = LocalTintas.current
-    val empilhar = LocalDensity.current.fontScale >= 1.5f
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Raios.papel),
-        color = tintas.bandeja,
-        border = BorderStroke(1.dp, tintas.fio),
-    ) {
-        if (empilhar) {
-            Column(
-                Modifier.padding(Espacamento.lg),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            ) {
-                Text(texto, color = tintas.tinta2, style = Escala.apoio)
-                BotaoTexto(onClick = onAcao) { Text(rotuloAcao) }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(Espacamento.lg),
-                horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(texto, Modifier.weight(1f), color = tintas.tinta2, style = Escala.apoio)
-                BotaoTexto(onClick = onAcao) { Text(rotuloAcao) }
-            }
-        }
+    Column(Modifier.fillMaxWidth()) {
+        Fio()
+        Text(texto, Modifier.padding(top = 12.dp), color = tintas.tinta2, style = Escala.apoio)
+        BotaoTexto(onClick = onAcao, contentPadding = PaddingValues(vertical = 8.dp)) { Text(rotuloAcao) }
     }
 }
 
@@ -140,8 +115,6 @@ internal fun BarraFilasRevisao(
                         selecionada = filaAtual == fila,
                         onClick = { onSelecionar(fila) },
                         modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -156,8 +129,6 @@ private fun ItemFilaRevisao(
     selecionada: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
 ) {
     val tintas = LocalTintas.current
     val estiloContador = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
@@ -168,7 +139,7 @@ private fun ItemFilaRevisao(
                 .clip(RoundedCornerShape(Raios.papel))
                 .background(if (selecionada) tintas.azulClaro else Color.Transparent)
                 .selectable(selected = selecionada, role = Role.Tab, onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 2.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -176,8 +147,6 @@ private fun ItemFilaRevisao(
             style = estiloContador,
             color = if (selecionada) tintas.azulTexto else tintas.tinta2,
             textAlign = TextAlign.Center,
-            maxLines = maxLines,
-            overflow = overflow,
         )
     }
 }
@@ -261,27 +230,12 @@ internal fun CitacaoContextoRevisao(
     fala: String,
     modifier: Modifier = Modifier,
 ) {
-    val tintas = LocalTintas.current
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(
-                    tintas.bandeja,
-                    RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
-                ).drawBehind {
-                    val larguraBarra = 4.dp.toPx()
-                    val inicioX = if (layoutDirection == LayoutDirection.Rtl) size.width - larguraBarra else 0f
-                    drawRect(color = tintas.azulTexto, topLeft = Offset(inicioX, 0f), size = Size(larguraBarra, size.height))
-                },
-    ) {
-        Text(
-            text = "“$fala”",
-            style = Escala.corpo.copy(fontSize = 17.sp, lineHeight = 23.sp),
-            color = tintas.tinta,
-            modifier = Modifier.padding(PaddingValues(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)),
-        )
-    }
+    Text(
+        text = "“$fala”",
+        style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.sp),
+        color = LocalTintas.current.tinta2,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

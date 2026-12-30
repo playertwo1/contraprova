@@ -340,8 +340,7 @@ fun App(
                 rota =
                     when {
                         existente.persona == null -> Rota.PERSONA
-                        existente.fechada(Dependencias.clienteVirtual.limiteFalas) ||
-                            existente.avaliacao != null -> Rota.RESULTADO_CONVERSA
+                        existente.avaliacao != null -> Rota.RESULTADO_CONVERSA
                         else -> Rota.CONVERSA
                     }
             }

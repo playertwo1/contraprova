@@ -24,6 +24,7 @@ data class ResultadoMeta(
 
 private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 private val FORMATO_DATA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", PT_BR)
+private val FORMATO_DIA_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", PT_BR)
 
 private fun percentual(valor: Double) = String.format(PT_BR, "%.0f%%", valor * 100)
 
@@ -162,6 +163,12 @@ fun textoSemana(
     return "Semana ${s.numero}: ${s.sessoesNaFaixa} na faixa de 10–20 min, ${s.sessoesForaDaFaixa} fora, ${s.sessoesSemMedida} sem medida, de ${s.sessoesAvaliadas} sessões avaliadas; " +
         "duração média $media; casos novos ${s.casosNovos}, repetições ${s.repeticoes}; $cobertura"
 }
+
+/** "10 dez": cabe embaixo de uma coluna do gráfico. */
+internal fun diaEMes(
+    ms: Long,
+    zona: ZoneId,
+): String = FORMATO_DIA_MES.format(Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()).removeSuffix(".")
 
 internal fun dataCurta(
     ms: Long,

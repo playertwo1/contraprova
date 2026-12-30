@@ -97,7 +97,7 @@ class FormularioDecisaoComposeTest {
                 "Confiança alta com 2 documentos faltando?",
             ).performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("Concluir decisão").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Concluir decisão").assertIsNotEnabled()
 
         // Slider de confiança expõe descrição para TalkBack.
         compose
@@ -168,7 +168,7 @@ class FormularioDecisaoComposeTest {
             .onNodeWithText(
                 "A justificativa deve ter ao menos 30 caracteres.",
             ).assertDoesNotExist()
-        compose.onNodeWithText("Concluir decisão").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Concluir decisão").assertIsEnabled()
     }
 
     @Test fun telaContraprovaExibeSemanticaTalkBackPermiteTocarRotuloERemoverCondicoes() {
@@ -285,7 +285,6 @@ class FormularioDecisaoComposeTest {
 
         compose
             .onNodeWithText("Enviar resposta")
-            .performScrollTo()
             .assertIsEnabled()
             .performClick()
         assertEquals(

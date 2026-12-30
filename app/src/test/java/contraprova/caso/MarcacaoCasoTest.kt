@@ -1,7 +1,9 @@
 package contraprova.caso
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +58,30 @@ class MarcacaoCasoTest {
             marcacao.alternar(numero.id)
 
             assertFalse(marcacao.marcado(numero.id))
+            assertTrue(marcacao.marcado("pedido.valor"))
+        }
+
+    @Test fun toqueAntesDaPrimeiraLeituraTerminaIgualAoGuardado() =
+        runBlocking {
+            val arquivo = Memoria()
+            val leitura = CompletableDeferred<Unit>()
+            val lento =
+                object : ArquivoMarcas by arquivo {
+                    override suspend fun doCaso(casoId: String): MarcasCaso {
+                        val antiga = arquivo.guardado
+                        leitura.await()
+                        return antiga
+                    }
+                }
+            val marcacao = MarcacaoCaso("caso", lento, CoroutineScope(Dispatchers.Unconfined))
+            val carga = launch(Dispatchers.Unconfined) { marcacao.carregar() }
+
+            marcacao.alternar(numero.id)
+            leitura.complete(Unit)
+            carga.join()
+
+            assertEquals(listOf("pedido.valor", numero.id), arquivo.guardado.numeros)
+            assertTrue(marcacao.marcado(numero.id))
             assertTrue(marcacao.marcado("pedido.valor"))
         }
 

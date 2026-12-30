@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
-private val RECUO_BOTAO = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+private val RECUO_BOTAO = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 private val RECUO_TEXTO = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 /** Afunda como um carimbo enquanto o dedo está em cima. Só a camada muda; nada é medido de novo. */

@@ -13,8 +13,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +40,7 @@ import contraprova.caso.CitarNumeros
 import contraprova.caso.NumeroDossie
 import contraprova.caso.citarNumero
 import contraprova.ui.BotaoTexto
+import contraprova.ui.Deslizante
 import contraprova.ui.Escala
 import contraprova.ui.Fileira
 import contraprova.ui.Fio
@@ -130,24 +129,17 @@ fun FormularioDecisao(
                         ),
                 )
             }
-            Slider(
-                value = confianca.toFloat(),
-                onValueChange = { novo ->
+            Deslizante(
+                valor = confianca.toFloat(),
+                onValor = { novo ->
                     val inteiro = novo.roundToInt().coerceIn(0, 100)
                     if (inteiro != confianca) {
                         onDecisao(decisao.copy(confianca = inteiro))
                     }
                 },
-                onValueChangeFinished = {
+                onFim = {
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 },
-                valueRange = 0f..100f,
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = tintas.azul,
-                        activeTrackColor = tintas.azul,
-                        inactiveTrackColor = tintas.fio,
-                    ),
                 modifier =
                     Modifier
                         .fillMaxWidth()

@@ -129,9 +129,9 @@ fun FolhaExportarRelatorio(
                 )
                 val rotuloPaginas =
                     if (estado.paginasEstimadas == 1) {
-                        "Página 1 de 1, A4"
+                        "Prévia · 1 página A4"
                     } else {
-                        "Página 1 de ${estado.paginasEstimadas}, A4"
+                        "Prévia · ${estado.paginasEstimadas} páginas A4"
                     }
                 Text(
                     text = rotuloPaginas,

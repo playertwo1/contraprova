@@ -21,7 +21,7 @@ class RecriacaoActivityTest {
         salvarCasoRecriacao()
         ActivityScenario.launch(MainActivity::class.java).use { cenario ->
             clicar("Casos")
-            achar("Todos os setores") // o Início também pode mostrar a empresa: espera a lista abrir
+            achar("Setor e ordem") // o Início também pode mostrar a empresa: espera a lista abrir
             clicar("Padaria Recriação")
             achar("Conversar")
 
@@ -42,7 +42,7 @@ class RecriacaoActivityTest {
             achar("Revisões pendentes")
             clicar("Voltar")
             clicar("Casos")
-            achar("Todos os setores")
+            achar("Setor e ordem")
             clicar("Padaria Recriação")
             achar("Conversar")
 
@@ -90,7 +90,7 @@ class RecriacaoActivityTest {
         no: AccessibilityNodeInfo?,
         texto: String,
     ): AccessibilityNodeInfo? {
-        if (no == null || no.text?.toString() == texto) return no
+        if (no == null || no.text?.toString() == texto || no.contentDescription?.toString() == texto) return no
         return (0 until no.childCount).firstNotNullOfOrNull { procurar(no.getChild(it), texto) }
     }
 

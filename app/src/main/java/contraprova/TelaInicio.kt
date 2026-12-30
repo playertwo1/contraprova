@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.analise.Etapa
@@ -217,7 +216,7 @@ internal fun TelaInicio(
                     ) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             CapaCaso(destaque, 136.dp, decorativa = true)
-                            Text(destaque.empresa.nomeFantasia, Modifier.weight(1f).semantics { heading() }, style = Escala.titulo2)
+                            TituloInteiro(destaque.empresa.nomeFantasia, Escala.titulo2, Modifier.weight(1f))
                         }
                         if (parada != null) {
                             Text("${parada.etapa}. Você parou ${quandoParou(parada.atualizadaEm)}.")
@@ -238,7 +237,7 @@ internal fun TelaInicio(
                     val revisoes = rotuloEntradaRevisoes(resumo)
                     revisoes?.let { LinhaIr(it, onAbrirRevisoes, fio = false) }
                     if (destaque != null || conectada) {
-                        LinhaIr("Treinar ${recomendacao.competencia.rotulo.lowercase()}", onAbrirTreino, apoio = recomendacao.justificativa, fio = revisoes != null)
+                        LinhaIr("Treinar ${recomendacao.competencia.rotulo.lowercase()}", onAbrirTreino, apoio = recomendacao.resumo, fio = revisoes != null)
                         LinhaIr("Novo caso", onNovoCaso, apoio = "A IA inventa a empresa e os números")
                     }
                     if (destaque != null) LinhaIr("Casos prontos", onAbrirCasosReferencia)
@@ -271,6 +270,7 @@ private fun SemanaInicio(
         }
     Column(Modifier.padding(MARGEM_TELA)) {
         DiasDaSemana(sequencia)
+        Spacer(Modifier.height(8.dp))
         Text("${textoMetaSemanal(metricas.sessoesNaSemana, metricas.metaSemanal)} nesta semana", style = Escala.apoio)
         Row(
             Modifier

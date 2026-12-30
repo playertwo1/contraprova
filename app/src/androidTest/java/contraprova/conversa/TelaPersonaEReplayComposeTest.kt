@@ -296,7 +296,7 @@ class TelaPersonaEReplayComposeTest {
         compose.onNodeWithText("“Terceira fala bem mais longa para propor próximo passo”").assertIsDisplayed()
         compose.onNodeWithText("Anterior").performClick()
         compose.onNodeWithText("“Resposta do cliente com detalhes importantes”").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Fala 1 de 3, você, 4 palavras").performClick()
+        compose.onNodeWithContentDescription("Fala 1 de 3, você, 3 palavras").performClick()
         compose.onNodeWithText("“Primeira fala curta”").assertIsDisplayed()
     }
 

@@ -123,7 +123,6 @@ class PercursoConversaTest {
             achar("Baseado em")
             achar("Você: “$FALA_PERGUNTA”")
             achar("Você: “$FALA_PROPOSTA”")
-            achar("Desfecho")
             achar("Encerrada por você")
             achar("Ponto forte")
             achar(COMENTARIO_FORTE)

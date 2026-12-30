@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -152,7 +153,13 @@ fun TelaTreino(
             Spacer(Modifier.height(8.dp))
             TituloGrande(recomendacao.competencia.rotulo)
             Spacer(Modifier.height(14.dp))
-            Text(recomendacao.justificativa, color = tintas.tinta, style = Escala.corpo)
+            var contaAberta by rememberSaveable { mutableStateOf(false) }
+            Text(if (contaAberta) recomendacao.justificativa else recomendacao.resumo, color = tintas.tinta, style = Escala.corpo)
+            if (recomendacao.resumo != recomendacao.justificativa) {
+                BotaoTexto({ contaAberta = !contaAberta }, contentPadding = PaddingValues(vertical = 8.dp)) {
+                    Text(if (contaAberta) "Mostrar menos" else "Por que este treino")
+                }
+            }
             Spacer(Modifier.height(24.dp))
             Text(
                 "Nível",

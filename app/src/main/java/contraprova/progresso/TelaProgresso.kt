@@ -325,7 +325,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
                             )
                         }
                     }
-                    Apoio(if (semana == emCurso) "Esta" else dataCurta(semana.inicioMs, zona))
+                    Apoio(if (semana == emCurso) "Esta" else diaEMes(semana.inicioMs, zona))
                     Text("${semana.sessoesNaFaixa}/$meta", style = Escala.numero)
                 }
             }

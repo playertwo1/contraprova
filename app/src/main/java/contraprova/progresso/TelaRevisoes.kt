@@ -33,8 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +51,7 @@ import contraprova.ui.Molas
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Tela
 import contraprova.ui.Titulo
+import contraprova.ui.TituloGrande
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 import contraprova.ui.ouDireto
@@ -248,14 +247,9 @@ fun TelaRevisoes(
                     if (aoCompor != null) {
                         SideEffect { aoCompor(itemAtual.id) }
                     }
-                    Text(
-                        text = perguntaDaRevisao(itemAtual),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 18.dp)
-                                .semantics { heading() },
-                        style = Escala.titulo1,
+                    TituloGrande(
+                        perguntaDaRevisao(itemAtual),
+                        Modifier.fillMaxWidth().padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 18.dp),
                     )
                     itemAtual.contexto?.takeIf(String::isNotBlank)?.let { fala ->
                         CitacaoContextoRevisao(

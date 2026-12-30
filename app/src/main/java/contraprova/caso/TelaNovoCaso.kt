@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,6 +69,7 @@ import contraprova.ui.Registrando
 import contraprova.ui.Tela
 import contraprova.ui.Titulo
 import contraprova.ui.TituloGrande
+import contraprova.ui.TituloInteiro
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 
@@ -486,12 +486,7 @@ fun TelaCasoGerado(
                 ) {
                     CapaCaso(caso, lado = 160.dp, decorativa = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            caso.empresa.nomeFantasia,
-                            modifier = Modifier.semantics { heading() },
-                            color = tintas.tinta,
-                            style = Escala.titulo2.copy(fontSize = 31.sp, lineHeight = 33.sp),
-                        )
+                        TituloInteiro(caso.empresa.nomeFantasia, Escala.titulo2.copy(fontSize = 31.sp, lineHeight = 33.sp), cor = tintas.tinta)
                         Text(resumo, color = tintas.tinta2, style = Escala.corpo)
                     }
                 }

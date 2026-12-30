@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -62,6 +63,7 @@ import contraprova.ui.PainelErroIa
 import contraprova.ui.ParDeBotoes
 import contraprova.ui.Secao
 import contraprova.ui.Tela
+import contraprova.ui.TituloInteiro
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 import contraprova.ui.larguraDaConfianca
@@ -327,7 +329,6 @@ fun TelaContraprova(
                                 "Você",
                                 color = tintas.sobreAzul.copy(alpha = 0.85f),
                                 style = Escala.corpo,
-                                modifier = Modifier.weight(1f),
                             )
                             Text(
                                 rotuloDecisao(sessao.decisao),
@@ -340,7 +341,7 @@ fun TelaContraprova(
                                         fontFamily = archivo(pesoDecisao, larguraDecisao),
                                         fontWeight = FontWeight(pesoDecisao),
                                     ),
-                                modifier = Modifier.weight(1.4f, fill = false),
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     },
@@ -387,11 +388,10 @@ fun TelaContraprova(
                             .padding(horizontal = MARGEM_TELA, vertical = 22.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Text(
+                        TituloInteiro(
                             cp.teseOposta,
-                            Modifier.semantics { heading() },
-                            color = tintas.sobreVermelho,
-                            style =
+                            cor = tintas.sobreVermelho,
+                            estilo =
                                 Escala.titulo1.copy(
                                     fontFamily = archivo(780, 88f),
                                     fontWeight = FontWeight(780),
@@ -426,6 +426,8 @@ fun TelaContraprova(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        // Atalho só do toque: o leitor de tela já encontra a contraprova inteira embaixo.
+                        .clearAndSetSemantics {}
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

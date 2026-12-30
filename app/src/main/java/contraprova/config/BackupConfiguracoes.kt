@@ -99,18 +99,16 @@ internal fun SecaoBackup(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(AVISO_BACKUP, color = tintas.tinta2, style = Escala.corpo)
-        ParDeBotoes {
-            BotaoContorno(
-                enabled = !controle.ocupado,
-                onClick = { if (!controle.ocupado) aoImportar() },
-                modifier = Modifier.weight(1f),
-            ) { Text("Importar backup") }
-            Botao(
-                enabled = !controle.ocupado,
-                onClick = { if (!controle.ocupado) aoExportar() },
-                modifier = Modifier.weight(1f),
-            ) { Text("Exportar backup") }
-        }
+        Botao(
+            enabled = !controle.ocupado,
+            onClick = { if (!controle.ocupado) aoExportar() },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Exportar backup") }
+        BotaoContorno(
+            enabled = !controle.ocupado,
+            onClick = { if (!controle.ocupado) aoImportar() },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Importar backup") }
         controle.statusEmAndamento?.let { status ->
             IndicadorBackupEmAndamento(status)
         }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -63,6 +64,7 @@ import contraprova.caso.Caso
 import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.progresso.RegistrarTempoAtivo
+import contraprova.ui.BotaoIcone
 import contraprova.ui.BotaoTexto
 import contraprova.ui.DialogoConfirmacao
 import contraprova.ui.Escala
@@ -308,6 +310,15 @@ fun TelaConversa(
                                 unfocusedBorderColor = tintas.tinta2,
                             ),
                     )
+                    if (semEspaco && voz.ditadoDisponivel) {
+                        // Sem altura, o ditado divide a linha com o campo em vez de empurrá-lo para fora.
+                        BotaoIcone(
+                            if (voz.gravando) IconesContraprova.Parar else IconesContraprova.Microfone,
+                            if (voz.gravando) "Parar ditado" else "Ditar fala",
+                            voz::tocarMicrofone,
+                            enabled = !estado.carregando,
+                        )
+                    }
                     BotaoEnviarRedondo(
                         editando = edicao != null,
                         habilitado = podeEnviarAgora,
@@ -346,22 +357,12 @@ fun TelaConversa(
                         }
                     }
                 }
-            } else if (semEspaco && comTeclado && voz.ditadoDisponivel) {
-                BotaoTexto(
-                    onClick = voz::tocarMicrofone,
-                    enabled = !estado.carregando,
-                    modifier =
-                        Modifier.semantics {
-                            contentDescription = if (voz.gravando) "Parar ditado" else "Ditar fala"
-                        },
-                ) {
-                    RotuloComIcone("Ditar", IconesContraprova.Microfone)
-                }
             }
         }
 
         Tela(
-            modifier = Modifier.onSizeChanged { semEspaco = it.height < alturaMinima },
+            // A altura que conta é a que sobra acima do teclado.
+            modifier = Modifier.imePadding().onSizeChanged { semEspaco = it.height < alturaMinima },
             cor = tintas.bandeja,
             corTopo = tintas.papel,
             corRodape = tintas.papel,
@@ -385,7 +386,13 @@ fun TelaConversa(
                 },
             rodape =
                 if (!semEspaco) {
-                    { entradaCompositor() }
+                    {
+                        // Com erro ou aviso numa tela baixa, a entrada rola e o campo continua embaixo, à vista.
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rolagemEntrada, reverseScrolling = true),
+                            verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
+                        ) { entradaCompositor() }
+                    }
                 } else {
                     null
                 },

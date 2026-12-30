@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +43,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
@@ -192,7 +196,7 @@ fun BotaoIcone(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-) = IconButton(onClick, modifier, enabled) { Icon(icone, descricao) }
+) = IconButton(onClick, modifier.size(48.dp), enabled) { Icon(icone, descricao) }
 
 /** Bloco de tinta de borda a borda: azul é você, vermelho é o outro lado, fato é o que ninguém discute. */
 @Composable
@@ -211,4 +215,27 @@ fun BlocoTinta(
 fun TituloGrande(
     texto: String,
     modifier: Modifier = Modifier,
-) = Text(texto, modifier.semantics { heading() }, style = Escala.titulo1)
+) = TituloInteiro(texto, Escala.titulo1, modifier)
+
+/** Cabeçalho que encolhe até a palavra mais longa caber: nome de empresa e texto da IA não são partidos no meio. */
+@Composable
+fun TituloInteiro(
+    texto: String,
+    estilo: TextStyle,
+    modifier: Modifier = Modifier,
+    cor: Color = Color.Unspecified,
+) = BoxWithConstraints(modifier) {
+    val medidor = rememberTextMeasurer()
+    val largura = constraints.maxWidth
+    val ajustado =
+        remember(medidor, texto, estilo, largura) {
+            val palavra = texto.split(' ').maxOf { medidor.measure(it, estilo, softWrap = false).size.width }
+            if (palavra <= largura || largura == 0) {
+                estilo
+            } else {
+                val fator = 0.97f * largura / palavra
+                estilo.copy(fontSize = estilo.fontSize * fator, lineHeight = estilo.lineHeight * fator)
+            }
+        }
+    Text(texto, Modifier.semantics { heading() }, cor, style = ajustado)
+}

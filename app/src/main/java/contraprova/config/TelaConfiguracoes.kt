@@ -162,6 +162,7 @@ fun TelaConfiguracoes(
         sessoes = sessoes,
         conversas = conversas,
         progresso = progresso,
+        marcas = marcas,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
         exibirLaboratorio = exibirLaboratorio,

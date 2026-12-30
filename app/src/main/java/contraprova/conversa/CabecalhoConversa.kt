@@ -51,7 +51,16 @@ internal fun CabecalhoConversa(
             BotaoIcone(IconesContraprova.Dica, "Dica", onAbrirDica)
         }
         when {
-            mostrarMaosLivres -> BotaoIcone(IconesContraprova.AltoFalante, "Modo mãos livres", voz::alternarMaosLivres)
+            mostrarMaosLivres ->
+                BotaoIcone(
+                    IconesContraprova.AltoFalante,
+                    "Modo mãos livres",
+                    voz::alternarMaosLivres,
+                    Modifier.semantics {
+                        role = Role.Switch
+                        stateDescription = if (voz.maosLivres) "Ativada" else "Desativada"
+                    },
+                )
             voz.leituraDisponivel ->
                 BotaoIcone(
                     IconesContraprova.AltoFalante,

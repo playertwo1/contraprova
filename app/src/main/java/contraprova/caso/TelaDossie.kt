@@ -507,7 +507,7 @@ private fun ResumoDossie(
     val tintas = LocalTintas.current
     val pedidoTitulo =
         if (caso.pedido.carenciaMeses > 0) {
-            "${formatarReais(caso.pedido.valor)} em ${caso.pedido.prazoMeses} meses, com ${caso.pedido.carenciaMeses} de carência"
+            "${formatarReais(caso.pedido.valor)} em ${caso.pedido.prazoMeses} meses, com carência de ${caso.pedido.carenciaMeses} ${if (caso.pedido.carenciaMeses == 1) "mês" else "meses"}"
         } else {
             "${formatarReais(caso.pedido.valor)} em ${caso.pedido.prazoMeses} meses"
         }
@@ -966,7 +966,7 @@ private fun ValorNumero(
     Box(
         modifier
             .then(modToque)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         contentAlignment = alinhamento,
     ) {
         Text(

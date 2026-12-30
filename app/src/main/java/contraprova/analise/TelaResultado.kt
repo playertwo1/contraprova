@@ -38,6 +38,7 @@ import contraprova.ui.BotaoTexto
 import contraprova.ui.CabecalhoCriterioResultado
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
+import contraprova.ui.Deslizante
 import contraprova.ui.Escala
 import contraprova.ui.EsperaCancelavel
 import contraprova.ui.Fio
@@ -568,16 +569,9 @@ private fun BlocoConfianca(
             )
             if (editavel && sessao.confiancaDepois == null) {
                 Text("Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%")
-                Slider(
+                Deslizante(
                     valor,
                     { valor = it },
-                    valueRange = 0f..100f,
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = tintas.azul,
-                            activeTrackColor = tintas.azul,
-                            inactiveTrackColor = tintas.fio,
-                        ),
                     modifier =
                         Modifier.semantics {
                             contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"

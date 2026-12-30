@@ -1105,7 +1105,6 @@ class TelaAnaliseComposeTest {
         }
         compose
             .onNodeWithText("Não tinha pensado nisso")
-            .performScrollTo()
             .assertIsToggleable()
             .assertIsOff()
             .performClick()

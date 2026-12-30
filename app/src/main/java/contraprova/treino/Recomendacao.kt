@@ -3,7 +3,7 @@ package contraprova.treino
 import kotlinx.coroutines.CancellationException
 
 /**
- * Exercício do dia. A [justificativa] explica a competência com o histórico já salvo.
+ * Exercício do dia. O [resumo] diz por que hoje; a [justificativa] abre a conta inteira, com o histórico já salvo.
  * [focoGeracao] orienta um caso novo sem descrever empresa, números ou resposta.
  * [tipoRapido] é o exercício de cinco minutos da mesma competência.
  */
@@ -12,6 +12,7 @@ data class RecomendacaoDia(
     val justificativa: String,
     val focoGeracao: String,
     val tipoRapido: TipoExercicioRapido,
+    val resumo: String = justificativa,
 )
 
 fun recomendarTreino(perfil: PerfilCompetencias): RecomendacaoDia {
@@ -59,7 +60,7 @@ private fun escolher(leituras: List<LeituraCompetencia>): LeituraCompetencia =
 
 private fun montar(escolha: LeituraCompetencia): RecomendacaoDia {
     val dias =
-        escolha.diasDesdePratica?.let { "A última prática foi há $it dia(s)." }
+        escolha.diasDesdePratica?.let { "A última prática foi há $it ${if (it == 1) "dia" else "dias"}." }
             ?: "Ainda não há prática datada nesta competência."
     val desempenho =
         escolha.desempenho?.let { "Desempenho médio nas notas: ${(it * 100).toInt()}% do máximo." }
@@ -79,6 +80,7 @@ private fun montar(escolha: LeituraCompetencia): RecomendacaoDia {
         justificativa,
         focoDe(escolha.competencia),
         tipoRapidoDe(escolha.competencia),
+        resumo = escolha.motivo,
     )
 }
 

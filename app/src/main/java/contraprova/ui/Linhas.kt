@@ -83,10 +83,13 @@ fun LinhaDado(
         Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {},
         Arrangement.spacedBy(Espacamento.lg),
     ) {
-        Text(rotulo, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
-        Text(valor, Modifier.weight(1f, fill = false).alignByBaseline(), corValor, style = Escala.numero, textAlign = TextAlign.End)
+        // Quem tem mais texto leva mais largura, e o valor termina sempre na margem direita.
+        Text(rotulo, Modifier.weight(pesoDoTexto(rotulo)).alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+        Text(valor, Modifier.weight(pesoDoTexto(valor)).alignByBaseline(), corValor, style = Escala.numero, textAlign = TextAlign.End)
     }
 }
+
+private fun pesoDoTexto(texto: String): Float = texto.length.coerceIn(10, 30).toFloat()
 
 private val FORMA_MINHA = RoundedCornerShape(20.dp, 20.dp, 3.dp, 20.dp)
 private val FORMA_DELE = RoundedCornerShape(20.dp, 20.dp, 20.dp, 3.dp)

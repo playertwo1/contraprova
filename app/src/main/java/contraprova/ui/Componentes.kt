@@ -160,7 +160,7 @@ fun LinhaLigaDesliga(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
-        Text(titulo, style = MaterialTheme.typography.bodyLarge)
+        Text(titulo, style = if (apoio == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium)
         apoio?.let { Apoio(it, estilo = MaterialTheme.typography.bodySmall) }
     }
     Switch(checked = ligado, onCheckedChange = null, enabled = enabled)

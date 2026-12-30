@@ -897,15 +897,15 @@ class TelaConversaTest {
 
         compose.onNodeWithContentDescription("Mais opções").performClick()
         val noLeitura = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
-        assertEquals(Role.Switch, noLeitura.parent?.config?.getOrNull(SemanticsProperties.Role))
-        assertEquals("Desativada", noLeitura.parent?.config?.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(Role.Switch, noLeitura.config.getOrNull(SemanticsProperties.Role))
+        assertEquals("Desativada", noLeitura.config.getOrNull(SemanticsProperties.StateDescription))
 
         val noContexto = compose.onNodeWithText("Contexto").fetchSemanticsNode()
         assertNull(noContexto.config.getOrNull(SemanticsProperties.StateDescription))
 
         compose.onNodeWithText("Leitura automática").performClick()
         val noLeituraAtiva = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
-        assertEquals("Ativada", noLeituraAtiva.parent?.config?.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals("Ativada", noLeituraAtiva.config.getOrNull(SemanticsProperties.StateDescription))
         compose.runOnUiThread { }
         compose.onNodeWithText("Contexto").assertIsDisplayed()
         compose.onNodeWithText("Contexto").performClick()

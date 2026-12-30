@@ -254,74 +254,80 @@ internal fun TelaMaosLivres(
                     val rotuloEstado by remember(voz, primeiroNome) {
                         derivedStateOf { textoEstadoMaosLivres(voz.estado, primeiroNome, voz.restanteContagemMs) }
                     }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Só a vez é anunciada: ler a transcrição em voz alta entraria no microfone.
-                        Text(
-                            rotuloEstado,
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = Escala.titulo3.copy(fontFamily = archivo(640)),
-                        )
-                        val temTranscricao = transcricao.isNotBlank() && (estado == EstadoMaosLivres.OUVINDO || estado == EstadoMaosLivres.CONTAGEM_ENVIO)
-                        val detalhe = if (temTranscricao) transcricao else instrucaoMaosLivres(estado)
-                        if (detalhe.isNotEmpty()) {
+                    // Vez, transcrição e avisos rolam se faltar altura; os botões ficam sempre à vista.
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // Só a vez é anunciada: ler a transcrição em voz alta entraria no microfone.
                             Text(
-                                detalhe,
-                                maxLines = if (temTranscricao) 4 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                                style =
-                                    if (temTranscricao) {
-                                        Escala.titulo2.copy(fontFamily = archivo(640), fontSize = 24.sp, lineHeight = 29.sp)
-                                    } else {
-                                        Escala.corpo
-                                    },
+                                rotuloEstado,
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                style = Escala.titulo3.copy(fontFamily = archivo(640)),
                             )
+                            // Na vez do cliente o rascunho já virou fala; pausado, ele continua à vista.
+                            val temTranscricao =
+                                transcricao.isNotBlank() && estado != EstadoMaosLivres.CLIENTE_FALANDO && estado != EstadoMaosLivres.CLIENTE_PENSANDO
+                            val detalhe = if (temTranscricao) transcricao else instrucaoMaosLivres(estado)
+                            if (detalhe.isNotEmpty()) {
+                                Text(
+                                    detalhe,
+                                    maxLines = if (temTranscricao) 4 else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style =
+                                        if (temTranscricao) {
+                                            Escala.titulo2.copy(fontFamily = archivo(640), fontSize = 24.sp, lineHeight = 29.sp)
+                                        } else {
+                                            Escala.corpo
+                                        },
+                                )
+                            }
+                        }
+
+                        when (estado) {
+                            EstadoMaosLivres.CONTAGEM_ENVIO ->
+                                LinearProgressIndicator(
+                                    progress = { progressoContagemEnvio(voz.restanteContagemMs, voz.duracaoContagemMs) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    color = tintas.sobreAzul,
+                                    trackColor = tintas.sobreAzul.copy(alpha = 0.28f),
+                                )
+                            EstadoMaosLivres.CLIENTE_PENSANDO ->
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    color = tintas.sobreAzul,
+                                    trackColor = tintas.sobreAzul.copy(alpha = 0.28f),
+                                )
+                            else -> Unit
+                        }
+
+                        voz.aviso?.let { aviso ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(tintas.sobreAzul.copy(alpha = 0.14f), RoundedCornerShape(Raios.papel))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Assertive },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(aviso, Modifier.weight(1f), style = Escala.apoio)
+                                BotaoTexto(voz::fecharAviso, cor = tintas.sobreAzul) { Text("Fechar") }
+                            }
+                        }
+                        erro?.let {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(tintas.sobreAzul.copy(alpha = 0.14f), RoundedCornerShape(Raios.papel))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(textoErro(it.tipo).titulo, Modifier.weight(1f), style = Escala.apoio)
+                                BotaoTexto(onTentarDeNovo, cor = tintas.sobreAzul) { Text("Tentar de novo") }
+                            }
                         }
                     }
-
-                    when (estado) {
-                        EstadoMaosLivres.CONTAGEM_ENVIO ->
-                            LinearProgressIndicator(
-                                progress = { progressoContagemEnvio(voz.restanteContagemMs, voz.duracaoContagemMs) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                color = tintas.sobreAzul,
-                                trackColor = tintas.sobreAzul.copy(alpha = 0.28f),
-                            )
-                        EstadoMaosLivres.CLIENTE_PENSANDO ->
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                color = tintas.sobreAzul,
-                                trackColor = tintas.sobreAzul.copy(alpha = 0.28f),
-                            )
-                        else -> Unit
-                    }
-
-                    voz.aviso?.let { aviso ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(tintas.sobreAzul.copy(alpha = 0.14f), RoundedCornerShape(Raios.papel))
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .semantics { liveRegion = LiveRegionMode.Assertive },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(aviso, Modifier.weight(1f), style = Escala.apoio)
-                            BotaoTexto(voz::fecharAviso, cor = tintas.sobreAzul) { Text("Fechar") }
-                        }
-                    }
-                    erro?.let {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(tintas.sobreAzul.copy(alpha = 0.14f), RoundedCornerShape(Raios.papel))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(textoErro(it.tipo).titulo, Modifier.weight(1f), style = Escala.apoio)
-                            BotaoTexto(onTentarDeNovo, cor = tintas.sobreAzul) { Text("Tentar de novo") }
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
 
                     when (estado) {
                         EstadoMaosLivres.CLIENTE_FALANDO ->

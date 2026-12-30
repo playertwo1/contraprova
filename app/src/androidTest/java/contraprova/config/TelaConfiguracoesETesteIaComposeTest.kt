@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -112,7 +113,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             (limitesVoltar.bottom - limitesVoltar.top) >= 48.dp,
         )
         compose.onNode(isHeading() and hasText("Testar a IA")).assertIsDisplayed()
-        compose.onNodeWithText("Testar a IA").assertIsDisplayed()
+        compose.onNode(hasClickAction() and hasText("Testar a IA")).assertIsDisplayed()
         compose.onNodeWithText("Ajustes").assertDoesNotExist()
     }
 
@@ -210,7 +211,6 @@ class TelaConfiguracoesETesteIaComposeTest {
 
         compose.runOnIdle { controle.finalizar() }
 
-        compose.onNodeWithText("Backup").performScrollTo().performClick()
         compose.onNodeWithText("Exportar backup").assertIsEnabled()
         compose.onNodeWithText("Importar backup").assertIsEnabled()
         compose.onNodeWithText("Exportando backup…").assertDoesNotExist()
@@ -562,17 +562,17 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Modelos por papel").performClick()
         compose.onNodeWithText("Quem inventa os casos").performScrollTo().performClick()
 
-        compose.onNodeWithText("gpt-6.3-astra").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Baixo").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Médio").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Muito alto").performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("gpt-6.3-astra")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Baixo")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Médio")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Alto")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Muito alto")).performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().performClick()
-        compose.onNodeWithText("gemini-3.8-flash").performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Google AI Studio (Gemini)")).performScrollTo().performClick()
+        compose.onNode(isSelectable() and hasText("gemini-3.8-flash")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Muito alto").assertDoesNotExist()
 
-        compose.onNodeWithText("Alto").performScrollTo().performClick()
+        compose.onNode(isSelectable() and hasText("Alto")).performScrollTo().performClick()
         compose.onNodeWithText("Salvar").performClick()
         compose.waitForIdle()
 
@@ -1006,7 +1006,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Testar a IA").performClick()
+        compose.onNode(hasClickAction() and hasText("Testar a IA")).performClick()
         compose.waitForIdle()
 
         compose

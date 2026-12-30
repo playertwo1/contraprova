@@ -25,25 +25,41 @@ internal class MarcacaoCaso(
     private val scope: CoroutineScope,
 ) : MarcacaoNumeros {
     private var numeros by mutableStateOf(emptyList<String>())
+    private var toques = 0
+    private var gravando = 0
 
     override fun marcado(id: String) = id in numeros
 
     override fun alternar(id: String) {
         numeros = if (id in numeros) numeros - id else numeros + id
+        toques++
+        gravando++
         scope.launch {
-            try {
-                arquivo.alternar(casoId, id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                carregar()
+            val guardados =
+                try {
+                    arquivo.alternar(casoId, id).numeros
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    gravando--
+                }
+            // O que ficou guardado vale mais que o palpite do toque, dado talvez antes da primeira leitura.
+            if (gravando == 0) {
+                if (guardados != null) {
+                    numeros = guardados
+                } else {
+                    carregar()
+                }
             }
         }
     }
 
     /** Falha de leitura vira dossiê sem marcas: a marca é apoio e não pode impedir o treino. */
     suspend fun carregar() {
-        numeros =
+        val antes = toques
+        val lidos =
             try {
                 arquivo.doCaso(casoId).numeros
             } catch (e: CancellationException) {
@@ -51,6 +67,8 @@ internal class MarcacaoCaso(
             } catch (_: Exception) {
                 emptyList()
             }
+        // Um toque durante a leitura já deixou este resultado velho; a gravação dele atualiza a tela.
+        if (toques == antes && gravando == 0) numeros = lidos
     }
 }
 
