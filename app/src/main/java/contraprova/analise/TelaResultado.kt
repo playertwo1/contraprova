@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -277,7 +278,7 @@ fun TelaResultado(
             }
             if (!somenteLeitura && a == null && erro != null) {
                 Box(Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp)) {
-                    PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
+                    PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria, guardado = "Sua análise inteira")
                 }
             }
             a?.let { avaliacaoAtual ->
@@ -392,15 +393,13 @@ private fun ReguaResultado(criterios: List<NotaCriterio>) {
                 n.criterio.maximo
                     .toFloat()
                     .coerceAtLeast(1f)
-            val fracao =
-                if (n.criterio.maximo > 0) {
-                    (n.pontos.toFloat() / n.criterio.maximo).coerceIn(0f, 1f) * avanco.value
-                } else {
-                    0f
-                }
-            Box(Modifier.weight(peso).fillMaxHeight().background(tintas.fio)) {
-                Box(Modifier.fillMaxWidth(fracao).fillMaxHeight().background(tintas.azul))
-            }
+            val fracao = if (n.criterio.maximo > 0) (n.pontos.toFloat() / n.criterio.maximo).coerceIn(0f, 1f) else 0f
+            // O avanço é lido só no desenho: a régua cresce sem recompor a tela a cada quadro.
+            Box(
+                Modifier.weight(peso).fillMaxHeight().background(tintas.fio).drawBehind {
+                    drawRect(tintas.azul, size = size.copy(width = size.width * fracao * avanco.value))
+                },
+            )
         }
     }
 }

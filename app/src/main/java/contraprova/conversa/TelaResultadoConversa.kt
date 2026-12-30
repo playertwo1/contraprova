@@ -166,9 +166,9 @@ fun TelaResultadoConversa(
                 verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
             ) {
                 if (carregando) EsperaCancelavel("Avaliando a conversa…", modelo::cancelar)
-                erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria) }
+                erro?.let { PainelErroIa(it, onTentarDeNovo = modelo::avaliar, onSecundaria = onSecundaria, guardado = "A conversa inteira") }
                 erroAgenda?.let {
-                    PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria)
+                    PainelErroIa(it, onTentarDeNovo = { scope.launch { agendar() } }, onSecundaria = onSecundaria, compacto = true)
                 }
                 if (estado.cancelada && !carregando && s.avaliacao == null && erro == null) {
                     Text("A avaliação foi cancelada.", style = Escala.corpo)

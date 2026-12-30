@@ -108,7 +108,7 @@ import kotlinx.coroutines.launch
                     Botao(
                         onClick = voltar,
                         modifier = Modifier.fillMaxWidth(),
-                        cor = tintas.fato,
+                        cor = tintas.sobreVermelho,
                     ) { Text("Voltar") }
                 }
             } else {

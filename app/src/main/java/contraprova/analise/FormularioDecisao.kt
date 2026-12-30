@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import contraprova.caso.CitarNumeros
+import contraprova.caso.NumeroDossie
+import contraprova.caso.citarNumero
 import contraprova.ui.BotaoTexto
 import contraprova.ui.Escala
 import contraprova.ui.Fileira
@@ -71,6 +74,7 @@ fun FormularioDecisao(
     condicaoRascunho: String? = null,
     onCondicaoRascunho: ((String) -> Unit)? = null,
     mostrarDecisaoGrande: Boolean = true,
+    numerosMarcados: List<NumeroDossie> = emptyList(),
 ) {
     var condicaoLocal by rememberSaveable(chaveRascunho) { mutableStateOf("") }
     val condicao = condicaoRascunho ?: condicaoLocal
@@ -251,6 +255,7 @@ fun FormularioDecisao(
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
+        CitarNumeros(numerosMarcados) { onDecisao(decisao.copy(justificativa = citarNumero(decisao.justificativa, it))) }
         avisoConfianca?.let { aviso ->
             Text(aviso, color = tintas.tinta, style = Escala.apoio)
         }

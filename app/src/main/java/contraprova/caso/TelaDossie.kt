@@ -67,7 +67,7 @@ import contraprova.ui.ouDireto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** Marcação a lápis de números do dossiê; a persistência entra em etapa posterior. */
+/** Marcação a lápis de números do dossiê; [MarcacaoCaso] guarda. */
 interface MarcacaoNumeros {
     fun marcado(id: String): Boolean
 

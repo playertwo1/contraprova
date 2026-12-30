@@ -31,17 +31,20 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import contraprova.caso.Caso
 import contraprova.caso.FolhaDossieAnalise
+import contraprova.caso.NumeroDossie
 import contraprova.ui.Apoio
 import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
@@ -78,6 +81,7 @@ fun TelaContraprova(
     onSecundaria: (() -> Unit)? = null,
     onAbrirDossieCompleto: (() -> Unit)? = null,
     modelo: AnaliseViewModel,
+    numerosMarcados: List<NumeroDossie> = emptyList(),
 ) {
     val foco = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -219,7 +223,7 @@ fun TelaContraprova(
                 if (carregando) {
                     EsperaCancelavel("Preparando a contraprova…", ::cancelarGeracao)
                 }
-                erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria) }
+                erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerar, onSecundaria = onSecundaria, guardado = "Perguntas, hipóteses e decisão") }
             }
         }
     } else if (!emResposta) {
@@ -244,9 +248,9 @@ fun TelaContraprova(
             }
         }
 
-        val avanco = virada.value.coerceIn(0f, 1f)
-        val angulo = avanco * 180f
-        val mostrandoFrente = avanco < 0.5f
+        // O valor da virada é lido só no desenho; a tela recompõe uma vez no meio e outra no fim, não a cada quadro.
+        val mostrandoFrente by remember(virada) { derivedStateOf { virada.value < 0.5f } }
+        val virando by remember(virada) { derivedStateOf { virada.value < 0.98f } }
         val densidade = LocalDensity.current.density
 
         Box(Modifier.fillMaxSize()) {
@@ -256,7 +260,7 @@ fun TelaContraprova(
                     corTopo = tintas.papel,
                     modifier =
                         Modifier.graphicsLayer {
-                            rotationY = -angulo
+                            rotationY = -virada.value.coerceIn(0f, 1f) * 180f
                             cameraDistance = 16f * densidade
                         },
                     topo = {
@@ -299,8 +303,9 @@ fun TelaContraprova(
                     arranjo = Arrangement.SpaceBetween,
                     modifier =
                         Modifier.graphicsLayer {
+                            val avanco = virada.value.coerceIn(0f, 1f)
                             if (avanco < 0.999f) {
-                                rotationY = 180f - angulo
+                                rotationY = 180f - avanco * 180f
                                 cameraDistance = 16f * densidade
                             }
                         },
@@ -390,8 +395,8 @@ fun TelaContraprova(
                                 Escala.titulo1.copy(
                                     fontFamily = archivo(780, 88f),
                                     fontWeight = FontWeight(780),
-                                    fontSize = 44.sp,
-                                    lineHeight = 44.sp,
+                                    fontSize = tamanhoDaTese(cp.teseOposta),
+                                    lineHeight = tamanhoDaTese(cp.teseOposta) * 1.03f,
                                 ),
                         )
                         cp.argumentos.forEach { texto ->
@@ -417,7 +422,7 @@ fun TelaContraprova(
                 }
             }
 
-            if (avanco < 0.98f) {
+            if (virando) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -482,8 +487,9 @@ fun TelaContraprova(
                 ) { Text("Enviar resposta") }
             },
         ) {
-            Box(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                // A pega fica presa à base do bloco azul, na altura que o texto pedir.
+                Box(Modifier.fillMaxWidth().zIndex(1f), contentAlignment = Alignment.BottomCenter) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -498,7 +504,7 @@ fun TelaContraprova(
                             style = Escala.apoio,
                         )
                         val tamAzul = lerp(38.sp, 24.sp, q)
-                        val pesoAzul = (720 - 300 * q).roundToInt()
+                        val pesoAzul = 720 - 60 * (5 * q).roundToInt()
                         Text(
                             rotuloDecisao(sessao.decisao),
                             color = tintas.sobreAzul,
@@ -512,42 +518,6 @@ fun TelaContraprova(
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = alturaVermelho)
-                            .background(tintas.vermelho)
-                            .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 28.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.Top,
-                    ) {
-                        Text(
-                            "O outro lado",
-                            color = tintas.sobreVermelho.copy(alpha = 0.85f),
-                            style = Escala.apoio,
-                        )
-                        val tamVerm = lerp(24.sp, 36.sp, q)
-                        val pesoVerm = (660 + 100 * q).roundToInt()
-                        Text(
-                            cp.teseOposta,
-                            color = tintas.sobreVermelho,
-                            style =
-                                Escala.titulo2.copy(
-                                    fontFamily = archivo(pesoVerm),
-                                    fontWeight = FontWeight(pesoVerm),
-                                    fontSize = tamVerm,
-                                    lineHeight = tamVerm * 1.06f,
-                                ),
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = alturaAzul)
-                        .align(Alignment.TopCenter),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
                     val estadoPega =
                         when (escolha) {
                             Escolha.SUSTENTO -> "Sustento selecionado"
@@ -597,6 +567,34 @@ fun TelaContraprova(
                         }
                     }
                 }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = alturaVermelho)
+                        .background(tintas.vermelho)
+                        .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 28.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.Top,
+                ) {
+                    Text(
+                        "O outro lado",
+                        color = tintas.sobreVermelho.copy(alpha = 0.85f),
+                        style = Escala.apoio,
+                    )
+                    val tamVerm = lerp(24.sp, tamanhoDaTese(cp.teseOposta) * 0.82f, q)
+                    val pesoVerm = 660 + 20 * (5 * q).roundToInt()
+                    Text(
+                        cp.teseOposta,
+                        color = tintas.sobreVermelho,
+                        style =
+                            Escala.titulo2.copy(
+                                fontFamily = archivo(pesoVerm),
+                                fontWeight = FontWeight(pesoVerm),
+                                fontSize = tamVerm,
+                                lineHeight = tamVerm * 1.06f,
+                            ),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
             Column(
                 Modifier
@@ -611,14 +609,14 @@ fun TelaContraprova(
                 )
                 ParDeBotoes {
                     if (escolha == Escolha.SUSTENTO) {
-                        Botao({ escolha = Escolha.SUSTENTO }, Modifier.weight(1f)) { Text("Sustento") }
+                        Botao({ escolha = Escolha.SUSTENTO }, Modifier.weight(1f).semantics { selected = true }) { Text("Sustento") }
                     } else {
-                        BotaoContorno({ escolha = Escolha.SUSTENTO }, Modifier.weight(1f)) { Text("Sustento") }
+                        BotaoContorno({ escolha = Escolha.SUSTENTO }, Modifier.weight(1f).semantics { selected = false }) { Text("Sustento") }
                     }
                     if (escolha == Escolha.REVISO) {
-                        Botao({ escolha = Escolha.REVISO }, Modifier.weight(1f)) { Text("Reviso") }
+                        Botao({ escolha = Escolha.REVISO }, Modifier.weight(1f).semantics { selected = true }) { Text("Reviso") }
                     } else {
-                        BotaoContorno({ escolha = Escolha.REVISO }, Modifier.weight(1f)) { Text("Reviso") }
+                        BotaoContorno({ escolha = Escolha.REVISO }, Modifier.weight(1f).semantics { selected = false }) { Text("Reviso") }
                     }
                 }
                 Secao("Seu argumento")
@@ -647,6 +645,7 @@ fun TelaContraprova(
                         condicaoRascunho = rascunhoCondicao,
                         onCondicaoRascunho = { rascunhoCondicao = it },
                         mostrarDecisaoGrande = false,
+                        numerosMarcados = numerosMarcados,
                     )
                 }
             }
@@ -699,6 +698,14 @@ fun TelaContraprova(
         )
     }
 }
+
+/** A IA às vezes escreve uma tese de três linhas: a letra diminui para o fato novo continuar à vista. */
+private fun tamanhoDaTese(tese: String): TextUnit =
+    when {
+        tese.length <= 45 -> 44.sp
+        tese.length <= 100 -> 34.sp
+        else -> 27.sp
+    }
 
 @Composable
 private fun SetasFronteira(cor: Color) {

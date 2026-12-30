@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.analise.ArquivoSessoes
 import contraprova.android.BuildConfig
 import contraprova.caso.ArquivoCasos
+import contraprova.caso.ArquivoMarcas
 import contraprova.caso.carregarCasosReferencia
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.consentimentoDitadoRegistrado
@@ -143,6 +144,7 @@ fun TelaConfiguracoes(
     sessoes: ArquivoSessoes? = null,
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
+    marcas: ArquivoMarcas? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
     exibirLaboratorio: Boolean = BuildConfig.DEBUG,
@@ -180,6 +182,7 @@ internal fun TelaConfiguracoesInterna(
     sessoes: ArquivoSessoes? = null,
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
+    marcas: ArquivoMarcas? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
     exibirLaboratorio: Boolean = BuildConfig.DEBUG,
@@ -238,6 +241,7 @@ internal fun TelaConfiguracoesInterna(
             // Copia o arquivo antigo antes de ler: quem nunca abriu os exercícios não perde o histórico.
             exerciciosRapidos = abrirRegistroTreino(appContext).listar(),
             configuracao = repo.carregar(),
+            marcas = marcas?.listar().orEmpty(),
         )
     }
 

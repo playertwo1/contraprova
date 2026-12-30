@@ -423,20 +423,10 @@ private fun PreviaPaginaRelatorio(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1.2f),
                                     )
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .weight(1f)
-                                                .height(5.dp)
-                                                .background(TintasClaras.fio),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth(fracao)
-                                                    .height(5.dp)
-                                                    .background(TintasClaras.azul),
-                                        )
+                                    if (fracao != null) {
+                                        Box(Modifier.weight(1f).height(5.dp).background(TintasClaras.fio)) {
+                                            Box(Modifier.fillMaxWidth(fracao).height(5.dp).background(TintasClaras.azul))
+                                        }
                                     }
                                     Text(
                                         text = criterio.notaTexto,
@@ -496,11 +486,12 @@ private fun PreviaPaginaRelatorio(
     }
 }
 
-private fun fracaoDaNota(notaTexto: String): Float {
-    val match = REGEX_RAZAO_NOTA.find(notaTexto) ?: return 0.7f
-    val num = match.groupValues[1].replace(',', '.').toFloatOrNull() ?: return 0.7f
-    val den = match.groupValues[2].replace(',', '.').toFloatOrNull() ?: return 0.7f
-    return if (den > 0f) (num / den).coerceIn(0f, 1f) else 0.7f
+/** Nula quando o texto não traz "x de y": sem fração, a prévia não desenha barra. */
+internal fun fracaoDaNota(notaTexto: String): Float? {
+    val match = REGEX_RAZAO_NOTA.find(notaTexto) ?: return null
+    val num = match.groupValues[1].replace(',', '.').toFloatOrNull() ?: return null
+    val den = match.groupValues[2].replace(',', '.').toFloatOrNull() ?: return null
+    return if (den > 0f) (num / den).coerceIn(0f, 1f) else null
 }
 
 @Composable

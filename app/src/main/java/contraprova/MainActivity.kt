@@ -19,6 +19,8 @@ import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.ArquivoCasosRoom
+import contraprova.caso.ArquivoMarcas
+import contraprova.caso.ArquivoMarcasRoom
 import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
 import contraprova.conversa.ArquivoConversas
@@ -111,6 +113,8 @@ object Dependencias {
         private set
     lateinit var arquivoConversas: ArquivoConversas
         private set
+    lateinit var arquivoMarcas: ArquivoMarcas
+        private set
     lateinit var progresso: ServicoProgresso
         private set
 
@@ -156,6 +160,7 @@ object Dependencias {
             treinadorConversa = TreinadorConversaIa(provedorIa)
             avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
             arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
+            arquivoMarcas = ArquivoMarcasRoom(banco.documentoDao())
             progresso =
                 ServicoProgressoPadrao(
                     ArquivoProgressoRoom(banco.progressoDao()),

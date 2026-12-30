@@ -34,6 +34,7 @@ import contraprova.caso.TelaDossie
 import contraprova.caso.TelaNovoCaso
 import contraprova.caso.carregarDossiesReferenciaAssets
 import contraprova.caso.garantirCasoReferenciaSalvo
+import contraprova.caso.rememberMarcacaoCaso
 import contraprova.clientes.TelaClientes
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
@@ -101,6 +102,7 @@ fun App(
         val contexto = LocalContext.current
         val registroTreino = remember { abrirRegistroTreino(contexto) }
         val scope = rememberCoroutineScope()
+        val marcacao = rememberMarcacaoCaso(casoSelecionado?.id, Dependencias.arquivoMarcas)
         // A seleção abaixo nasce vazia quando a Activity é recriada; nada é gravado nem desenhado antes de restaurá-la.
         var restaurado by remember { mutableStateOf(false) }
         val notificacaoAtual by rememberUpdatedState(destinoNotificacao)
@@ -492,6 +494,7 @@ fun App(
                                 sessoes = Dependencias.arquivoSessoes,
                                 conversas = Dependencias.arquivoConversas,
                                 progresso = Dependencias.progresso,
+                                marcas = Dependencias.arquivoMarcas,
                                 testarIa = { comConta(AcaoIaPendente.TestarIa, ::irParaTesteIa) },
                                 abrirLaboratorio = { if (BuildConfig.DEBUG) abrirDe(Rota.AJUSTES, Rota.LABORATORIO) },
                                 exibirLaboratorio = BuildConfig.DEBUG,
@@ -668,6 +671,7 @@ fun App(
                                     acoesBloqueadas = iniciandoAcaoDossie || acaoAvisoPendente != null || dialogoContaPendente != null,
                                     erroAcao = erroAcaoCaso,
                                     onDispensarErroAcao = { erroAcaoCaso = null },
+                                    marcacao = marcacao,
                                 )
                             } ?: run { rota = Rota.INICIO }
                         Rota.ANALISE -> {
@@ -690,6 +694,7 @@ fun App(
                                     },
                                     onSecundaria = ::irParaAjustes,
                                     carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it.id, it.atualizadaEm) },
+                                    marcacao = marcacao,
                                 )
                             } else {
                                 rota = Rota.INICIO

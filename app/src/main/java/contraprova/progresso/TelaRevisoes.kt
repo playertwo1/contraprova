@@ -7,11 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +53,7 @@ import contraprova.ui.Molas
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.Tela
 import contraprova.ui.Titulo
+import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 import contraprova.ui.ouDireto
 import java.time.ZoneId
@@ -147,220 +148,216 @@ fun TelaRevisoes(
     val itemAtual = visiveis.getOrNull(indiceSeguro)
     val revelada = itemAtual != null && itemAtual.id in reveladas
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = WindowInsets(0),
-    ) { innerPadding ->
-        Tela(
-            modifier = Modifier.padding(innerPadding),
-            cor = tintas.papel,
-            topo = {
+    // Cada pergunta começa do alto; sem isto, a próxima abriria na altura em que a anterior foi respondida.
+    val rolagem = key(itemAtual?.id) { rememberScrollState() }
+    Tela(
+        cor = tintas.papel,
+        rolagem = rolagem,
+        topo = {
+            if (itemAtual != null) {
+                val origemTexto = if (itemAtual.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa"
+                val subtituloTopo =
+                    when (filaAtual) {
+                        FilaRevisao.PENDENTES -> origemTexto
+                        FilaRevisao.PROXIMAS -> "$origemTexto · Vence em ${dataCurta(itemAtual.proximaEm, zona)}"
+                        FilaRevisao.SUSPENSAS -> "$origemTexto · Suspensa"
+                    }
+                TopoTela(
+                    titulo = "${indiceSeguro + 1} de ${visiveis.size}",
+                    subtitulo = subtituloTopo,
+                    onVoltar = voltar,
+                    acoes = {
+                        MenuCartaoRevisao(
+                            itemId = itemAtual.id,
+                            suspenso = itemAtual.suspenso,
+                            gravando = itemAtual.id in estado.gravando,
+                            onAdiar = { viewModel.adiar(itemAtual, filaAtual) },
+                            onAlternarSuspensao = { viewModel.alternarSuspensao(itemAtual, filaAtual, it) },
+                            onExcluir = { viewModel.excluir(itemAtual, filaAtual) },
+                        )
+                    },
+                )
+            } else {
+                TopoTela(
+                    titulo = tituloFilaRevisao(filaAtual),
+                    onVoltar = voltar,
+                )
+            }
+        },
+        rodape = {
+            // Dentro do rodapé, o "Desfazer" aparece acima dos botões em vez de cobri-los.
+            SnackbarHost(snackbarHostState)
+            if (itemAtual != null) {
+                val gravando = itemAtual.id in estado.gravando
+                when {
+                    itemAtual.suspenso -> {
+                        BotaoContorno(
+                            enabled = !gravando,
+                            onClick = { viewModel.alternarSuspensao(itemAtual, filaAtual, false) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Reativar") }
+                    }
+                    !revelada -> {
+                        BotaoContorno(
+                            onClick = { reveladas = reveladas + itemAtual.id },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Mostrar resposta") }
+                    }
+                    else -> {
+                        Text(
+                            text = "Você lembrou?",
+                            style = Escala.corpo.copy(fontFamily = archivo(640), fontWeight = FontWeight(640)),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                        BotoesRespostaRevisao(
+                            etapa = itemAtual.etapa,
+                            gravando = gravando,
+                            onResponder = { viewModel.responder(itemAtual, filaAtual, it) },
+                        )
+                    }
+                }
+            }
+        },
+    ) {
+        when (val atual = estado.estadoTela) {
+            is EstadoTela.Carregando -> {
+                EstadoCarregamento(
+                    "Carregando revisões…",
+                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                )
+            }
+            is EstadoTela.Erro -> {
+                PainelErroLocal(
+                    titulo = atual.titulo,
+                    mensagem = atual.mensagem,
+                    onTentarDeNovo = { viewModel.tentarNovamente() },
+                    modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+                )
+            }
+            is EstadoTela.Sucesso -> {
+                estado.erroAcao?.let { mensagem ->
+                    PainelErroLocal(
+                        titulo = "Não foi possível atualizar a revisão",
+                        mensagem = mensagem,
+                        onDispensar = { viewModel.dispensarErroAcao() },
+                        modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp),
+                    )
+                }
                 if (itemAtual != null) {
-                    val origemTexto = if (itemAtual.origem == OrigemRevisao.PONTO_CEGO) "Ponto cego" else "Conversa"
-                    val subtituloTopo =
-                        when (filaAtual) {
-                            FilaRevisao.PENDENTES -> origemTexto
-                            FilaRevisao.PROXIMAS -> "$origemTexto · Vence em ${dataCurta(itemAtual.proximaEm, zona)}"
-                            FilaRevisao.SUSPENSAS -> "$origemTexto · Suspensa"
+                    val aoCompor = LocalAoComporCartaoRevisao.current
+                    if (aoCompor != null) {
+                        SideEffect { aoCompor(itemAtual.id) }
+                    }
+                    Text(
+                        text = perguntaDaRevisao(itemAtual),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 18.dp)
+                                .semantics { heading() },
+                        style = Escala.titulo1,
+                    )
+                    itemAtual.contexto?.takeIf(String::isNotBlank)?.let { fala ->
+                        CitacaoContextoRevisao(
+                            fala = fala,
+                            modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 16.dp),
+                        )
+                    }
+                    if (revelada && !itemAtual.suspenso) {
+                        BlocoRespostaDobra(
+                            item = itemAtual,
+                        )
+                    }
+                    if (visiveis.size > 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            BotaoTexto(
+                                onClick = { indiceAtual = (indiceSeguro - 1).coerceAtLeast(0) },
+                                enabled = indiceSeguro > 0,
+                            ) { Text("Anterior") }
+                            BotaoTexto(
+                                onClick = { indiceAtual = (indiceSeguro + 1).coerceAtMost(visiveis.lastIndex) },
+                                enabled = indiceSeguro < visiveis.lastIndex,
+                            ) { Text("Próxima") }
                         }
-                    contraprova.ui.TopoTela(
-                        titulo = "${indiceSeguro + 1} de ${visiveis.size}",
-                        subtitulo = subtituloTopo,
-                        onVoltar = voltar,
-                        acoes = {
-                            MenuCartaoRevisao(
-                                itemId = itemAtual.id,
-                                suspenso = itemAtual.suspenso,
-                                gravando = itemAtual.id in estado.gravando,
-                                onAdiar = { viewModel.adiar(itemAtual, filaAtual) },
-                                onAlternarSuspensao = { viewModel.alternarSuspensao(itemAtual, filaAtual, it) },
-                                onExcluir = { viewModel.excluir(itemAtual, filaAtual) },
-                            )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Fio()
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (itemAtual == null) {
+                        Titulo(tituloFilaRevisao(filaAtual))
+                    }
+                    Text(
+                        text = textoRetencao(atual.dados.retencao),
+                        color = tintas.tinta2,
+                        style = Escala.apoio,
+                    )
+                    BarraFilasRevisao(
+                        filaAtual = filaAtual,
+                        pendentes = pendentesFiltradas.size,
+                        proximas = proximasFiltradas.size,
+                        suspensas = suspensasFiltradas.size,
+                        onSelecionar = { novaFila ->
+                            filaAtual = novaFila
+                            somenteProximosTresDias = false
+                            indiceAtual = 0
                         },
                     )
-                } else {
-                    contraprova.ui.TopoTela(
-                        titulo = tituloFilaRevisao(filaAtual),
-                        onVoltar = voltar,
+                    LinhaFiltrosOrigem(
+                        filtroAtual = filtroOrigem,
+                        onSelecionar = {
+                            filtroOrigem = it
+                            indiceAtual = 0
+                        },
                     )
-                }
-            },
-            rodape =
-                if (itemAtual != null) {
-                    {
-                        val gravando = itemAtual.id in estado.gravando
-                        when {
-                            itemAtual.suspenso -> {
-                                BotaoContorno(
-                                    enabled = !gravando,
-                                    onClick = { viewModel.alternarSuspensao(itemAtual, filaAtual, false) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Reativar") }
-                            }
-                            !revelada -> {
-                                BotaoContorno(
-                                    onClick = { reveladas = reveladas + itemAtual.id },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Mostrar resposta") }
-                            }
-                            else -> {
-                                Text(
-                                    text = "Você lembrou?",
-                                    style = Escala.corpo.copy(fontFamily = archivo(640), fontWeight = FontWeight(640)),
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
-                                BotoesRespostaRevisao(
-                                    etapa = itemAtual.etapa,
-                                    gravando = gravando,
-                                    onResponder = { viewModel.responder(itemAtual, filaAtual, it) },
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    null
-                },
-        ) {
-            when (val atual = estado.estadoTela) {
-                is EstadoTela.Carregando -> {
-                    EstadoCarregamento(
-                        "Carregando revisões…",
-                        Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                    )
-                }
-                is EstadoTela.Erro -> {
-                    PainelErroLocal(
-                        titulo = atual.titulo,
-                        mensagem = atual.mensagem,
-                        onTentarDeNovo = { viewModel.tentarNovamente() },
-                        modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp),
-                    )
-                }
-                is EstadoTela.Sucesso -> {
-                    estado.erroAcao?.let { mensagem ->
-                        PainelErroLocal(
-                            titulo = "Não foi possível atualizar a revisão",
-                            mensagem = mensagem,
-                            onDispensar = { viewModel.dispensarErroAcao() },
-                            modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp),
-                        )
-                    }
-                    if (itemAtual != null) {
-                        val aoCompor = LocalAoComporCartaoRevisao.current
-                        if (aoCompor != null) {
-                            SideEffect { aoCompor(itemAtual.id) }
-                        }
-                        Text(
-                            text = perguntaDaRevisao(itemAtual),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 18.dp)
-                                    .semantics { heading() },
-                            style = Escala.titulo1,
-                        )
-                        itemAtual.contexto?.takeIf(String::isNotBlank)?.let { fala ->
-                            CitacaoContextoRevisao(
-                                fala = fala,
-                                modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 16.dp),
-                            )
-                        }
-                        if (revelada && !itemAtual.suspenso) {
-                            BlocoRespostaDobra(
-                                item = itemAtual,
-                            )
-                        }
-                        if (visiveis.size > 1) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                BotaoTexto(
-                                    onClick = { indiceAtual = (indiceSeguro - 1).coerceAtLeast(0) },
-                                    enabled = indiceSeguro > 0,
-                                ) { Text("Anterior") }
-                                BotaoTexto(
-                                    onClick = { indiceAtual = (indiceSeguro + 1).coerceAtMost(visiveis.lastIndex) },
-                                    enabled = indiceSeguro < visiveis.lastIndex,
-                                ) { Text("Próxima") }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Fio()
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (itemAtual == null) {
-                            Titulo(tituloFilaRevisao(filaAtual))
-                        }
-                        Text(
-                            text = textoRetencao(atual.dados.retencao),
-                            color = tintas.tinta2,
-                            style = Escala.apoio,
-                        )
-                        BarraFilasRevisao(
-                            filaAtual = filaAtual,
-                            pendentes = pendentesFiltradas.size,
-                            proximas = proximasFiltradas.size,
-                            suspensas = suspensasFiltradas.size,
-                            onSelecionar = { novaFila ->
-                                filaAtual = novaFila
+                    if (filaAtual == FilaRevisao.PROXIMAS && somenteProximosTresDias) {
+                        BannerAcaoRevisao(
+                            texto = "Estudando próximas (3 dias)",
+                            rotuloAcao = "Ver todas",
+                            onAcao = {
                                 somenteProximosTresDias = false
                                 indiceAtual = 0
                             },
                         )
-                        LinhaFiltrosOrigem(
-                            filtroAtual = filtroOrigem,
-                            onSelecionar = {
-                                filtroOrigem = it
+                    }
+                    if (visiveis.isEmpty()) {
+                        EstadoVazioRevisoes(
+                            filaAtual = filaAtual,
+                            filtroOrigem = filtroOrigem,
+                            somenteProximosTresDias = somenteProximosTresDias,
+                            dados = atual.dados,
+                            proximasFiltradas = proximasFiltradas,
+                            proximasTresDias = proximasTresDias,
+                            onLimparFiltro = {
+                                filtroOrigem = null
+                                indiceAtual = 0
+                            },
+                            onEstudarProximas = {
+                                filaAtual = FilaRevisao.PROXIMAS
+                                somenteProximosTresDias = proximasTresDias.isNotEmpty()
+                                indiceAtual = 0
+                            },
+                            onVerTodasProximas = {
+                                somenteProximosTresDias = false
                                 indiceAtual = 0
                             },
                         )
-                        if (filaAtual == FilaRevisao.PROXIMAS && somenteProximosTresDias) {
-                            BannerAcaoRevisao(
-                                texto = "Estudando próximas (3 dias)",
-                                rotuloAcao = "Ver todas",
-                                onAcao = {
-                                    somenteProximosTresDias = false
-                                    indiceAtual = 0
-                                },
-                            )
-                        }
-                        if (visiveis.isEmpty()) {
-                            EstadoVazioRevisoes(
-                                filaAtual = filaAtual,
-                                filtroOrigem = filtroOrigem,
-                                somenteProximosTresDias = somenteProximosTresDias,
-                                dados = atual.dados,
-                                proximasFiltradas = proximasFiltradas,
-                                proximasTresDias = proximasTresDias,
-                                onLimparFiltro = {
-                                    filtroOrigem = null
-                                    indiceAtual = 0
-                                },
-                                onEstudarProximas = {
-                                    filaAtual = FilaRevisao.PROXIMAS
-                                    somenteProximosTresDias = proximasTresDias.isNotEmpty()
-                                    indiceAtual = 0
-                                },
-                                onVerTodasProximas = {
-                                    somenteProximosTresDias = false
-                                    indiceAtual = 0
-                                },
-                            )
-                        } else if (filaAtual == FilaRevisao.PENDENTES && proximasFiltradas.isNotEmpty()) {
-                            BannerAcaoRevisao(
-                                texto = "Sem pressa?",
-                                rotuloAcao = rotuloEstudarProximas(proximasTresDias.isNotEmpty()),
-                                onAcao = {
-                                    filaAtual = FilaRevisao.PROXIMAS
-                                    somenteProximosTresDias = proximasTresDias.isNotEmpty()
-                                    indiceAtual = 0
-                                },
-                            )
-                        }
+                    } else if (filaAtual == FilaRevisao.PENDENTES && proximasFiltradas.isNotEmpty()) {
+                        BannerAcaoRevisao(
+                            texto = "Sem pressa?",
+                            rotuloAcao = rotuloEstudarProximas(proximasTresDias.isNotEmpty()),
+                            onAcao = {
+                                filaAtual = FilaRevisao.PROXIMAS
+                                somenteProximosTresDias = proximasTresDias.isNotEmpty()
+                                indiceAtual = 0
+                            },
+                        )
                     }
                 }
             }

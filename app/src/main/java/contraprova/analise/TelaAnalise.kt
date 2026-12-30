@@ -3,6 +3,8 @@ package contraprova.analise
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -18,8 +20,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
+import contraprova.caso.CitarNumeros
 import contraprova.caso.FolhaDossieAnalise
+import contraprova.caso.MarcacaoNumeros
 import contraprova.caso.TelaDossie
+import contraprova.caso.citarNumero
+import contraprova.caso.numerosMarcados
 import contraprova.ia.ErroIa
 import contraprova.progresso.MapaPontosCegos
 import contraprova.progresso.RegistrarTempoAtivo
@@ -72,6 +78,7 @@ fun TelaAnalise(
     onMapaPontosCegos: (SessaoAnalise) -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
+    marcacao: MarcacaoNumeros? = null,
 ) {
     val modelo = viewModel(key = "analise-${inicial.id}") { AnaliseViewModel(arquivo, inicial) }
     val estado by modelo.estado.collectAsState()
@@ -183,9 +190,10 @@ fun TelaAnalise(
     }
     BackHandler { voltarEtapa() }
     if (dossieCompleto) {
-        TelaDossie(caso, arquivoCasos, { dossieCompleto = false })
+        TelaDossie(caso, arquivoCasos, { dossieCompleto = false }, marcacao = marcacao)
         return
     }
+    val numerosMarcados by remember(caso, marcacao) { derivedStateOf { marcacao.numerosMarcados(caso) } }
     if (sessao.etapa == Etapa.CONTRAPROVA) {
         TelaContraprova(
             caso = caso,
@@ -197,6 +205,7 @@ fun TelaAnalise(
             onSecundaria = onSecundaria,
             onAbrirDossieCompleto = { dossieCompleto = true },
             modelo = modelo,
+            numerosMarcados = numerosMarcados,
         )
         return
     }
@@ -241,7 +250,14 @@ fun TelaAnalise(
     val tintas = LocalTintas.current
     val ehInvestigacao = sessao.etapa == Etapa.INVESTIGACAO
     val corFundo = if (ehInvestigacao) tintas.bandeja else tintas.papel
-    val rolagem = rememberScrollState()
+    val rolagem = key(sessao.etapa) { rememberScrollState() }
+    LaunchedEffect(sessao.etapa, carregando, erroInvestigacao) {
+        // A espera e a falha aparecem no fim da conversa; a resposta pronta quem mostra é a própria pergunta.
+        if (ehInvestigacao && (carregando || erroInvestigacao != null)) {
+            withFrameNanos {}
+            rolagem.animateScrollTo(rolagem.maxValue)
+        }
+    }
 
     val enviarPergunta = {
         val texto = pergunta.trim()
@@ -301,6 +317,7 @@ fun TelaAnalise(
                             value = pergunta,
                             onValueChange = { pergunta = it },
                             label = { Text("Pergunte sobre o caso") },
+                            maxLines = 5,
                             modifier = Modifier.weight(1f),
                         )
                         FilledIconButton(
@@ -426,6 +443,7 @@ fun TelaAnalise(
                         placeholder = { Text("Escreva outra") },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    CitarNumeros(numerosMarcados) { textoNota = citarNumero(textoNota, it) }
                     Fileira(Modifier.fillMaxWidth()) {
                         val ehHipotese = tipoNota == TipoNota.HIPOTESE
                         ChipEscolha("Hipótese", ehHipotese, { tipoNotaNome = TipoNota.HIPOTESE.name })
@@ -477,6 +495,7 @@ fun TelaAnalise(
                         avisoConfianca = alertaConfianca(caso, sessao),
                         condicaoRascunho = rascunhoCondicao,
                         onCondicaoRascunho = { rascunhoCondicao = it },
+                        numerosMarcados = numerosMarcados,
                     )
                     Apoio("Recusar-se a decidir sem dados essenciais é válido")
                 }
@@ -650,7 +669,36 @@ private fun ConteudoInvestigacao(
     val tintas = LocalTintas.current
     val sugestoes = remember(caso.id, sessao.perguntas.size) { investigador.sugestoes(caso, sessao) }
 
-    if (sugestoes.isNotEmpty()) {
+    val ultima = remember { BringIntoViewRequester() }
+    LaunchedEffect(sessao.perguntas.size) { if (sessao.perguntas.isNotEmpty()) ultima.bringIntoView() }
+    sessao.perguntas.forEachIndexed { i, p ->
+        Column(
+            if (i == sessao.perguntas.lastIndex) Modifier.bringIntoViewRequester(ultima) else Modifier,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Balao(meu = true, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
+                Text(p.texto)
+            }
+            Balao(meu = false, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
+                Text(p.resposta)
+            }
+            p.fatosLiberados.mapNotNull(fatosPorId::get).forEach { fato ->
+                BlocoTinta(cor = tintas.fato) {
+                    Text(
+                        "Fato novo",
+                        color = LocalContentColor.current.copy(alpha = 0.8f),
+                        style = Escala.apoio,
+                    )
+                    Text(
+                        fato.descricao,
+                        style = Escala.titulo2.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (sugestoes.isNotEmpty() && !carregando) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -659,28 +707,6 @@ private fun ConteudoInvestigacao(
                 SuggestionChip(
                     onClick = { onSugestao(sugestao) },
                     label = { Text(sugestao, Modifier.padding(vertical = Espacamento.sm)) },
-                )
-            }
-        }
-    }
-
-    sessao.perguntas.forEach { p ->
-        Balao(meu = true, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
-            Text(p.texto)
-        }
-        Balao(meu = false, modifier = Modifier.padding(horizontal = MARGEM_TELA)) {
-            Text(p.resposta)
-        }
-        p.fatosLiberados.mapNotNull(fatosPorId::get).forEach { fato ->
-            BlocoTinta(cor = tintas.fato) {
-                Text(
-                    "Fato novo",
-                    color = LocalContentColor.current.copy(alpha = 0.8f),
-                    style = Escala.apoio,
-                )
-                Text(
-                    fato.descricao,
-                    style = Escala.titulo2.copy(fontSize = 24.sp, lineHeight = 28.sp),
                 )
             }
         }
@@ -695,7 +721,7 @@ private fun ConteudoInvestigacao(
     }
     erro?.let {
         Box(Modifier.padding(horizontal = MARGEM_TELA)) {
-            PainelErroIa(it, onTentarDeNovo = onInvestigar, onSecundaria = onSecundaria)
+            PainelErroIa(it, onTentarDeNovo = onInvestigar, onSecundaria = onSecundaria, compacto = true)
         }
     }
 }

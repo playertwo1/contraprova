@@ -265,7 +265,7 @@ fun TelaConversa(
                     Text(if (fechado) "Ver avaliação" else "Encerrar e avaliar")
                 }
             }
-            estado.erro?.let { PainelErroIa(it, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria) }
+            estado.erro?.let { PainelErroIa(it, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria, compacto = true) }
             voz.aviso?.let { AvisoVoz(it, voz::fecharAviso) }
             AnimatedVisibility(
                 voz.gravando && !maosLivresVisivel,
