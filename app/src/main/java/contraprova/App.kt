@@ -1,5 +1,6 @@
 package contraprova
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.abertura.TelaAbertura
+import contraprova.abertura.TelaPrimeiraDecisao
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.TelaAnalise
 import contraprova.android.BuildConfig
@@ -29,6 +33,7 @@ import contraprova.caso.TelaDossie
 import contraprova.caso.TelaNovoCaso
 import contraprova.caso.carregarDossiesReferenciaAssets
 import contraprova.caso.garantirCasoReferenciaSalvo
+import contraprova.clientes.TelaClientes
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
 import contraprova.conversa.*
@@ -54,8 +59,10 @@ import contraprova.treino.recomendarOuPadrao
 import contraprova.ui.ContraprovaTema
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.LocalAbrirConta
+import contraprova.ui.LocalAnimacoes
 import contraprova.ui.PainelErroLocal
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -63,6 +70,8 @@ import java.util.UUID
 fun App(
     destinoNotificacao: Rota? = null,
     aoConsumirDestinoNotificacao: () -> Unit = {},
+    aberturaFria: Boolean = false,
+    oferecerPrimeiraDecisao: Boolean = aberturaFria,
 ) {
     val navegacao = viewModel<NavegacaoViewModel>()
     val estadoNavegacao by navegacao.estado.collectAsState()
@@ -91,7 +100,16 @@ fun App(
         val scope = rememberCoroutineScope()
         // A seleção abaixo nasce vazia quando a Activity é recriada; nada é gravado nem desenhado antes de restaurá-la.
         var restaurado by remember { mutableStateOf(false) }
+        val notificacaoAtual by rememberUpdatedState(destinoNotificacao)
+        val animacoes = LocalAnimacoes.current
+        var tempoAberturaCumprido by remember { mutableStateOf(!aberturaFria) }
+        LaunchedEffect(animacoes) {
+            if (aberturaFria && animacoes && !tempoAberturaCumprido) delay(650)
+            tempoAberturaCumprido = true
+        }
+        val exibirAbertura = aberturaFria && (!restaurado || (animacoes && !tempoAberturaCumprido))
         LaunchedEffect(Unit) {
+            val rotaInicial = rotaDe(estadoNavegacao.rota)
             navegacao.restaurar(
                 scope,
                 Dependencias.arquivoCasos,
@@ -103,7 +121,26 @@ fun App(
                 casoSelecionado = caso.takeIf { mesmaRota }
                 sessaoSelecionada = analise.takeIf { mesmaRota }
                 conversaSelecionada = conversa.takeIf { mesmaRota }
-                restaurado = true
+                scope.launch {
+                    if (oferecerPrimeiraDecisao && deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, false, false)) {
+                        try {
+                            val config = Dependencias.repositorioConfig.carregar()
+                            val temCaso = !config.primeiraDecisaoVista && Dependencias.arquivoCasos.listar().isNotEmpty()
+                            if (deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, temCaso, config.primeiraDecisaoVista)) {
+                                Dependencias.repositorioConfig.atualizar { it.copy(primeiraDecisaoVista = true) }
+                                if (notificacaoAtual == null) {
+                                    rota = Rota.PRIMEIRA_DECISAO
+                                    navegacao.atualizarContexto(rota.name, null, null, null)
+                                }
+                            }
+                        } catch (cancelamento: CancellationException) {
+                            throw cancelamento
+                        } catch (erro: Exception) {
+                            RegistroFalhas.registrar("preparar primeira decisão", erro)
+                        }
+                    }
+                    restaurado = true
+                }
             }
         }
         LaunchedEffect(destinoNotificacao, restaurado) {
@@ -135,8 +172,21 @@ fun App(
         }
 
         fun irParaAjustes() {
-            navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
+            navegacao.abrirAjustes(rota)
             rota = Rota.AJUSTES
+        }
+
+        fun voltarDosAjustes() {
+            rota = resolverRotaParaEstadoConta(navegacao.desempilharRetorno(), conectada)
+        }
+
+        fun voltarDaConversa() {
+            if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.CLIENTES.name) {
+                rota = navegacao.desempilharRetorno()
+            } else {
+                navegacao.limparPilhaRetorno()
+                rota = Rota.INICIO
+            }
         }
 
         fun voltarInicio() {
@@ -236,42 +286,61 @@ fun App(
             }
         }
 
-        fun abrirAnalise(caso: Caso) =
-            comConta(AcaoIaPendente.IniciarAnalise(caso)) {
-                executarAcaoDossie(
-                    "iniciar análise",
-                    "Não foi possível iniciar a análise. Tente novamente.",
-                    preparar = { casoSelecionado = caso },
-                ) {
-                    val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
-                    if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
-                    if (existente == null) return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.ANALISE)
-                    sessaoSelecionada = existente
-                    rota = Rota.ANALISE
-                }
-            }
-
-        fun abrirConversa(caso: Caso) =
-            comConta(AcaoIaPendente.IniciarConversa(caso)) {
-                executarAcaoDossie(
-                    "abrir conversa",
-                    "Não foi possível abrir a conversa. Tente novamente.",
-                    preparar = { casoSelecionado = caso },
-                ) {
-                    val existente = Dependencias.arquivoConversas.doCaso(caso.id)
-                    if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
-                    if (existente == null || !sessaoConversaPertenceAoCaso(caso.id, existente)) {
-                        return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.CONVERSA)
+        fun abrirAnalise(
+            caso: Caso,
+            sessaoId: String? = null,
+        ) = comConta(AcaoIaPendente.IniciarAnalise(caso, sessaoId)) {
+            executarAcaoDossie(
+                "iniciar análise",
+                "Não foi possível iniciar a análise. Tente novamente.",
+                preparar = { casoSelecionado = caso },
+            ) {
+                val existente =
+                    if (sessaoId == null) {
+                        Dependencias.arquivoSessoes.doCaso(caso.id)
+                    } else {
+                        Dependencias.arquivoSessoes.buscar(sessaoId)?.takeIf { it.casoId == caso.id }
+                            ?: error("Análise não encontrada")
                     }
-                    conversaSelecionada = existente
-                    rota =
-                        when {
-                            existente.persona == null -> Rota.PERSONA
-                            existente.avaliacao != null -> Rota.RESULTADO_CONVERSA
-                            else -> Rota.CONVERSA
-                        }
-                }
+                if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                if (existente == null) return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.ANALISE)
+                sessaoSelecionada = existente
+                rota = Rota.ANALISE
             }
+        }
+
+        fun abrirConversa(
+            caso: Caso,
+            sessaoId: String? = null,
+        ) = comConta(AcaoIaPendente.IniciarConversa(caso, sessaoId)) {
+            executarAcaoDossie(
+                "abrir conversa",
+                "Não foi possível abrir a conversa. Tente novamente.",
+                preparar = { casoSelecionado = caso },
+            ) {
+                val existente =
+                    if (sessaoId == null) {
+                        Dependencias.arquivoConversas.doCaso(caso.id)
+                    } else {
+                        Dependencias.arquivoConversas
+                            .buscar(sessaoId)
+                            ?.takeIf { sessaoConversaPertenceAoCaso(caso.id, it) }
+                            ?: error("Conversa não encontrada")
+                    }
+                if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                if (existente == null || !sessaoConversaPertenceAoCaso(caso.id, existente)) {
+                    return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.CONVERSA)
+                }
+                conversaSelecionada = existente
+                rota =
+                    when {
+                        existente.persona == null -> Rota.PERSONA
+                        existente.fechada(Dependencias.clienteVirtual.limiteFalas) ||
+                            existente.avaliacao != null -> Rota.RESULTADO_CONVERSA
+                        else -> Rota.CONVERSA
+                    }
+            }
+        }
 
         fun retomarAcaoIaPendente(
             pendente: AcaoIaPendente,
@@ -287,12 +356,12 @@ fun App(
                 is AcaoIaPendente.IniciarAnalise -> {
                     casoSelecionado = pendente.caso
                     rota = Rota.DOSSIÊ
-                    abrirAnalise(pendente.caso)
+                    abrirAnalise(pendente.caso, pendente.sessaoId)
                 }
                 is AcaoIaPendente.IniciarConversa -> {
                     casoSelecionado = pendente.caso
                     rota = origem
-                    abrirConversa(pendente.caso)
+                    abrirConversa(pendente.caso, pendente.sessaoId)
                 }
             }
         }
@@ -355,6 +424,13 @@ fun App(
 
         ConteinerPrincipalApp(
             rotaAtual = rota,
+            exibirAbas = restaurado && !exibirAbertura,
+            rotasEmAjustes =
+                if (rota == Rota.AJUSTES || Rota.AJUSTES.name in estadoNavegacao.pilhaRetorno) {
+                    estadoNavegacao.pilhaRetorno
+                } else {
+                    emptyList()
+                },
             aoSelecionarRota = { destino ->
                 navegacao.selecionarAbaPrincipal(destino)
                 rota = destino
@@ -363,13 +439,34 @@ fun App(
             CompositionLocalProvider(
                 LocalAbrirConta provides { abrirContaManual(rota) },
             ) {
-                if (estadoNavegacao.carregando || !restaurado) {
+                if (exibirAbertura) {
+                    TelaAbertura()
+                } else if (estadoNavegacao.carregando || !restaurado || destinoNotificacao != null) {
                     EstadoCarregamento(
                         "Restaurando sessão…",
                         Modifier.fillMaxSize().safeDrawingPadding(),
                     )
                 } else {
                     when (rota) {
+                        Rota.PRIMEIRA_DECISAO -> {
+                            BackHandler(onBack = ::voltarInicio)
+                            TelaPrimeiraDecisao(
+                                onConta = { abrirContaManual(Rota.INICIO) },
+                                onOffline = ::voltarInicio,
+                            )
+                        }
+                        Rota.CLIENTES ->
+                            TelaClientes(
+                                arquivoCasos = Dependencias.arquivoCasos,
+                                arquivoConversas = Dependencias.arquivoConversas,
+                                abrirCasos = {
+                                    navegacao.selecionarAbaPrincipal(Rota.CASOS)
+                                    rota = Rota.CASOS
+                                },
+                                abrirConversa = ::abrirConversa,
+                                erroAoAbrir = erroAcaoCaso,
+                                onDispensarErro = { erroAcaoCaso = null },
+                            )
                         Rota.CONTA ->
                             TelaConta(
                                 conta = Dependencias.conta,
@@ -385,7 +482,7 @@ fun App(
                         Rota.AJUSTES ->
                             TelaConfiguracoes(
                                 repo = Dependencias.repositorioConfig,
-                                onVoltar = ::voltarInicio,
+                                onVoltar = ::voltarDosAjustes,
                                 configAtual = configApp,
                                 abrirConta = { abrirContaManual(Rota.AJUSTES) },
                                 casos = Dependencias.arquivoCasos,
@@ -393,7 +490,7 @@ fun App(
                                 conversas = Dependencias.arquivoConversas,
                                 progresso = Dependencias.progresso,
                                 testarIa = { comConta(AcaoIaPendente.TestarIa, ::irParaTesteIa) },
-                                abrirLaboratorio = { if (BuildConfig.DEBUG) rota = Rota.LABORATORIO },
+                                abrirLaboratorio = { if (BuildConfig.DEBUG) abrirDe(Rota.AJUSTES, Rota.LABORATORIO) },
                                 exibirLaboratorio = BuildConfig.DEBUG,
                                 openAiConectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
                                 geminiConectada = Dependencias.contaGemini.conectada(),
@@ -401,14 +498,18 @@ fun App(
                         Rota.LABORATORIO ->
                             if (BuildConfig.DEBUG) {
                                 TelaLaboratorio(
-                                    onVoltar = { rota = Rota.AJUSTES },
+                                    onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.AJUSTES) },
                                     carregarCaso = {
                                         carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES }
                                     },
                                 )
                             } else {
                                 LaunchedEffect(Unit) {
-                                    rota = Rota.AJUSTES
+                                    if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.AJUSTES.name) {
+                                        rota = navegacao.desempilharRetorno()
+                                    } else {
+                                        irParaAjustes()
+                                    }
                                 }
                             }
                         Rota.TESTE_IA ->
@@ -437,19 +538,25 @@ fun App(
                                 onSetorSelecionado = navegacao::definirFiltroSetorCasos,
                                 onBuscaAlterada = navegacao::definirBuscaCasos,
                                 onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
+                                abrirCasosProntos = { abrirDe(Rota.CASOS, Rota.CASOS_REFERENCIA) },
                             ) {
                                 casoSelecionado = it
                                 abrirDe(Rota.CASOS, Rota.DOSSIÊ)
                             }
                         Rota.CASOS_REFERENCIA ->
-                            TelaCasosReferencia(::voltarInicio) { ref ->
+                            TelaCasosReferencia({ rota = navegacao.desempilharRetorno() }) { ref ->
                                 scope.launch {
                                     casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos)
                                     abrirDe(Rota.CASOS_REFERENCIA, Rota.DOSSIÊ)
                                 }
                             }
                         Rota.PROGRESSO ->
-                            TelaProgresso(Dependencias.progresso, ::voltarInicio) { rota = Rota.DIARIO }
+                            TelaProgresso(
+                                Dependencias.progresso,
+                                ::voltarInicio,
+                                abrirRevisoes = { abrirDe(Rota.PROGRESSO, Rota.REVISOES) },
+                                carregarAnalises = Dependencias.arquivoSessoes::listar,
+                            ) { rota = Rota.DIARIO }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
                         Rota.REVISOES -> {
                             val modeloRevisoes = viewModel(key = "revisoes") { RevisoesViewModel(Dependencias.progresso) }
@@ -458,7 +565,7 @@ fun App(
                                 modelo = modeloRevisoes,
                             ) {
                                 modeloRevisoes.invalidar()
-                                rota = Rota.INICIO
+                                rota = navegacao.desempilharRetorno(padrao = Rota.INICIO)
                             }
                         }
                         Rota.TREINO -> {
@@ -519,7 +626,7 @@ fun App(
                                     rota = Rota.CASO_GERADO
                                 },
                                 onVoltar = ::voltarInicio,
-                                onSecundaria = { rota = Rota.AJUSTES },
+                                onSecundaria = ::irParaAjustes,
                             )
                         Rota.CASO_GERADO ->
                             casoSelecionado?.let { caso ->
@@ -612,8 +719,8 @@ fun App(
                                         conversaSelecionada = it
                                         rota = Rota.CONVERSA
                                     },
-                                    onVoltar = ::voltarInicio,
-                                    onSecundaria = { rota = Rota.AJUSTES },
+                                    onVoltar = ::voltarDaConversa,
+                                    onSecundaria = ::irParaAjustes,
                                 )
                             } else {
                                 rota = Rota.INICIO
@@ -633,8 +740,8 @@ fun App(
                                         conversaSelecionada = it
                                         rota = Rota.RESULTADO_CONVERSA
                                     },
-                                    onVoltar = ::voltarInicio,
-                                    onSecundaria = { rota = Rota.AJUSTES },
+                                    onVoltar = ::voltarDaConversa,
+                                    onSecundaria = ::irParaAjustes,
                                     treinadorIa = Dependencias.treinadorConversa,
                                     velocidadeLeituraInicial = configApp.velocidadeLeitura,
                                     onAlterarVelocidadeLeitura = { novaVelocidade ->
@@ -671,9 +778,9 @@ fun App(
                                         conversaSelecionada = it
                                         rota = Rota.REPLAY
                                     },
-                                    onVoltar = ::voltarInicio,
+                                    onVoltar = ::voltarDaConversa,
                                     aposAvaliar = { Dependencias.progresso.aposConversa(it) },
-                                    onSecundaria = { rota = Rota.AJUSTES },
+                                    onSecundaria = ::irParaAjustes,
                                     onReplayEmMensagem = { atual, mensagemId ->
                                         mensagemFocoReplay = mensagemId
                                         conversaSelecionada = atual
@@ -719,11 +826,19 @@ fun App(
                                 },
                                 onConversar = { abrirConversa(it) },
                                 onNovoCaso = ::abrirNovoCaso,
-                                onAbrirRevisoes = { rota = Rota.REVISOES },
+                                onAbrirRevisoes = { abrirDe(Rota.INICIO, Rota.REVISOES) },
                                 onAbrirCasosReferencia = { rota = Rota.CASOS_REFERENCIA },
                                 onAbrirProgresso = { rota = Rota.PROGRESSO },
                                 conectada = conectada,
                                 onAbrirConta = { abrirContaManual(Rota.INICIO) },
+                                onAbrirAjustes = ::irParaAjustes,
+                                onRetomar = { parada ->
+                                    when (parada) {
+                                        is SessaoParada.Analise -> abrirAnalise(parada.caso, parada.sessao.id)
+                                        is SessaoParada.Conversa -> abrirConversa(parada.caso, parada.sessao.id)
+                                    }
+                                },
+                                carregarCapasProntas = { carregarDossiesReferenciaAssets(contexto.assets) },
                             )
                         }
                     }

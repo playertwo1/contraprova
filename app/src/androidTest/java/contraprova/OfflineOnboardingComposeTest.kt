@@ -100,23 +100,20 @@ class OfflineOnboardingComposeTest {
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
-                    "Pratique offline antes de conectar",
+                    "Escolha um caso e decida.",
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Modo offline").assertIsDisplayed()
-        compose.onAllNodesWithText("Conectar conta de IA").assertCountEquals(1)
+        compose.onNodeWithText("Conectar conta de IA").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Treino de hoje").assertDoesNotExist()
-        compose.onNodeWithText("Exercícios rápidos").assertDoesNotExist()
         compose.onNodeWithText("Novo caso").assertDoesNotExist()
-        compose.onNodeWithText("Casos de referência").assertDoesNotExist()
         compose.onNodeWithText("Analisar").assertDoesNotExist()
         compose.onNodeWithText("Histórico de casos").assertDoesNotExist()
         compose.onNodeWithText("Conversar").assertDoesNotExist()
         compose.onNodeWithText("Revisões pendentes (0)").assertDoesNotExist()
 
-        compose.onNodeWithText("Explorar 12 casos de referência").performScrollTo().performClick()
-        compose.onNodeWithText("Fazer exercício de 5 minutos").performScrollTo().performClick()
+        compose.onNodeWithText("Casos prontos").performScrollTo().performClick()
+        compose.onNodeWithText("Exercício de 5 minutos").performScrollTo().performClick()
         compose.onNodeWithText("Conectar conta de IA").performScrollTo().performClick()
 
         assertEquals(1, abriuReferencias)
@@ -220,21 +217,18 @@ class OfflineOnboardingComposeTest {
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
-                    "Padaria Central · Varejo alimentício",
+                    "Padaria Central",
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Modo offline").assertIsDisplayed()
-        compose.onAllNodesWithText("Conectar conta de IA").assertCountEquals(1)
+        compose.onNodeWithText("Conectar conta de IA").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Treino de hoje").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Abrir treino").assertCountEquals(1)
-        compose.onAllNodesWithText("Exercícios rápidos").assertCountEquals(1)
+        compose.onAllNodesWithText("Treino de hoje").assertCountEquals(1)
+        compose.onAllNodesWithText("Exercício de 5 minutos").assertCountEquals(1)
         compose.onAllNodesWithText("Novo caso").assertCountEquals(1)
-        compose.onAllNodesWithText("Casos de referência").assertCountEquals(1)
+        compose.onAllNodesWithText("Casos prontos").assertCountEquals(1)
 
-        compose.onNodeWithText("Pratique offline antes de conectar").assertDoesNotExist()
-        compose.onNodeWithText("Explorar 12 casos de referência").assertDoesNotExist()
-        compose.onNodeWithText("Fazer exercício de 5 minutos").assertDoesNotExist()
+        compose.onNodeWithText("Escolha um caso e decida.").assertDoesNotExist()
         compose.onNodeWithText("Analisar").assertDoesNotExist()
         compose.onNodeWithText("Histórico de casos").assertDoesNotExist()
         compose.onNodeWithText("Revisões pendentes (0)").assertDoesNotExist()
@@ -278,12 +272,12 @@ class OfflineOnboardingComposeTest {
         compose.onNodeWithText("Histórico de casos").assertDoesNotExist()
         compose
             .onNodeWithText(
-                "Seus casos gerados aparecerão aqui.",
+                "Escolha um caso e decida.",
             ).performScrollTo()
             .assertIsDisplayed()
 
         compose.onNodeWithText("Novo caso").performScrollTo().performClick()
-        compose.onNodeWithText("Casos de referência").performScrollTo().performClick()
+        compose.onNodeWithText("Casos prontos").performScrollTo().performClick()
 
         assertEquals(1, abriuNovoCaso)
         assertEquals(1, abriuReferencias)
@@ -343,7 +337,7 @@ class OfflineOnboardingComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Modo offline").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Escolha um caso e decida.").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle {
             dispatcher.onBackPressed()

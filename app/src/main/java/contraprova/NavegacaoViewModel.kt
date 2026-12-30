@@ -42,6 +42,8 @@ enum class Rota {
     TREINO,
     EXERCICIOS_RAPIDOS,
     LABORATORIO,
+    CLIENTES,
+    PRIMEIRA_DECISAO,
 }
 
 enum class TipoAcaoIaPendente {
@@ -56,6 +58,7 @@ data class AcaoIaPendenteSalva(
     val tipo: TipoAcaoIaPendente,
     val casoId: String? = null,
     val nivel: Nivel? = null,
+    val sessaoId: String? = null,
 )
 
 data class EstadoNavegacao(
@@ -94,6 +97,7 @@ class NavegacaoViewModel(
                         tipo = salvo[CHAVE_ACAO_IA_TIPO],
                         casoId = salvo[CHAVE_ACAO_IA_CASO],
                         nivel = salvo[CHAVE_ACAO_IA_NIVEL],
+                        sessaoId = salvo[CHAVE_ACAO_IA_SESSAO],
                     ),
                 filtroModoCasos = normalizarFiltroModo(salvo[CHAVE_FILTRO_MODO_CASOS]),
                 filtroSetorCasos = salvo[CHAVE_FILTRO_SETOR_CASOS],
@@ -146,6 +150,10 @@ class NavegacaoViewModel(
                 erro = null,
             ),
         )
+    }
+
+    fun abrirAjustes(origem: Rota) {
+        if (origem != Rota.AJUSTES) empilharRetorno(origem)
     }
 
     fun definirRotaAnteriorConta(rota: Rota) {
@@ -201,9 +209,10 @@ class NavegacaoViewModel(
     ) {
         sequenciaRestauracao++
         val novaRota = normalizarRota(rota)
-        val casoAtivo = novaRota in ROTAS_COM_CASO || novaRota == Rota.CONTA.name
-        val analiseAtiva = novaRota in ROTAS_ANALISE
-        val conversaAtiva = novaRota in ROTAS_CONVERSA
+        val contexto = rotaDoContexto(novaRota, _estado.value.pilhaRetorno)
+        val casoAtivo = contexto in ROTAS_COM_CASO || novaRota == Rota.CONTA.name
+        val analiseAtiva = contexto in ROTAS_ANALISE
+        val conversaAtiva = contexto in ROTAS_CONVERSA
         atualizar(
             _estado.value.copy(
                 rota = novaRota,
@@ -226,11 +235,12 @@ class NavegacaoViewModel(
         val sequencia = ++sequenciaRestauracao
         val salvoNoInicio = _estado.value
         val rotaSalva = normalizarRota(salvoNoInicio.rota)
-        val idAnalise = salvoNoInicio.sessaoAnaliseId.takeIf { rotaSalva in ROTAS_ANALISE }
-        val idConversa = salvoNoInicio.sessaoConversaId.takeIf { rotaSalva in ROTAS_CONVERSA }
+        val contexto = rotaDoContexto(rotaSalva, salvoNoInicio.pilhaRetorno)
+        val idAnalise = salvoNoInicio.sessaoAnaliseId.takeIf { contexto in ROTAS_ANALISE }
+        val idConversa = salvoNoInicio.sessaoConversaId.takeIf { contexto in ROTAS_CONVERSA }
         val casoIdSalvo =
             salvoNoInicio.casoId.takeIf {
-                rotaSalva in ROTAS_COM_CASO || rotaSalva == Rota.CONTA.name
+                contexto in ROTAS_COM_CASO || rotaSalva == Rota.CONTA.name
             }
         atualizar(
             salvoNoInicio.copy(
@@ -247,10 +257,10 @@ class NavegacaoViewModel(
                 try {
                     val analise = idAnalise?.let { arquivoSessoes.buscar(it) }
                     val conversa = idConversa?.let { arquivoConversas.buscar(it) }
-                    exigir(rotaSalva !in ROTAS_ANALISE || analise != null) {
+                    exigir(contexto !in ROTAS_ANALISE || analise != null) {
                         "A análise salva não foi encontrada."
                     }
-                    exigir(rotaSalva !in ROTAS_CONVERSA || conversa != null) {
+                    exigir(contexto !in ROTAS_CONVERSA || conversa != null) {
                         "A conversa salva não foi encontrada."
                     }
                     val sessaoCasoId = analise?.casoId ?: conversa?.casoId
@@ -263,11 +273,11 @@ class NavegacaoViewModel(
                     ) {
                         "A sessão salva não foi encontrada."
                     }
-                    exigir(rotaSalva !in ROTAS_COM_CASO || casoId != null) {
+                    exigir(contexto !in ROTAS_COM_CASO || casoId != null) {
                         "O caso salvo não foi encontrado."
                     }
                     val caso = casoId?.let { arquivoCasos.buscar(it) }
-                    exigir(rotaSalva !in ROTAS_COM_CASO || caso != null) {
+                    exigir(contexto !in ROTAS_COM_CASO || caso != null) {
                         "O caso salvo não foi encontrado."
                     }
                     Triple(caso, analise, conversa)
@@ -303,7 +313,7 @@ class NavegacaoViewModel(
             atualizar(
                 _estado.value.copy(
                     rota = rotaRestaurada.name,
-                    casoId = caso?.id ?: salvoNoInicio.casoId.takeIf { rotaSalva in ROTAS_COM_CASO },
+                    casoId = caso?.id ?: salvoNoInicio.casoId.takeIf { contexto in ROTAS_COM_CASO },
                     sessaoAnaliseId = analise?.id,
                     sessaoConversaId = conversa?.id,
                     carregando = false,
@@ -342,6 +352,7 @@ class NavegacaoViewModel(
         salvo[CHAVE_ACAO_IA_TIPO] = novo.acaoIaPendente?.tipo?.name
         salvo[CHAVE_ACAO_IA_CASO] = novo.acaoIaPendente?.casoId
         salvo[CHAVE_ACAO_IA_NIVEL] = novo.acaoIaPendente?.nivel?.name
+        salvo[CHAVE_ACAO_IA_SESSAO] = novo.acaoIaPendente?.sessaoId
         salvo[CHAVE_FILTRO_MODO_CASOS] = novo.filtroModoCasos.name
         salvo[CHAVE_FILTRO_SETOR_CASOS] = novo.filtroSetorCasos
         salvo[CHAVE_BUSCA_CASOS] = novo.buscaCasos
@@ -359,6 +370,7 @@ class NavegacaoViewModel(
         const val CHAVE_VEIO_DE_AJUSTES_TESTE = "navegacao.veio_de_ajustes_teste"
         const val CHAVE_ACAO_IA_TIPO = "navegacao.acao_ia.tipo"
         const val CHAVE_ACAO_IA_CASO = "navegacao.acao_ia.caso"
+        const val CHAVE_ACAO_IA_SESSAO = "navegacao.acao_ia.sessao"
         const val CHAVE_ACAO_IA_NIVEL = "navegacao.acao_ia.nivel"
         const val CHAVE_FILTRO_MODO_CASOS = "navegacao.casos.filtro_modo"
         const val CHAVE_FILTRO_SETOR_CASOS = "navegacao.casos.filtro_setor"
@@ -375,6 +387,13 @@ class NavegacaoViewModel(
                 Rota.RESULTADO_CONVERSA.name,
                 Rota.REPLAY.name,
             )
+        private val ROTAS_AJUSTES = setOf(Rota.AJUSTES.name, Rota.LABORATORIO.name, Rota.TESTE_IA.name, Rota.CONTA.name)
+
+        private fun rotaDoContexto(
+            rota: String,
+            pilha: List<String>,
+        ): String = if (rota in ROTAS_AJUSTES) pilha.lastOrNull { it !in ROTAS_AJUSTES } ?: rota else rota
+
         val ROTAS_ANALISE = setOf(Rota.ANALISE.name, Rota.MAPA.name)
         val ROTAS_CONVERSA =
             setOf(
@@ -410,6 +429,7 @@ class NavegacaoViewModel(
             tipo: String?,
             casoId: String?,
             nivel: String?,
+            sessaoId: String?,
         ): AcaoIaPendenteSalva? {
             val tipoResolvido =
                 tipo?.let { nome -> TipoAcaoIaPendente.entries.firstOrNull { it.name == nome } }
@@ -419,7 +439,7 @@ class NavegacaoViewModel(
                 TipoAcaoIaPendente.NOVO_CASO, TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendenteSalva(tipoResolvido)
                 TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivelResolvido?.let { AcaoIaPendenteSalva(tipoResolvido, nivel = it) }
                 TipoAcaoIaPendente.INICIAR_ANALISE, TipoAcaoIaPendente.INICIAR_CONVERSA -> {
-                    casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it) }
+                    casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it, sessaoId = sessaoId) }
                 }
             }
         }

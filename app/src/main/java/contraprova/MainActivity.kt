@@ -217,8 +217,14 @@ internal fun resolverDestinoNovoIntent(
 class MainActivity : ComponentActivity() {
     private var destinoNotificacao by mutableStateOf<Rota?>(null)
 
+    private companion object {
+        var aberturaIniciada = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val aberturaFria = savedInstanceState == null && !aberturaIniciada
+        aberturaIniciada = true
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
         criarCanalLembretes(applicationContext)
@@ -242,6 +248,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 destinoNotificacao = destinoNotificacao,
+                aberturaFria = aberturaFria,
+                oferecerPrimeiraDecisao = true,
                 aoConsumirDestinoNotificacao = {
                     destinoNotificacao = null
                     intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)

@@ -367,10 +367,12 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Distribuidora Horizonte").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Análise 68/100").assertIsDisplayed()
-        compose.onNodeWithText("Conversa 54/100").assertIsDisplayed()
-        compose.onNodeWithText("Análise 86/100").assertIsDisplayed()
-        compose.onNodeWithText("Conversa em andamento").assertIsDisplayed()
+        compose.onNodeWithText("Análise 68/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Conversa 54/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Análise 86/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Conversa em andamento", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithText("Setor e ordem").performClick()
 
         // Ordenar por Não praticados traz Padaria São Bento ao topo.
         compose.onNodeWithText("Não praticados").performClick()
@@ -379,6 +381,8 @@ class EstadosTelaComposeTest {
 
         // Ordenar por Menor nota e buscar por empresa.
         compose.onNodeWithText("Menor nota").performClick()
+        compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
+        compose.onNodeWithContentDescription("Buscar caso").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("clinica")
         compose.onNodeWithText("Clínica Vida Plena").assertIsDisplayed()
         compose.onNodeWithText("Distribuidora Horizonte").assertDoesNotExist()
@@ -741,7 +745,8 @@ class EstadosTelaComposeTest {
         compose.onNodeWithText("Início").assertIsDisplayed()
         compose.onNodeWithText("Casos").assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText("Progresso").assertIsDisplayed()
-        compose.onNodeWithText("Ajustes").assertIsDisplayed()
+        compose.onNodeWithText("Clientes").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").assertDoesNotExist()
     }
 
     private open class ProgressoBase : ServicoProgresso {

@@ -1,59 +1,30 @@
 package contraprova
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.analise.Etapa
+import contraprova.analise.SessaoAnalise
+import contraprova.caso.CapaCaso
 import contraprova.caso.Caso
-import contraprova.progresso.ResumoInicio
-import contraprova.progresso.ResumoSequencia
-import contraprova.progresso.ServicoProgresso
-import contraprova.progresso.textoDiasSeguidos
-import contraprova.progresso.textoMetaSemanal
-import contraprova.treino.CartaoTreinoDeHoje
+import contraprova.conversa.SessaoConversa
+import contraprova.progresso.*
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.calcularPerfil
 import contraprova.treino.recomendarOuPadrao
-import contraprova.ui.Apoio
-import contraprova.ui.Botao
-import contraprova.ui.BotaoContorno
-import contraprova.ui.BotaoTexto
-import contraprova.ui.Cartao
-import contraprova.ui.Espacamento
-import contraprova.ui.EstadoCarregamento
-import contraprova.ui.EstadoTela
-import contraprova.ui.Etiqueta
-import contraprova.ui.Fileira
-import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalTintas
-import contraprova.ui.PainelErroLocal
-import contraprova.ui.Raios
-import contraprova.ui.Titulo
-import contraprova.ui.executarEstadoTela
-import contraprova.ui.pagina
+import contraprova.ui.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
 
@@ -65,26 +36,54 @@ internal fun rotuloEntradaRevisoes(resumo: ResumoInicio): String? =
         else -> null
     }
 
-@Composable
-private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
-    val tintas = LocalTintas.current
-    Cartao(cor = tintas.azulClaro, espaco = 12.dp) {
-        Etiqueta(
-            "Modo offline",
-            modifier = Modifier.semantics { heading() },
-            cor = tintas.papel,
-            corTexto = tintas.azulTexto,
-        )
-        Apoio("Conecte uma conta para gerar novos casos e conversar com clientes")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            BotaoContorno(onClick = onAbrirConta) {
-                Text("Conectar conta de IA")
+internal sealed interface SessaoParada {
+    val caso: Caso
+    val etapa: String
+    val atualizadaEm: Long
+
+    data class Analise(
+        override val caso: Caso,
+        val sessao: SessaoAnalise,
+    ) : SessaoParada {
+        override val atualizadaEm get() = sessao.atualizadaEm
+        override val etapa get() =
+            when (sessao.etapa) {
+                Etapa.INVESTIGACAO -> "Investigar o dossiê"
+                Etapa.HIPOTESES -> "Revisar as hipóteses"
+                Etapa.DECISAO -> "Falta decidir"
+                Etapa.CONTRAPROVA -> "Responder à contraprova"
+                Etapa.RESULTADO -> "Ver a devolutiva"
+                Etapa.CONCLUIDA -> "Análise concluída"
             }
-        }
     }
+
+    data class Conversa(
+        override val caso: Caso,
+        val sessao: SessaoConversa,
+    ) : SessaoParada {
+        override val atualizadaEm get() = sessao.atualizadaEm
+        override val etapa get() =
+            when {
+                sessao.persona == null -> "Preparar o cliente"
+                sessao.encerramento != null -> "Ver a devolutiva"
+                else -> "Continuar a conversa"
+            }
+    }
+}
+
+internal fun escolherSessaoParada(resumo: ResumoInicio): SessaoParada? {
+    val casos = resumo.casos.associateBy(Caso::id)
+    val analises =
+        resumo.sessoes
+            .asSequence()
+            .filter { it.etapa != Etapa.CONCLUIDA }
+            .mapNotNull { sessao -> casos[sessao.casoId]?.let { SessaoParada.Analise(it, sessao) } }
+    val conversas =
+        resumo.conversas
+            .asSequence()
+            .filter { it.avaliacao == null }
+            .mapNotNull { sessao -> casos[sessao.casoId]?.let { SessaoParada.Conversa(it, sessao) } }
+    return (analises + conversas).maxByOrNull { it.atualizadaEm }
 }
 
 @Composable
@@ -105,12 +104,13 @@ internal fun TelaInicio(
     onAbrirProgresso: () -> Unit = {},
     conectada: Boolean = true,
     onAbrirConta: () -> Unit = {},
+    onAbrirAjustes: () -> Unit = {},
+    onRetomar: (SessaoParada) -> Unit = {},
+    carregarCapasProntas: suspend () -> List<Caso> = { emptyList() },
 ) {
-    var estadoTela by remember {
-        mutableStateOf<EstadoTela<Pair<ResumoInicio, RecomendacaoDia>>>(EstadoTela.Carregando)
-    }
+    var estadoTela by remember { mutableStateOf<EstadoTela<Pair<ResumoInicio, RecomendacaoDia>>>(EstadoTela.Carregando) }
     var tentativa by remember { mutableStateOf(0) }
-
+    var capas by remember { mutableStateOf(emptyList<Caso>()) }
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
         estadoTela =
@@ -120,80 +120,107 @@ internal fun TelaInicio(
                 onResumoCarregado(recomendacao)
                 resumo to recomendacao
             }
+        if ((estadoTela as? EstadoTela.Sucesso)
+                ?.dados
+                ?.first
+                ?.casos
+                ?.isEmpty() == true
+        ) {
+            val biblioteca = executarEstadoTela("Não foi possível carregar as capas.") { carregarCapasProntas() }
+            capas = (biblioteca as? EstadoTela.Sucesso)?.dados.orEmpty()
+        }
     }
 
-    Column(
-        Modifier.pagina(Espacamento.xxl),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val tintas = LocalTintas.current
+    val temHistorico =
+        (estadoTela as? EstadoTela.Sucesso)
+            ?.dados
+            ?.first
+            ?.casos
+            ?.isNotEmpty() == true
+    val hoje =
+        remember {
+            LocalDate
+                .now()
+                .format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale.forLanguageTag("pt-BR")))
+                .replaceFirstChar { it.titlecase() }
+        }
+    Tela(
+        cor = tintas.bandeja,
+        topo = {
+            Row(
+                Modifier.fillMaxWidth().padding(start = MARGEM_TELA, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (temHistorico) hoje else "", Modifier.weight(1f))
+                BotaoIcone(IconesContraprova.Ajustes, "Ajustes", onAbrirAjustes)
+            }
+        },
     ) {
-        Titulo("Início")
-        avisoRestauracao?.let { aviso ->
-            PainelErroLocal(
-                titulo = "Não foi possível restaurar a sessão",
-                mensagem = aviso,
-                onDispensar = onDispensarAvisoRestauracao,
-            )
-        }
-        erroAcao?.let { mensagem ->
-            PainelErroLocal(
-                titulo = "Não foi possível abrir a sessão",
-                mensagem = mensagem,
-                onDispensar = onDispensarErroAcao,
-            )
-        }
+        avisoRestauracao?.let { PainelErroLocal(it, titulo = "Não foi possível restaurar a sessão", onDispensar = onDispensarAvisoRestauracao) }
+        erroAcao?.let { PainelErroLocal(it, titulo = "Não foi possível abrir a sessão", onDispensar = onDispensarErroAcao) }
         when (val atual = estadoTela) {
-            is EstadoTela.Carregando -> {
-                EstadoCarregamento(
-                    "Carregando seu resumo…",
-                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                )
-            }
-
-            is EstadoTela.Erro -> {
-                PainelErroLocal(
-                    titulo = atual.titulo,
-                    mensagem = atual.mensagem,
-                    onTentarDeNovo = { tentativa++ },
-                )
-            }
-
+            EstadoTela.Carregando -> EstadoCarregamento("Carregando seu resumo…", Modifier.fillMaxWidth().padding(vertical = 32.dp))
+            is EstadoTela.Erro -> PainelErroLocal(atual.mensagem, titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
             is EstadoTela.Sucesso -> {
                 val (resumo, recomendacao) = atual.dados
-                val metricas = resumo.metricas
-                val recentes = resumo.casos
-                val casoDestaque = casoDestaqueInicio(resumo)
-                val inicioOfflineVazio = !conectada && recentes.isEmpty()
-                if (!conectada) {
-                    CartaoBannerOffline(onAbrirConta = onAbrirConta)
-                }
-                Text(
-                    "${textoMetaSemanal(
-                        metricas.sessoesNaSemana,
-                        metricas.metaSemanal,
-                    )} nesta semana",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                ResumoSequenciaInicio(
-                    sequencia = metricas.sequencia,
-                    onAbrirProgresso = onAbrirProgresso,
-                )
-                if (inicioOfflineVazio) {
-                    CartaoPraticaOffline(onAbrirCasosReferencia, onAbrirExerciciosRapidos)
+                val parada = escolherSessaoParada(resumo)
+                val destaque = parada?.caso ?: casoDestaqueInicio(resumo)
+                if (destaque == null) {
+                    TituloGrande("Escolha um caso e decida.", Modifier.padding(horizontal = MARGEM_TELA))
+                    Column(
+                        Modifier
+                            .padding(horizontal = MARGEM_TELA, vertical = 24.dp)
+                            .fillMaxWidth()
+                            .background(tintas.papel)
+                            .clickable(role = Role.Button, onClick = onAbrirCasosReferencia)
+                            .padding(18.dp),
+                    ) {
+                        if (capas.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf(0, 5, 10).mapNotNull { capas.getOrNull(it) }.forEach { CapaCaso(it, 88.dp, decorativa = true) }
+                            }
+                        }
+                        Text(if (capas.isEmpty()) "Casos prontos" else "${capas.size} casos prontos", style = Escala.titulo2)
+                        Text("Dossiê completo, funcionam sem internet.", style = Escala.apoio)
+                    }
                 } else {
-                    CartaoTreinoDeHoje(
-                        recomendacao,
-                        onAbrir = onAbrirTreino,
-                        onRapidos = onAbrirExerciciosRapidos,
-                    )
-                    Botao(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
-                        Text("Novo caso")
+                    Column(
+                        Modifier
+                            .padding(horizontal = MARGEM_TELA)
+                            .fillMaxWidth()
+                            .background(tintas.papel)
+                            .padding(18.dp),
+                        Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            CapaCaso(destaque, 112.dp, decorativa = true)
+                            Text(destaque.empresa.nomeFantasia, Modifier.weight(1f).semantics { heading() }, style = Escala.titulo2)
+                        }
+                        if (parada != null) {
+                            Text(parada.etapa)
+                            Botao({ onRetomar(parada) }, Modifier.fillMaxWidth()) { Text("Continuar") }
+                        } else {
+                            ParDeBotoes {
+                                Botao({ onAbrirCaso(destaque) }, Modifier.weight(1f)) { Text("Abrir caso") }
+                                BotaoContorno({ onConversar(destaque) }, Modifier.weight(1f)) { Text("Conversar") }
+                            }
+                        }
                     }
                 }
-                rotuloEntradaRevisoes(resumo)?.let { rotulo ->
-                    BotaoTexto(onAbrirRevisoes) { Text(rotulo) }
+                val metricas = resumo.metricas
+                if (destaque != null || metricas.sessoesNaSemana > 0 || metricas.sequencia.diasConsecutivos > 0) {
+                    SemanaInicio(metricas, onAbrirProgresso)
                 }
-                if (!inicioOfflineVazio) {
-                    SecaoCasosRecentes(casoDestaque, recentes, onAbrirCaso, onConversar, onAbrirCasosReferencia)
+                Column(Modifier.fillMaxWidth().background(if (destaque == null) tintas.bandeja else tintas.papel)) {
+                    rotuloEntradaRevisoes(resumo)?.let { LinhaIr(it, onAbrirRevisoes, fio = false) }
+                    if (destaque != null || conectada) {
+                        LinhaIr("Treino de hoje", onAbrirTreino, apoio = recomendacao.justificativa)
+                        LinhaIr("Novo caso", onNovoCaso, apoio = "A IA inventa a empresa e os números")
+                    }
+                    if (destaque != null) LinhaIr("Casos prontos", onAbrirCasosReferencia)
+                    LinhaIr("Exercício de 5 minutos", onAbrirExerciciosRapidos, apoio = "Uma pergunta sobre um caso da biblioteca")
+                    if (!conectada) LinhaIr("Conectar conta de IA", onAbrirConta, apoio = "Para gerar casos e conversar com clientes")
                 }
             }
         }
@@ -201,129 +228,38 @@ internal fun TelaInicio(
 }
 
 @Composable
-private fun CartaoPraticaOffline(
-    onAbrirCasosReferencia: () -> Unit,
-    onAbrirExerciciosRapidos: () -> Unit,
+private fun SemanaInicio(
+    metricas: MetricasD9,
+    abrirProgresso: () -> Unit,
 ) {
-    Cartao(recuo = 20.dp, espaco = 10.dp) {
-        Titulo("Pratique offline antes de conectar", estilo = MaterialTheme.typography.titleLarge)
-        Text(
-            "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Botao(
-            onClick = onAbrirCasosReferencia,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Explorar 12 casos de referência")
-        }
-        BotaoContorno(
-            onClick = onAbrirExerciciosRapidos,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Fazer exercício de 5 minutos")
-        }
-    }
-}
-
-@Composable
-private fun SecaoCasosRecentes(
-    casoDestaque: Caso?,
-    recentes: List<Caso>,
-    onAbrirCaso: (Caso) -> Unit,
-    onConversar: (Caso) -> Unit,
-    onAbrirCasosReferencia: () -> Unit,
-) {
-    Titulo("Casos recentes", estilo = MaterialTheme.typography.titleLarge)
-    if (casoDestaque == null) {
-        Text(
-            "Seus casos gerados aparecerão aqui.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        Cartao(recuo = 20.dp, espaco = 12.dp) {
-            Text(
-                "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Botao(onClick = { onAbrirCaso(casoDestaque) }) {
-                    Text("Abrir caso")
-                }
-                BotaoContorno(onClick = { onConversar(casoDestaque) }) {
-                    Text("Conversar")
-                }
-            }
-        }
-        recentes
-            .filter { it.id != casoDestaque.id }
-            .forEach { caso ->
-                BotaoTexto(onClick = { onAbrirCaso(caso) }) {
-                    Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
-                }
-            }
-    }
-    BotaoContorno(
-        onClick = onAbrirCasosReferencia,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text("Casos de referência")
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ResumoSequenciaInicio(
-    sequencia: ResumoSequencia,
-    onAbrirProgresso: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    val tintas = LocalTintas.current
-    val textoDias = textoDiasSeguidos(sequencia.diasConsecutivos)
-    val textoProtecao =
+    val sequencia = metricas.sequencia
+    val dias = textoDiasSeguidos(sequencia.diasConsecutivos)
+    val protecao =
         when {
             sequencia.protecaoUsadaNaSemana -> "Proteção usada"
             sequencia.protecaoPendenteHoje -> "Proteção pendente"
             else -> "Proteção disponível"
         }
-    val descricaoCompleta =
+    val descricao =
         when {
-            sequencia.protecaoUsadaNaSemana -> "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
-            sequencia.protecaoPendenteHoje -> "Sequência atual: $textoDias. Pratique hoje para ativar a proteção semanal."
-            else -> "Sequência atual: $textoDias. Proteção semanal disponível."
+            sequencia.protecaoUsadaNaSemana -> "Proteção semanal usada nesta semana."
+            sequencia.protecaoPendenteHoje -> "Pratique hoje para ativar a proteção semanal."
+            else -> "Proteção semanal disponível."
         }
-    val protecaoDisponivel = !sequencia.protecaoUsadaNaSemana && !sequencia.protecaoPendenteHoje
-
-    Row(
-        modifier =
-            modifier
+    Column(Modifier.padding(MARGEM_TELA)) {
+        DiasDaSemana(sequencia)
+        Text("${textoMetaSemanal(metricas.sessoesNaSemana, metricas.metaSemanal)} nesta semana", style = Escala.apoio)
+        Row(
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(Raios.papel))
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "Abrir progresso",
-                    onClick = onAbrirProgresso,
-                ).padding(vertical = 4.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = descricaoCompleta
-                },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Fileira(Modifier.weight(1f)) {
-            Etiqueta(textoDias, corTexto = tintas.tinta)
-            Etiqueta(
-                textoProtecao,
-                cor = if (protecaoDisponivel) tintas.azulClaro else tintas.fio,
-                corTexto = if (protecaoDisponivel) tintas.azulTexto else tintas.tinta,
-            )
+                .clickable(role = Role.Button, onClick = abrirProgresso)
+                .semantics { contentDescription = "Sequência atual: $dias. $descricao" },
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Text(dias, style = Escala.apoio)
+            Text(protecao, style = Escala.apoio)
         }
-        Icon(
-            imageVector = IconesContraprova.SetaDireita,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }

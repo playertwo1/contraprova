@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import contraprova.ui.BarraAbas
 import contraprova.ui.entrarNaTela
@@ -15,12 +18,22 @@ import contraprova.ui.entrarNaTela
 internal fun ConteinerPrincipalApp(
     rotaAtual: Rota,
     aoSelecionarRota: (Rota) -> Unit,
+    exibirAbas: Boolean = true,
+    rotasEmAjustes: List<String> = emptyList(),
     conteudo: @Composable () -> Unit,
 ) {
+    val telas = rememberSaveableStateHolder()
+    val rotasAnteriores = remember { mutableSetOf<String>() }
+    LaunchedEffect(rotaAtual, rotasEmAjustes) {
+        val ativas = rotasEmAjustes.toSet() + rotaAtual.name
+        (rotasAnteriores - ativas).forEach(telas::removeState)
+        rotasAnteriores.clear()
+        rotasAnteriores.addAll(ativas)
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            if (ABAS.any { it.first == rotaAtual }) BarraNavegacaoPrincipal(rotaAtual, aoSelecionarRota)
+            if (exibirAbas && ABAS.any { it.first == rotaAtual }) BarraNavegacaoPrincipal(rotaAtual, aoSelecionarRota)
         },
         // Cada tela pinta até as bordas e aplica as próprias áreas seguras.
         contentWindowInsets = WindowInsets(0),
@@ -31,7 +44,7 @@ internal fun ConteinerPrincipalApp(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .entrarNaTela(rotaAtual),
-            content = { conteudo() },
+            content = { telas.SaveableStateProvider(rotaAtual.name) { conteudo() } },
         )
     }
 }
@@ -40,8 +53,8 @@ private val ABAS =
     listOf(
         Rota.INICIO to "Início",
         Rota.CASOS to "Casos",
+        Rota.CLIENTES to "Clientes",
         Rota.PROGRESSO to "Progresso",
-        Rota.AJUSTES to "Ajustes",
     )
 
 @Composable

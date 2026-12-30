@@ -85,6 +85,7 @@ data class ConfigApp(
     val lembreteMetaSemanal: Boolean = true,
     val velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
     val diasProtegidosSequencia: List<String> = emptyList(),
+    val primeiraDecisaoVista: Boolean = false,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }

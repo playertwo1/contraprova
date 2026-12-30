@@ -1,5 +1,8 @@
 package contraprova.progresso
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -8,31 +11,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import contraprova.analise.Criterio
+import contraprova.analise.SessaoAnalise
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.montarRelatorioCiclo
-import contraprova.ui.Apoio
-import contraprova.ui.BarraNota
-import contraprova.ui.Botao
-import contraprova.ui.BotaoContorno
-import contraprova.ui.BotaoExportarRelatorio
-import contraprova.ui.BotaoTexto
-import contraprova.ui.Cartao
-import contraprova.ui.DialogoConfirmacao
-import contraprova.ui.Espacamento
-import contraprova.ui.EstadoCarregamento
-import contraprova.ui.EstadoTela
-import contraprova.ui.IconesContraprova
-import contraprova.ui.PainelErroLocal
-import contraprova.ui.RotuloComIcone
-import contraprova.ui.Secao
-import contraprova.ui.Titulo
-import contraprova.ui.executarEstadoTela
+import contraprova.ui.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -42,6 +31,8 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
 @Composable fun TelaProgresso(
     progresso: ServicoProgresso,
     voltar: () -> Unit,
+    abrirRevisoes: (() -> Unit)? = null,
+    carregarAnalises: suspend () -> List<SessaoAnalise> = { emptyList() },
     abrirDiario: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -52,6 +43,31 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
     var falhaAoIniciar by remember { mutableStateOf<Long?>(null) }
     var tentativa by remember { mutableStateOf(0) }
     val zona = remember { ZoneId.systemDefault() }
+    val cicloAtual = (estadoTela as? EstadoTela.Sucesso)?.dados?.ciclo
+    var exportarEm by rememberSaveable { mutableStateOf<Long?>(null) }
+    var notas by remember { mutableStateOf(emptyMap<Criterio, Double>()) }
+    LaunchedEffect(cicloAtual) {
+        val ciclo = cicloAtual?.ciclo ?: return@LaunchedEffect
+        val leitura =
+            executarEstadoTela("Não foi possível carregar as notas.") {
+                carregarAnalises()
+                    .mapNotNull { it.avaliacao }
+                    .filter { it.avaliadaEm in ciclo.inicioMs until ciclo.fimMs }
+                    .flatMap { it.criterios }
+                    .groupBy { it.criterio }
+                    .mapValues { (_, notas) -> notas.map { it.pontos }.average() }
+            }
+        notas = (leitura as? EstadoTela.Sucesso)?.dados.orEmpty()
+    }
+    BackHandler(onBack = voltar)
+    exportarEm?.let { quando ->
+        cicloAtual?.let { m ->
+            FolhaExportarRelatorio(
+                relatorio = remember(m, quando, zona) { montarRelatorioCiclo(m, quando, zona) },
+                onDispensar = { exportarEm = null },
+            )
+        }
+    }
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
@@ -84,7 +100,19 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
         DialogoInicioCiclo(em, zona, confirmar = { iniciar(em) }, cancelar = { confirmarEm = null })
     }
 
-    Pagina("Progresso", voltar, mostrarBotaoVoltar = false) {
+    val tintas = LocalTintas.current
+    Tela(
+        cor = tintas.bandeja,
+        topo = {
+            Row(
+                Modifier.fillMaxWidth().padding(start = MARGEM_TELA, end = 12.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Progresso", Modifier.weight(1f).semantics { heading() }, style = Escala.titulo2)
+                if (cicloAtual != null) BotaoIcone(IconesContraprova.Exportar, "Exportar relatório", { exportarEm = System.currentTimeMillis() })
+            }
+        },
+    ) {
         when (val atual = estadoTela) {
             is EstadoTela.Carregando -> {
                 EstadoCarregamento(
@@ -101,57 +129,47 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
             }
             is EstadoTela.Sucesso -> {
                 val d9 = atual.dados
-                CartaoSequenciaPratica(d9.sequencia)
-                Titulo(
-                    "Hábito · ${textoMetaSemanal(d9.sessoesNaSemana, d9.metaSemanal)} nesta semana",
-                    estilo = MaterialTheme.typography.titleLarge,
-                )
-                val fracao =
-                    (
-                        d9.sessoesNaSemana.toFloat() /
-                            d9.metaSemanal.coerceAtLeast(
-                                1,
-                            )
-                    ).coerceIn(0f, 1f)
-                BarraNota(
-                    fracao = fracao,
-                    modifier =
-                        Modifier.semantics {
-                            contentDescription = "Progresso semanal: ${d9.sessoesNaSemana} de ${d9.metaSemanal} sessões"
-                            progressBarRangeInfo = ProgressBarRangeInfo(fracao, 0f..1f)
-                        },
-                )
-                Apoio("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.")
                 val agora = remember(d9) { System.currentTimeMillis() }
-                d9.ciclo?.let { PainelCiclo(it, zona, agora) }
-                if (d9.ciclo == null || agora >= d9.ciclo.ciclo.fimMs) {
-                    Text(
-                        if (d9.ciclo == null) {
-                            "Nenhum ciclo de 4 semanas em andamento."
-                        } else {
-                            "Este ciclo terminou."
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        "O treino livre continua disponível, mas não entra nas metas. Para medir as quatro metas e exportar o relatório do ciclo em PDF, inicie um ciclo.",
-                    )
-                    falhaAoIniciar?.let { em ->
-                        PainelErroLocal(
-                            titulo = "Não foi possível iniciar o ciclo",
-                            mensagem = "Nada foi gravado. Tente novamente.",
-                            onTentarDeNovo = { iniciar(em) },
-                            onDispensar = { falhaAoIniciar = null },
-                        )
-                    }
-                    Botao(
-                        onClick = { confirmarEm = System.currentTimeMillis() },
-                        enabled = !iniciando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (iniciando) "Iniciando…" else "Iniciar quatro semanas") }
+                d9.ciclo?.let { m ->
+                    GraficoCiclo(m, zona, agora, d9.metaSemanal)
+                    PainelCiclo(m, zona, agora, notas, onExportar = { exportarEm = System.currentTimeMillis() })
                 }
-                CiclosAnteriores(progresso, zona)
-                Botao(onClick = abrirDiario) { Text("Registrar no diário") }
+                abrirRevisoes?.let { LinhaIr("Revisões", it) }
+                LinhaIr("Registrar no diário", abrirDiario)
+                Column(Modifier.fillMaxWidth().background(tintas.papel).padding(MARGEM_TELA), Arrangement.spacedBy(12.dp)) {
+                    CartaoSequenciaPratica(d9.sequencia)
+                    Titulo("Hábito · ${textoMetaSemanal(d9.sessoesNaSemana, d9.metaSemanal)} nesta semana", estilo = Escala.titulo3)
+                    Apoio("Conta sessão avaliada com 10 a 20 minutos ativos. Pausas de mais de 5 minutos em segundo plano não entram no tempo.")
+                }
+                Column(Modifier.fillMaxWidth().padding(MARGEM_TELA), Arrangement.spacedBy(12.dp)) {
+                    if (d9.ciclo == null || agora >= d9.ciclo.ciclo.fimMs) {
+                        Text(
+                            if (d9.ciclo == null) {
+                                "Nenhum ciclo de 4 semanas em andamento."
+                            } else {
+                                "Este ciclo terminou."
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            "O treino livre continua disponível, mas não entra nas metas. Para medir as quatro metas e exportar o relatório do ciclo em PDF, inicie um ciclo.",
+                        )
+                        falhaAoIniciar?.let { em ->
+                            PainelErroLocal(
+                                titulo = "Não foi possível iniciar o ciclo",
+                                mensagem = "Nada foi gravado. Tente novamente.",
+                                onTentarDeNovo = { iniciar(em) },
+                                onDispensar = { falhaAoIniciar = null },
+                            )
+                        }
+                        Botao(
+                            onClick = { confirmarEm = System.currentTimeMillis() },
+                            enabled = !iniciando,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (iniciando) "Iniciando…" else "Iniciar quatro semanas") }
+                    }
+                    CiclosAnteriores(progresso, zona)
+                }
             }
         }
     }
@@ -270,50 +288,91 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
     }
 }
 
+@Composable private fun GraficoCiclo(
+    m: MetricasCiclo,
+    zona: ZoneId,
+    agora: Long,
+    meta: Int,
+) {
+    val tintas = LocalTintas.current
+    val emCurso = m.semanas.firstOrNull { agora in it.inicioMs until it.fimMs }
+    val altura = maxOf(meta, m.semanas.maxOfOrNull { it.sessoesNaFaixa } ?: 0).coerceAtMost(5)
+    Column(Modifier.fillMaxWidth().padding(MARGEM_TELA), Arrangement.spacedBy(10.dp)) {
+        Text(
+            if (emCurso == null) "Ciclo de 4 semanas · ${textoPeriodo(m, zona)}" else "Semana ${emCurso.numero} de 4",
+            style = Escala.titulo3,
+        )
+        Apoio("Período de ${textoPeriodo(m, zona)}")
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+            m.semanas.forEach { semana ->
+                Column(
+                    Modifier.weight(1f).semantics(mergeDescendants = true) {
+                        contentDescription = "Semana ${semana.numero}: ${semana.sessoesNaFaixa} de $meta sessões na faixa de 10 a 20 minutos"
+                    },
+                    Arrangement.spacedBy(4.dp, Alignment.Bottom),
+                ) {
+                    Column(Modifier.height((altura * 25).dp), Arrangement.spacedBy(4.dp, Alignment.Bottom)) {
+                        for (bloco in minOf(altura, maxOf(meta, semana.sessoesNaFaixa)) downTo 1) {
+                            Box(
+                                Modifier.fillMaxWidth().height(21.dp).then(
+                                    if (bloco <= semana.sessoesNaFaixa) {
+                                        Modifier.background(tintas.azul)
+                                    } else {
+                                        Modifier.border(1.dp, tintas.fio)
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                    Apoio(if (semana == emCurso) "Esta" else dataCurta(semana.inicioMs, zona))
+                    Text("${semana.sessoesNaFaixa}/$meta", style = Escala.numero)
+                }
+            }
+        }
+        Apoio("Cada bloco é uma sessão de 10 a 20 minutos. Meta de $meta por semana.")
+    }
+}
+
 @Composable private fun PainelCiclo(
     m: MetricasCiclo,
     zona: ZoneId,
     agora: Long,
+    notas: Map<Criterio, Double>,
+    onExportar: () -> Unit,
 ) {
     val chave = chaveCiclo(m)
+    val tintas = LocalTintas.current
     var resumo by rememberSaveable(chave) { mutableStateOf<String?>(null) }
-    var relatorioExportacaoEm by rememberSaveable(chave) { mutableStateOf<Long?>(null) }
-    val relatorioExportacao =
-        remember(m, relatorioExportacaoEm, zona) {
-            relatorioExportacaoEm?.let { montarRelatorioCiclo(m, it, zona) }
+    var detalhes by rememberSaveable(chave) { mutableStateOf(false) }
+    Column(Modifier.background(tintas.papel).padding(horizontal = MARGEM_TELA, vertical = 12.dp)) {
+        resultadoDasMetas(m, agora).forEachIndexed { i, meta ->
+            LinhaDado(meta.nome, meta.status.rotulo, fio = i != 0)
+            Apoio(meta.detalhe, Modifier.padding(bottom = 10.dp))
         }
-    Titulo("Ciclo de 4 semanas · ${textoPeriodo(m, zona)}", estilo = MaterialTheme.typography.titleLarge)
-    resultadoDasMetas(m, agora).forEach { meta ->
-        Cartao(Modifier.semantics(mergeDescendants = true) {}, espaco = 4.dp) {
-            Text(
-                "${meta.nome} · ${meta.status.rotulo}",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(meta.detalhe)
+        if (notas.isNotEmpty()) {
+            Fio()
+            Titulo("Nota média por critério", Modifier.padding(vertical = 10.dp), estilo = Escala.titulo3)
+            notas.toSortedMap().forEach { (criterio, media) ->
+                val fracao = (media / criterio.maximo).toFloat().coerceIn(0f, 1f)
+                LinhaDado(criterio.rotulo, "${java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(media)}/${criterio.maximo}", fio = false)
+                BarraNota(fracao)
+            }
         }
-    }
-    val r = m.recorrencia
-    if (r.recorrentesSemana4.isNotEmpty()) {
-        Text("Pontos recorrentes na semana 4", style = MaterialTheme.typography.titleMedium)
-        r.recorrentesSemana4.forEach { Text("• ${it.texto}") }
-    }
-    Secao("Semana a semana")
-    m.semanas.forEach { Text(textoSemana(it, agora)) }
-    Text(
-        "Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}",
-    )
-    Botao(
-        onClick = { relatorioExportacaoEm = System.currentTimeMillis() },
-        modifier = Modifier.fillMaxWidth(),
-    ) { RotuloComIcone("Exportar relatório", IconesContraprova.Exportar) }
-    BotaoContorno(onClick = {
-        resumo = resumoCiclo(m, System.currentTimeMillis(), zona)
-    }, modifier = Modifier.fillMaxWidth()) { Text("Gerar resumo do ciclo") }
-    resumo?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) } }
-    relatorioExportacao?.let { relatorio ->
-        FolhaExportarRelatorio(
-            relatorio = relatorio,
-            onDispensar = { relatorioExportacaoEm = null },
-        )
+        BotaoTexto(onExportar) { Text("Exportar relatório") }
+        BotaoTexto({ detalhes = !detalhes }) { Text(if (detalhes) "Ocultar detalhes do ciclo" else "Detalhes do ciclo") }
+        if (detalhes) {
+            val recorrentes = m.recorrencia.recorrentesSemana4
+            if (recorrentes.isNotEmpty()) {
+                Secao("Pontos recorrentes na semana 4")
+                recorrentes.forEach { Text("• ${it.texto}") }
+            }
+            Secao("Semana a semana")
+            m.semanas.forEach { Text(textoSemana(it, agora), Modifier.padding(vertical = 6.dp)) }
+            Text("Casos novos: ${m.casosNovos} · repetições: ${m.repeticoes} · análises sem mapa: ${m.casosSemMapa}")
+        }
+        BotaoContorno({ resumo = resumoCiclo(m, System.currentTimeMillis(), zona) }, Modifier.fillMaxWidth()) {
+            Text("Gerar resumo do ciclo")
+        }
+        resumo?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) } }
     }
 }

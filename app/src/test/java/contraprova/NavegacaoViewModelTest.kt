@@ -5,7 +5,11 @@ import contraprova.analise.ArquivoSessoes
 import contraprova.analise.Etapa
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.*
+import contraprova.clientes.clientesSalvos
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.Autor
+import contraprova.conversa.Mensagem
+import contraprova.conversa.PersonaCliente
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EstadoDosCasos
 import contraprova.progresso.FiltroModo
@@ -20,6 +24,100 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavegacaoViewModelTest {
+    @Test fun novasRotasSaoRestauradasSemContextoDeCaso() =
+        runTest {
+            listOf(Rota.CLIENTES, Rota.PRIMEIRA_DECISAO).forEach { rota ->
+                val vm = vmSalvo(rota, null, null, null)
+                vm
+                    .restaurar(this, CasosFalsos(), SessoesFalsas(), ConversasFalsas()) { atual, caso, analise, conversa ->
+                        assertEquals(rota, atual)
+                        assertNull(caso)
+                        assertNull(analise)
+                        assertNull(conversa)
+                    }.join()
+                assertEquals(rota.name, vm.estado.value.rota)
+                assertFalse(vm.estado.value.carregando)
+            }
+        }
+
+    @Test fun voltaDeAjustesParaConversaMesmoDepoisDeRecriar() =
+        runTest {
+            val caso = caso("caso-a")
+            val conversa = SessaoConversa("conversa-a", caso.id, criadaEm = 1, atualizadaEm = 2)
+            val salvo = SavedStateHandle()
+            val anterior = NavegacaoViewModel(salvo)
+            anterior.empilharRetorno(Rota.CLIENTES)
+            anterior.abrirAjustes(Rota.CONVERSA)
+            anterior.atualizarContexto(Rota.AJUSTES.name, caso.id, null, conversa.id)
+
+            val recriado = NavegacaoViewModel(salvo)
+            recriado
+                .restaurar(this, CasosFalsos(caso), SessoesFalsas(), ConversasFalsas(conversa)) { rota, contexto, _, sessao ->
+                    assertEquals(Rota.AJUSTES, rota)
+                    assertEquals(caso, contexto)
+                    assertEquals(conversa, sessao)
+                }.join()
+            assertEquals(Rota.CONVERSA, recriado.desempilharRetorno())
+            assertEquals(Rota.CLIENTES, recriado.desempilharRetorno())
+        }
+
+    @Test fun clientesUsamAPrimeiraFalaSalvaDaSessaoExata() {
+        val caso = caso("caso-a")
+        val persona =
+            PersonaCliente(
+                "Pessoa Fictícia",
+                44,
+                "Diretora",
+                "",
+                "",
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                "",
+            )
+        val antiga =
+            SessaoConversa(
+                "antiga",
+                caso.id,
+                persona = persona,
+                mensagens =
+                    listOf(
+                        Mensagem("m1", Autor.GERENTE, "Oi", 1),
+                        Mensagem("m2", Autor.CLIENTE, "Qual é a proposta?", 2),
+                        Mensagem("m3", Autor.CLIENTE, "E o prazo?", 3),
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 3,
+            )
+        val nova =
+            antiga.copy(
+                id = "nova",
+                mensagens = listOf(Mensagem("m4", Autor.CLIENTE, "Preciso saber o total.", 4)),
+                atualizadaEm = 4,
+            )
+        val clientes = clientesSalvos(listOf(caso), listOf(antiga, nova, nova.copy(id = "rascunho", mensagens = emptyList())))
+        assertEquals(listOf("nova", "antiga"), clientes.map { it.sessaoId })
+        assertEquals(listOf("Preciso saber o total.", "Qual é a proposta?"), clientes.map { it.fala })
+        assertEquals("Pessoa Fictícia, ${caso.empresa.nomeFantasia}", clientes.first().identificacao)
+        assertTrue(clientesSalvos(emptyList(), listOf(antiga)).isEmpty())
+    }
+
+    @Test fun escolheSessaoParadaMaisRecenteComCasoExistente() {
+        val caso = caso("caso-a")
+        val analise = analise("a", caso.id).copy(etapa = Etapa.DECISAO, atualizadaEm = 30)
+        val conversa = SessaoConversa("c", caso.id, criadaEm = 1, atualizadaEm = 20)
+        val resumo =
+            contraprova.progresso.ResumoInicio(
+                casos = listOf(caso),
+                sessoes = listOf(analise, analise.copy(id = "completa", etapa = Etapa.CONCLUIDA, atualizadaEm = 99)),
+                conversas = listOf(conversa, conversa.copy(id = "orfa", casoId = "ausente", atualizadaEm = 40)),
+            )
+        assertEquals(SessaoParada.Analise(caso, analise), escolherSessaoParada(resumo))
+        assertEquals("Falta decidir", escolherSessaoParada(resumo)?.etapa)
+        assertEquals(SessaoParada.Conversa(caso, conversa), escolherSessaoParada(resumo.copy(sessoes = emptyList())))
+        assertNull(escolherSessaoParada(resumo.copy(casos = emptyList())))
+    }
+
     @Test fun recriaEstadoPersistidoEConservaSomenteIdsDaRotaAtiva() {
         val salvo = SavedStateHandle()
         val vm = NavegacaoViewModel(salvo)

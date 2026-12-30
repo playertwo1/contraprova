@@ -38,6 +38,14 @@ internal fun resolverRotaParaEstadoConta(
         else -> rota
     }
 
+internal fun deveMostrarPrimeiraDecisao(
+    rotaRestaurada: Rota,
+    destinoNotificacao: Rota?,
+    conectada: Boolean,
+    temCasoSalvo: Boolean,
+    jaVista: Boolean,
+): Boolean = rotaRestaurada == Rota.INICIO && destinoNotificacao == null && !conectada && !temCasoSalvo && !jaVista
+
 internal sealed interface AcaoIaPendente {
     val titulo: String
     val descricao: String
@@ -56,6 +64,7 @@ internal sealed interface AcaoIaPendente {
 
     data class IniciarAnalise(
         val caso: Caso,
+        val sessaoId: String? = null,
     ) : AcaoIaPendente {
         override val titulo = "Conectar IA para iniciar análise"
         override val descricao = "A análise interativa com contraprova e avaliação usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar lendo o dossiê offline."
@@ -63,6 +72,7 @@ internal sealed interface AcaoIaPendente {
 
     data class IniciarConversa(
         val caso: Caso,
+        val sessaoId: String? = null,
     ) : AcaoIaPendente {
         override val titulo = "Conectar IA para conversar com o cliente"
         override val descricao = "A simulação de conversa com cliente virtual usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando offline."
@@ -78,8 +88,8 @@ internal fun AcaoIaPendente.paraSalva(): AcaoIaPendenteSalva =
     when (this) {
         AcaoIaPendente.NovoCaso -> AcaoIaPendenteSalva(TipoAcaoIaPendente.NOVO_CASO)
         is AcaoIaPendente.GerarCasoTreino -> AcaoIaPendenteSalva(TipoAcaoIaPendente.GERAR_CASO_TREINO, nivel = nivel)
-        is AcaoIaPendente.IniciarAnalise -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = caso.id)
-        is AcaoIaPendente.IniciarConversa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_CONVERSA, casoId = caso.id)
+        is AcaoIaPendente.IniciarAnalise -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = caso.id, sessaoId = sessaoId)
+        is AcaoIaPendente.IniciarConversa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_CONVERSA, casoId = caso.id, sessaoId = sessaoId)
         AcaoIaPendente.TestarIa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.TESTAR_IA)
     }
 
@@ -93,8 +103,8 @@ internal suspend fun AcaoIaPendenteSalva.resolver(
         TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendente.NovoCaso
         TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendente.TestarIa
         TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivel?.let { AcaoIaPendente.GerarCasoTreino(it) }
-        TipoAcaoIaPendente.INICIAR_ANALISE -> resolverCaso()?.let { AcaoIaPendente.IniciarAnalise(it) }
-        TipoAcaoIaPendente.INICIAR_CONVERSA -> resolverCaso()?.let { AcaoIaPendente.IniciarConversa(it) }
+        TipoAcaoIaPendente.INICIAR_ANALISE -> resolverCaso()?.let { AcaoIaPendente.IniciarAnalise(it, sessaoId) }
+        TipoAcaoIaPendente.INICIAR_CONVERSA -> resolverCaso()?.let { AcaoIaPendente.IniciarConversa(it, sessaoId) }
     }
 }
 

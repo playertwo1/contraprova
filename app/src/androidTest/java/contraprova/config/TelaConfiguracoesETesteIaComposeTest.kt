@@ -116,7 +116,7 @@ class TelaConfiguracoesETesteIaComposeTest {
     }
 
     @Test
-    fun conteinerPrincipalExibeBarraInferiorEmAjustes() {
+    fun conteinerPrincipalOcultaBarraInferiorEmAjustes() {
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
                 ConteinerPrincipalApp(rotaAtual = Rota.AJUSTES, aoSelecionarRota = {}) {
@@ -129,11 +129,11 @@ class TelaConfiguracoesETesteIaComposeTest {
         }
 
         compose.onNode(hasText("Ajustes") and isHeading()).assertIsDisplayed()
-        compose.onNode(hasText("Ajustes") and !isHeading()).assertIsDisplayed()
-        compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Início").assertIsDisplayed()
-        compose.onNodeWithText("Casos").assertIsDisplayed()
-        compose.onNodeWithText("Progresso").assertIsDisplayed()
+        compose.onNode(hasText("Ajustes") and !isHeading()).assertDoesNotExist()
+        compose.onNodeWithText("Início").assertDoesNotExist()
+        compose.onNodeWithText("Casos").assertDoesNotExist()
+        compose.onNodeWithText("Clientes").assertDoesNotExist()
+        compose.onNodeWithText("Progresso").assertDoesNotExist()
     }
 
     @Test
