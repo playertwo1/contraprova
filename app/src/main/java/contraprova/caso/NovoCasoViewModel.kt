@@ -1,15 +1,12 @@
 package contraprova.caso
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.ia.ErroIa
-import contraprova.ia.TipoErroIa
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 data class EstadoNovoCaso(
     val nivel: Nivel = Nivel.INICIANTE,
@@ -35,11 +32,14 @@ data class EstadoNovoCaso(
 /** Gera o caso fora da composição, para rotação não cancelar o trabalho nem perder nível e erro. */
 class NovoCasoViewModel(
     private val gerador: GeradorCaso,
-    private val arquivo: ArquivoCasos,
+    arquivo: ArquivoCasos,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoNovoCaso())
     val estado: StateFlow<EstadoNovoCaso> = _estado.asStateFlow()
-    private var job: Job? = null
+    private val executor =
+        ExecutorGeracaoCaso(_estado, arquivo, viewModelScope, EstadoNovoCaso::casoPronto) { gerando, erro, caso ->
+            copy(gerando = gerando, erro = erro, casoPronto = caso)
+        }
 
     fun escolherNivel(nivel: Nivel) {
         if (_estado.value.gerando) return
@@ -77,39 +77,20 @@ class NovoCasoViewModel(
     }
 
     fun gerar(mensagemFalha: String = "Não foi possível concluir a operação. Tente novamente.") {
-        if (job?.isActive == true) return
         val atual = _estado.value
-        val nivel = atual.nivel
         val parametros = atual.parametros()
-        val usaParametrosPadrao = parametros == ParametrosGeracaoCaso()
-        _estado.value = atual.copy(gerando = true, erro = null, casoPronto = null)
-        job =
-            viewModelScope.launch {
-                try {
-                    val caso = if (usaParametrosPadrao) gerador.gerar(nivel) else gerador.gerar(nivel, parametros)
-                    arquivo.salvar(caso)
-                    _estado.value = _estado.value.copy(casoPronto = caso)
-                } catch (cancelamento: CancellationException) {
-                    throw cancelamento
-                } catch (falha: ErroIa) {
-                    _estado.value = _estado.value.copy(erro = falha)
-                } catch (_: Exception) {
-                    _estado.value = _estado.value.copy(erro = ErroIa(mensagemFalha, TipoErroIa.OUTRO))
-                } finally {
-                    _estado.value = _estado.value.copy(gerando = false)
-                    job = null
-                }
-            }
+        executor.executar(mensagemFalha) {
+            if (parametros == ParametrosGeracaoCaso()) gerador.gerar(atual.nivel) else gerador.gerar(atual.nivel, parametros)
+        }
     }
 
-    fun cancelar() {
-        job?.cancel()
-    }
+    fun cancelar() = executor.cancelar()
 
     /** A tela consome o caso uma vez, inclusive se ele ficou pronto durante a recriação. */
-    fun consumirCasoPronto(): Caso? {
-        val pronto = _estado.value.casoPronto ?: return null
-        _estado.value = _estado.value.copy(casoPronto = null)
-        return pronto
-    }
+    fun consumirCasoPronto(): Caso? = executor.consumirCasoPronto()
+
+    class Factory(
+        gerador: GeradorCaso,
+        arquivo: ArquivoCasos,
+    ) : ViewModelProvider.Factory by fabricaViewModel({ NovoCasoViewModel(gerador, arquivo) })
 }

@@ -12,10 +12,8 @@ import contraprova.conversa.Autor
 import contraprova.conversa.Mensagem
 import contraprova.conversa.PersonaCliente
 import contraprova.conversa.SessaoConversa
-import contraprova.progresso.EstadoDosCasos
 import contraprova.progresso.FiltroModo
 import contraprova.progresso.OrdenacaoHistorico
-import contraprova.progresso.rotuloEstadoCaso
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -510,14 +508,6 @@ class NavegacaoViewModelTest {
             assertEquals(Rota.CONTA, rotaRestaurada)
             assertNull(vmSemCaso.estado.value.erro)
         }
-
-    @Test fun rotuloEstadoCasoRefleteAnaliseConversaAmbosOuSemPratica() {
-        val estado = EstadoDosCasos(comAnalise = setOf("c1", "c3"), comConversa = setOf("c2", "c3"))
-        assertEquals("Análise", rotuloEstadoCaso("c1", estado))
-        assertEquals("Conversa", rotuloEstadoCaso("c2", estado))
-        assertEquals("Análise e Conversa", rotuloEstadoCaso("c3", estado))
-        assertEquals("Sem prática", rotuloEstadoCaso("c4", estado))
-    }
 
     private fun vmSalvo(
         rota: Rota,

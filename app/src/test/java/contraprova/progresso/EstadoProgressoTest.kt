@@ -93,15 +93,16 @@ class EstadoProgressoTest {
 
     @Test fun `historico filtra por modo e setor`() {
         val casos = listOf(caso("a", "Comércio"), caso("b", "Serviços"))
+        val indice = indexarHistorico(casos, EstadoDosCasos(emptySet(), setOf("b")))
         assertEquals(
             listOf("b"),
-            filtrarHistorico(casos, FiltroModo.CONVERSA, emptySet(), setOf("b"), "Serviços").map {
+            filtrarEOrdenarHistoricoIndexado(indice, FiltroModo.CONVERSA, "Serviços").map {
                 it.id
             },
         )
         assertEquals(
             2,
-            filtrarHistorico(casos, FiltroModo.TODOS, emptySet(), emptySet(), null).size,
+            filtrarEOrdenarHistoricoIndexado(indice, FiltroModo.TODOS, null).size,
         )
     }
 
@@ -204,28 +205,27 @@ class EstadoProgressoTest {
             assertEquals(35L, r2?.ultimaAtividadeEm)
         }
 
-    @Test fun `filtrarEOrdenarHistorico busca sem diferenciar maiusculas ou acentos`() {
+    @Test fun `filtrarEOrdenarHistoricoIndexado busca sem diferenciar maiusculas ou acentos`() {
         val c1 = caso("c1", "Comércio", "Distribuidora Horizonte", "Horizonte Atacado S.A.")
         val c2 = caso("c2", "Serviços", "Clínica Vida Plena", "Vida Plena Saúde Ltda.")
         val c3 = caso("c3", "Indústria", "Metalúrgica Sul", "Sul Aços Industriais Ltda.")
-        val casos = listOf(c1, c2, c3)
-        val estado = EstadoDosCasos(emptySet(), emptySet())
+        val indice = indexarHistorico(listOf(c1, c2, c3), EstadoDosCasos(emptySet(), emptySet()))
 
         assertEquals(
             listOf("c2"),
-            filtrarEOrdenarHistorico(casos, FiltroModo.TODOS, estado, null, busca = "clinica").map { it.id },
+            filtrarEOrdenarHistoricoIndexado(indice, FiltroModo.TODOS, null, busca = "clinica").map { it.id },
         )
         assertEquals(
             listOf("c3"),
-            filtrarEOrdenarHistorico(casos, FiltroModo.TODOS, estado, null, busca = "AÇOS").map { it.id },
+            filtrarEOrdenarHistoricoIndexado(indice, FiltroModo.TODOS, null, busca = "AÇOS").map { it.id },
         )
         assertEquals(
             listOf("c1"),
-            filtrarEOrdenarHistorico(casos, FiltroModo.TODOS, estado, null, busca = "comercio").map { it.id },
+            filtrarEOrdenarHistoricoIndexado(indice, FiltroModo.TODOS, null, busca = "comercio").map { it.id },
         )
     }
 
-    @Test fun `filtrarEOrdenarHistorico ordena por mais recentes menor nota e nao praticados`() {
+    @Test fun `filtrarEOrdenarHistoricoIndexado ordena por mais recentes menor nota e nao praticados`() {
         val c1 = caso("c1", "Comércio", "Distribuidora Horizonte", criadoEm = 100)
         val c2 = caso("c2", "Serviços", "Clínica Vida Plena", criadoEm = 200)
         val c3 = caso("c3", "Indústria", "Metalúrgica Sul", criadoEm = 300)
@@ -247,33 +247,31 @@ class EstadoProgressoTest {
                         "c3" to ResumoHistoricoCaso(notaAnalise = 86, ultimaAtividadeEm = 600),
                     ),
             )
+        val indice = indexarHistorico(casos, estado)
 
         assertEquals(
             listOf("c3", "c1", "c4", "c2"),
-            filtrarEOrdenarHistorico(
-                casos,
+            filtrarEOrdenarHistoricoIndexado(
+                indice,
                 FiltroModo.TODOS,
-                estado,
                 null,
                 ordenacao = OrdenacaoHistorico.MAIS_RECENTES,
             ).map { it.id },
         )
         assertEquals(
             listOf("c1", "c2", "c3", "c4"),
-            filtrarEOrdenarHistorico(
-                casos,
+            filtrarEOrdenarHistoricoIndexado(
+                indice,
                 FiltroModo.TODOS,
-                estado,
                 null,
                 ordenacao = OrdenacaoHistorico.MENOR_NOTA,
             ).map { it.id },
         )
         assertEquals(
             listOf("c4", "c3", "c1", "c2"),
-            filtrarEOrdenarHistorico(
-                casos,
+            filtrarEOrdenarHistoricoIndexado(
+                indice,
                 FiltroModo.TODOS,
-                estado,
                 null,
                 ordenacao = OrdenacaoHistorico.NAO_PRATICADOS,
             ).map { it.id },
@@ -321,7 +319,7 @@ class EstadoProgressoTest {
                 for (consulta in consultas) {
                     for (ordenacao in OrdenacaoHistorico.entries) {
                         val esperado =
-                            filtrarEOrdenarHistorico(
+                            filtrarEOrdenarReindexando(
                                 casos = casos,
                                 modo = modo,
                                 estado = estado,
@@ -463,7 +461,7 @@ class EstadoProgressoTest {
         // Warmup JVM JIT
         repeat(5) {
             for (q in consultas) {
-                filtrarEOrdenarHistorico(
+                filtrarEOrdenarReindexando(
                     casos = casos,
                     modo = FiltroModo.TODOS,
                     estado = estado,
@@ -487,7 +485,7 @@ class EstadoProgressoTest {
         consultas.forEachIndexed { idx, q ->
             val t0 = System.nanoTime()
             val bruto =
-                filtrarEOrdenarHistorico(
+                filtrarEOrdenarReindexando(
                     casos = casos,
                     modo = FiltroModo.TODOS,
                     estado = estado,
@@ -522,6 +520,22 @@ class EstadoProgressoTest {
             medianaIndexadoMs < medianaBrutoMs,
         )
     }
+
+    private fun filtrarEOrdenarReindexando(
+        casos: List<Caso>,
+        modo: FiltroModo,
+        estado: EstadoDosCasos,
+        setor: String?,
+        busca: String = "",
+        ordenacao: OrdenacaoHistorico = OrdenacaoHistorico.MAIS_RECENTES,
+    ): List<Caso> =
+        filtrarEOrdenarHistoricoIndexado(
+            indice = indexarHistorico(casos, estado),
+            modo = modo,
+            setor = setor,
+            busca = busca,
+            ordenacao = ordenacao,
+        )
 
     private fun medianaMs(temposNs: LongArray): Double {
         val ordenados = temposNs.sortedArray()
