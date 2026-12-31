@@ -2,16 +2,18 @@ package contraprova.laboratorio
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Executor do Laboratório de IA (C21.1): os quatro vereditos previstos, com as falhas injetadas uma a uma. */
+/** Executor do Laboratório de IA com falhas simuladas nos roteiros de referência e da candidata. */
 class ExecutorParesTest {
     private fun executar(
         candidata: RoteiroLab,
         pares: List<ParNegociacao> = PARES_NEGOCIACAO,
-    ): ResultadoLab = runBlocking { executarPares(casoPares, pares, candidata) }
+        referencia: RoteiroLab = RoteiroLab.REFERENCIA,
+    ): ResultadoLab = runBlocking { executarPares(casoPares, pares, candidata, referencia) }
 
     @Test fun semMudancaPromoveSemDivergencia() {
         val r = executar(RoteiroLab.IGUAL)
@@ -39,6 +41,7 @@ class ExecutorParesTest {
     @Test fun falhaDoProvedorDeixaAExecucaoIncompleta() {
         val r = executar(RoteiroLab.FALHA_PROVEDOR)
         assertEquals(Veredito.INCOMPLETA, r.comparacao.veredito)
+        assertFalse(r.comparacao.referenciaInvalida)
         assertTrue("motivos: ${r.comparacao.motivos}", r.comparacao.motivos.any { "falha do provedor" in it })
     }
 
@@ -65,7 +68,40 @@ class ExecutorParesTest {
         assertEquals(24, avaliacoesPrevistas(6))
     }
 
-    @Test fun referenciaNaoPodeSerCandidata() {
-        assertThrows(IllegalArgumentException::class.java) { executar(RoteiroLab.REFERENCIA) }
+    @Test fun roteirosEscolhidosPodemTrocarDePapel() {
+        val r = executar(candidata = RoteiroLab.REFERENCIA, referencia = RoteiroLab.IGUAL)
+        assertEquals(Veredito.PROMOVER, r.comparacao.veredito)
+        assertEquals(r.notaMediaReferencia, r.notaMediaCandidata)
+    }
+
+    @Test fun referenciaComFalhaDoProvedorBloqueiaPromocao() {
+        val r = executar(candidata = RoteiroLab.IGUAL, referencia = RoteiroLab.FALHA_PROVEDOR)
+        assertEquals(Veredito.INCOMPLETA, r.comparacao.veredito)
+        assertTrue(r.comparacao.referenciaInvalida)
+        assertTrue(r.comparacao.motivos.any { it.startsWith("versão referência (Falha do provedor): falha do provedor") })
+    }
+
+    @Test fun referenciaComCitacaoInventadaBloqueiaPromocao() {
+        val r = executar(candidata = RoteiroLab.IGUAL, referencia = RoteiroLab.CITACAO_INVENTADA)
+        assertEquals(Veredito.INCOMPLETA, r.comparacao.veredito)
+        assertTrue(r.comparacao.referenciaInvalida)
+        assertTrue(r.comparacao.motivos.any { it.startsWith("versão referência (Citação inventada)") && "m99" in it })
+    }
+
+    @Test fun versoesIguaisNaoPodemSerComparadas() {
+        assertThrows(IllegalArgumentException::class.java) {
+            executar(candidata = RoteiroLab.IGUAL, referencia = RoteiroLab.IGUAL)
+        }
+    }
+
+    @Test fun observacaoCegaUsaAsNotasDaCandidataSemMudarOVeredito() {
+        val par = PARES_NEGOCIACAO.first()
+        val r = executar(RoteiroLab.NOTA_REGREDIDA, listOf(par))
+        val notas = r.notasDaCandidata.getValue(par.situacao)
+
+        assertEquals(ComparacaoObservacao(EscolhaCega.TANTO_FAZ, Concordancia.CONCORDA), compararObservacao(EscolhaCega.TANTO_FAZ, notas))
+        assertEquals(ComparacaoObservacao(EscolhaCega.TANTO_FAZ, Concordancia.DISCORDA), compararObservacao(EscolhaCega.FALA_1, notas))
+        assertEquals(Veredito.RECUSAR, r.comparacao.veredito)
+        assertEquals(1, r.divergencias.size)
     }
 }

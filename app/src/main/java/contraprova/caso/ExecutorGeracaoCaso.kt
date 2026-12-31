@@ -1,7 +1,5 @@
 package contraprova.caso
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
@@ -59,12 +57,3 @@ internal class ExecutorGeracaoCaso<S>(
         return pronto
     }
 }
-
-internal inline fun <reified VM : ViewModel> fabricaViewModel(crossinline criar: () -> VM): ViewModelProvider.Factory =
-    object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(VM::class.java))
-            return criar() as T
-        }
-    }

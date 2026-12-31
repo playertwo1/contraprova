@@ -98,9 +98,11 @@ class CalibracaoTest {
             conversa("a")
                 .copy(calibracao = notaConversa(3), fichaPendente = true, opiniaoIa = OpiniaoIa(mapOf("cliente_real" to 1), "Fraco", 1))
                 .paraAvaliador()
-        assertNull(limpa.calibracao)
-        assertNull(limpa.opiniaoIa)
-        assertFalse(limpa.fichaPendente)
+        val json = Json.encodeToString(contraprova.conversa.SessaoParaAvaliador.serializer(), limpa)
+        assertFalse("calibracao" in json)
+        assertFalse("opiniaoIa" in json)
+        assertFalse("fichaPendente" in json)
+        assertFalse("Fraco" in json)
     }
 
     @Test

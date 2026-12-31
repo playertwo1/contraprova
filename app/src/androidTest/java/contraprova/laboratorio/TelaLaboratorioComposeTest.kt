@@ -1,12 +1,14 @@
 package contraprova.laboratorio
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -42,6 +44,10 @@ class TelaLaboratorioComposeTest {
         compose.onNodeWithText(texto).performScrollTo().performClick()
     }
 
+    private fun escolherCandidata(versao: String) {
+        compose.onNodeWithContentDescription("Versão candidata: $versao").performScrollTo().performClick()
+    }
+
     private fun executar() {
         compose.onNodeWithText("Comparar ", substring = true).performClick()
     }
@@ -49,7 +55,7 @@ class TelaLaboratorioComposeTest {
     @Test
     fun piorNaNotaMostraRecusaEAbreADivergenciaComEsperadoEObtido() {
         montar()
-        escolher("Piora na nota")
+        escolherCandidata("Piora na nota")
         executar()
         esperar("Não pode substituir a referência")
 
@@ -65,7 +71,7 @@ class TelaLaboratorioComposeTest {
     @Test
     fun semMudancaAprovaESemDivergencias() {
         montar()
-        escolher("Sem mudança")
+        escolherCandidata("Sem mudança")
         executar()
         esperar("Pode substituir a referência")
 
@@ -78,7 +84,7 @@ class TelaLaboratorioComposeTest {
     @Test
     fun falhaDoProvedorFicaIncompletaESemMedia() {
         montar()
-        escolher("Falha do provedor")
+        escolherCandidata("Falha do provedor")
         executar()
         esperar("Execução incompleta")
 
@@ -107,7 +113,7 @@ class TelaLaboratorioComposeTest {
         executar()
         esperar("Pode substituir a referência")
 
-        escolher("Piora na nota")
+        escolherCandidata("Piora na nota")
 
         compose.onNodeWithText("Pode substituir a referência").assertDoesNotExist()
         compose.onNodeWithText("Divergências", substring = true).assertDoesNotExist()
@@ -123,16 +129,70 @@ class TelaLaboratorioComposeTest {
         }
         esperar("Pergunta genérica ou específica")
         escolher("Concessão sem contrapartida")
-        escolher("Piora na nota")
+        escolherCandidata("Piora na nota")
         executar()
         esperar("Divergências (5)")
 
         restauracao.emulateSavedInstanceStateRestore()
 
         esperar("Divergências (5)")
-        compose.onNodeWithText("Piora na nota").performScrollTo().assertIsSelected()
+        compose.onNodeWithContentDescription("Versão candidata: Piora na nota").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Concessão sem contrapartida").performScrollTo().assertIsOff()
         compose.onNodeWithText("Não pode substituir a referência").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun versoesIguaisDesabilitamComparar() {
+        montar()
+        compose.onNodeWithContentDescription("Versão de referência: Sem mudança").performScrollTo().performClick()
+
+        compose.onNodeWithText("Comparar 6 pares").assertIsNotEnabled()
+        compose.onNodeWithText("Escolha versões diferentes.").assertIsDisplayed()
+
+        escolherCandidata("Aprovada")
+
+        compose.onNodeWithText("Comparar 6 pares").assertIsEnabled()
+        compose.onNodeWithText("Escolha versões diferentes.").assertDoesNotExist()
+    }
+
+    @Test
+    fun observacaoOcultaIaNosParesSemObservacaoETravaAposRevelar() {
+        val restauracao = StateRestorationTester(compose)
+        restauracao.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaLaboratorio(onVoltar = {}, carregarCaso = carregarCaso)
+            }
+        }
+        esperar("Pergunta genérica ou específica")
+        val escolhaObservada = compose.onNodeWithContentDescription("Objeção do cliente: Fala 2")
+        val escolhaNaoObservada = compose.onNodeWithContentDescription("Pergunta genérica ou específica: Fala 1")
+        escolhaObservada.performScrollTo().performClick()
+        compose.onNodeWithText("Você e a IA").assertDoesNotExist()
+
+        restauracao.emulateSavedInstanceStateRestore()
+
+        esperar("Pergunta genérica ou específica")
+        escolhaObservada.performScrollTo().assertIsSelected()
+        executar()
+        esperar("Você e a IA")
+
+        compose.onNodeWithText("Concordância em 1 de 1.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Você: Fala 2 · IA: Fala 2 · Concordam").performScrollTo().assertIsDisplayed()
+        // Pares sem observação não revelam qual fala a IA escolheu.
+        compose.onNodeWithText("Você: Sem observação · IA: Fala", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Você: Sem observação · IA: Oculta · Sem observação")[0].performScrollTo().assertIsDisplayed()
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
+
+        compose.onNodeWithContentDescription("Versão de referência: Sem mudança").performScrollTo().performClick()
+
+        compose.onNodeWithText("Você e a IA").assertDoesNotExist()
+        // O par já revelado continua travado mesmo após trocar a versão; o não revelado continua livre.
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
+        escolhaNaoObservada.performScrollTo().assertIsEnabled()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        esperar("Pergunta genérica ou específica")
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
     }
 
     @Test

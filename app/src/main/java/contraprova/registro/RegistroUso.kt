@@ -3,6 +3,7 @@ package contraprova.registro
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -27,7 +28,7 @@ private val jsonEvento = Json { ignoreUnknownKeys = true }
 /**
  * Registro interno de uso, guardado só no aparelho até o usuário enviar.
  * Uma linha JSON por evento: uma queda no meio da escrita perde no máximo a última linha.
- * Falha ao gravar nunca chega à tela.
+ * Falha ao gravar um evento automático nunca chega à tela; a de [anotar] volta para quem chamou.
  */
 class RegistroUso(
     private val pasta: File,
@@ -48,14 +49,16 @@ class RegistroUso(
         runCatching { executor.execute { trava.withLock { gravar(evento) } } }
     }
 
+    /** Diz se a anotação foi gravada. Espera a fila de gravação: chame fora da thread principal. */
     fun anotar(
         texto: String,
         onde: String,
         sessaoId: String? = null,
-    ) {
+    ): Boolean {
         val limpo = ocultarSegredos(texto.trim()).take(LIMITE_ANOTACAO)
-        if (limpo.isEmpty()) return
-        registrar(TipoEventoUso.ANOTACAO, listOfNotNull("texto" to limpo, "onde" to onde, sessaoId?.let { "sessao" to it }).toMap())
+        if (limpo.isEmpty()) return false
+        val detalhes = listOfNotNull("texto" to limpo, "onde" to onde, sessaoId?.let { "sessao" to it }).toMap()
+        return naFila { gravar(EventoUso(agora(), TipoEventoUso.ANOTACAO, detalhes)) }
     }
 
     /**
@@ -96,15 +99,32 @@ class RegistroUso(
 
     private fun <T> naFila(bloco: () -> T): T = FutureTask { trava.withLock(bloco) }.also(executor::execute).get()
 
-    private fun gravar(evento: EventoUso) {
+    private fun gravar(evento: EventoUso): Boolean =
         runCatching {
             pasta.mkdirs()
-            val linha = (jsonEvento.encodeToString(EventoUso.serializer(), evento) + "\n").encodeToByteArray()
-            if (atual.length() + linha.size > limiteBytes) {
+            val corpo = (jsonEvento.encodeToString(EventoUso.serializer(), evento) + "\n").encodeToByteArray()
+            val precisaQuebraAntes = terminaSemQuebra(atual)
+            val tamanhoExtra = if (precisaQuebraAntes) 1 else 0
+            if (atual.length() + tamanhoExtra + corpo.size > limiteBytes) {
                 anterior.delete()
                 atual.renameTo(anterior)
             }
+            val linha =
+                if (terminaSemQuebra(atual)) {
+                    byteArrayOf('\n'.code.toByte()) + corpo
+                } else {
+                    corpo
+                }
             atual.appendBytes(linha)
+        }.isSuccess
+
+    /** Se uma queda deixou uma linha parcial sem quebra, fecha essa linha antes de gravar o próximo evento. */
+    private fun terminaSemQuebra(arquivo: File): Boolean {
+        val tamanho = arquivo.length()
+        if (!arquivo.exists() || tamanho <= 0L) return false
+        return RandomAccessFile(arquivo, "r").use { raf ->
+            raf.seek(tamanho - 1L)
+            raf.read() != '\n'.code
         }
     }
 }

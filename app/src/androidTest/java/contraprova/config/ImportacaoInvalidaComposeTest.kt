@@ -168,7 +168,6 @@ class ImportacaoInvalidaComposeTest {
             gravacoesCasos = casos.gravacoes,
             gravacoesSessoes = sessoes.gravacoes,
             gravacoesConversas = conversas.gravacoes,
-            gravacoesProgresso = progresso.gravacoes,
         )
 
     private fun exibirTela(uri: Uri) {
@@ -209,7 +208,6 @@ class ImportacaoInvalidaComposeTest {
         val gravacoesCasos: Int,
         val gravacoesSessoes: Int,
         val gravacoesConversas: Int,
-        val gravacoesProgresso: Int,
     )
 
     private fun casoFicticio(): Caso =
@@ -337,31 +335,11 @@ private class ConversasEmMemoria : ArquivoConversas {
     override suspend fun doCaso(casoId: String): SessaoConversa? = null
 }
 
-/** Progresso em memória: lê vazio e conta cada gravação de importação. */
+/** Progresso em memória: lê vazio. */
 private class ProgressoEmMemoria : ServicoProgresso {
-    var gravacoes = 0
-        private set
-
-    override suspend fun importarMapa(mapa: MapaPontosCegos) {
-        gravacoes++
-    }
-
-    override suspend fun importarRevisoes(itens: List<ItemRevisao>) {
-        gravacoes++
-    }
-
-    override suspend fun importarDiario(entradas: List<EntradaDiario>) {
-        gravacoes++
-    }
-
     override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
 
     override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
-
-    override suspend fun concluirRevisao(
-        id: String,
-        agora: Long,
-    ) = Unit
 
     override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
 

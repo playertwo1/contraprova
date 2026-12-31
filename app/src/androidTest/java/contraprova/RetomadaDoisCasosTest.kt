@@ -40,6 +40,7 @@ import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.RespostaRevisao
 import contraprova.progresso.ServicoProgresso
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -183,7 +184,7 @@ class RetomadaDoisCasosTest {
             // Conclui a sequência inteira pelo serviço: cada chamada usa o horário em que a revisão venceu.
             var item = reaberta.single()
             repeat(3) {
-                runBlocking { Dependencias.progresso.concluirRevisao(item.id, item.proximaEm) }
+                runBlocking { Dependencias.progresso.responderRevisao(item.id, RespostaRevisao.ACERTEI, item.proximaEm) }
                 item = revisoesDaConversa(setOf(idPontoFraco)).single { it.id == item.id }
             }
             assertTrue("A sequência deveria ter sido concluída", item.concluido)
@@ -199,6 +200,37 @@ class RetomadaDoisCasosTest {
             assertTrue("A revisão concluída não pode voltar como aberta", depois.single().concluido)
             val pendentes = runBlocking { Dependencias.progresso.revisoesPendentes(Long.MAX_VALUE) }
             assertFalse(pendentes.any { it.id == item.id })
+        }
+    }
+
+    @Test fun semContaOResultadoAbreEAConversaEmAndamentoPedeLogin() {
+        val avaliada =
+            conversa(ID_SESSAO_A, CASO_A, "Marta Lima", FALA_A, RESPOSTA_A).copy(
+                avaliacao =
+                    AvaliacaoConversa(
+                        criterios = listOf(NotaCriterioConversa("clareza", 8, "Foi direto.", emptyList())),
+                        total = 60,
+                        resumo = "Boa escuta.",
+                        comentarios = emptyList(),
+                        avaliadaEm = 3,
+                    ),
+            )
+        runBlocking {
+            Dependencias.arquivoCasos.salvar(casoFicticio(CASO_A, "Padaria Aurora", "Alimentação"))
+            Dependencias.arquivoCasos.salvar(casoFicticio(CASO_B, "Clínica Sol", "Saúde"))
+            Dependencias.arquivoConversas.salvar(avaliada)
+            Dependencias.arquivoConversas.salvar(conversa(ID_SESSAO_B, CASO_B, "Bruno Alves", FALA_B, RESPOSTA_B))
+            check(prefsConta().edit().clear().commit())
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            abrirConversaDoCaso("Padaria Aurora")
+            esperar(hasContentDescription("Pontuação total: 60 de 100"))
+
+            clicarPorDescricao("Voltar")
+            abrirConversaDoCaso("Clínica Sol")
+            esperar(hasText("Conectar conta"))
+            naoExiste(FALA_B)
         }
     }
 

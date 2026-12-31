@@ -147,12 +147,12 @@ internal val ordemExercicio: Comparator<RegistroExercicioRapido> = compareBy { i
  */
 internal val ordemTrecho: Comparator<TrechoBackup> = compareBy { it.fimMs }
 
-internal fun mesclarRevisoes(
+private fun mesclarRevisoes(
     atuais: List<ItemRevisao>,
     recebidas: List<ItemRevisao>,
 ) = mesclarMaisRecente("Revisão", atuais, recebidas, { it.id }, ordemRevisao, { trecho(it.texto) })
 
-internal fun mesclarDiario(
+private fun mesclarDiario(
     atuais: List<EntradaDiario>,
     recebidas: List<EntradaDiario>,
 ) = mesclarMaisRecente("Diário", atuais, recebidas, { it.id }, ordemDiario, { trecho(it.texto) })

@@ -215,11 +215,25 @@ class ClienteVirtualIa(
             if (problema == null) {
                 val idsValidos = fatosOcultos.map { it.id }.toSet()
                 val confiancaFinal = limitarPassoConfianca(estadoAtual.confianca, resposta.confianca, regras?.quedaMaxima ?: 1)
+                val preocupacaoFinal = resposta.preocupacaoAberta?.trim()?.ifBlank { null }
+                val motivoConfiancaFinal = resposta.motivoConfianca.trim().ifBlank { null }
+                val preocupacaoEfetiva =
+                    if (resposta.preocupacaoAberta != null) preocupacaoFinal else estadoAtual.preocupacaoAberta
+                val naoAceitaViolado =
+                    limiteNaoAceitaAtivo(
+                        naoAceita = persona.naoAceita,
+                        preocupacaoAberta = preocupacaoEfetiva,
+                        motivoConfianca = motivoConfiancaFinal,
+                        falaGerente = texto,
+                    )
                 val tipo = TipoEncerramento.entries.find { it.name == resposta.tipoEncerramento }
                 val motivo =
                     motivoEncerramento(resposta.encerrar)
                         ?: "Desistiu da conversa.".takeIf { tipo == TipoEncerramento.DESISTENCIA }
-                val tipoValidado = regras?.validarEncerramento(tipo)?.takeIf { motivo != null }
+                val tipoValidado =
+                    regras
+                        ?.validarEncerramento(tipo, confiancaFinal, naoAceitaViolado)
+                        ?.takeIf { motivo != null }
                 return TurnoCliente(
                     resposta = resposta.resposta,
                     fatosRevelados =
@@ -232,8 +246,8 @@ class ClienteVirtualIa(
                     encerrar = motivo.takeIf { regras == null || tipoValidado != null },
                     tipoEncerramento = tipoValidado,
                     confianca = confiancaFinal,
-                    preocupacaoAberta = resposta.preocupacaoAberta?.trim()?.ifBlank { null },
-                    motivoConfianca = resposta.motivoConfianca.trim().ifBlank { null },
+                    preocupacaoAberta = preocupacaoFinal,
+                    motivoConfianca = motivoConfiancaFinal,
                     preocupacaoAtualizada = resposta.preocupacaoAberta != null,
                 )
             }
@@ -242,7 +256,11 @@ class ClienteVirtualIa(
             val criterioRevelacao =
                 if (regras == null) "somente se o gatilho corresponder à fala atual" else "respeitando a exigência do nível para a fala atual"
             correcao =
-                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                if (problemaRev != null) {
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                } else {
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Reescreva apenas esta fala mantendo o sentido no personagem, em fala natural de cliente (sem frase de assistente, elogio de professor, markdown, travessão ou emoji), sem repetir frases ou exemplos e usando emoção da lista permitida."
+                }
         }
         val mensagemFinal =
             when {
@@ -267,7 +285,7 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v7"
+        const val VERSAO_PROMPT = "cliente-virtual-v8"
         internal const val SCHEMA_LEGADO = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"},"tipoPergunta":{"type":"string","enum":["NENHUMA","ABERTA","DIRECIONADA","INVESTIGATIVA","TECNICA_COM_IMPACTO"]},"tipoEncerramento":{"type":"string","enum":["","ACORDO","DESISTENCIA"]}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca","tipoPergunta","tipoEncerramento"],"additionalProperties":false}"""
     }
@@ -380,9 +398,16 @@ private fun montarPosturaNivel(
             4 -> "Questione respostas vagas e peça dados objetivos."
             else -> "Seja exigente com o tempo e peça explicações ligadas ao negócio."
         }
+    val avisoUltimaFala =
+        if (numeroFala >= regras.paciencia) {
+            "\n            |- Esta é a última fala disponível nesta conversa. Se não houver acordo agora, encerre sua resposta com uma despedida natural no personagem (ex.: encerrar a reunião por falta de tempo ou para pensar com calma), sem deixar pergunta em aberto."
+        } else {
+            ""
+        }
     return "\n            |- Nível ${regras.nivel}. $postura O nível não muda a voz, a história nem as crenças da persona." +
         "\n            |- Use somente as objeções fornecidas para esta conversa, até ${regras.objecoesAtivas}." +
-        "\n            |- Esta é a fala $numeroFala de ${regras.paciencia} do gerente. O app controla o encerramento por cansaço."
+        "\n            |- Esta é a fala $numeroFala de ${regras.paciencia} do gerente. O app controla o encerramento por cansaço." +
+        avisoUltimaFala
 }
 
 private fun orientacaoRevelacao(regras: RegrasNivel): String {
@@ -400,10 +425,18 @@ private fun orientacaoRevelacao(regras: RegrasNivel): String {
 }
 
 private fun orientacaoEncerramento(regras: RegrasNivel): String {
-    val acordo = "- Use tipoEncerramento=ACORDO e dê um motivo curto em encerrar quando concluir um acordo ou encaminhamento natural."
+    val acordo =
+        "- Use tipoEncerramento=ACORDO e dê um motivo curto em encerrar apenas quando concluir um acordo ou encaminhamento natural, " +
+            "com confiança pelo menos ${regras.confiancaMinimaAcordo}/$CONFIANCA_MAXIMA e sem violar o naoAceita da PERSONA."
     val desistir =
         if (regras.podeDesistir) {
-            "Pode usar tipoEncerramento=DESISTENCIA e dar um motivo curto em encerrar diante de pressão, jargão vazio ou desrespeito."
+            val limite =
+                if (regras.confiancaMaximaDesistencia == CONFIANCA_MINIMA) {
+                    "quando a confiança cair para $CONFIANCA_MINIMA/$CONFIANCA_MAXIMA"
+                } else {
+                    "com confiança baixa"
+                }
+            "Pode usar tipoEncerramento=DESISTENCIA e dar um motivo curto em encerrar diante de pressão, jargão vazio ou desrespeito ($limite)."
         } else {
             "O cliente permanece na conversa diante de pressão, jargão vazio ou desrespeito."
         }

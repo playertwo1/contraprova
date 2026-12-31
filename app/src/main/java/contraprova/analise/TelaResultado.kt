@@ -22,6 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import contraprova.calibracao.AVISO_NOTA_NAO_GUARDADA
 import contraprova.calibracao.BlocoComparacaoAutor
 import contraprova.calibracao.BlocoOpiniaoIa
 import contraprova.calibracao.FICHA_ANALISE
@@ -129,8 +130,9 @@ fun TelaResultado(
     val sessaoAtualizada = estadoAnalise.sessao
     val abreFicha = rememberSaveable(sessao.id) { notaAntesDaIa && !somenteLeitura && avaliacao == null && sessao.calibracao == null }
     var fichaPulada by rememberSaveable(sessao.id) { mutableStateOf(false) }
-    val fichaAberta =
-        !somenteLeitura && !fichaPulada && sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
+    var avisoNota by remember(sessao.id) { mutableStateOf<String?>(null) }
+    val faltaNota = sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
+    val fichaAberta = !somenteLeitura && !fichaPulada && faltaNota
     LaunchedEffect(sessao.id) {
         if (fichaAberta && !sessaoAtualizada.fichaPendente) {
             modelo.atualizar(
@@ -147,11 +149,11 @@ fun TelaResultado(
             releitura = trechosParaReler(sessao),
             onSalvar = { notas, comentario ->
                 val nota = NotaAutor(notas, comentario, System.currentTimeMillis(), AvaliadorIa.VERSAO_PROMPT, modeloAvaliador)
-                // A avaliação pode ter chegado enquanto a ficha estava aberta: parte do estado atual, não do parâmetro.
-                modelo.atualizar(
-                    modelo.estado.value.sessao
-                        .copy(calibracao = nota, fichaPendente = false),
-                )
+                avisoNota = null
+                // Só publica calibracao e limpa fichaPendente depois que a gravação confirmar.
+                modelo.salvarConfirmado({ avisoNota = AVISO_NOTA_NAO_GUARDADA }) {
+                    it.copy(calibracao = nota, fichaPendente = false)
+                }
             },
             onPular = {
                 fichaPulada = true
@@ -161,6 +163,7 @@ fun TelaResultado(
                 )
             },
             onVoltar = onDossie,
+            aviso = avisoNota,
         )
         return
     }

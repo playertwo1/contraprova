@@ -74,11 +74,6 @@ class RevisaoAtivaTest {
             textoRetencao(retencaoDe(listOf(antiga))),
         )
 
-        val seguida = concluir(antiga, 99)
-        assertEquals(2, seguida.etapa)
-        assertEquals(antiga.texto, seguida.texto)
-        assertFalse(seguida.concluido)
-
         val respondida = responder(antiga, RespostaRevisao.NAO_LEMBREI, 99)
         val retencao = retencaoDe(listOf(antiga, respondida))
         assertEquals(1, retencao.total)
