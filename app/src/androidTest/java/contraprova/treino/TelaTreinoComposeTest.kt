@@ -528,6 +528,35 @@ class TelaTreinoComposeTest {
         assertTrue(compose.onAllNodesWithText("Sair sem enviar a resposta?").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test
+    fun casoQueNaoFechouNoTreinoOfereceUmCasoPronto() {
+        var abriu = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaTreino(
+                    recomendacao = recomendacaoExemplo(),
+                    gerador =
+                        object : GeradorCaso {
+                            override suspend fun gerar(nivel: Nivel): Caso = throw ErroIa("Falha simulada", TipoErroIa.CASO_INVALIDO)
+                        },
+                    arquivo = ArquivoCasosVazio,
+                    onCasoGerado = {},
+                    onLivre = {},
+                    onExercicios = {},
+                    onVoltar = {},
+                    onCasosProntos = { abriu++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Gerar caso para este treino").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Escolher um caso pronto").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Escolher um caso pronto").performScrollTo().performClick()
+        assertEquals(1, abriu)
+    }
+
     private fun recomendacaoExemplo() =
         RecomendacaoDia(
             competencia = Competencia.entries.first(),

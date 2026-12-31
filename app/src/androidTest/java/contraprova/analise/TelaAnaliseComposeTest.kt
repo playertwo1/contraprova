@@ -503,6 +503,71 @@ class TelaAnaliseComposeTest {
         assertEquals(listOf("Aval dos sócios"), arquivo.sessao?.decisao?.condicoes)
     }
 
+    @Test fun concluirDecisaoPedeConfirmacaoEContinuarEditandoMantemADecisaoAberta() {
+        val salva =
+            SessaoAnalise(
+                "sessao-confirmar-decisao",
+                "caso-ficticio",
+                etapa = Etapa.DECISAO,
+                decisao =
+                    Decisao(
+                        opcao = OpcaoDecisao.NEGAR,
+                        justificativa = "Fluxo de caixa não cobre a parcela pedida",
+                        confianca = 70,
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+        val contraprovas = AtomicInteger()
+        val restauracao = StateRestorationTester(compose)
+
+        restauracao.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor =
+                    object : Contraditor {
+                        override suspend fun gerar(
+                            caso: Caso,
+                            sessao: SessaoAnalise,
+                        ): Contraprova {
+                            contraprovas.incrementAndGet()
+                            return Contraprova("Objeção", listOf("P1"), "Fato novo", 20L)
+                        }
+                    },
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Concluir decisão").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Concluir decisão").performClick()
+        compose.onNodeWithText("Fechar a decisão?").assertIsDisplayed()
+        compose.onNodeWithText("Negar. Confiança de 70%.").assertIsDisplayed()
+
+        // Girar a tela não fecha a decisão nem perde a pergunta.
+        restauracao.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Fechar a decisão?").assertIsDisplayed()
+
+        compose.onNodeWithText("Continuar editando").performClick()
+        compose.onNodeWithText("Fechar a decisão?").assertDoesNotExist()
+        compose.onNodeWithText("Concluir decisão").assertIsDisplayed()
+        assertEquals(Etapa.DECISAO, arquivo.sessao?.etapa)
+        assertEquals(0, contraprovas.get())
+
+        compose.onNodeWithText("Concluir decisão").performClick()
+        compose.onNodeWithText("Fechar decisão").performClick()
+        compose.waitUntil(10_000) { arquivo.sessao?.etapa == Etapa.CONTRAPROVA && contraprovas.get() == 1 }
+        assertEquals(70, arquivo.sessao?.confiancaAntes)
+    }
+
     @Test fun erroNaContraprovaNaoDisparaNovaChamadaAposRecriacao() {
         val restauracao = StateRestorationTester(compose)
         val chamadas = AtomicInteger()
