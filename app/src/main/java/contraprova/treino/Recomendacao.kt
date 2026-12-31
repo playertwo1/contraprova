@@ -1,7 +1,9 @@
 package contraprova.treino
 
+import kotlinx.coroutines.CancellationException
+
 /**
- * Exercício do dia. A [justificativa] explica a competência com o histórico já salvo.
+ * Exercício do dia. O [resumo] diz por que hoje; a [justificativa] abre a conta inteira, com o histórico já salvo.
  * [focoGeracao] orienta um caso novo sem descrever empresa, números ou resposta.
  * [tipoRapido] é o exercício de cinco minutos da mesma competência.
  */
@@ -10,6 +12,7 @@ data class RecomendacaoDia(
     val justificativa: String,
     val focoGeracao: String,
     val tipoRapido: TipoExercicioRapido,
+    val resumo: String = justificativa,
 )
 
 fun recomendarTreino(perfil: PerfilCompetencias): RecomendacaoDia {
@@ -17,6 +20,16 @@ fun recomendarTreino(perfil: PerfilCompetencias): RecomendacaoDia {
     val escolha = escolher(perfil.leituras)
     return montar(escolha)
 }
+
+/** Recomendação do [perfil]; se ele não puder ser lido, a de quem ainda não tem histórico. */
+suspend fun recomendarOuPadrao(perfil: suspend () -> PerfilCompetencias): RecomendacaoDia =
+    try {
+        recomendarTreino(perfil())
+    } catch (cancelamento: CancellationException) {
+        throw cancelamento
+    } catch (_: Exception) {
+        recomendacaoSemHistorico()
+    }
 
 /** Primeiro treino, quando ainda não há avaliação, mapa nem revisão. */
 fun recomendacaoSemHistorico(): RecomendacaoDia =
@@ -47,15 +60,13 @@ private fun escolher(leituras: List<LeituraCompetencia>): LeituraCompetencia =
 
 private fun montar(escolha: LeituraCompetencia): RecomendacaoDia {
     val dias =
-        escolha.diasDesdePratica?.let { "A última prática foi há $it dia(s)." }
+        escolha.diasDesdePratica?.let { "A última prática foi há $it ${if (it == 1) "dia" else "dias"}." }
             ?: "Ainda não há prática datada nesta competência."
     val desempenho =
         escolha.desempenho?.let { "Desempenho médio nas notas: ${(it * 100).toInt()}% do máximo." }
             ?: "Sem nota de rubrica nesta competência."
     val dificuldade =
-        if (escolha.dificuldade >=
-            1.0
-        ) {
+        if (escolha.dificuldade >= 1.0) {
             "A dificuldade é recorrente."
         } else {
             "A dificuldade ainda não se repetiu o bastante para contar como recorrente."
@@ -69,6 +80,7 @@ private fun montar(escolha: LeituraCompetencia): RecomendacaoDia {
         justificativa,
         focoDe(escolha.competencia),
         tipoRapidoDe(escolha.competencia),
+        resumo = escolha.motivo,
     )
 }
 

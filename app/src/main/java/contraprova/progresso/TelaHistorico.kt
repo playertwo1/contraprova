@@ -1,10 +1,11 @@
 package contraprova.progresso
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,20 +15,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import contraprova.analise.ArquivoSessoes
 import contraprova.caso.*
-import contraprova.ui.Espacamento
-import contraprova.ui.EstadoCarregamento
-import contraprova.ui.EstadoTela
-import contraprova.ui.EstadoVazio
-import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
-import contraprova.ui.PainelErroLocal
-import contraprova.ui.Raios
-import contraprova.ui.executarEstadoTela
-import contraprova.ui.numero
+import contraprova.conversa.ArquivoConversas
+import contraprova.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -60,42 +52,32 @@ private fun textoContagemCasos(
         else -> "$exibidos de $total casos"
     }
 
-private data class DadosHistorico(
+/** Compara por identidade: cada carregamento é um conjunto novo. */
+private class DadosHistorico(
     val casos: List<Caso>,
     val estado: EstadoDosCasos,
     val indice: List<CasoHistoricoIndexado>,
 )
 
-private class ChaveFiltroHistorico(
+private data class FiltroAplicado(
     val dados: DadosHistorico,
     val modo: FiltroModo,
     val setor: String?,
     val busca: String,
     val ordenacao: OrdenacaoHistorico,
 ) {
-    fun corresponde(outra: ChaveFiltroHistorico?): Boolean =
-        outra != null &&
-            dados === outra.dados &&
-            modo == outra.modo &&
-            setor == outra.setor &&
-            busca == outra.busca &&
-            ordenacao == outra.ordenacao
+    suspend fun aplicar(): List<Caso> = withContext(Dispatchers.Default) { filtrarEOrdenarHistoricoIndexado(dados.indice, modo, setor, busca, ordenacao) }
 }
-
-private class ReferenciaFiltroHistorico(
-    var atual: ChaveFiltroHistorico? = null,
-)
 
 /**
  * Lista de casos salvos. Título, filtros e linhas rolam juntos no mesmo LazyColumn para manter
  * espaço útil a fonte 200%, e o estado de todos os casos vem de duas consultas em lote (M05).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaHistorico(
     arquivoCasos: ArquivoCasos,
-    arquivoSessoes: contraprova.analise.ArquivoSessoes,
-    arquivoConversas: contraprova.conversa.ArquivoConversas,
+    arquivoSessoes: ArquivoSessoes,
+    arquivoConversas: ArquivoConversas,
     voltar: () -> Unit,
     novoCaso: (() -> Unit)? = null,
     modoSelecionado: FiltroModo? = null,
@@ -106,6 +88,7 @@ fun TelaHistorico(
     onSetorSelecionado: ((String?) -> Unit)? = null,
     onBuscaAlterada: ((String) -> Unit)? = null,
     onOrdenacaoSelecionada: ((OrdenacaoHistorico) -> Unit)? = null,
+    abrirCasosProntos: (() -> Unit)? = null,
     abrir: (Caso) -> Unit,
 ) {
     var estadoTela by remember { mutableStateOf<EstadoTela<DadosHistorico>>(EstadoTela.Carregando) }
@@ -114,372 +97,217 @@ fun TelaHistorico(
     var setorLocal by rememberSaveable { mutableStateOf<String?>(null) }
     var buscaLocal by rememberSaveable { mutableStateOf("") }
     var ordenacaoLocal by rememberSaveable { mutableStateOf(OrdenacaoHistorico.MAIS_RECENTES) }
+    var buscando by rememberSaveable { mutableStateOf(false) }
+    var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     val zona = remember { ZoneId.systemDefault() }
 
     val modo = modoSelecionado ?: modoLocal
     val setor = if (onSetorSelecionado != null) setorSelecionado else setorLocal
     val busca = if (onBuscaAlterada != null) buscaAtual.orEmpty() else buscaLocal
     val ordenacao = ordenacaoSelecionada ?: ordenacaoLocal
-    val alterarModo: (FiltroModo) -> Unit = { novo ->
-        if (onModoSelecionado != null) onModoSelecionado(novo) else modoLocal = novo
-    }
-    val alterarSetor: (String?) -> Unit = { novo ->
-        if (onSetorSelecionado != null) onSetorSelecionado(novo) else setorLocal = novo
-    }
-    val alterarBusca: (String) -> Unit = { nova ->
-        if (onBuscaAlterada != null) onBuscaAlterada(nova) else buscaLocal = nova
-    }
-    val alterarOrdenacao: (OrdenacaoHistorico) -> Unit = { nova ->
-        if (onOrdenacaoSelecionada != null) onOrdenacaoSelecionada(nova) else ordenacaoLocal = nova
-    }
+    val alterarModo = onModoSelecionado ?: { modoLocal = it }
+    val alterarSetor = onSetorSelecionado ?: { setorLocal = it }
+    val alterarBusca = onBuscaAlterada ?: { buscaLocal = it }
+    val alterarOrdenacao = onOrdenacaoSelecionada ?: { ordenacaoLocal = it }
 
     BackHandler(onBack = voltar)
 
     var filtrados by remember { mutableStateOf<List<Caso>>(emptyList()) }
-    val ultimoFiltroAplicado = remember { ReferenciaFiltroHistorico() }
+    var aplicado by remember { mutableStateOf<FiltroAplicado?>(null) }
 
     LaunchedEffect(tentativa) {
         estadoTela = EstadoTela.Carregando
         filtrados = emptyList()
-        ultimoFiltroAplicado.atual = null
+        aplicado = null
         estadoTela =
             executarEstadoTela("Não foi possível carregar o histórico de casos.") {
                 val casos = arquivoCasos.listar()
                 val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
-                val modoInicial = modo
-                val setorInicial = setor?.takeIf { s -> casos.any { it.empresa.setor == s } }
-                val buscaInicial = busca
-                val ordenacaoInicial = ordenacao
-                val (indice, iniciais) =
-                    withContext(Dispatchers.Default) {
-                        val idx = indexarHistorico(casos, estado)
-                        val lista =
-                            filtrarEOrdenarHistoricoIndexado(
-                                indice = idx,
-                                modo = modoInicial,
-                                setor = setorInicial,
-                                busca = buscaInicial,
-                                ordenacao = ordenacaoInicial,
-                            )
-                        idx to lista
-                    }
+                val indice = withContext(Dispatchers.Default) { indexarHistorico(casos, estado) }
                 val dados = DadosHistorico(casos, estado, indice)
-                filtrados = iniciais
-                ultimoFiltroAplicado.atual =
-                    ChaveFiltroHistorico(
-                        dados = dados,
-                        modo = modoInicial,
-                        setor = setorInicial,
-                        busca = buscaInicial,
-                        ordenacao = ordenacaoInicial,
-                    )
+                // A primeira lista já nasce filtrada, sem passar um quadro com todos os casos.
+                val filtro = FiltroAplicado(dados, modo, setor?.takeIf { s -> casos.any { it.empresa.setor == s } }, busca, ordenacao)
+                filtrados = filtro.aplicar()
+                aplicado = filtro
                 dados
             }
     }
 
     val dadosSucesso = (estadoTela as? EstadoTela.Sucesso)?.dados
     val setores =
-        remember(dadosSucesso?.casos) {
+        remember(dadosSucesso) {
             dadosSucesso
                 ?.casos
-                ?.map { it.empresa.setor }
-                ?.distinct()
                 .orEmpty()
+                .map { it.empresa.setor }
+                .distinct()
         }
-    LaunchedEffect(dadosSucesso != null, setores, setor) {
-        if (dadosSucesso != null && setor != null && setor !in setores) {
-            alterarSetor(null)
-        }
-    }
     val setorEfetivo = setor?.takeIf { it in setores }
+    LaunchedEffect(dadosSucesso, setor) {
+        if (dadosSucesso != null && setor != null && setorEfetivo == null) alterarSetor(null)
+    }
     LaunchedEffect(dadosSucesso, modo, setorEfetivo, busca, ordenacao) {
-        val dados = dadosSucesso
-        if (dados == null) {
-            filtrados = emptyList()
-            ultimoFiltroAplicado.atual = null
-            return@LaunchedEffect
-        }
-        val chaveAtual =
-            ChaveFiltroHistorico(
-                dados = dados,
-                modo = modo,
-                setor = setorEfetivo,
-                busca = busca,
-                ordenacao = ordenacao,
-            )
-        val anterior = ultimoFiltroAplicado.atual
-        if (chaveAtual.corresponde(anterior)) {
-            return@LaunchedEffect
-        }
-        val deveAplicarDebounce =
-            anterior != null &&
-                anterior.dados === dados &&
-                anterior.modo == modo &&
-                anterior.setor == setorEfetivo &&
-                anterior.ordenacao == ordenacao &&
-                anterior.busca != busca &&
-                busca.isNotEmpty()
-        if (deveAplicarDebounce) {
-            delay(DEBOUNCE_BUSCA_MS)
-        }
-        val resultado =
-            withContext(Dispatchers.Default) {
-                filtrarEOrdenarHistoricoIndexado(
-                    indice = dados.indice,
-                    modo = modo,
-                    setor = setorEfetivo,
-                    busca = busca,
-                    ordenacao = ordenacao,
-                )
-            }
-        filtrados = resultado
-        ultimoFiltroAplicado.atual = chaveAtual
+        val filtro = FiltroAplicado(dadosSucesso ?: return@LaunchedEffect, modo, setorEfetivo, busca, ordenacao)
+        val anterior = aplicado
+        if (filtro == anterior) return@LaunchedEffect
+        // Só a digitação espera; limpar a busca e trocar chips valem na hora.
+        if (busca.isNotEmpty() && anterior?.copy(busca = busca) == filtro) delay(DEBOUNCE_BUSCA_MS)
+        filtrados = filtro.aplicar()
+        aplicado = filtro
     }
 
-    LazyColumn(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-        contentPadding = PaddingValues(horizontal = Espacamento.xl, vertical = Espacamento.md),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+    val tintas = LocalTintas.current
+    Tela(
+        cor = tintas.bandeja,
+        rolagem = null,
+        topo = {
+            Row(
+                Modifier.fillMaxWidth().padding(start = MARGEM_TELA, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Casos", Modifier.weight(1f).semantics { heading() }, style = Escala.titulo2)
+                BotaoIcone(IconesContraprova.Busca, "Buscar caso", { buscando = !buscando })
+                novoCaso?.let { BotaoIcone(IconesContraprova.Mais, "Novo caso", it) }
+            }
+        },
     ) {
-        item(key = "titulo") {
-            Text(
-                "Casos",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
-        }
-        when (val atual = estadoTela) {
-            is EstadoTela.Carregando -> {
-                item(key = "carregando") {
-                    EstadoCarregamento(
-                        "Carregando casos…",
-                        Modifier
-                            .fillMaxWidth()
-                            .fillParentMaxHeight(0.75f),
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = Espacamento.lg),
+        ) {
+            if (buscando || busca.isNotBlank()) {
+                item(key = "campo_busca") {
+                    OutlinedTextField(
+                        value = busca,
+                        onValueChange = alterarBusca,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+                        label = { Text("Buscar casos") },
+                        placeholder = { Text("Buscar por empresa ou setor") },
+                        trailingIcon = {
+                            if (busca.isNotEmpty()) BotaoIcone(IconesContraprova.Fechar, "Limpar busca", { alterarBusca("") })
+                        },
+                        singleLine = true,
                     )
                 }
             }
-            is EstadoTela.Erro -> {
-                item(key = "erro") {
-                    PainelErroLocal(
-                        titulo = atual.titulo,
-                        mensagem = atual.mensagem,
-                        onTentarDeNovo = { tentativa++ },
-                    )
+            when (val atual = estadoTela) {
+                is EstadoTela.Carregando -> {
+                    item(key = "carregando") {
+                        EstadoCarregamento("Carregando casos…", Modifier.fillMaxWidth().fillParentMaxHeight(0.75f))
+                    }
                 }
-            }
-            is EstadoTela.Sucesso -> {
-                val casos = atual.dados.casos
-                val estado = atual.dados.estado
-                if (casos.isEmpty()) {
-                    item(key = "vazio") {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .fillParentMaxHeight(0.75f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            EstadoVazio(
-                                titulo = "Nenhum caso salvo ainda",
-                                descricao = "Gere seu primeiro caso para praticar análise de crédito e conversa com clientes.",
-                                icone = IconesContraprova.Casos,
-                                acaoPrincipal = if (novoCaso != null) "Novo caso" else null,
-                                onAcaoPrincipal = novoCaso,
-                            )
-                        }
+                is EstadoTela.Erro -> {
+                    item(key = "erro") {
+                        PainelErroLocal(atual.mensagem, Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp), titulo = atual.titulo, onTentarDeNovo = { tentativa++ })
                     }
-                } else {
-                    item(key = "campo_busca") {
-                        OutlinedTextField(
-                            value = busca,
-                            onValueChange = alterarBusca,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Buscar casos") },
-                            placeholder = { Text("Buscar por empresa ou setor") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = IconesContraprova.Busca,
-                                    contentDescription = null,
-                                )
-                            },
-                            trailingIcon =
-                                if (busca.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { alterarBusca("") }) {
-                                            Icon(
-                                                imageVector = IconesContraprova.Fechar,
-                                                contentDescription = "Limpar busca",
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                            singleLine = true,
-                            shape = RoundedCornerShape(Raios.sm),
-                        )
-                    }
-                    item(key = "filtros_ordenacao") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Ordenar por",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
-                                OrdenacaoHistorico.entries.forEach { opcao ->
-                                    val selecionado = ordenacao == opcao
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarOrdenacao(opcao) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconesContraprova.Check,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(rotuloOrdenacao(opcao)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "filtros-modo") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Modo",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
-                                FiltroModo.entries.forEach { opcao ->
-                                    val selecionado = modo == opcao
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarModo(opcao) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconesContraprova.Check,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(rotuloModo(opcao)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "filtros-setor") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
-                            Text(
-                                "Setor",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                                verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                            ) {
-                                (listOf<String?>(null) + setores).forEach { opcaoSetor ->
-                                    val selecionado = setorEfetivo == opcaoSetor
-                                    FilterChip(
-                                        selected = selecionado,
-                                        onClick = { alterarSetor(opcaoSetor) },
-                                        leadingIcon =
-                                            if (selecionado) {
-                                                {
-                                                    Icon(
-                                                        imageVector = IconesContraprova.Check,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        label = { Text(opcaoSetor ?: "Todos os setores") },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "contagem-resultados") {
-                        Text(
-                            text = textoContagemCasos(filtrados.size, casos.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                    if (filtrados.isEmpty()) {
-                        item(key = "vazio-filtrado") {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = Espacamento.xl),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                }
+                is EstadoTela.Sucesso -> {
+                    val casos = atual.dados.casos
+                    val estado = atual.dados.estado
+                    if (casos.isEmpty()) {
+                        item(key = "vazio") {
+                            Box(Modifier.fillMaxWidth().padding(MARGEM_TELA), Alignment.Center) {
                                 EstadoVazio(
-                                    titulo = "Nenhum caso com estes filtros",
-                                    descricao = "Limpe os filtros ativos para ver seus casos salvos ou gere um novo caso.",
-                                    icone = IconesContraprova.BuscaVazia,
-                                    acaoPrincipal = "Limpar filtros",
-                                    onAcaoPrincipal = {
-                                        alterarModo(FiltroModo.TODOS)
-                                        alterarSetor(null)
-                                        alterarBusca("")
-                                        alterarOrdenacao(OrdenacaoHistorico.MAIS_RECENTES)
-                                    },
-                                    acaoSecundaria = if (novoCaso != null) "Novo caso" else null,
-                                    onAcaoSecundaria = novoCaso,
+                                    titulo = "Nenhum caso salvo ainda",
+                                    descricao = "Gere seu primeiro caso para praticar análise de crédito e conversa com clientes.",
+                                    icone = IconesContraprova.Casos,
+                                    acaoPrincipal = if (abrirCasosProntos != null) "Casos prontos" else "Novo caso",
+                                    onAcaoPrincipal = abrirCasosProntos ?: novoCaso,
+                                    acaoSecundaria = "Novo caso",
+                                    onAcaoSecundaria = novoCaso.takeIf { abrirCasosProntos != null },
                                 )
                             }
                         }
                     } else {
-                        items(filtrados, key = { it.id }) { caso ->
-                            CartaoCasoHistorico(
-                                caso = caso,
-                                resumo = estado.resumos[caso.id],
-                                comAnalise = caso.id in estado.comAnalise,
-                                comConversa = caso.id in estado.comConversa,
-                                zona = zona,
-                                onClick = { abrir(caso) },
+                        item(key = "filtros-modo") {
+                            Fileira(Modifier.padding(horizontal = MARGEM_TELA)) {
+                                FiltroModo.entries.forEach { opcao ->
+                                    ChipEscolha(rotuloModo(opcao), modo == opcao, { alterarModo(opcao) })
+                                }
+                            }
+                        }
+                        item(key = "mais_filtros") {
+                            val temFiltro = setorEfetivo != null || ordenacao != OrdenacaoHistorico.MAIS_RECENTES
+                            BotaoTexto({ mostrarFiltros = !mostrarFiltros }, Modifier.padding(start = 10.dp)) {
+                                Text(
+                                    when {
+                                        mostrarFiltros -> "Ocultar filtros de setor e ordem"
+                                        temFiltro -> "Setor e ordem · filtros ativos"
+                                        else -> "Setor e ordem"
+                                    },
+                                )
+                            }
+                        }
+                        if (mostrarFiltros) {
+                            item(key = "filtros_ordenacao") {
+                                GrupoFiltro("Ordenar por", OrdenacaoHistorico.entries, ordenacao, ::rotuloOrdenacao, alterarOrdenacao)
+                            }
+                            item(key = "filtros-setor") {
+                                GrupoFiltro("Setor", listOf(null) + setores, setorEfetivo, { it ?: "Todos os setores" }, alterarSetor)
+                            }
+                        }
+                        item(key = "contagem-resultados") {
+                            Apoio(
+                                textoContagemCasos(filtrados.size, casos.size),
+                                Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                estilo = MaterialTheme.typography.bodySmall,
                             )
+                        }
+                        if (filtrados.isEmpty()) {
+                            item(key = "vazio-filtrado") {
+                                Box(Modifier.padding(vertical = Espacamento.xl)) {
+                                    EstadoVazio(
+                                        titulo = "Nenhum caso com estes filtros",
+                                        descricao = "Limpe os filtros ativos para ver seus casos salvos ou gere um novo caso.",
+                                        icone = IconesContraprova.BuscaVazia,
+                                        acaoPrincipal = "Limpar filtros",
+                                        onAcaoPrincipal = {
+                                            alterarModo(FiltroModo.TODOS)
+                                            alterarSetor(null)
+                                            alterarBusca("")
+                                            alterarOrdenacao(OrdenacaoHistorico.MAIS_RECENTES)
+                                        },
+                                        acaoSecundaria = "Novo caso",
+                                        onAcaoSecundaria = novoCaso,
+                                    )
+                                }
+                            }
+                        } else {
+                            items(filtrados, key = { it.id }) { caso ->
+                                CartaoCasoHistorico(
+                                    caso,
+                                    estado.resumos[caso.id],
+                                    comAnalise = caso.id in estado.comAnalise,
+                                    comConversa = caso.id in estado.comConversa,
+                                    zona,
+                                    Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), Molas.sobe.ouDireto()),
+                                ) { abrir(caso) }
+                            }
                         }
                     }
                 }
+            }
+            abrirCasosProntos?.let {
+                if (dadosSucesso?.casos?.isNotEmpty() == true) item(key = "prontos") { LinhaIr("Casos prontos", it) }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> GrupoFiltro(
+    titulo: String,
+    opcoes: List<T>,
+    atual: T,
+    rotulo: (T) -> String,
+    onEscolher: (T) -> Unit,
+) = Column(Modifier.padding(horizontal = MARGEM_TELA, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+    Secao(titulo)
+    Fileira(entreLinhas = Espacamento.xs) {
+        opcoes.forEach { opcao -> ChipEscolha(rotulo(opcao), opcao == atual, { onEscolher(opcao) }) }
+    }
+}
+
 @Composable
 private fun CartaoCasoHistorico(
     caso: Caso,
@@ -487,119 +315,34 @@ private fun CartaoCasoHistorico(
     comAnalise: Boolean,
     comConversa: Boolean,
     zona: ZoneId,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val dataReferencia = resumo?.ultimaAtividadeEm ?: caso.criadoEm
-    val notaAnalise = resumo?.notaAnalise
-    val notaConversa = resumo?.notaConversa
-    val analiseEmAndamento = resumo?.analiseEmAndamento == true || (notaAnalise == null && comAnalise)
-    val conversaEmAndamento = resumo?.conversaEmAndamento == true || (notaConversa == null && comConversa)
-    val praticado = notaAnalise != null || notaConversa != null || analiseEmAndamento || conversaEmAndamento
-
-    OutlinedCard(
+    val situacoes =
+        listOfNotNull(
+            situacao("Análise", resumo?.notaAnalise, comAnalise || resumo?.analiseEmAndamento == true),
+            situacao("Conversa", resumo?.notaConversa, comConversa || resumo?.conversaEmAndamento == true),
+        )
+    val nota = resumo?.menorNota
+    LinhaIr(
+        titulo = caso.empresa.nomeFantasia,
         onClick = onClick,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(Raios.padrao),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(Espacamento.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Espacamento.md),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = caso.empresa.nomeFantasia,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(dataReferencia, zona)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.xs),
-                ) {
-                    if (!praticado) {
-                        SeloStatusHistorico("Não praticado")
-                    } else {
-                        if (notaAnalise != null) {
-                            SeloNotaHistorico("Análise", notaAnalise)
-                        } else if (analiseEmAndamento) {
-                            SeloStatusHistorico("Análise em andamento")
-                        }
-                        if (notaConversa != null) {
-                            SeloNotaHistorico("Conversa", notaConversa)
-                        } else if (conversaEmAndamento) {
-                            SeloStatusHistorico("Conversa em andamento")
-                        }
-                    }
-                }
-            }
-            Icon(
-                imageVector = IconesContraprova.SetaDireita,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+        modifier = modifier.background(LocalTintas.current.papel),
+        apoio = "${caso.empresa.setor} · ${caso.nivel.rotulo()} · ${dataCurta(resumo?.ultimaAtividadeEm ?: caso.criadoEm, zona)}",
+        destaque = situacoes.ifEmpty { listOf("Não praticado") }.joinToString(" · "),
+        valor = nota?.toString(),
+        recuo = PaddingValues(start = 12.dp, end = MARGEM_TELA, top = 6.dp, bottom = 6.dp),
+        antes = { CapaCaso(caso, 68.dp, decorativa = true) },
+    )
 }
 
-@Composable
-private fun SeloNotaHistorico(
+private fun situacao(
     modo: String,
-    nota: Int,
-) {
-    val cores = LocalCoresContraprova.current
-    val (fundo, texto) =
-        when {
-            nota >= 80 -> cores.successContainer to cores.onSuccessContainer
-            nota >= 60 -> cores.warningContainer to cores.onWarningContainer
-            else -> cores.dangerContainer to cores.onDangerContainer
-        }
-    Surface(
-        color = fundo,
-        contentColor = texto,
-        shape = RoundedCornerShape(Raios.sm),
-    ) {
-        Text(
-            text = "$modo $nota/100",
-            style =
-                MaterialTheme.typography.numero.copy(
-                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                    lineHeight = MaterialTheme.typography.labelMedium.lineHeight,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+    nota: Int?,
+    comecou: Boolean,
+): String? =
+    when {
+        nota != null -> "$modo $nota/100"
+        comecou -> "$modo em andamento"
+        else -> null
     }
-}
-
-@Composable
-private fun SeloStatusHistorico(rotulo: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(Raios.sm),
-    ) {
-        Text(
-            text = rotulo,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}

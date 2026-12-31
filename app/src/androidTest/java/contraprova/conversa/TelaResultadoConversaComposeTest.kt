@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -41,8 +43,7 @@ class TelaResultadoConversaComposeTest {
         val sessao = sessaoComComentarios(encerramento = "Cliente pediu para encerrar.")
         exibir(sessao)
 
-        exibido("Desfecho")
-        exibido("Cliente pediu para encerrar.")
+        exibidoPrimeiro("Cliente pediu para encerrar.")
         exibido("Ponto forte")
         exibidoPrimeiro("“Qual o prazo que precisa?”")
         exibido("Pergunta objetiva.")
@@ -52,14 +53,14 @@ class TelaResultadoConversaComposeTest {
         exibido("Reescrita")
         exibido("Combinamos o envio até sexta?")
         compose.onNodeWithText("Elogio ao cliente.").assertDoesNotExist()
+        compose.onNodeWithText("O traço é a nota que você se deu.").assertDoesNotExist()
     }
 
     @Test
     fun semDesfechoExplicitoMostraEncerradaPorVoce() {
         exibir(sessaoComComentarios(encerramento = null))
 
-        compose.onNodeWithText("Desfecho").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Encerrada por você").performScrollTo().assertIsDisplayed()
+        exibidoPrimeiro("Encerrada por você")
     }
 
     @Test
@@ -75,14 +76,12 @@ class TelaResultadoConversaComposeTest {
             )
         exibir(sessao(mensagens, encerramento = null, avaliacao = avaliacao))
 
-        compose.onNodeWithText("Desfecho").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ponto forte").assertDoesNotExist()
         compose.onNodeWithText("O que melhorar").assertDoesNotExist()
     }
 
     @Test
     fun resumoComFalasMostraBaseadoEmNaOrdemDaConversa() {
-        // Ids citados fora de ordem: a tela deve mostrar as falas na ordem em que aconteceram.
         exibir(sessaoComResumo(listOf("c1", "g1")))
 
         exibido("Baseado em")
@@ -109,6 +108,18 @@ class TelaResultadoConversaComposeTest {
     }
 
     @Test
+    fun mostraProporcaoRealDeFalaECriteriosComDe() {
+        val sessao = sessaoComComentarios(encerramento = null)
+        exibir(sessao)
+
+        compose.onNodeWithContentDescription("Clareza: 10 de 15 pontos").assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription(
+                "Equilíbrio de fala: você falou 77%, Cliente falou 23%.",
+            ).assertIsDisplayed()
+    }
+
+    @Test
     fun falhaDaPrimeiraAvaliacaoMostraErroSemNotaEBotaoTentarDeNovoSalvaUmaVez() {
         val avaliador = AvaliadorQueFalhaNaPrimeira(avaliacaoComTotal(72))
         val arquivo = ArquivoContando()
@@ -130,14 +141,14 @@ class TelaResultadoConversaComposeTest {
             compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Não foi possível concluir").assertIsDisplayed()
-        compose.onAllNodesWithText("72/100").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Pontuação total: 72 de 100").assertCountEquals(0)
         assertEquals(1, avaliador.chamadas)
         assertEquals(0, arquivo.salvamentos)
 
         compose.onNodeWithText("Tentar de novo").performClick()
 
         compose.waitUntil("nota após tentar de novo") {
-            compose.onAllNodesWithText("72/100").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Pontuação total: 72 de 100").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onAllNodesWithText("Não foi possível concluir").assertCountEquals(0)
         assertEquals(2, avaliador.chamadas)
@@ -192,7 +203,6 @@ class TelaResultadoConversaComposeTest {
             compose.onAllNodesWithText("A avaliação foi cancelada.").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Sai da tela, salva novas mensagens no arquivo e volta para a tela de resultado.
         compose.runOnUiThread { mostrar = false }
         compose.waitForIdle()
 
@@ -213,7 +223,7 @@ class TelaResultadoConversaComposeTest {
         }
 
         compose.waitUntil("nota após reentrada") {
-            compose.onAllNodesWithText("84/100").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Pontuação total: 84 de 100").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(2, chamadas)
         assertEquals(5, sessoesAvaliadas.last().mensagens.size)
@@ -260,7 +270,7 @@ class TelaResultadoConversaComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
 
         compose.waitUntil("nota apos recriacao") {
-            compose.onAllNodesWithText("90/100").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Pontuação total: 90 de 100").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         assertEquals(1, recebidas.size)
@@ -375,7 +385,6 @@ class TelaResultadoConversaComposeTest {
             avaliadaEm = 1,
         )
 
-    /** Falha na primeira chamada com [ErroIa]; a segunda devolve a avaliação. */
     private class AvaliadorQueFalhaNaPrimeira(
         private val avaliacao: AvaliacaoConversa,
     ) : AvaliadorConversa {
@@ -395,7 +404,6 @@ class TelaResultadoConversaComposeTest {
         }
     }
 
-    /** Conta as gravações da avaliação; nenhuma sessão é lida. */
     private class ArquivoContando : ArquivoConversas {
         var salvamentos = 0
             private set

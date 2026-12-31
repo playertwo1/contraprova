@@ -71,15 +71,15 @@ class TelasProgressoComposeTest {
         }
         compose.onNodeWithText("Validar garantia real no comitê").assertIsDisplayed()
 
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Registrando…").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Guardando…").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Registrando…").assertIsDisplayed()
+        compose.onNodeWithText("Guardando…").assertIsDisplayed()
 
         liberacaoRegistro.complete(Unit)
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Registrar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Guardar").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -152,11 +152,11 @@ class TelasProgressoComposeTest {
         liberacaoMapa.complete(Unit)
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Perguntas que você não fez").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Pergunta sobre concentração").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasText("Perguntas que você não fez") and isHeading()).assertIsDisplayed()
-        compose.onNode(hasText("Riscos que você não citou") and isHeading()).assertIsDisplayed()
-        compose.onNode(hasText("Riscos deste caso") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Pergunta sobre concentração").assertIsDisplayed()
+        compose.onNode(hasText("Riscos deste caso") and isHeading()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Você cobriu 0").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Ver pontos cobertos").performScrollTo().performClick()
         compose.onNodeWithText("Nenhum ponto coberto registrado.").performScrollTo().assertIsDisplayed()

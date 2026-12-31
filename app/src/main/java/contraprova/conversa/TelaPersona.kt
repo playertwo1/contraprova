@@ -1,23 +1,53 @@
 package contraprova.conversa
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
-import contraprova.ui.BotaoVoltarPadrao
+import contraprova.clientes.encurtarFala
+import contraprova.ui.ApoioNoBloco
+import contraprova.ui.BlocoTinta
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.ChipEscolha
+import contraprova.ui.Escala
+import contraprova.ui.Espacamento
+import contraprova.ui.EsperaCancelavel
+import contraprova.ui.Fileira
+import contraprova.ui.Fio
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
+import contraprova.ui.ParDeBotoes
+import contraprova.ui.Raios
+import contraprova.ui.Tela
+import contraprova.ui.TopoTela
+import contraprova.ui.archivo
 import kotlinx.coroutines.flow.StateFlow
 
 internal class PersonaViewModel(
@@ -69,7 +99,6 @@ internal class PersonaViewModel(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaPersona(
     caso: Caso,
@@ -81,14 +110,7 @@ fun TelaPersona(
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
 ) {
-    val fabrica =
-        remember(caso, inicial.id, gerador, arquivo) {
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = PersonaViewModel(caso, inicial, gerador, arquivo) as T
-            }
-        }
-    val modelo = viewModel<PersonaViewModel>(key = "persona-${inicial.id}", factory = fabrica)
+    val modelo = viewModel(key = "persona-${inicial.id}") { PersonaViewModel(caso, inicial, gerador, arquivo) }
     EfeitoOperacaoSessao(
         chave = modelo,
         inicial = inicial,
@@ -101,10 +123,11 @@ fun TelaPersona(
     val sessao = estado.sessao
     val carregando = estado.carregando
     val erro = estado.erro
-    val cancelada = estado.cancelada
     var temperamentoEscolhido by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var objecaoPersonalizada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val podePersonalizar = sessao.mensagens.isEmpty()
+    val persona = sessao.persona
+    val tintas = LocalTintas.current
 
     fun gerarPersona() {
         modelo.gerar(
@@ -116,68 +139,126 @@ fun TelaPersona(
     }
 
     BackHandler { if (carregando) modelo.cancelar() else onVoltar() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(
-                rememberScrollState(),
-            ).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        BotaoVoltarPadrao(onClick = {
-            modelo.cancelar()
-            onVoltar()
-        })
-        Text(
-            "Conheça o cliente",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
+
+    Tela(
+        cor = tintas.papel,
+        corTopo = if (persona != null) tintas.vermelho else tintas.papel,
+        corRodape = tintas.papel,
+        topo = {
+            TopoTela(
+                titulo = if (persona == null) "Conheça o cliente" else null,
+                subtitulo = if (persona == null) caso.empresa.nomeFantasia else null,
+                onVoltar = {
+                    modelo.cancelar()
+                    onVoltar()
                 },
-        )
-        Text(caso.empresa.nomeFantasia)
-        if (carregando) {
-            CircularProgressIndicator()
-            Text("Criando uma persona para este caso…")
-            TextButton(onClick = modelo::cancelar) { Text("Cancelar") }
-        }
-        erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
-        if (cancelada && !carregando && sessao.persona == null && erro == null) {
-            Text("A criação da persona foi cancelada.")
-            Button(onClick = {
-                gerarPersona()
-            }, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
-        }
-        if (podePersonalizar) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            )
+        },
+        rodape =
+            if (persona != null) {
+                {
+                    ParDeBotoes {
+                        if (podePersonalizar) {
+                            BotaoContorno(
+                                onClick = ::gerarPersona,
+                                modifier = Modifier.weight(0.8f),
+                                enabled = !carregando,
+                            ) { Text("Trocar") }
+                        }
+                        Botao(
+                            onClick = { onComecar(sessao) },
+                            modifier = Modifier.weight(1f),
+                            enabled = !carregando,
+                        ) { Text("Começar") }
+                    }
+                }
+            } else {
+                null
+            },
+    ) {
+        if (persona != null) {
+            val primeiraFala =
+                sessao.mensagens
+                    .firstOrNull { it.autor == Autor.CLIENTE }
+                    ?.texto
+                    ?.let(::encurtarFala)
+            BlocoTinta(
+                cor = tintas.vermelho,
+                recuo = PaddingValues(start = MARGEM_TELA, end = MARGEM_TELA, top = 6.dp, bottom = 28.dp),
+                arranjo = Arrangement.spacedBy(0.dp),
+            ) {
+                if (primeiraFala != null) {
                     Text(
-                        "Ajustar persona (opcional)",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() },
+                        "“$primeiraFala”",
+                        Modifier.semantics { heading() },
+                        style =
+                            Escala.titulo1.copy(
+                                fontFamily = archivo(560, 92f),
+                                fontSize = if (primeiraFala.length <= 70) 40.sp else 27.sp,
+                                lineHeight = if (primeiraFala.length <= 70) 42.sp else 31.sp,
+                            ),
                     )
+                    Spacer(Modifier.height(18.dp))
                     Text(
-                        "Temperamento",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "${persona.nome}, ${persona.idade}",
+                        style = Escala.corpo.copy(fontFamily = archivo(680), fontSize = 18.sp),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        FilterChip(
-                            selected = temperamentoEscolhido == null,
-                            onClick = { temperamentoEscolhido = null },
-                            label = { Text("Aleatório") },
+                } else {
+                    Text(
+                        "${persona.nome}, ${persona.idade}",
+                        Modifier.semantics { heading() },
+                        style = Escala.titulo1,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                ApoioNoBloco("${persona.cargo} · ${caso.empresa.nomeFantasia}")
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = MARGEM_TELA, vertical = Espacamento.md),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
+        ) {
+            if (carregando) {
+                EsperaCancelavel("Criando uma persona para este caso…", modelo::cancelar)
+            }
+            erro?.let { PainelErroIa(it, onTentarDeNovo = ::gerarPersona, onSecundaria = onSecundaria) }
+            if (estado.cancelada && !carregando && persona == null && erro == null) {
+                Text("A criação da persona foi cancelada.", style = Escala.corpo)
+                Botao(onClick = ::gerarPersona, modifier = Modifier.fillMaxWidth()) { Text("Tentar de novo") }
+            }
+
+            if (persona != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    LinhaCampoPersona("Jeito", persona.temperamento, fio = false)
+                    LinhaCampoPersona("Fala", persona.estiloFala)
+                    LinhaCampoPersona("Quer", persona.prioridades.joinToString("\n").ifBlank { "—" })
+                    LinhaCampoPersona("Irrita", persona.irritaCom.joinToString("\n").ifBlank { "—" })
+                    LinhaCampoPersona("Vai contestar", persona.objecoes.joinToString("\n").ifBlank { "—" })
+                }
+            }
+
+            if (podePersonalizar) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (persona != null) Fio()
+                    Text(
+                        "Prefere outro tipo de pessoa?",
+                        style = Escala.corpo.copy(fontFamily = archivo(640)),
+                    )
+                    Fileira(entreLinhas = Espacamento.xs) {
+                        ChipEscolha(
+                            "Aleatório",
+                            temperamentoEscolhido == null,
+                            { temperamentoEscolhido = null },
                             enabled = !carregando,
                         )
                         TEMPERAMENTOS_PERSONA.forEach { opcao ->
-                            FilterChip(
-                                selected = temperamentoEscolhido == opcao,
-                                onClick = { temperamentoEscolhido = opcao },
-                                label = { Text(opcao) },
+                            ChipEscolha(
+                                opcao,
+                                temperamentoEscolhido == opcao,
+                                { temperamentoEscolhido = opcao },
                                 enabled = !carregando,
                             )
                         }
@@ -189,40 +270,47 @@ fun TelaPersona(
                         placeholder = { Text("Ex.: resistência a oferecer garantia real") },
                         singleLine = true,
                         enabled = !carregando,
+                        shape = RoundedCornerShape(Raios.campo),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = tintas.azulTexto,
+                                unfocusedBorderColor = tintas.fio,
+                            ),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(
-                        onClick = ::gerarPersona,
-                        enabled = !carregando,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Gerar outra persona")
+                    if (persona == null && !carregando && !estado.cancelada && erro == null) {
+                        BotaoContorno(::gerarPersona, Modifier.fillMaxWidth()) { Text("Trocar") }
                     }
                 }
             }
         }
-        sessao.persona?.let { p ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(p.nome, style = MaterialTheme.typography.titleLarge)
-                    Text("${p.idade} anos · ${p.cargo}")
-                    Text("Temperamento · ${p.temperamento}")
-                    Text("Estilo de fala · ${p.estiloFala}")
-                    listOf(
-                        "Prioridades" to p.prioridades,
-                        "O que irrita" to p.irritaCom,
-                        "Objeções esperadas" to p.objecoes,
-                    ).forEach { (t, itens) ->
-                        Text(t, style = MaterialTheme.typography.titleMedium)
-                        itens.forEach { Text("• $it") }
-                    }
-                }
-            }
-            Button(
-                onClick = { onComecar(sessao) },
-                enabled = !carregando,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Começar conversa") }
-        }
+    }
+}
+
+@Composable
+private fun LinhaCampoPersona(
+    rotulo: String,
+    valor: String,
+    fio: Boolean = true,
+) {
+    val tintas = LocalTintas.current
+    if (fio) Fio()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(
+            rotulo,
+            Modifier.width(112.dp),
+            color = tintas.tinta2,
+            style = Escala.corpo,
+        )
+        Text(
+            valor,
+            Modifier.weight(1f),
+            style = Escala.corpo.copy(fontFamily = archivo(520)),
+        )
     }
 }

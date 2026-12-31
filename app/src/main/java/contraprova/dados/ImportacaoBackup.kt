@@ -2,6 +2,8 @@ package contraprova.dados
 
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
+import contraprova.caso.MarcasCaso
+import contraprova.caso.paraDocumento
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
@@ -97,9 +99,7 @@ internal fun <T : Any, K : Any> mesclarMaisRecente(
 
 private fun trecho(texto: String) =
     texto.replace('\n', ' ').let {
-        if (it.length >
-            40
-        ) {
+        if (it.length > 40) {
             it.take(40) + "…"
         } else {
             it
@@ -138,6 +138,7 @@ internal val ordemCiclo: Comparator<CicloBackup> =
     compareBy<CicloBackup> {
         it.fimMs
     }.thenBy { it.iniciadoPeloUsuario }
+internal val ordemMarcas: Comparator<MarcasCaso> = compareBy { it.atualizadaEm }
 internal val ordemExercicio: Comparator<RegistroExercicioRapido> = compareBy { it.respondidoEm }
 
 /**
@@ -168,10 +169,7 @@ fun planejarImportacao(
     idsDeReferencia: Set<String> = emptySet(),
     zona: ZoneId = ZoneId.systemDefault(),
 ): PlanoImportacao {
-    val casos =
-        mesclarMaisRecente("Caso", atual.casos, recebido.casos, {
-            it.id
-        }, ordemCaso, { it.empresa.nomeFantasia })
+    val casos = mesclarMaisRecente("Caso", atual.casos, recebido.casos, { it.id }, ordemCaso, { it.empresa.nomeFantasia })
     val analises =
         mesclarMaisRecente("Análise", atual.analises, recebido.analises, {
             it.id
@@ -186,10 +184,7 @@ fun planejarImportacao(
         }, ordemMapa, { "Mapa da sessão ${trecho(it.sessaoId)}" })
     val revisoes = mesclarRevisoes(atual.revisoes, recebido.revisoes)
     val diario = mesclarDiario(atual.diario, recebido.diario)
-    val ciclos =
-        mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, {
-            it.id
-        }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
+    val ciclos = mesclarMaisRecente("Ciclo", atual.ciclos, recebido.ciclos, { it.id }, ordemCiclo, { "Ciclo ${it.inicioMs}" })
     val trechosAtivos =
         mesclarMaisRecente("Trecho", atual.trechos, recebido.trechos, {
             it.id
@@ -200,6 +195,11 @@ fun planejarImportacao(
         }, ordemExercicio, { it.tipo.rotulo })
 
     val idsCasos = casos.valores.mapTo(HashSet()) { it.id }
+    val nomesCasos = casos.valores.associate { it.id to it.empresa.nomeFantasia }
+    val marcas =
+        mesclarMaisRecente("Marcas", atual.marcas, recebido.marcas, {
+            it.casoId
+        }, ordemMarcas, { "Marcas de ${trecho(nomesCasos[it.casoId] ?: it.casoId)}" })
     val idsMensagens = conversas.valores.flatMapTo(HashSet()) { s -> s.mensagens.map { it.id } }
     val idsSessoes = HashSet<String>(analises.valores.size + conversas.valores.size)
     analises.valores.forEach { idsSessoes += it.id }
@@ -230,9 +230,14 @@ fun planejarImportacao(
         "mapa(s) apontam para casos que não existem",
     )
     exigir(
+        recebido.marcas.count {
+            it.casoId !in idsCasos
+        },
+        "marca(s) apontam para casos que não existem",
+    )
+    exigir(
         recebido.revisoes.count {
-            it.origem == OrigemRevisao.CONVERSA &&
-                it.referencia !in idsMensagens
+            it.origem == OrigemRevisao.CONVERSA && it.referencia !in idsMensagens
         },
         "revisão(ões) apontam para mensagens de conversa que não existem",
     )
@@ -244,9 +249,7 @@ fun planejarImportacao(
     )
     exigir(
         recebido.exerciciosRapidos.count {
-            it.id.isBlank() ||
-                it.respondidoEm <= 0 ||
-                it.casoReferenciaId !in idsDeReferencia
+            it.id.isBlank() || it.respondidoEm <= 0 || it.casoReferenciaId !in idsDeReferencia
         },
         "exercício(s) rápido(s) com identificador, data ou caso de referência inválido",
     )
@@ -256,8 +259,7 @@ fun planejarImportacao(
         recebido.configuracao.copy(
             diasProtegidosSequencia =
                 normalizarDiasProtegidos(
-                    atual.configuracao.diasProtegidosSequencia +
-                        recebido.configuracao.diasProtegidosSequencia,
+                    atual.configuracao.diasProtegidosSequencia + recebido.configuracao.diasProtegidosSequencia,
                     diasExcluidos = diasPraticadosNaImportacao,
                 ),
         )
@@ -273,6 +275,7 @@ fun planejarImportacao(
             trechos = trechosAtivos.valores,
             exerciciosRapidos = exercicios.valores,
             configuracao = configuracao,
+            marcas = marcas.valores,
         )
     val todos =
         listOf(
@@ -285,6 +288,7 @@ fun planejarImportacao(
             ciclos.resumo to ciclos.conflitos,
             trechosAtivos.resumo to trechosAtivos.conflitos,
             exercicios.resumo to exercicios.conflitos,
+            marcas.resumo to marcas.conflitos,
         )
     return PlanoImportacao(pacote, todos.map { it.first }, todos.flatMap { it.second })
 }
@@ -359,7 +363,7 @@ class ImportadorBackup(
                 },
             trechos = p.trechos.map { TrechoEntidade(it.id, it.sessaoId, it.inicioMs, it.fimMs) },
             exercicios = p.exerciciosRapidos.map { it.paraEntidade() },
-            configuracao = DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
+            documentos = p.marcas.map { it.paraDocumento() } + DocumentoEntidade(CHAVE_CONFIG, codificarConfig(p.configuracao)),
             aposEtapa = aposEtapa,
         )
     }

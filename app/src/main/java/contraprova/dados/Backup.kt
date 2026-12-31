@@ -2,6 +2,7 @@ package contraprova.dados
 
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.Caso
+import contraprova.caso.MarcasCaso
 import contraprova.conversa.SessaoConversa
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
@@ -33,8 +34,7 @@ private const val VERSAO_LEGADA = 1
 /** Maior arquivo de backup lido; a checagem acontece antes de carregar o conteúdo inteiro. */
 const val LIMITE_BACKUP_BYTES = 32 * 1024 * 1024
 
-private val SECOES_BASE =
-    listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
+private val SECOES_BASE = listOf("casos", "analises", "conversas", "mapas", "revisoes", "diario", "configuracao")
 private val SECOES_CICLO = listOf("ciclos", "trechos")
 private const val SECAO_EXERCICIOS = "exerciciosRapidos"
 private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contraprova válido."
@@ -68,6 +68,8 @@ private const val MENSAGEM_NAO_E_BACKUP = "O arquivo não é um backup Contrapro
     val trechos: List<TrechoBackup> = emptyList(),
     val exerciciosRapidos: List<RegistroExercicioRapido> = emptyList(),
     val configuracao: ConfigApp = ConfigApp(),
+    /** Opcional: um backup da versão 4 sem esta seção continua válido, e um app antigo a ignora. */
+    val marcas: List<MarcasCaso> = emptyList(),
 )
 
 private val jsonBackup =

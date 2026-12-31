@@ -14,11 +14,13 @@ import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.dados.ConfigApp
 import contraprova.progresso.MetricasD9
 import contraprova.progresso.ResumoInicio
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +28,27 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavegacaoOfflineTest {
+    @Test
+    fun primeiraDecisaoSoNoInicioSemNotificacaoContaCasoOuFlagAnterior() {
+        assertTrue(deveMostrarPrimeiraDecisao(Rota.INICIO, null, false, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.CLIENTES, null, false, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.PRIMEIRA_DECISAO, null, false, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.ANALISE, null, false, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.INICIO, Rota.INICIO, false, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.INICIO, null, true, false, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.INICIO, null, false, true, false))
+        assertFalse(deveMostrarPrimeiraDecisao(Rota.INICIO, null, false, false, true))
+    }
+
+    @Test
+    fun configuracaoAntigaLePrimeiraDecisaoComoNaoVista() {
+        val antiga = Json.decodeFromString(ConfigApp.serializer(), """{"lembreteHora":17}""")
+        assertEquals(17, antiga.lembreteHora)
+        assertFalse(antiga.primeiraDecisaoVista)
+        val salva = Json.encodeToString(ConfigApp.serializer(), antiga.copy(primeiraDecisaoVista = true))
+        assertTrue(Json.decodeFromString(ConfigApp.serializer(), salva).primeiraDecisaoVista)
+    }
+
     @Test
     fun rotasOfflineContinuamAcessiveisQuandoDesconectada() {
         val rotasOffline =
@@ -35,6 +58,8 @@ class NavegacaoOfflineTest {
                 Rota.EXERCICIOS_RAPIDOS,
                 Rota.DOSSIÊ,
                 Rota.CASOS,
+                Rota.CLIENTES,
+                Rota.PRIMEIRA_DECISAO,
                 Rota.PROGRESSO,
                 Rota.DIARIO,
                 Rota.REVISOES,

@@ -1,0 +1,399 @@
+package contraprova.progresso
+
+import contraprova.analise.SessaoAnalise
+import contraprova.conversa.SessaoConversa
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+
+/** Metas e limites da D9 (questionário, D9 e D12). Todos os tempos em milissegundos. */
+const val META_SESSOES_SEMANA = 3
+
+const val DIAS_CICLO = 28
+
+private const val MINUTO_MS = 60_000L
+
+const val FAIXA_MIN_MS = 10 * MINUTO_MS
+
+const val FAIXA_MAX_MS = 20 * MINUTO_MS
+
+/** Pausa em segundo plano acima disto não conta como tempo ativo; até este valor (inclusive) conta. */
+const val PAUSA_LONGA_MS = 5 * MINUTO_MS
+
+const val MINIMO_RECORRENCIA = 3
+
+/** Casos novos com mapa até o fim da semana 4 para comparar recorrência; abaixo disso a amostra é insuficiente. */
+const val AMOSTRA_MINIMA_RECORRENCIA = 10
+
+/** Casos com contraprova para avaliar a meta de 1 em 4; abaixo disso a amostra é insuficiente. */
+const val AMOSTRA_MINIMA_CONTRAPROVA = 4
+
+const val META_CONTRAPROVA = 0.25
+
+/** A D9 pede uma anotação de uso no trabalho; o plano fixa a meta em ao menos uma entrada no ciclo. */
+const val META_ENTRADAS_DIARIO = 1
+
+/** Recorrência entre os dez casos novos mais recentes. Primeiro mapa de cada casoId tem precedência. */
+fun recorrentes(
+    mapas: List<MapaPontosCegos>,
+    casosNovos: Set<String>,
+): Set<String> {
+    val unicos =
+        mapas
+            .asSequence()
+            .filter { it.casoId in casosNovos }
+            .sortedBy { it.geradoEm }
+            .distinctBy { it.casoId }
+            .toList()
+            .takeLast(JANELA_RECORRENCIA)
+    return unicos
+        .flatMap { it.esquecidosAplicaveis() }
+        .groupingBy { it }
+        .eachCount()
+        .filterValues { it >= MINIMO_RECORRENCIA }
+        .keys
+}
+
+/**
+ * Ids da primeira análise avaliada de cada caso. Uma conversa com [SessaoConversa.tentativaDe]
+ * é repetição e não entra, mesmo que o id coincida com o de uma análise.
+ */
+fun casosNovosIds(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa> = emptyList(),
+): Set<String> {
+    val repetidas = conversas.filter { !it.tentativaDe.isNullOrBlank() }.map { it.id }.toSet()
+    return analises
+        .mapNotNull { sessao -> sessao.avaliacao?.let { sessao to it.avaliadaEm } }
+        .sortedBy { it.second }
+        .map { it.first }
+        .filter { it.id !in repetidas }
+        .distinctBy { it.casoId }
+        .map { it.id }
+        .toSet()
+}
+
+/**
+ * Tempo ativo de uma sessão a partir dos trechos em primeiro plano (B07).
+ *
+ * **Regra de pausa:** a lacuna entre dois trechos é tempo em segundo plano. Lacuna de até 5 minutos
+ * ([PAUSA_LONGA_MS], inclusive) conta como ativa, porque cobre uma consulta rápida a outro app; lacuna maior
+ * que 5 minutos é descontada por inteiro. Trechos sobrepostos contam uma vez. Trecho vazio ou invertido é ignorado.
+ */
+fun tempoAtivoMs(trechos: List<TrechoAtivo>): Long {
+    val ordenados = trechos.filter { it.fimMs > it.inicioMs }.sortedBy { it.inicioMs }
+    if (ordenados.isEmpty()) return 0L
+    var total = 0L
+    var inicioBloco = ordenados.first().inicioMs
+    var fimBloco = ordenados.first().fimMs
+    for (trecho in ordenados.drop(1)) {
+        if (trecho.inicioMs <= fimBloco) {
+            fimBloco = maxOf(fimBloco, trecho.fimMs)
+            continue
+        }
+        total += fimBloco - inicioBloco
+        val pausa = trecho.inicioMs - fimBloco
+        if (pausa <= PAUSA_LONGA_MS) total += pausa
+        inicioBloco = trecho.inicioMs
+        fimBloco = trecho.fimMs
+    }
+    return total + (fimBloco - inicioBloco)
+}
+
+/** Sessão válida para o hábito: de 10:00 a 20:00 minutos ativos, os dois limites inclusive. */
+fun naFaixaDeSessao(tempoAtivoMs: Long): Boolean = tempoAtivoMs in FAIXA_MIN_MS..FAIXA_MAX_MS
+
+/** Começa um ciclo de 28 dias no início do dia local de [em]. */
+fun novoCiclo(
+    em: Long,
+    zona: ZoneId,
+): CicloProgresso {
+    val dia = dataLocal(em, zona)
+    return CicloProgresso(
+        inicioDoDia(dia, zona),
+        inicioDoDia(dia.plusDays(DIAS_CICLO.toLong()), zona),
+    )
+}
+
+/** Limites `[de, ate)` da semana civil (segunda a domingo) contendo [agora] na [zona] informada. */
+internal fun limitesSemanaCivil(
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Pair<Long, Long> {
+    val inicioSemana =
+        dataLocal(
+            agora,
+            zona,
+        ).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return inicioDoDia(inicioSemana, zona) to inicioDoDia(inicioSemana.plusDays(7), zona)
+}
+
+/**
+ * Conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo) contendo [agora].
+ * Sessões sem trecho medido não entram nessa contagem.
+ */
+fun sessoesNaSemana(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+): Int = sessoesNaSemana(sessoesAvaliadas(analises, conversas, tempos), agora, zona)
+
+internal fun sessoesNaSemana(
+    avaliadas: List<SessaoAvaliada>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Int {
+    val (de, ate) = limitesSemanaCivil(agora, zona)
+    return avaliadas.count {
+        it.avaliadaEm in de until ate && it.tempoMs?.let(::naFaixaDeSessao) == true
+    }
+}
+
+/**
+ * Calcula as métricas D9 em datas locais do aparelho; os limites são inclusivos no início e exclusivos no fim.
+ * [sessoesNaSemana] conta sessões avaliadas de 10–20 minutos ativos na semana civil (segunda a domingo).
+ * Sessões sem trecho medido não entram nessa contagem. [ciclo] nulo significa que nenhum ciclo começou.
+ */
+fun metricasD9(
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    diario: List<EntradaDiario>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    tempos: Map<String, List<TrechoAtivo>> = emptyMap(),
+    ciclo: CicloProgresso? = null,
+    diasProtegidos: List<String> = emptyList(),
+): MetricasD9 =
+    metricasD9(
+        mapas = mapas,
+        analises = analises,
+        conversas = conversas,
+        diario = diario,
+        avaliadas = sessoesAvaliadas(analises, conversas, tempos),
+        agora = agora,
+        zona = zona,
+        ciclo = ciclo,
+        diasProtegidos = diasProtegidos,
+    )
+
+internal fun metricasD9(
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    diario: List<EntradaDiario>,
+    avaliadas: List<SessaoAvaliada>,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    ciclo: CicloProgresso? = null,
+    diasProtegidos: List<String> = emptyList(),
+    sequenciaCalculada: ResumoSequencia? = null,
+): MetricasD9 {
+    val naSemana = sessoesNaSemana(avaliadas, agora, zona)
+    val sequencia = sequenciaCalculada ?: calcularSequencia(avaliadas, agora, zona, diasProtegidos).resumo
+    return MetricasD9(
+        naSemana,
+        META_SESSOES_SEMANA,
+        ciclo?.let {
+            calcularCiclo(it, mapas, analises, diario, conversas, avaliadas, zona)
+        },
+        sequencia,
+    )
+}
+
+/** Sessão com avaliação; [tempoMs] nulo quando nenhum trecho foi medido. */
+internal data class SessaoAvaliada(
+    val id: String,
+    val avaliadaEm: Long,
+    val tempoMs: Long?,
+)
+
+internal fun sessoesAvaliadas(
+    analises: List<SessaoAnalise>,
+    conversas: List<SessaoConversa>,
+    tempos: Map<String, List<TrechoAtivo>>,
+): List<SessaoAvaliada> {
+    fun tempo(id: String): Long? = tempos[id]?.takeIf { it.isNotEmpty() }?.let { tempoAtivoMs(it) }
+    return analises.mapNotNull { s ->
+        s.avaliacao?.let { SessaoAvaliada(s.id, it.avaliadaEm, tempo(s.id)) }
+    } +
+        conversas.mapNotNull { s ->
+            s.avaliacao?.let { SessaoAvaliada(s.id, it.avaliadaEm, tempo(s.id)) }
+        }
+}
+
+/**
+ * Pontos recorrentes e quantos casos novos há na amostra até [fimMs]: mapas, gerados antes de [fimMs], das sessões de
+ * [sessoes] (casos novos avaliados no ciclo até lá). O filtro é por sessão: o mapa de uma repetição não vale pelo caso.
+ */
+private fun recorrenciaAte(
+    mapas: List<MapaPontosCegos>,
+    sessoes: Set<String>,
+    fimMs: Long,
+): Pair<List<PontoChave>, Int> {
+    val ate = mapas.filter { it.sessaoId in sessoes && it.geradoEm < fimMs }
+    val ids = recorrentes(ate, ate.map { it.casoId }.toSet())
+    return CATALOGO_PONTOS.filter { it.id in ids } to ate.distinctBy { it.casoId }.size
+}
+
+/**
+ * Métricas do ciclo. Semana n vai de início + 7·(n−1) dias (inclusive) até início + 7·n dias (exclusivo).
+ * Uma sessão pertence à semana da sua avaliação; recorrência usa só os casos novos avaliados no ciclo até o fim de cada
+ * semana, e um mapa gerado depois do fim de uma semana não muda essa semana.
+ */
+internal fun calcularCiclo(
+    ciclo: CicloProgresso,
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    diario: List<EntradaDiario>,
+    conversas: List<SessaoConversa>,
+    tempos: Map<String, List<TrechoAtivo>>,
+    zona: ZoneId,
+): MetricasCiclo =
+    calcularCiclo(
+        ciclo = ciclo,
+        mapas = mapas,
+        analises = analises,
+        diario = diario,
+        conversas = conversas,
+        avaliadas = sessoesAvaliadas(analises, conversas, tempos),
+        zona = zona,
+    )
+
+internal fun calcularCiclo(
+    ciclo: CicloProgresso,
+    mapas: List<MapaPontosCegos>,
+    analises: List<SessaoAnalise>,
+    diario: List<EntradaDiario>,
+    conversas: List<SessaoConversa>,
+    avaliadas: List<SessaoAvaliada>,
+    zona: ZoneId,
+): MetricasCiclo {
+    val inicio = dataLocal(ciclo.inicioMs, zona)
+    val limites =
+        (1..4).map { n ->
+            Triple(
+                n,
+                inicioDoDia(inicio.plusDays(7L * (n - 1)), zona),
+                inicioDoDia(
+                    inicio.plusDays(
+                        7L * n,
+                    ),
+                    zona,
+                ),
+            )
+        }
+    val analisesAvaliadas =
+        analises
+            .mapNotNull { s ->
+                s.avaliacao?.let { s to it.avaliadaEm }
+            }.sortedBy { it.second }
+    // A primeira análise avaliada de cada caso é caso novo; as demais do mesmo caso são repetições.
+    // Conversa com tentativaDe é repetição e não entra em casos novos (M10).
+    val idsDeCasosNovos = casosNovosIds(analises, conversas)
+    val repeticoesDeConversa =
+        conversas.mapNotNull { sessao ->
+            val em = sessao.avaliacao?.avaliadaEm ?: return@mapNotNull null
+            if (sessao.tentativaDe.isNullOrBlank()) null else em
+        }
+    val mapaGeradoEm = mapas.associate { it.sessaoId to it.geradoEm }
+
+    fun temMapaAntesDe(
+        sessaoId: String,
+        fimMs: Long,
+    ) = mapaGeradoEm[sessaoId]?.let { it < fimMs } == true
+
+    val semanas =
+        limites.map { (n, de, ate) ->
+            val doPeriodo = avaliadas.filter { it.avaliadaEm in de until ate }
+            val medidas = doPeriodo.mapNotNull { it.tempoMs }
+            val analisesDaSemana =
+                analisesAvaliadas
+                    .filter {
+                        it.second in de until ate
+                    }.map { it.first }
+            SemanaCiclo(
+                numero = n,
+                inicioMs = de,
+                fimMs = ate,
+                sessoesAvaliadas = doPeriodo.size,
+                sessoesNaFaixa = medidas.count { naFaixaDeSessao(it) },
+                sessoesForaDaFaixa = medidas.count { !naFaixaDeSessao(it) },
+                sessoesSemMedida = doPeriodo.count { it.tempoMs == null },
+                duracaoMediaMin = medidas.takeIf { it.isNotEmpty() }?.let { it.average() / MINUTO_MS },
+                analisesAvaliadas = analisesDaSemana.size,
+                mapasDisponiveis = analisesDaSemana.count { temMapaAntesDe(it.id, ate) },
+                casosNovos = analisesDaSemana.count { it.id in idsDeCasosNovos },
+                repeticoes =
+                    analisesDaSemana.count { it.id !in idsDeCasosNovos } + repeticoesDeConversa.count { it in de until ate },
+            )
+        }
+
+    val de = semanas.first().inicioMs
+    val ate = semanas.last().fimMs
+    val analisesDoCiclo = analisesAvaliadas.filter { it.second in de until ate }
+
+    fun recorrenciaAteOFimDe(semana: SemanaCiclo) =
+        recorrenciaAte(
+            mapas,
+            analisesDoCiclo
+                .filter {
+                    it.second < semana.fimMs && it.first.id in idsDeCasosNovos
+                }.map { it.first.id }
+                .toSet(),
+            semana.fimMs,
+        )
+    val (recorrentes1, casosAte1) = recorrenciaAteOFimDe(semanas.first())
+    val (recorrentes4, casosAte4) = recorrenciaAteOFimDe(semanas.last())
+    val situacao =
+        when {
+            casosAte1 < 1 || casosAte4 < AMOSTRA_MINIMA_RECORRENCIA -> SituacaoRecorrencia.AMOSTRA_INSUFICIENTE
+            recorrentes4.isEmpty() -> SituacaoRecorrencia.SEM_RECORRENCIA
+            recorrentes4.size < recorrentes1.size -> SituacaoRecorrencia.CAINDO
+            else -> SituacaoRecorrencia.ESTAVEL
+        }
+
+    val respostas =
+        analises.mapNotNull { s ->
+            s.resposta?.takeIf { it.respondidaEm in de until ate }?.let {
+                s.casoId to it.naoTinhaPensado
+            }
+        }
+    val contraprova =
+        ContraprovaCiclo(
+            contraprovasRespondidas = respostas.size,
+            casosComContraprova = respostas.map { it.first }.distinct().size,
+            casosComNaoTinhaPensado =
+                respostas
+                    .filter { it.second }
+                    .map { it.first }
+                    .distinct()
+                    .size,
+        )
+
+    return MetricasCiclo(
+        ciclo = ciclo,
+        semanas = semanas,
+        semanasComHabito = semanas.count { it.sessoesNaFaixa >= META_SESSOES_SEMANA },
+        recorrencia = RecorrenciaCiclo(situacao, recorrentes1, recorrentes4, casosAte1, casosAte4),
+        contraprova = contraprova,
+        entradasDiario = diario.count { it.criadaEm in de until ate },
+        casosNovos = semanas.sumOf { it.casosNovos },
+        repeticoes = semanas.sumOf { it.repeticoes },
+        casosSemMapa = analisesDoCiclo.count { !temMapaAntesDe(it.first.id, ate) },
+    )
+}
+
+internal fun dataLocal(
+    ms: Long,
+    zona: ZoneId,
+): LocalDate = Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
+
+internal fun inicioDoDia(
+    dia: LocalDate,
+    zona: ZoneId,
+): Long = dia.atStartOfDay(zona).toInstant().toEpochMilli()

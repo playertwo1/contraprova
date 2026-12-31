@@ -2,7 +2,6 @@ package contraprova.treino
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.caso.CasoReferencia
 import contraprova.caso.carregarCasosReferencia
@@ -186,17 +185,6 @@ class ExerciciosRapidosViewModel(
             } finally {
                 _estado.value = _estado.value.copy(salvandoRegistro = false)
             }
-        }
-    }
-
-    class Factory(
-        private val registro: RegistroTreino,
-        private val carregar: suspend () -> List<CasoReferencia>,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(ExerciciosRapidosViewModel::class.java))
-            return ExerciciosRapidosViewModel(registro, carregar) as T
         }
     }
 }

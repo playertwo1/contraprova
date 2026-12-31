@@ -58,6 +58,9 @@ interface DocumentoDao {
     @Query("SELECT * FROM documento WHERE chave = :chave")
     suspend fun buscar(chave: String): DocumentoEntidade?
 
+    @Query("SELECT * FROM documento WHERE substr(chave, 1, length(:prefixo)) = :prefixo ORDER BY chave")
+    suspend fun comPrefixo(prefixo: String): List<DocumentoEntidade>
+
     @Query("SELECT * FROM documento WHERE chave = :chave")
     fun observar(chave: String): Flow<DocumentoEntidade?>
 }
@@ -129,11 +132,8 @@ interface ProgressoDao {
 
     /** Soma as contagens de respostas diretamente nas colunas SQLite, sem ler nem decodificar `dados`. */
     @Query(
-        "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " +
-            "COALESCE(SUM(parcial), 0) AS parcial, " +
-            "COALESCE(SUM(acertei), 0) AS acertei, " +
-            "COALESCE(SUM(facil), 0) AS facil " +
-            "FROM progresso_revisao",
+        "SELECT COALESCE(SUM(naoLembrei), 0) AS naoLembrei, " + "COALESCE(SUM(parcial), 0) AS parcial, " +
+            "COALESCE(SUM(acertei), 0) AS acertei, " + "COALESCE(SUM(facil), 0) AS facil " + "FROM progresso_revisao",
     )
     suspend fun retencaoRevisoes(): ContagemRetencao
 
@@ -260,7 +260,7 @@ abstract class RestauracaoDao {
     abstract suspend fun inserirTrechos(itens: List<TrechoEntidade>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun inserirDocumento(documento: DocumentoEntidade)
+    abstract suspend fun inserirDocumentos(documentos: List<DocumentoEntidade>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun inserirExercicios(itens: List<ExercicioRapidoEntidade>)
@@ -276,7 +276,7 @@ abstract class RestauracaoDao {
         ciclos: List<CicloEntidade>,
         trechos: List<TrechoEntidade>,
         exercicios: List<ExercicioRapidoEntidade>,
-        configuracao: DocumentoEntidade,
+        documentos: List<DocumentoEntidade>,
         aposEtapa: (String) -> Unit,
     ) {
         inserirCasos(casos)
@@ -295,7 +295,7 @@ abstract class RestauracaoDao {
         aposEtapa("trechos")
         inserirExercicios(exercicios)
         aposEtapa("exercicios")
-        inserirDocumento(configuracao)
+        inserirDocumentos(documentos)
         aposEtapa("configuracao")
     }
 }

@@ -122,7 +122,7 @@ internal class ConfiguracoesViewModel(
     ) {
         if (!controle.iniciar("Exportando backup…")) return
         limparFeedbackBackup()
-        viewModelScope.launch {
+        executarBackup(controle) {
             try {
                 executar()
                 registrarSucessoBackup(
@@ -134,8 +134,6 @@ internal class ConfiguracoesViewModel(
             } catch (e: Exception) {
                 RegistroFalhas.registrar("exportar backup", e)
                 registrarErroBackup("Não foi possível exportar o backup.")
-            } finally {
-                controle.finalizar()
             }
         }
     }
@@ -148,7 +146,7 @@ internal class ConfiguracoesViewModel(
     ) {
         if (!controle.iniciar("Lendo backup…")) return
         limparFeedbackBackup()
-        viewModelScope.launch {
+        executarBackup(controle) {
             try {
                 val texto = lerTexto()
                 if (ehCifrado(texto)) {
@@ -164,8 +162,6 @@ internal class ConfiguracoesViewModel(
             } catch (e: Exception) {
                 RegistroFalhas.registrar("ler backup", e)
                 registrarErroBackup("Backup não importado: não foi possível ler o arquivo.")
-            } finally {
-                controle.finalizar()
             }
         }
     }
@@ -177,7 +173,7 @@ internal class ConfiguracoesViewModel(
     ) {
         if (!controle.iniciar("Abrindo backup…")) return
         definirErroSenhaImportacao(null)
-        viewModelScope.launch {
+        executarBackup(controle) {
             try {
                 val aberto = decifrar()
                 limparTextoCifrado()
@@ -194,8 +190,6 @@ internal class ConfiguracoesViewModel(
                 RegistroFalhas.registrar("abrir backup cifrado", e)
                 limparTextoCifrado()
                 registrarErroBackup("Backup não importado: não foi possível abrir o arquivo.")
-            } finally {
-                controle.finalizar()
             }
         }
     }
@@ -208,7 +202,7 @@ internal class ConfiguracoesViewModel(
         if (!controle.iniciar("Importando backup…")) return
         limparPrevia()
         limparFeedbackBackup()
-        viewModelScope.launch {
+        executarBackup(controle) {
             try {
                 val nova = aplicarECarregarConfig()
                 estadoConfig = EstadoTela.Sucesso(nova)
@@ -224,6 +218,17 @@ internal class ConfiguracoesViewModel(
             } catch (e: Exception) {
                 RegistroFalhas.registrar("importar backup", e)
                 registrarErroBackup("Backup não importado: ocorreu um erro e nada foi alterado.")
+            }
+        }
+    }
+
+    private fun executarBackup(
+        controle: ControleBackupEmAndamento,
+        executar: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                executar()
             } finally {
                 controle.finalizar()
             }

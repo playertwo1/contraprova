@@ -21,8 +21,7 @@ class AvaliadorIa(
         caso: Caso,
         sessao: SessaoAnalise,
     ): Avaliacao {
-        val resposta =
-            sessao.resposta ?: throw ErroIa("Responda à contraprova antes de receber a avaliação.")
+        val resposta = sessao.resposta ?: throw ErroIa("Responda à contraprova antes de receber a avaliação.")
         val textos = textosDoAutor(sessao)
         val prompt =
             buildString {
@@ -86,14 +85,7 @@ class AvaliadorIa(
                 TipoErroIa.AVALIACAO_INVALIDA,
             )
         }
-        val decisaoFinal =
-            if (resposta.escolha ==
-                Escolha.REVISO
-            ) {
-                resposta.novaDecisao ?: sessao.decisao
-            } else {
-                sessao.decisao
-            }
+        val decisaoFinal = if (resposta.escolha == Escolha.REVISO) resposta.novaDecisao ?: sessao.decisao else sessao.decisao
         val aval =
             Avaliacao(
                 dados.criterios,
@@ -138,9 +130,7 @@ fun ajustarIncerteza(
                 criterio
             }
         }
-    return if (criterios ==
-        avaliacao.criterios
-    ) {
+    return if (criterios == avaliacao.criterios) {
         avaliacao
     } else {
         avaliacao.copy(criterios = criterios, total = criterios.sumOf { it.pontos })
@@ -161,16 +151,12 @@ fun problemasAvaliacao(
 ): List<String> {
     val problemas = mutableListOf<String>()
     val esperados = Criterio.entries.toSet()
-    if (dados.criterios.size != esperados.size ||
-        dados.criterios.map { it.criterio }.toSet() != esperados
-    ) {
+    if (dados.criterios.size != esperados.size || dados.criterios.map { it.criterio }.toSet() != esperados) {
         problemas +=
             "Deve haver exatamente um de cada critério."
     }
     dados.criterios.forEach { n ->
-        if (n.pontos !in
-            0..n.criterio.maximo
-        ) {
+        if (n.pontos !in 0..n.criterio.maximo) {
             problemas += "Pontuação fora da faixa em ${n.criterio}."
         }
         if (n.evidencia.trim().length < 8 ||
@@ -193,10 +179,8 @@ fun problemasAvaliacao(
             "Inclua ao menos um desfecho alternativo."
     }
     val saidas =
-        dados.criterios.flatMap { listOf(it.evidencia, it.comentario) } + dados.observado +
-            dados.inferencia +
-            dados.desconhecido +
-            dados.desfechosAlternativos
+        dados.criterios.flatMap { listOf(it.evidencia, it.comentario) } + dados.observado + dados.inferencia +
+            dados.desconhecido + dados.desfechosAlternativos
     if (saidas.any(::afirmaFraseProibida)) {
         problemas +=
             "A avaliação não pode declarar decisão certa ou resposta correta."
@@ -254,8 +238,7 @@ private fun ocorreComoAfirmacao(
         if (indice < 0) return false
         val fim = indice + frase.length
         val palavraInteira =
-            (indice == 0 || !texto[indice - 1].isLetterOrDigit()) &&
-                (fim == texto.length || !texto[fim].isLetterOrDigit())
+            (indice == 0 || !texto[indice - 1].isLetterOrDigit()) && (fim == texto.length || !texto[fim].isLetterOrDigit())
         if (palavraInteira && !temNegacaoAntes(texto, indice)) return true
         inicio = indice + frase.length
     }

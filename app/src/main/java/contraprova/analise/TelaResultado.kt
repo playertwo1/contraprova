@@ -1,111 +1,65 @@
 package contraprova.analise
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import contraprova.caso.Caso
-import contraprova.conversa.LacunaFeedback
-import contraprova.conversa.derivarLacuna
-import contraprova.normalizarEspacos
 import contraprova.progresso.MapaPontosCegos
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioAnalise
+import contraprova.ui.Apoio
 import contraprova.ui.BlocoLacunaResultado
+import contraprova.ui.BlocoTinta
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoExportarRelatorio
+import contraprova.ui.BotaoIcone
+import contraprova.ui.BotaoTexto
 import contraprova.ui.CabecalhoCriterioResultado
 import contraprova.ui.CartaoAncoradoResultado
 import contraprova.ui.CartaoItemCitadoResultado
-import contraprova.ui.EstadoCarregamento
+import contraprova.ui.Deslizante
+import contraprova.ui.Escala
+import contraprova.ui.EsperaCancelavel
+import contraprova.ui.Fio
+import contraprova.ui.IconesContraprova
+import contraprova.ui.LocalAnimacoes
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
+import contraprova.ui.Molas
 import contraprova.ui.PainelErroIa
-import contraprova.ui.PontuacaoTotalResultado
+import contraprova.ui.ParDeBotoes
+import contraprova.ui.Secao
+import contraprova.ui.Tela
+import contraprova.ui.TopoTela
 import contraprova.ui.VinculoCriterioResultado
+import contraprova.ui.archivo
 import contraprova.ui.formatarAjusteNota
+import contraprova.ui.larguraDaConfianca
+import contraprova.ui.ouDireto
+import contraprova.ui.pesoDaConfianca
 import contraprova.ui.rememberEstadoAncorasResultado
-
-/** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
-internal data class AlvoAnalise(
-    val id: String,
-    val rotulo: String,
-    val texto: String,
-)
-
-internal data class ParCriterioAlvo(
-    val criterio: Criterio,
-    val alvo: AlvoAnalise,
-)
-
-internal fun alvosCitaveis(sessao: SessaoAnalise): List<AlvoAnalise> =
-    buildList {
-        sessao.perguntas.forEach { add(AlvoAnalise("pergunta:${it.id}", "Pergunta", it.texto)) }
-        sessao.notas.forEach { nota ->
-            val rotulo = if (nota.tipo == TipoNota.HIPOTESE) "Hipótese" else "Contradição"
-            add(AlvoAnalise("nota:${nota.id}", rotulo, nota.texto))
-        }
-        if (sessao.decisao.justificativa.isNotBlank()) {
-            add(
-                AlvoAnalise("decisao:justificativa", "Decisão", sessao.decisao.justificativa),
-            )
-        }
-        sessao.decisao.condicoes.forEachIndexed { indice, condicao ->
-            add(AlvoAnalise("decisao:condicao:$indice", "Condição", condicao))
-        }
-        sessao.resposta?.let { resposta ->
-            if (resposta.argumento.isNotBlank()) {
-                add(
-                    AlvoAnalise("resposta:argumento", "Resposta à contraprova", resposta.argumento),
-                )
-            }
-            resposta.novaDecisao?.let { decisao ->
-                if (decisao.justificativa.isNotBlank()) {
-                    add(
-                        AlvoAnalise("revisao:justificativa", "Decisão revista", decisao.justificativa),
-                    )
-                }
-                decisao.condicoes.forEachIndexed { indice, condicao ->
-                    add(AlvoAnalise("revisao:condicao:$indice", "Condição revista", condicao))
-                }
-            }
-        }
-    }
-
-/** Liga cada critério à pergunta, hipótese, mensagem de decisão ou resposta cujo texto contém a evidência. */
-internal fun citacoesDaAnalise(sessao: SessaoAnalise): List<ParCriterioAlvo> {
-    val avaliacao = sessao.avaliacao ?: return emptyList()
-    val alvos = alvosCitaveis(sessao)
-    return avaliacao.criterios.flatMap { nota ->
-        val encontrados = alvos.filter { contemCitacao(it.texto, nota.evidencia) }
-        val usados =
-            encontrados.ifEmpty {
-                listOf(AlvoAnalise("citacao:${nota.criterio.name}", "Citação", nota.evidencia))
-            }
-        usados.map { ParCriterioAlvo(nota.criterio, it) }
-    }
-}
-
-internal fun criteriosDoAlvo(
-    citacoes: List<ParCriterioAlvo>,
-    alvoId: String,
-): List<Criterio> = citacoes.filter { it.alvo.id == alvoId }.map { it.criterio }.distinct()
-
-internal fun lacunaDaNota(nota: NotaCriterio): LacunaFeedback = derivarLacuna(nota.comentario, nota.criterio.rotulo)
-
-internal fun contemCitacao(
-    texto: String,
-    evidencia: String,
-): Boolean {
-    val trecho = normalizarEspacos(evidencia)
-    return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
-}
+import contraprova.ui.riscoALapis
 
 @Composable
 fun TelaResultado(
@@ -121,7 +75,9 @@ fun TelaResultado(
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
     modelo: AnaliseViewModel,
 ) {
+    val tintas = LocalTintas.current
     val estadoAncoras = rememberEstadoAncorasResultado(sessao.id)
+    var exibindoDetalhes by rememberSaveable(sessao.id) { mutableStateOf(false) }
     var exibirFolhaExportacao by rememberSaveable(sessao.id) { mutableStateOf(false) }
     var relatorioExportacao by remember(sessao.id) { mutableStateOf<RelatorioCoaching?>(null) }
 
@@ -132,12 +88,8 @@ fun TelaResultado(
 
     fun avaliar() = modelo.avaliarAnalise(caso, avaliador)
 
-    fun cancelarAvaliacao() = modelo.cancelarAvaliacao()
-
     LaunchedEffect(sessao.id, avaliacao, somenteLeitura) {
-        if (!somenteLeitura && avaliacao == null && erro == null && !carregando) {
-            avaliar()
-        }
+        if (!somenteLeitura && avaliacao == null && erro == null && !carregando) avaliar()
     }
 
     LaunchedEffect(exibirFolhaExportacao, sessao.id, avaliacao) {
@@ -147,176 +99,266 @@ fun TelaResultado(
         }
         val avaliacaoAtual = avaliacao ?: return@LaunchedEffect
         val sessaoAtual = sessao.copy(avaliacao = avaliacaoAtual)
-        val mapa =
-            runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }
-                .getOrNull()
+        val mapa = runCatching { carregarMapaPontosCegos?.invoke(sessaoAtual) }.getOrNull()
         relatorioExportacao = montarRelatorioAnalise(caso, sessaoAtual, mapa)
     }
 
     fun voltarOuCancelar() {
-        when (
-            resolverVoltarAnalise(
-                sessao.etapa,
-                folhaAberta = false,
-                iaAtiva = carregando,
-            )
-        ) {
-            AcaoVoltarAnalise.CANCELAR_IA -> cancelarAvaliacao()
+        when {
+            exibindoDetalhes -> exibindoDetalhes = false
+            resolverVoltarAnalise(sessao.etapa, folhaAberta = false, iaAtiva = carregando) == AcaoVoltarAnalise.CANCELAR_IA ->
+                modelo.cancelarAvaliacao()
             else -> onDossie()
         }
     }
-    BackHandler { voltarOuCancelar() }
+    BackHandler(onBack = ::voltarOuCancelar)
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        CabecalhoEtapaAnalise(
-            etapa = Etapa.RESULTADO,
-            onVoltar = ::voltarOuCancelar,
-            rotuloVoltar = "← Voltar ao dossiê",
-        )
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                "Resultado da análise",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
+    val a = avaliacao
+    if (exibindoDetalhes && a != null) {
+        val citacoes = remember(sessao, a) { citacoesDaAnalise(sessao.copy(avaliacao = a)) }
+        val citados = remember(citacoes) { citacoes.map { it.alvo }.distinctBy { it.id } }
+        Tela(
+            cor = tintas.papel,
+            corTopo = tintas.papel,
+            corRodape = tintas.papel,
+            topo = {
+                TopoTela(
+                    titulo = "O que a nota leu",
+                    onVoltar = { exibindoDetalhes = false },
+                    acoes = {
+                        BotaoIcone(IconesContraprova.Exportar, "Exportar relatório", { exibirFolhaExportacao = true })
                     },
-            )
-            BlocoConfianca(sessao, editavel = !somenteLeitura && !carregando, onSessao = onSessao)
-            if (avaliacao !=
-                null
-            ) {
-                OutlinedButton(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) {
+                )
+            },
+            rodape = {
+                Botao(onClick = onMapaPontosCegos, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver pontos cegos")
                 }
+            },
+        ) {
+            BlocoTinta(cor = tintas.fato) {
+                Secao("Observado")
+                if (a.observado.isEmpty()) {
+                    Text("Sem itens registrados.", style = Escala.corpo)
+                } else {
+                    a.observado.forEach { Text(it, style = Escala.corpo) }
+                }
             }
-            if (carregando) {
-                EstadoCarregamento(
-                    mensagem = "Avaliando sua análise…",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(onClick = ::cancelarAvaliacao) { Text("Cancelar") }
+            BlocoTinta(cor = tintas.azul) {
+                Secao("Você inferiu")
+                if (a.inferencia.isEmpty()) {
+                    Text("Sem itens registrados.", style = Escala.corpo)
+                } else {
+                    a.inferencia.forEach { Text(it, style = Escala.corpo) }
+                }
             }
-            if (avaliacao == null && somenteLeitura) {
+            BlocoTinta(cor = tintas.papel) {
+                Secao("Ninguém sabe ainda")
+                if (a.desconhecido.isEmpty()) {
+                    Text("Sem itens registrados.", style = Escala.corpo)
+                } else {
+                    a.desconhecido.forEach { Text(it, style = Escala.corpo) }
+                }
+            }
+            Fio()
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    "Não há uma avaliação salva para esta sessão. Conclua a avaliação para exportar o relatório em PDF.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Também dava para defender",
+                    Modifier.semantics { heading() },
+                    style = Escala.titulo2,
                 )
+                if (a.desfechosAlternativos.isEmpty()) {
+                    Apoio("Sem itens registrados.")
+                } else {
+                    a.desfechosAlternativos.forEachIndexed { idx, texto ->
+                        if (idx > 0) Fio()
+                        Text(texto, style = Escala.corpo)
+                    }
+                }
             }
-            if (!somenteLeitura && avaliacao == null && erro != null) {
-                PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria)
-            }
-            avaliacao?.let { a ->
-                PontuacaoTotalResultado(total = a.total)
-                Text(
-                    "Avaliação com evidências da sua análise",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Critérios",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier.semantics {
-                            heading()
-                        },
-                )
-                val citacoes = citacoesDaAnalise(sessao.copy(avaliacao = a))
-                a.criterios.forEach { n ->
-                    val idCriterio = "criterio:${n.criterio.name}"
-                    val lacuna = lacunaDaNota(n)
-                    val alvos =
-                        citacoes
-                            .filter {
-                                it.criterio == n.criterio
-                            }.map { it.alvo }
-                            .distinctBy { it.id }
-                    CartaoAncoradoResultado(
-                        id = idCriterio,
-                        estadoAncoras = estadoAncoras,
-                    ) {
-                        CabecalhoCriterioResultado(
-                            rotulo = n.criterio.rotulo,
-                            pontos = n.pontos,
-                            maximo = n.criterio.maximo,
-                        )
+            if (a.criterios.isNotEmpty() || citados.isNotEmpty()) {
+                Fio()
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (a.criterios.isNotEmpty()) {
                         Text(
-                            "“${n.evidencia}”",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "Critérios",
+                            Modifier.semantics { heading() },
+                            style = Escala.titulo2,
                         )
-                        Text(n.comentario)
-                        textoAjusteNota(n)?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        a.criterios.forEach { n ->
+                            val lacuna = lacunaDaNota(n)
+                            val alvos = citacoes.filter { it.criterio == n.criterio }.map { it.alvo }.distinctBy { it.id }
+                            CartaoAncoradoResultado("criterio:${n.criterio.name}", estadoAncoras) {
+                                CabecalhoCriterioResultado(n.criterio.rotulo, n.pontos, n.criterio.maximo)
+                                Apoio("“${n.evidencia}”")
+                                Text(n.comentario)
+                                textoAjusteNota(n)?.let { Apoio(it) }
+                                BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
+                                alvos.forEach { alvo ->
+                                    BotaoTexto({ estadoAncoras.irPara(alvo.id) }) { Text("Ver ${alvo.rotulo.lowercase()}") }
+                                }
+                            }
+                        }
+                    }
+                    if (citados.isNotEmpty()) {
+                        Text(
+                            "O que a nota citou",
+                            Modifier.semantics { heading() },
+                            style = Escala.titulo3,
+                        )
+                        citados.forEach { alvo ->
+                            CartaoItemCitadoResultado(
+                                id = alvo.id,
+                                rotulo = alvo.rotulo,
+                                texto = alvo.texto,
+                                criteriosVinculados =
+                                    criteriosDoAlvo(citacoes, alvo.id).map {
+                                        VinculoCriterioResultado("criterio:${it.name}", it.rotulo)
+                                    },
+                                estadoAncoras = estadoAncoras,
                             )
                         }
-                        BlocoLacunaResultado(
-                            incerto = lacuna.incerto,
-                            porqueImporta = lacuna.porqueImporta,
-                            perguntaAlternativa = lacuna.perguntaAlternativa,
-                        )
-                        alvos.forEach { alvo ->
-                            TextButton(onClick = {
-                                estadoAncoras.irPara(alvo.id)
-                            }) { Text("Ver ${alvo.rotulo.lowercase()}") }
+                    }
+                    BotaoExportarRelatorio(onClick = { exibirFolhaExportacao = true })
+                }
+            }
+        }
+    } else {
+        Tela(
+            cor = tintas.papel,
+            corTopo = tintas.papel,
+            corRodape = tintas.papel,
+            topo = {
+                TopoTela(
+                    titulo = caso.empresa.nomeFantasia,
+                    subtitulo = "Resultado da análise",
+                    onVoltar = ::voltarOuCancelar,
+                    acoes = {
+                        if (a != null) {
+                            BotaoIcone(IconesContraprova.Exportar, "Exportar relatório", { exibirFolhaExportacao = true })
+                        }
+                    },
+                )
+            },
+            rodape =
+                if (a != null) {
+                    {
+                        ParDeBotoes {
+                            BotaoContorno(
+                                onClick = { exibindoDetalhes = true },
+                                modifier = Modifier.weight(0.8f),
+                            ) { Text("Detalhes") }
+                            Botao(
+                                onClick = onMapaPontosCegos,
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Pontos cegos") }
                         }
                     }
+                } else {
+                    null
+                },
+        ) {
+            if (carregando) {
+                EsperaCancelavel(
+                    "Avaliando sua análise…",
+                    modelo::cancelarAvaliacao,
+                    Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+                )
+            }
+            if (a == null && somenteLeitura) {
+                Apoio(
+                    "Não há uma avaliação salva para esta sessão. Conclua a avaliação para exportar o relatório em PDF.",
+                    Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+                )
+            }
+            if (!somenteLeitura && a == null && erro != null) {
+                Box(Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp)) {
+                    PainelErroIa(erro, onTentarDeNovo = ::avaliar, onSecundaria = onSecundaria, guardado = "Sua análise inteira")
                 }
-                val citados = citacoes.map { it.alvo }.distinctBy { it.id }
-                if (citados.isNotEmpty()) {
-                    Text(
-                        "O que a nota citou",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
+            }
+            a?.let { avaliacaoAtual ->
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Pontuação total: ${avaliacaoAtual.total} de 100"
                             },
-                    )
-                    citados.forEach { alvo ->
-                        CartaoItemCitadoResultado(
-                            id = alvo.id,
-                            rotulo = alvo.rotulo,
-                            texto = alvo.texto,
-                            criteriosVinculados =
-                                criteriosDoAlvo(citacoes, alvo.id).map { criterio ->
-                                    VinculoCriterioResultado(
-                                        idAncora = "criterio:${criterio.name}",
-                                        rotuloCriterio = criterio.rotulo,
-                                    )
-                                },
-                            estadoAncoras = estadoAncoras,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(
+                            "${avaliacaoAtual.total}",
+                            Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 48.sp, maxFontSize = 124.sp),
+                            style =
+                                Escala.nota.copy(
+                                    fontFamily = archivo(780, 80f),
+                                    fontWeight = FontWeight(780),
+                                    fontSize = 124.sp,
+                                    lineHeight = 98.sp,
+                                    letterSpacing = (-0.04).em,
+                                ),
+                        )
+                        Text(
+                            "de 100",
+                            color = tintas.tinta2,
+                            style = Escala.corpo,
+                            modifier = Modifier.padding(bottom = 12.dp),
                         )
                     }
-                }
-                BlocoResultado("Observado", a.observado)
-                BlocoResultado("Inferência", a.inferencia)
-                BlocoResultado("Desconhecido", a.desconhecido)
-                BlocoResultado("Outros desfechos possíveis", a.desfechosAlternativos)
-                BotaoExportarRelatorio(onClick = { exibirFolhaExportacao = true })
-                if (!somenteLeitura) {
-                    Button(
-                        enabled = !carregando,
-                        onClick = onConcluir,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Concluir")
+                    if (avaliacaoAtual.criterios.isNotEmpty()) {
+                        ReguaResultado(avaliacaoAtual.criterios)
                     }
                 }
-                OutlinedButton(onClick = onDossie, modifier = Modifier.fillMaxWidth()) {
-                    Text("Ver dossiê")
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
+                    avaliacaoAtual.criterios.forEachIndexed { indice, n ->
+                        if (indice > 0) Fio()
+                        LinhaCriterioResultado(n)
+                    }
+                }
+                val criterioDestaque =
+                    remember(avaliacaoAtual.criterios) {
+                        avaliacaoAtual.criterios.firstOrNull {
+                            it.evidencia.isNotBlank() && it.pontos < it.criterio.maximo
+                        } ?: avaliacaoAtual.criterios.firstOrNull { it.evidencia.isNotBlank() }
+                    }
+                criterioDestaque?.let { destaque ->
+                    CitacaoComRiscoResultado(destaque)
+                }
+                BlocoConfianca(
+                    sessao = sessao,
+                    editavel = !somenteLeitura && !carregando,
+                    onSessao = onSessao,
+                )
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!somenteLeitura) {
+                        Botao(onConcluir, Modifier.fillMaxWidth(), enabled = !carregando) {
+                            Text("Concluir")
+                        }
+                    }
+                    BotaoTexto(onClick = onDossie, modifier = Modifier.fillMaxWidth()) {
+                        Text("Ver dossiê")
+                    }
                 }
             }
         }
     }
+
     if (exibirFolhaExportacao) {
         relatorioExportacao?.let { relatorio ->
             FolhaExportarRelatorio(
@@ -326,6 +368,103 @@ fun TelaResultado(
                     relatorioExportacao = null
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun ReguaResultado(criterios: List<NotaCriterio>) {
+    val tintas = LocalTintas.current
+    val animacoesLigadas = LocalAnimacoes.current
+    val specTese = Molas.tese.ouDireto<Float>()
+    val avanco = remember(criterios) { Animatable(if (animacoesLigadas) 0f else 1f) }
+    LaunchedEffect(criterios, animacoesLigadas, specTese) {
+        if (animacoesLigadas) {
+            avanco.animateTo(1f, specTese)
+        } else {
+            avanco.snapTo(1f)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().height(34.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        criterios.forEach { n ->
+            val peso =
+                n.criterio.maximo
+                    .toFloat()
+                    .coerceAtLeast(1f)
+            val fracao = if (n.criterio.maximo > 0) (n.pontos.toFloat() / n.criterio.maximo).coerceIn(0f, 1f) else 0f
+            // O avanço é lido só no desenho: a régua cresce sem recompor a tela a cada quadro.
+            Box(
+                Modifier.weight(peso).fillMaxHeight().background(tintas.fio).drawBehind {
+                    drawRect(tintas.azul, size = size.copy(width = size.width * fracao * avanco.value))
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinhaCriterioResultado(n: NotaCriterio) {
+    val tintas = LocalTintas.current
+    val valorFormatado =
+        buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    fontFamily = archivo(640),
+                    fontWeight = FontWeight(640),
+                    color = tintas.tinta,
+                ),
+            ) { append("${n.pontos}") }
+            withStyle(SpanStyle(color = tintas.tinta2)) { append(" de ${n.criterio.maximo}") }
+        }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${n.criterio.rotulo}: ${n.pontos} de ${n.criterio.maximo} pontos"
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(n.criterio.rotulo, Modifier.weight(1f), style = Escala.corpo)
+        Text(valorFormatado, style = Escala.numero)
+    }
+}
+
+@Composable
+private fun CitacaoComRiscoResultado(criterio: NotaCriterio) {
+    val tintas = LocalTintas.current
+    val animacoesLigadas = LocalAnimacoes.current
+    val specTese = Molas.tese.ouDireto<Float>()
+    val riscoAvanco = remember(criterio.evidencia) { Animatable(if (animacoesLigadas) 0f else 1f) }
+    LaunchedEffect(criterio.evidencia, animacoesLigadas, specTese) {
+        if (animacoesLigadas) {
+            riscoAvanco.animateTo(1f, specTese)
+        } else {
+            riscoAvanco.snapTo(1f)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
+        Fio()
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                "“${criterio.evidencia}”",
+                Modifier.riscoALapis { riscoAvanco.value }.padding(bottom = 10.dp),
+                style =
+                    Escala.titulo3.copy(
+                        fontFamily = archivo(520),
+                        fontWeight = FontWeight(520),
+                        lineHeight = 26.sp,
+                    ),
+            )
+            Text(criterio.comentario, color = tintas.tinta2, style = Escala.corpo)
+            textoAjusteNota(criterio)?.let { Apoio(it) }
         }
     }
 }
@@ -347,14 +486,7 @@ internal const val AVISO_CONFIANCA = "Indicador exploratório: mostra só como a
 internal fun variacaoConfianca(
     antes: Int?,
     depois: Int?,
-): Int? =
-    if (antes == null ||
-        depois == null
-    ) {
-        null
-    } else {
-        depois - antes
-    }
+): Int? = if (antes == null || depois == null) null else depois - antes
 
 internal fun textoMudancaConfianca(
     antes: Int?,
@@ -380,70 +512,76 @@ private fun BlocoConfianca(
     editavel: Boolean,
     onSessao: (SessaoAnalise) -> Unit,
 ) {
+    val tintas = LocalTintas.current
     var valor by rememberSaveable(sessao.id) {
-        mutableFloatStateOf(
-            (
-                sessao.confiancaDepois
-                    ?: sessao.confiancaAntes
-                    ?: sessao.decisao.confianca
-            ).toFloat(),
-        )
+        mutableFloatStateOf((sessao.confiancaDepois ?: sessao.confiancaAntes ?: sessao.decisao.confianca).toFloat())
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
+        Fio()
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
-                "Confiança antes e depois da contraprova",
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
+                "Sua confiança, antes e depois da contraprova",
+                color = tintas.tinta2,
+                style = Escala.apoio,
             )
-            Text(textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois))
+            val antes = sessao.confiancaAntes
+            val depois = sessao.confiancaDepois
+            if (antes != null || depois != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val pesoAntes = pesoDaConfianca(antes ?: 50)
+                    val larguraAntes = larguraDaConfianca(antes ?: 50)
+                    Text(
+                        antes?.let { "$it%" } ?: "—",
+                        style =
+                            Escala.numero.copy(
+                                fontFamily = archivo(pesoAntes, larguraAntes),
+                                fontWeight = FontWeight(pesoAntes),
+                                fontSize = 34.sp,
+                                lineHeight = 36.sp,
+                            ),
+                    )
+                    Icon(IconesContraprova.SetaDireita, contentDescription = "para", tint = tintas.tinta2)
+                    val destino = depois ?: if (editavel) valor.toInt() else null
+                    val pesoDepois = pesoDaConfianca(destino ?: 50)
+                    val larguraDepois = larguraDaConfianca(destino ?: 50)
+                    Text(
+                        destino?.let { "$it%" } ?: "—",
+                        style =
+                            Escala.numero.copy(
+                                fontFamily = archivo(pesoDepois, larguraDepois),
+                                fontWeight = FontWeight(pesoDepois),
+                                fontSize = 34.sp,
+                                lineHeight = 36.sp,
+                            ),
+                    )
+                }
+            }
+            Text(
+                textoMudancaConfianca(sessao.confiancaAntes, sessao.confiancaDepois),
+                color = tintas.tinta2,
+                style = Escala.apoio,
+            )
             if (editavel && sessao.confiancaDepois == null) {
-                Text(
-                    "Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%",
-                )
-                Slider(
+                Text("Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%")
+                Deslizante(
                     valor,
                     { valor = it },
-                    valueRange = 0f..100f,
                     modifier =
                         Modifier.semantics {
-                            contentDescription =
-                                "Confiança depois da contraprova: ${valor.toInt()} por cento"
+                            contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"
                         },
                 )
-                Button(onClick = {
-                    onSessao(sessao.copy(confiancaDepois = valor.toInt()))
-                }, modifier = Modifier.fillMaxWidth()) { Text("Registrar confiança depois") }
+                Botao({ onSessao(sessao.copy(confiancaDepois = valor.toInt())) }, Modifier.fillMaxWidth()) {
+                    Text("Registrar confiança depois")
+                }
             }
-            Text(
-                AVISO_CONFIANCA,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BlocoResultado(
-    titulo: String,
-    itens: List<String>,
-) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                titulo,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (itens.isEmpty()) {
-                Text("Sem itens registrados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                itens.forEach { Text("• $it") }
-            }
+            Apoio(AVISO_CONFIANCA)
         }
     }
 }

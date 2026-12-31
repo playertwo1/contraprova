@@ -4,7 +4,6 @@ import contraprova.dados.RegistroFalhas
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,22 +78,14 @@ class EstadosTelaTest {
         }
 
     @Test
-    fun `icones de navegacao principal sao distintos e tem viewport 24x24`() {
-        val icones =
-            listOf(
-                IconesContraprova.Inicio,
-                IconesContraprova.Casos,
-                IconesContraprova.Progresso,
-                IconesContraprova.Ajustes,
-            )
-        assertEquals(4, icones.map { it.name }.toSet().size)
+    fun `icones do app sao distintos e tem viewport 24x24`() {
+        val icones = listOf(IconesContraprova.Casos, IconesContraprova.Documento, IconesContraprova.BuscaVazia)
+        assertEquals(3, icones.map { it.name }.toSet().size)
         icones.forEach { icone ->
             assertEquals(24f, icone.viewportWidth)
             assertEquals(24f, icone.viewportHeight)
             assertTrue(icone.root.size > 0)
         }
-        assertNotEquals(IconesContraprova.Inicio.name, IconesContraprova.BuscaVazia.name)
-        assertTrue(IconesContraprova.BuscaVazia.root.size > 0)
     }
 
     @Test

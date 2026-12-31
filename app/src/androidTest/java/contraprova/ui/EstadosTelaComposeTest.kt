@@ -367,10 +367,12 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Distribuidora Horizonte").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Análise 68/100").assertIsDisplayed()
-        compose.onNodeWithText("Conversa 54/100").assertIsDisplayed()
-        compose.onNodeWithText("Análise 86/100").assertIsDisplayed()
-        compose.onNodeWithText("Conversa em andamento").assertIsDisplayed()
+        compose.onNodeWithText("Análise 68/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Conversa 54/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Análise 86/100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Conversa em andamento", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithText("Setor e ordem").performClick()
 
         // Ordenar por Não praticados traz Padaria São Bento ao topo.
         compose.onNodeWithText("Não praticados").performClick()
@@ -379,6 +381,8 @@ class EstadosTelaComposeTest {
 
         // Ordenar por Menor nota e buscar por empresa.
         compose.onNodeWithText("Menor nota").performClick()
+        compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
+        compose.onNodeWithContentDescription("Buscar caso").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("clinica")
         compose.onNodeWithText("Clínica Vida Plena").assertIsDisplayed()
         compose.onNodeWithText("Distribuidora Horizonte").assertDoesNotExist()
@@ -532,17 +536,17 @@ class EstadosTelaComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().size == 2
+            compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
-        compose.onAllNodesWithText("Mostrar resposta")[0].performScrollTo().performClick()
+        compose.onNodeWithText("1 de 2").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar resposta").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size == 2
+            compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(1, chamadasRetencao.get())
         assertEquals(1, chamadasPendentes.get())
 
-        compose.onAllNodesWithText("Acertei")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Acertei").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
@@ -550,7 +554,8 @@ class EstadosTelaComposeTest {
         compose.waitForIdle()
         assertEquals(2, chamadasRetencao.get())
         assertEquals(2, chamadasPendentes.get())
-        assertEquals(1, compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().size)
+        compose.onNodeWithText("1 de 1").assertIsDisplayed()
+        compose.onNodeWithText("Mostrar resposta").assertIsDisplayed()
     }
 
     @Test
@@ -623,7 +628,7 @@ class EstadosTelaComposeTest {
                 .isNotEmpty()
         }
         compose.onNode(hasSetTextAction()).performTextInput("Perguntar sobre prazo de estoque")
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(
@@ -666,7 +671,7 @@ class EstadosTelaComposeTest {
         assertEquals(1, chamadasDiario.get())
 
         compose.onNode(hasSetTextAction()).performTextInput("Nova anotação do comitê")
-        compose.onNodeWithText("Registrar").performClick()
+        compose.onNodeWithText("Guardar").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Nova anotação do comitê").fetchSemanticsNodes().isNotEmpty()
@@ -741,7 +746,8 @@ class EstadosTelaComposeTest {
         compose.onNodeWithText("Início").assertIsDisplayed()
         compose.onNodeWithText("Casos").assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText("Progresso").assertIsDisplayed()
-        compose.onNodeWithText("Ajustes").assertIsDisplayed()
+        compose.onNodeWithText("Clientes").assertIsDisplayed()
+        compose.onNodeWithText("Ajustes").assertDoesNotExist()
     }
 
     private open class ProgressoBase : ServicoProgresso {

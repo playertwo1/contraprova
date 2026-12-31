@@ -88,4 +88,20 @@ class CabecalhoEtapaAnaliseTest {
             resolverVoltarAnalise(Etapa.CONCLUIDA, folhaAberta = false, iaAtiva = false),
         )
     }
+
+    @Test fun tituloEIndiceEtapaMapeiamTodasAsEtapas() {
+        assertEquals("Investigar", tituloEtapaAnalise(Etapa.INVESTIGACAO))
+        assertEquals("Hipóteses e contradições", tituloEtapaAnalise(Etapa.HIPOTESES))
+        assertEquals("Decisão", tituloEtapaAnalise(Etapa.DECISAO))
+        assertEquals("Contraprova", tituloEtapaAnalise(Etapa.CONTRAPROVA))
+        assertEquals("Resultado da análise", tituloEtapaAnalise(Etapa.RESULTADO))
+        assertEquals("Resultado da análise", tituloEtapaAnalise(Etapa.CONCLUIDA))
+
+        assertEquals(1, indiceEtapaAnalise(Etapa.INVESTIGACAO))
+        assertEquals(2, indiceEtapaAnalise(Etapa.HIPOTESES))
+        assertEquals(3, indiceEtapaAnalise(Etapa.DECISAO))
+        assertEquals(4, indiceEtapaAnalise(Etapa.CONTRAPROVA))
+        assertEquals(5, indiceEtapaAnalise(Etapa.RESULTADO))
+        assertEquals(5, indiceEtapaAnalise(Etapa.CONCLUIDA))
+    }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="abertura_azul">#3450DB</color>
+    <color name="abertura_vermelho">#EE5238</color>
+    <color name="abertura_fato">#F2F1EC</color>
+    <color name="abertura_fundo">#1D1C22</color>
+</resources>

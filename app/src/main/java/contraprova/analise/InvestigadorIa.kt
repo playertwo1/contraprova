@@ -107,8 +107,7 @@ class InvestigadorIa(
                 val novosLiberados =
                     dados.fatosLiberados
                         .filter {
-                            it in idsValidos &&
-                                it !in liberados
+                            it in idsValidos && it !in liberados
                         }.distinct()
                 return Pergunta(novoId(), texto, dados.resposta, novosLiberados, agora())
             }

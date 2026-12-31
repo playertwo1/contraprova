@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/abertura_fundo" />
+    <!-- Altura igual à largura: o vetor é quadrado e o center não estica o símbolo. -->
+    <item
+        android:width="160dp"
+        android:height="160dp"
+        android:gravity="center"
+        android:drawable="@drawable/abertura_simbolo" />
+</layer-list>

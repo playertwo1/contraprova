@@ -153,8 +153,7 @@ class AvaliadorConversaIa(
                 it.copy(
                     mensagens =
                         it.mensagens.filter { id ->
-                            id in
-                                idsGerente
+                            id in idsGerente
                         },
                 )
             }
@@ -176,9 +175,7 @@ class AvaliadorConversaIa(
             if (caso.fatosOcultos.isNotEmpty()) {
                 val teto = tetoDescoberta(reveladosValidos, totalFatos)
                 criteriosCitados.map {
-                    if (it.criterioId == "descoberta" &&
-                        it.nota > teto
-                    ) {
+                    if (it.criterioId == "descoberta" && it.nota > teto) {
                         reduzirDescoberta(it, teto, reveladosValidos, totalFatos)
                     } else {
                         it
@@ -264,17 +261,13 @@ fun problemasAvaliacaoConversa(
     val ids = mensagens.filter { it.autor == Autor.GERENTE }.map { it.id }.toSet()
     if (ids.isEmpty()) problemas += "A sessão não tem falas do gerente."
     val esperados = criterios.map { it.id }
-    if (dados.criterios.size != esperados.size ||
-        dados.criterios.map { it.criterioId }.toSet() != esperados.toSet()
-    ) {
+    if (dados.criterios.size != esperados.size || dados.criterios.map { it.criterioId }.toSet() != esperados.toSet()) {
         problemas +=
             "Critérios ausentes, repetidos ou inesperados."
     }
     dados.criterios.forEach { nota ->
         val criterio = criterios.find { it.id == nota.criterioId }
-        if (criterio == null ||
-            nota.nota !in 0..criterio.maximo
-        ) {
+        if (criterio == null || nota.nota !in 0..criterio.maximo) {
             problemas +=
                 "Nota fora da faixa em ${nota.criterioId}."
         }
@@ -290,8 +283,7 @@ fun problemasAvaliacaoConversa(
             "Comentário cita mensagem inexistente ou é vazio."
     }
     if ((
-            listOf(dados.resumo) + dados.criterios.map { it.justificativa } +
-                dados.comentarios.map { it.texto }
+            listOf(dados.resumo) + dados.criterios.map { it.justificativa } + dados.comentarios.map { it.texto }
         ).any(::declaraRespostaCerta)
     ) {
         problemas += "A avaliação não pode declarar resposta certa."
@@ -305,8 +297,7 @@ internal fun declaraRespostaCerta(texto: String): Boolean {
     return FRASES_RESPOSTA_CERTA.any { ocorreSemNegacao(normalizado, it) }
 }
 
-private val FRASES_RESPOSTA_CERTA =
-    listOf("resposta certa", "decisao certa", "resposta correta", "decisao correta")
+private val FRASES_RESPOSTA_CERTA = listOf("resposta certa", "decisao certa", "resposta correta", "decisao correta")
 private val NEGACOES_RESPOSTA = setOf("nao", "sem", "nenhuma")
 
 private fun ocorreSemNegacao(

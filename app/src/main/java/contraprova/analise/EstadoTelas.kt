@@ -6,10 +6,7 @@ fun podeEnviarResposta(
     escolha: Escolha?,
     argumento: String,
     novaDecisao: Decisao,
-): Boolean =
-    escolha != null &&
-        argumento.trim().length >= 30 &&
-        (escolha != Escolha.REVISO || problemasDecisao(novaDecisao).isEmpty())
+): Boolean = escolha != null && argumento.trim().length >= 30 && (escolha != Escolha.REVISO || problemasDecisao(novaDecisao).isEmpty())
 
 fun rotuloDecisao(decisao: Decisao): String =
     when (decisao.opcao) {
@@ -71,3 +68,17 @@ fun statusSalvamentoAnalise(
         temCondicaoRascunho -> "Condição ainda não salva"
         else -> "Salvo"
     }
+
+/** Decide se o movimento de virada 3D da contraprova deve tocar agora. */
+fun deveTocarViradaContraprova(
+    geradaEm: Long?,
+    ultimaViradaExibidaEm: Long?,
+    emResposta: Boolean,
+    animacoesLigadas: Boolean,
+    jaRespondida: Boolean = false,
+): Boolean =
+    animacoesLigadas &&
+        !emResposta &&
+        !jaRespondida &&
+        geradaEm != null &&
+        ultimaViradaExibidaEm != geradaEm

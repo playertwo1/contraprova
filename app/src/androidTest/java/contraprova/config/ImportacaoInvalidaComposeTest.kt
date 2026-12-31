@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -187,6 +188,10 @@ class ImportacaoInvalidaComposeTest {
             }
         }
         compose.waitUntil("tela de configurações", LIMITE_ESPERA_MS) {
+            compose.onAllNodesWithText("Backup").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
+        compose.waitUntil("subtela de backup", LIMITE_ESPERA_MS) {
             compose.onAllNodesWithText("Importar backup").fetchSemanticsNodes().isNotEmpty()
         }
     }

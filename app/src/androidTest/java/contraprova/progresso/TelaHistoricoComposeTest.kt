@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -92,9 +93,10 @@ class TelaHistoricoComposeTest {
             compose.onAllNodesWithText("Padaria Central").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasText("Casos") and isHeading()).assertIsDisplayed()
-        compose.onNodeWithText("Buscar casos").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Buscar caso").assertIsDisplayed()
+        compose.onNodeWithText("Setor e ordem").performClick()
         compose.onNode(hasText("Ordenar por") and isHeading()).assertIsDisplayed()
-        compose.onNode(hasText("Modo") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Todos").assertIsDisplayed()
         compose.onNode(hasText("Setor") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("4 casos").assertIsDisplayed()
         compose.onNodeWithText("Varejo · Iniciante", substring = true).assertIsDisplayed()
@@ -103,8 +105,7 @@ class TelaHistoricoComposeTest {
         compose.onNodeWithText("Serviços · Iniciante", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Análise 84/100").assertIsDisplayed()
         compose.onNodeWithText("Conversa 72/100").assertIsDisplayed()
-        compose.onNodeWithText("Análise em andamento").assertIsDisplayed()
-        compose.onNodeWithText("Conversa em andamento").assertIsDisplayed()
+        compose.onNodeWithText("Análise em andamento · Conversa em andamento").assertIsDisplayed()
         compose.onNodeWithText("Não praticado").assertIsDisplayed()
     }
 
@@ -164,10 +165,13 @@ class TelaHistoricoComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Padaria Central").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithContentDescription("Buscar caso").performClick()
         compose.onNodeWithText("Buscar casos").performTextInput("Padaria")
+        compose.onNodeWithText("Setor e ordem").performClick()
         compose.onNodeWithText("Menor nota").performClick()
         compose.onNodeWithText("Análise").performClick()
         compose.onNodeWithText("Varejo").performClick()
+        compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
         compose.onNodeWithText("1 de 2 casos").assertIsDisplayed()
         compose.onNodeWithText("Metalúrgica Norte").assertDoesNotExist()
 
@@ -184,6 +188,7 @@ class TelaHistoricoComposeTest {
         assertEquals("Varejo", navegacao.estado.value.filtroSetorCasos)
         assertEquals("Padaria", navegacao.estado.value.buscaCasos)
         assertEquals(OrdenacaoHistorico.MENOR_NOTA, navegacao.estado.value.ordenacaoCasos)
+        compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
         compose.onNodeWithText("1 de 2 casos").assertIsDisplayed()
         compose.onNodeWithText("Padaria Central").assertIsDisplayed()
         compose.onNodeWithText("Metalúrgica Norte").assertDoesNotExist()
@@ -251,6 +256,8 @@ class TelaHistoricoComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Casos").fetchSemanticsNodes().isNotEmpty()
         }
+        // Antes de rolar: a lista descarta o título quando ele sai da tela.
+        compose.onNode(hasText("Casos") and isHeading()).assertExists()
         val minimo = with(compose.density) { 48.dp.toPx() } - 1f
         val clicaveis = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
         assertTrue(clicaveis.isNotEmpty())
@@ -260,7 +267,6 @@ class TelaHistoricoComposeTest {
             val alvo = no.fetchSemanticsNode().touchBoundsInRoot
             assertTrue("Alvo menor que 48dp", alvo.width >= minimo && alvo.height >= minimo)
         }
-        compose.onNode(hasText("Casos") and isHeading()).assertExists()
     }
 
     private class CasosEmMemoria(

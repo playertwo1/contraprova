@@ -151,10 +151,7 @@ class GeradorCasoIa(
                     if (dados.nivel != nivel) add("nivel deve ser $nivel, mas veio ${dados.nivel}")
                 }
             if (divergencias.isNotEmpty()) {
-                feedback =
-                    "A resposta anterior divergiu do que o app definiu: " +
-                    divergencias.joinToString("; ") +
-                    "."
+                feedback = "A resposta anterior divergiu do que o app definiu: " + divergencias.joinToString("; ") + "."
                 return@repeat
             }
             val caso = dados.comoCaso(UUID.randomUUID().toString(), agora(), perfil.incomum)
@@ -169,9 +166,7 @@ class GeradorCasoIa(
                         situacao,
                     )} ($situacao)"
             }
-            feedback =
-                "A validação determinística reprovou a resposta anterior: " +
-                erros.joinToString("; ")
+            feedback = "A validação determinística reprovou a resposta anterior: " + erros.joinToString("; ")
         }
         throw ErroIa(
             "Não foi possível gerar um caso consistente. Tente de novo.",

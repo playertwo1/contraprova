@@ -78,3 +78,5 @@ val ROTULOS_PONTOS: Map<String, String> =
     )
 
 fun rotuloCurtoPonto(id: String): String? = ROTULOS_PONTOS[id]
+
+fun pontoDoCatalogo(id: String): PontoChave? = CATALOGO_PONTOS.find { it.id == id }

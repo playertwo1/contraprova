@@ -4,10 +4,10 @@ import contraprova.caso.Caso
 import contraprova.caso.FatoOculto
 import java.util.Locale
 
-fun falasDoGerente(sessao: SessaoConversa): Int =
-    sessao.mensagens.count {
-        it.autor == Autor.GERENTE
-    }
+fun falasDoGerente(sessao: SessaoConversa): Int = sessao.mensagens.count { it.autor == Autor.GERENTE }
+
+/** O cliente encerrou ou o gerente gastou todas as falas. */
+internal fun SessaoConversa.fechada(limiteFalas: Int): Boolean = encerramento != null || falasDoGerente(this) >= limiteFalas
 
 fun podeEnviar(
     sessao: SessaoConversa,
@@ -19,10 +19,7 @@ fun podeEnviar(
     !aguardando &&
         sessao.avaliacao == null &&
         texto.isNotBlank() &&
-        (
-            editando ||
-                (sessao.encerramento == null && falasDoGerente(sessao) < limite)
-        )
+        (editando || !sessao.fechada(limite))
 
 fun podeAvaliar(sessao: SessaoConversa): Boolean = falasDoGerente(sessao) > 0
 

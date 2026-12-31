@@ -47,9 +47,7 @@ fun validarCaso(
             falha("margem_ebitda", "receitaLiquida deve ser maior que zero")
         } else {
             val margem = d.ebitda.toDouble() / d.receitaLiquida
-            if (margem < -0.5 ||
-                margem > 0.6
-            ) {
+            if (margem < -0.5 || margem > 0.6) {
                 falha("margem_ebitda", "Margem EBITDA fora de -50% a +60%: $margem")
             }
         }
@@ -73,14 +71,10 @@ fun validarCaso(
         }
         if (f.geracaoOperacional <= 0) falha("cobertura", "geracaoOperacional deve ser maior que zero")
         if (f.servicoDividaAtual <= 0) falha("cobertura", "servicoDividaAtual deve ser maior que zero")
-        if (f.servicoDividaComPedido <=
-            0
-        ) {
+        if (f.servicoDividaComPedido <= 0) {
             falha("cobertura", "servicoDividaComPedido deve ser maior que zero")
         }
-        if (f.servicoDividaComPedido <
-            f.servicoDividaAtual
-        ) {
+        if (f.servicoDividaComPedido < f.servicoDividaAtual) {
             falha("cobertura", "servicoDividaComPedido deve ser maior ou igual ao serviço atual")
         }
         val servicoAnual = c.dividas.sumOf { it.parcelaMensal } * 12L
@@ -91,14 +85,10 @@ fun validarCaso(
         if (b.prazoMedioEstoqueDias !in 0..365) falha("prazos", "PME deve estar entre 0 e 365 dias")
         if (c.pedido.prazoMeses !in 1..120) falha("prazos", "prazoMeses deve estar entre 1 e 120")
         if (c.pedido.carenciaMeses < 0) falha("prazos", "carenciaMeses não pode ser negativa")
-        if (c.pedido.carenciaMeses >=
-            c.pedido.prazoMeses
-        ) {
+        if (c.pedido.carenciaMeses >= c.pedido.prazoMeses) {
             falha("prazos", "carenciaMeses deve ser menor que prazoMeses")
         }
-        if (c.empresa.fundadaEm >
-            anoReferencia
-        ) {
+        if (c.empresa.fundadaEm > anoReferencia) {
             falha("prazos", "fundadaEm não pode ser posterior a $anoReferencia")
         }
 
@@ -128,13 +118,10 @@ private fun aproximadamenteIgual(
     esperado: Long,
 ): Boolean {
     val base = maxOf(kotlin.math.abs(atual.toDouble()), kotlin.math.abs(esperado.toDouble()))
-    return if (base ==
-        0.0
-    ) {
+    return if (base == 0.0) {
         atual == esperado
     } else {
-        kotlin.math.abs(atual.toDouble() - esperado.toDouble()) / base <=
-            0.01
+        kotlin.math.abs(atual.toDouble() - esperado.toDouble()) / base <= 0.01
     }
 }
 

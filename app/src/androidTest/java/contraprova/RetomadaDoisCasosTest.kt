@@ -167,14 +167,14 @@ class RetomadaDoisCasosTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             abrirConversaDoCaso(NOME_CASO_C)
-            achar("60/100")
+            esperar(hasContentDescription("Pontuação total: 60 de 100"))
             esperarAposConversa(progressoContado, 1)
             val primeira = revisoesDaConversa(setOf(idPontoFraco))
             assertEquals(1, primeira.size)
 
-            clicar("Voltar")
+            clicarPorDescricao("Voltar")
             abrirConversaDoCaso(NOME_CASO_C)
-            achar("60/100")
+            esperar(hasContentDescription("Pontuação total: 60 de 100"))
             esperarAposConversa(progressoContado, 2)
             val reaberta = revisoesDaConversa(setOf(idPontoFraco))
             assertEquals(primeira.map { it.id }, reaberta.map { it.id })
@@ -188,9 +188,9 @@ class RetomadaDoisCasosTest {
             }
             assertTrue("A sequência deveria ter sido concluída", item.concluido)
 
-            clicar("Voltar")
+            clicarPorDescricao("Voltar")
             abrirConversaDoCaso(NOME_CASO_C)
-            achar("60/100")
+            esperar(hasContentDescription("Pontuação total: 60 de 100"))
             esperarAposConversa(progressoContado, 3)
 
             val depois = revisoesDaConversa(setOf(idPontoFraco))
@@ -224,7 +224,7 @@ class RetomadaDoisCasosTest {
     private fun abrirConversaDoCaso(nomeNaLista: String) {
         clicar("Casos")
         clicar(nomeNaLista)
-        clicar("Conversar com o cliente")
+        clicar("Conversar")
     }
 
     private fun achar(texto: String) {

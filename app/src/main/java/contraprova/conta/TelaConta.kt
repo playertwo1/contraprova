@@ -2,24 +2,43 @@ package contraprova.conta
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.dados.ConfigApp
 import contraprova.dados.RegistroFalhas
@@ -31,104 +50,10 @@ import contraprova.ia.Conta
 import contraprova.ia.ContaGemini
 import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
-import contraprova.ui.BotaoVoltarPadrao
-import contraprova.ui.Espacamento
+import contraprova.ui.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-internal data class EstadoLogin(
-    val ocupado: Boolean = false,
-    val erro: String? = null,
-    val concluido: Boolean = false,
-    val uriNavegadorPendente: Uri? = null,
-)
-
-internal class LoginContaViewModel(
-    private val conta: Conta,
-) : ViewModel() {
-    var estado by mutableStateOf(EstadoLogin())
-        private set
-
-    private val emPrimeiroPlano = MutableStateFlow(false)
-    private var trabalhoLogin: Job? = null
-    private var tentativaAtual = 0
-
-    fun atualizarPrimeiroPlano(ativo: Boolean) {
-        emPrimeiroPlano.value = ativo
-    }
-
-    fun entrar() {
-        if (estado.ocupado) return
-        val tentativa = ++tentativaAtual
-        estado = EstadoLogin(ocupado = true)
-        trabalhoLogin =
-            viewModelScope.launch {
-                try {
-                    conta.entrarComChatGpt(
-                        aguardarRetorno = { emPrimeiroPlano.first { it } },
-                        abrirNavegador = { uri ->
-                            if (tentativa == tentativaAtual) {
-                                estado = estado.copy(uriNavegadorPendente = uri)
-                            }
-                        },
-                    )
-                    if (tentativa == tentativaAtual) {
-                        estado = EstadoLogin(concluido = true)
-                    }
-                } catch (e: ErroIa) {
-                    if (tentativa == tentativaAtual) {
-                        estado = EstadoLogin(erro = e.message ?: "Não foi possível entrar na conta.")
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    if (tentativa == tentativaAtual) {
-                        estado = EstadoLogin(erro = "Não foi possível concluir a operação.")
-                    }
-                } finally {
-                    if (tentativa == tentativaAtual) {
-                        trabalhoLogin = null
-                        if (estado.ocupado) {
-                            estado = estado.copy(ocupado = false, uriNavegadorPendente = null)
-                        }
-                    }
-                }
-            }
-    }
-
-    fun registrarFalhaAoAbrirNavegador() {
-        tentativaAtual++
-        val job = trabalhoLogin
-        trabalhoLogin = null
-        estado = EstadoLogin(erro = "Nenhum navegador disponível para concluir o login.")
-        job?.cancel()
-    }
-
-    fun cancelarLogin() {
-        tentativaAtual++
-        val job = trabalhoLogin
-        trabalhoLogin = null
-        estado = EstadoLogin()
-        job?.cancel()
-    }
-
-    /** A tela consome a URI pendente uma única vez e abre o navegador com o Context atual. */
-    fun consumirUriNavegador(): Uri? {
-        val uri = estado.uriNavegadorPendente ?: return null
-        estado = estado.copy(uriNavegadorPendente = null)
-        return uri
-    }
-
-    /** A tela consome a conclusão uma única vez, evitando redirecionar ao reabrir a Conta. */
-    fun consumirConcluido(): Boolean {
-        if (!estado.concluido) return false
-        estado = estado.copy(concluido = false)
-        return true
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -143,17 +68,7 @@ fun TelaConta(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val loginVm: LoginContaViewModel =
-        viewModel(
-            key = "login-conta",
-            factory =
-                remember(conta) {
-                    object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoginContaViewModel(conta) as T
-                    }
-                },
-        )
+    val loginVm = viewModel(key = "login-conta") { LoginContaViewModel(conta) }
     DisposableEffect(lifecycleOwner) {
         val observer =
             LifecycleEventObserver { _, event ->
@@ -204,7 +119,7 @@ fun TelaConta(
             bannerSegundoProvedor = provedor
             return
         }
-        if (!outroProvedorConectado && repo != null) {
+        if (repo != null) {
             try {
                 var mudou = false
                 val alinhada =
@@ -228,55 +143,81 @@ fun TelaConta(
         loginVm.cancelarLogin()
         onVoltar?.invoke()
     }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(Espacamento.xxl),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
-    ) {
-        Text(
-            "Conta",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
-        )
-        if (conectada) {
-            Text(
-                if (estado ==
-                    EstadoConta.CHATGPT
-                ) {
-                    "Conectado com ChatGPT"
-                } else {
-                    "Conectado com chave de API"
+    val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini || aplicandoProvedor
+    val tintas = LocalTintas.current
+    Tela(
+        topo = {
+            TopoTela(
+                null,
+                onVoltar?.let { voltar ->
+                    {
+                        loginVm.cancelarLogin()
+                        voltar()
+                    }
                 },
             )
-        } else {
-            Button(enabled = !estadoLogin.ocupado && !operacaoChave, onClick = {
-                loginVm.entrar()
-            }) { Text("Entrar com ChatGPT") }
+        },
+        rodape =
+            if (!conectada && !conectadaGemini && onVoltar != null) {
+                {
+                    Text(
+                        "Sem conta você ainda tem os casos prontos e os exercícios de 5 minutos.",
+                        Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = Escala.apoio,
+                    )
+                    BotaoTexto(
+                        onClick = {
+                            loginVm.cancelarLogin()
+                            onVoltar()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Continuar sem conta") }
+                }
+            } else {
+                null
+            },
+    ) {
+        Column(Modifier.padding(horizontal = MARGEM_TELA), Arrangement.spacedBy(12.dp)) {
+            TituloGrande("Quem faz o outro lado?")
+            Text("Uma IA cria os casos, interpreta os clientes e contesta suas decisões. Escolha como conectar.")
         }
-        LaunchedEffect(estadoLogin.concluido) {
-            if (loginVm.consumirConcluido()) {
-                revisao++
-                finalizarConexaoProvedor(
-                    provedor = TipoProvedorIa.OPENAI,
-                    outroProvedorConectado = contaGemini?.conectada() ?: false,
+        Spacer(Modifier.height(18.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA), Arrangement.spacedBy(12.dp)) {
+            if (conectada) {
+                Text(
+                    if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API",
                 )
-            }
-        }
-        val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini || aplicandoProvedor
-        if (estadoLogin.ocupado) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(Espacamento.xl),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+            } else {
+                BlocoTinta(
+                    tintas.azul,
+                    Modifier.clip(RoundedCornerShape(22.dp)).clickable(
+                        enabled = !estadoLogin.ocupado && !operacaoChave,
+                        role = Role.Button,
+                        onClick = loginVm::entrar,
+                    ),
                 ) {
-                    CircularProgressIndicator()
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                            Text("Entrar com ChatGPT", style = Escala.titulo2)
+                            ApoioNoBloco("Usa o plano que você já tem. O login abre no navegador.")
+                        }
+                        Icon(IconesContraprova.SetaDireita, null)
+                    }
+                }
+            }
+            LaunchedEffect(estadoLogin.concluido) {
+                if (loginVm.consumirConcluido()) {
+                    revisao++
+                    finalizarConexaoProvedor(
+                        provedor = TipoProvedorIa.OPENAI,
+                        outroProvedorConectado = contaGemini?.conectada() ?: false,
+                    )
+                }
+            }
+            if (estadoLogin.ocupado) {
+                Cartao(recuo = Espacamento.xl, espaco = Espacamento.md) {
+                    Registrando()
                     Text(
                         "Aguardando login com ChatGPT…",
                         style = MaterialTheme.typography.titleMedium,
@@ -285,95 +226,87 @@ fun TelaConta(
                         "Conclua a autorização no navegador ou cancele para voltar.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = { loginVm.cancelarLogin() }) {
+                    BotaoContorno(onClick = { loginVm.cancelarLogin() }) {
                         Text("Cancelar login")
                     }
                 }
             }
-        }
-        estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (erro) {
-            Text(
-                "Não foi possível concluir a operação. Confira a conexão e tente novamente.",
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        bannerSegundoProvedor?.let { novoProvedor ->
-            val rotuloBotao =
-                when (novoProvedor) {
-                    TipoProvedorIa.OPENAI -> "Usar OpenAI em todos"
-                    TipoProvedorIa.GEMINI -> "Usar Google AI Studio em todos"
-                }
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(Espacamento.lg),
-                    verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                ) {
+            estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (erro) {
+                Text(
+                    "Não foi possível concluir a operação. Confira a conexão e tente novamente.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            bannerSegundoProvedor?.let { novoProvedor ->
+                val rotuloBotao =
+                    when (novoProvedor) {
+                        TipoProvedorIa.OPENAI -> "Usar OpenAI em todos"
+                        TipoProvedorIa.GEMINI -> "Usar Google AI Studio em todos"
+                    }
+                Cartao {
                     Text(
                         "${novoProvedor.rotulo} conectado",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text(
-                        "Seus papéis atuais foram mantidos. Você pode aplicar ${novoProvedor.rotulo} em todos os papéis agora.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
-                    ) {
-                        Button(
+                    Apoio("Seus papéis atuais foram mantidos. Você pode aplicar ${novoProvedor.rotulo} em todos os papéis agora.")
+                    Fileira {
+                        Botao(
                             enabled = !ocupado,
                             onClick = {
-                                val repo = repositorioConfig ?: return@Button
+                                val repo = repositorioConfig ?: return@Botao
                                 aplicandoProvedor = true
-                                scope.launch {
-                                    try {
-                                        val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
-                                        aoAlterarConfig(nova)
-                                        bannerSegundoProvedor = null
-                                        aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        RegistroFalhas.registrar("aplicar provedor em todos", e)
+                                scope.executarOperacaoConta(
+                                    onFalha = {
+                                        RegistroFalhas.registrar("aplicar provedor em todos", it)
                                         aviso = "Não foi possível atualizar os papéis agora."
-                                    } finally {
-                                        aplicandoProvedor = false
-                                    }
+                                    },
+                                    aoFinalizar = { aplicandoProvedor = false },
+                                ) {
+                                    val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
+                                    aoAlterarConfig(nova)
+                                    bannerSegundoProvedor = null
+                                    aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
                                 }
                             },
                         ) { Text(rotuloBotao) }
-                        TextButton(
+                        BotaoTexto(
                             enabled = !aplicandoProvedor,
                             onClick = { bannerSegundoProvedor = null },
                         ) { Text("Manter como está") }
                     }
                 }
             }
-        }
-        if (!conectada) {
-            TextButton(enabled = !ocupado, onClick = {
-                mostrarChave = !mostrarChave
-            }) { Text(if (mostrarChave) "Ocultar chave de API" else "Usar chave de API") }
-            if (mostrarChave) {
-                OutlinedTextField(
-                    value = chave,
-                    onValueChange = {
-                        chave = it
-                        erro = false
-                    },
-                    label = { Text("Chave de API") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    enabled = !ocupado,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(enabled = !ocupado && chave.isNotBlank(), onClick = {
-                    operacaoChave = true
-                    scope.launch {
-                        try {
+            if (!conectada) {
+                if (ocupado) {
+                    Apoio("Chave da OpenAI", Modifier.semantics { disabled() })
+                } else {
+                    LinhaIr(
+                        if (mostrarChave) "Ocultar chave de API" else "Chave da OpenAI",
+                        { mostrarChave = !mostrarChave },
+                        apoio = "Cobrada por uso, na sua conta",
+                        recuo =
+                            androidx.compose.foundation.layout
+                                .PaddingValues(vertical = 12.dp),
+                    )
+                }
+                if (mostrarChave) {
+                    CampoChaveApi(
+                        valor = chave,
+                        rotulo = "Chave de API",
+                        enabled = !ocupado,
+                        aoEditar = {
+                            chave = it
+                            erro = false
+                        },
+                    )
+                    Botao(enabled = !ocupado && chave.isNotBlank(), onClick = {
+                        operacaoChave = true
+                        scope.executarOperacaoConta(
+                            onFalha = { erro = true },
+                            aoFinalizar = { operacaoChave = false },
+                        ) {
                             conta.definirChaveApi(chave)
                             chave = ""
                             revisao++
@@ -381,25 +314,17 @@ fun TelaConta(
                                 provedor = TipoProvedorIa.OPENAI,
                                 outroProvedorConectado = contaGemini?.conectada() ?: false,
                             )
-                        } catch (
-                            e: kotlinx.coroutines.CancellationException,
-                        ) {
-                            throw e
-                        } catch (_: Exception) {
-                            erro =
-                                true
-                        } finally {
-                            operacaoChave = false
                         }
-                    }
-                }) { Text("Salvar chave de API") }
+                    }) { Text("Salvar chave de API") }
+                }
             }
-        }
-        if (conectada) {
-            OutlinedButton(enabled = !ocupado, onClick = {
-                scope.launch {
-                    operacaoChave = true
-                    try {
+            if (conectada) {
+                BotaoContorno(enabled = !ocupado, onClick = {
+                    scope.executarOperacaoConta(
+                        onFalha = { erro = true },
+                        aoFinalizar = { operacaoChave = false },
+                    ) {
+                        operacaoChave = true
                         val revogada = conta.sair()
                         aviso =
                             if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
@@ -408,82 +333,64 @@ fun TelaConta(
                         }
                         revisao++
                         onConcluido()
-                    } catch (
-                        e: kotlinx.coroutines.CancellationException,
-                    ) {
-                        throw e
-                    } catch (_: Exception) {
-                        erro =
-                            true
-                    } finally {
-                        operacaoChave = false
                     }
-                }
-            }) { Text("Sair") }
-        }
-        if (contaGemini != null) {
-            Text(
-                "Google AI Studio (Gemini)",
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier.semantics {
-                        heading()
-                    },
-            )
-            if (conectadaGemini) {
-                Text("Conectado com chave do Google AI Studio")
-                OutlinedButton(enabled = !ocupado, onClick = {
-                    scope.launch {
-                        operacaoGemini = true
-                        erroGemini = null
-                        try {
+                }) { Text("Sair") }
+            }
+            if (contaGemini != null) {
+                if (conectadaGemini) {
+                    Secao("Google AI Studio (Gemini)")
+                    Text("Conectado com chave do Google AI Studio")
+                    BotaoContorno(enabled = !ocupado, onClick = {
+                        scope.executarOperacaoConta(
+                            onFalha = { erroGemini = "Não foi possível remover a chave do Google AI Studio. Tente de novo." },
+                            aoFinalizar = { operacaoGemini = false },
+                        ) {
+                            operacaoGemini = true
+                            erroGemini = null
                             contaGemini.removerChave()
                             if (bannerSegundoProvedor == TipoProvedorIa.GEMINI) {
                                 bannerSegundoProvedor = null
                             }
                             revisaoGemini++
                             onConcluido()
-                        } catch (
-                            e: kotlinx.coroutines.CancellationException,
-                        ) {
-                            throw e
-                        } catch (_: Exception) {
-                            erroGemini = "Não foi possível remover a chave do Google AI Studio. Tente de novo."
-                        } finally {
-                            operacaoGemini = false
                         }
+                    }) { Text("Remover chave do Google AI Studio") }
+                } else {
+                    if (ocupado) {
+                        Apoio("Google AI Studio", Modifier.semantics { disabled() })
+                    } else {
+                        LinhaIr(
+                            if (mostrarChaveGemini) "Ocultar chave do Google AI Studio" else "Google AI Studio",
+                            { mostrarChaveGemini = !mostrarChaveGemini },
+                            apoio = "Chave do Gemini",
+                            recuo =
+                                androidx.compose.foundation.layout
+                                    .PaddingValues(vertical = 12.dp),
+                        )
                     }
-                }) { Text("Remover chave do Google AI Studio") }
-            } else {
-                TextButton(enabled = !ocupado, onClick = {
-                    mostrarChaveGemini = !mostrarChaveGemini
-                }) {
-                    Text(
-                        if (mostrarChaveGemini) {
-                            "Ocultar chave do Google AI Studio"
-                        } else {
-                            "Usar chave do Google AI Studio"
-                        },
-                    )
-                }
-                if (mostrarChaveGemini) {
-                    OutlinedTextField(
-                        value = chaveGemini,
-                        onValueChange = {
-                            chaveGemini = it
+                    if (mostrarChaveGemini) {
+                        CampoChaveApi(
+                            valor = chaveGemini,
+                            rotulo = "Chave de API do Google AI Studio",
+                            enabled = !ocupado,
+                            aoEditar = {
+                                chaveGemini = it
+                                erroGemini = null
+                            },
+                        )
+                        Botao(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
+                            operacaoGemini = true
                             erroGemini = null
-                        },
-                        label = { Text("Chave de API do Google AI Studio") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        enabled = !ocupado,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
-                        operacaoGemini = true
-                        erroGemini = null
-                        scope.launch {
-                            try {
+                            scope.executarOperacaoConta(
+                                onFalha = { falha ->
+                                    erroGemini =
+                                        when (falha) {
+                                            is ErroIa -> falha.message ?: "Não foi possível salvar a chave do Google AI Studio."
+                                            else -> "Não foi possível salvar a chave do Google AI Studio. Tente de novo."
+                                        }
+                                },
+                                aoFinalizar = { operacaoGemini = false },
+                            ) {
                                 contaGemini.definirChaveApi(chaveGemini)
                                 chaveGemini = ""
                                 mostrarChaveGemini = false
@@ -492,28 +399,49 @@ fun TelaConta(
                                     provedor = TipoProvedorIa.GEMINI,
                                     outroProvedorConectado = conta.estado() != EstadoConta.DESCONECTADA,
                                 )
-                            } catch (
-                                e: kotlinx.coroutines.CancellationException,
-                            ) {
-                                throw e
-                            } catch (e: ErroIa) {
-                                erroGemini = e.message ?: "Não foi possível salvar a chave do Google AI Studio."
-                            } catch (_: Exception) {
-                                erroGemini = "Não foi possível salvar a chave do Google AI Studio. Tente de novo."
-                            } finally {
-                                operacaoGemini = false
                             }
-                        }
-                    }) { Text("Salvar chave do Google AI Studio") }
+                        }) { Text("Salvar chave do Google AI Studio") }
+                    }
                 }
+                erroGemini?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-            erroGemini?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Fio()
+            Apoio("As chaves ficam cifradas neste aparelho e não entram no backup.")
+            Spacer(Modifier.height(8.dp))
         }
-        if (onVoltar != null) {
-            BotaoVoltarPadrao(onClick = {
-                loginVm.cancelarLogin()
-                onVoltar()
-            })
+    }
+}
+
+@Composable
+private fun CampoChaveApi(
+    valor: String,
+    rotulo: String,
+    enabled: Boolean,
+    aoEditar: (String) -> Unit,
+) = OutlinedTextField(
+    value = valor,
+    onValueChange = aoEditar,
+    label = { Text(rotulo) },
+    visualTransformation = PasswordVisualTransformation(),
+    singleLine = true,
+    enabled = enabled,
+    modifier = Modifier.fillMaxWidth(),
+)
+
+private fun CoroutineScope.executarOperacaoConta(
+    onFalha: (Exception) -> Unit,
+    aoFinalizar: () -> Unit,
+    operar: suspend () -> Unit,
+) {
+    launch {
+        try {
+            operar()
+        } catch (cancelamento: CancellationException) {
+            throw cancelamento
+        } catch (falha: Exception) {
+            onFalha(falha)
+        } finally {
+            aoFinalizar()
         }
     }
 }

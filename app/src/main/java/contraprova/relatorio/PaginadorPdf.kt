@@ -216,8 +216,7 @@ fun paginarRelatorio(
     while (indice < elementos.size) {
         val atual = elementos[indice]
         // Evita cabeçalho de seção órfão no fim da página: mantém junto do primeiro elemento seguinte.
-        val eCabecalhoSecao =
-            atual is ElementoPaginaPdf.Texto && atual.estilo == EstiloTextoPdf.TITULO_SECAO
+        val eCabecalhoSecao = atual is ElementoPaginaPdf.Texto && atual.estilo == EstiloTextoPdf.TITULO_SECAO
         if (eCabecalhoSecao && indice + 1 < elementos.size) {
             val proximo = elementos[indice + 1]
             val alturaCombinada = atual.altura + proximo.altura

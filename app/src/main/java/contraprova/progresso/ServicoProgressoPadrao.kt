@@ -3,8 +3,10 @@ package contraprova.progresso
 import contraprova.analise.ArquivoSessoes
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
+import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.conversa.TipoComentario
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.mesclarDiario
 import contraprova.dados.mesclarRevisoes
@@ -45,17 +47,7 @@ class ServicoProgressoPadrao(
      * Lê casos, sessões, conversas, mapas, diário, ciclos e trechos em uma consulta cada, sem consulta por caso (M05),
      * e calcula a D9. O ciclo mostrado é o último iniciado pelo usuário, inclusive um ciclo encerrado.
      */
-    override suspend fun metricas(agora: Long): MetricasD9 =
-        calcularMetricas(
-            casosAtuais = casos.listar(),
-            sessoesAtuais = sessoes.listar(),
-            conversasAtuais = conversas.listar(),
-            mapasAtuais = arquivo.mapas(),
-            diarioAtual = arquivo.diario(),
-            ciclosAtuais = arquivo.ciclos(),
-            trechosAtuais = arquivo.trechos(),
-            agora = agora,
-        )
+    override suspend fun metricas(agora: Long): MetricasD9 = calcularMetricas(carregarDadosBase(), agora)
 
     /**
      * Lê apenas sessões e conversas e, somente se houver alguma avaliada na semana civil atual, os trechos ativos.
@@ -68,17 +60,7 @@ class ServicoProgressoPadrao(
             withContext(dispatcherCalculo) {
                 filtrarAvaliadasNaSemana(analises, conversasAtuais, agora)
             }
-        if (analisesDaSemana.isEmpty() && conversasDaSemana.isEmpty()) return 0
-        val trechos = arquivo.trechos()
-        return withContext(dispatcherCalculo) {
-            sessoesNaSemana(
-                analises = analisesDaSemana,
-                conversas = conversasDaSemana,
-                agora = agora,
-                zona = zona,
-                tempos = trechos,
-            )
-        }
+        return contarSessoesNaSemana(analisesDaSemana, conversasDaSemana, agora)
     }
 
     override suspend fun resumoSequencia(agora: Long): ResumoSequencia =
@@ -106,8 +88,7 @@ class ServicoProgressoPadrao(
                         zona = zona,
                         diasProtegidosSalvos = diasSalvos,
                     )
-                val sequenciaEmRisco =
-                    resultado.resumo.diasConsecutivos > 0 && !resultado.resumo.praticouHoje
+                val sequenciaEmRisco = resultado.resumo.diasConsecutivos > 0 && !resultado.resumo.praticouHoje
                 val daSemana =
                     if (incluirSessoesNaSemana && !sequenciaEmRisco) {
                         filtrarAvaliadasNaSemana(sessoesAtuais, conversasAtuais, agora)
@@ -118,26 +99,9 @@ class ServicoProgressoPadrao(
             }
         persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
         val (analisesDaSemana, conversasDaSemana) = sessoesDaSemana
-        if (analisesDaSemana.isEmpty() && conversasDaSemana.isEmpty()) {
-            return ResumoLembreteDiario(
-                sequencia = resultadoSequencia.resumo,
-                sessoesNaSemana = 0,
-            )
-        }
-        val trechos = arquivo.trechos()
-        val naSemana =
-            withContext(dispatcherCalculo) {
-                sessoesNaSemana(
-                    analises = analisesDaSemana,
-                    conversas = conversasDaSemana,
-                    agora = agora,
-                    zona = zona,
-                    tempos = trechos,
-                )
-            }
         return ResumoLembreteDiario(
             sequencia = resultadoSequencia.resumo,
-            sessoesNaSemana = naSemana,
+            sessoesNaSemana = contarSessoesNaSemana(analisesDaSemana, conversasDaSemana, agora),
         )
     }
 
@@ -146,92 +110,82 @@ class ServicoProgressoPadrao(
      * revisões, diário, ciclos e trechos), sem consultas por caso nem leituras duplicadas (M05).
      */
     override suspend fun resumoInicio(agora: Long): ResumoInicio {
-        val casosAtuais = casos.listar()
-        val sessoesAtuais = sessoes.listar()
-        val conversasAtuais = conversas.listar()
-        val mapasAtuais = arquivo.mapas()
+        val dados = carregarDadosBase()
         val revisoesAtuais = arquivo.revisoes()
-        val diarioAtual = arquivo.diario()
-        val ciclosAtuais = arquivo.ciclos()
-        val trechosAtuais = arquivo.trechos()
         val diasSalvos = config?.carregar()?.diasProtegidosSequencia.orEmpty()
 
         val (resumo, resultadoSequencia) =
             withContext(dispatcherCalculo) {
-                val (metricas, resultadoSeq) =
-                    calcularMetricasPuramente(
-                        casosAtuais = casosAtuais,
-                        sessoesAtuais = sessoesAtuais,
-                        conversasAtuais = conversasAtuais,
-                        mapasAtuais = mapasAtuais,
-                        diarioAtual = diarioAtual,
-                        ciclosAtuais = ciclosAtuais,
-                        trechosAtuais = trechosAtuais,
-                        diasSalvos = diasSalvos,
-                        agora = agora,
-                    )
-                val estado = estadoParaCasoDoDia(sessoesAtuais, conversasAtuais)
+                val (metricas, resultadoSeq) = calcularMetricasPuramente(dados, diasSalvos, agora)
+                val estado = estadoParaCasoDoDia(dados.sessoes, dados.conversas)
                 val inicio =
                     ResumoInicio(
-                        casos = casosAtuais,
-                        sessoes = sessoesAtuais,
-                        conversas = conversasAtuais,
-                        mapas = mapasAtuais,
+                        casos = dados.casos,
+                        sessoes = dados.sessoes,
+                        conversas = dados.conversas,
+                        mapas = dados.mapas,
                         revisoes = revisoesAtuais,
                         metricas = metricas,
                         revisoesPendentes = pendentes(revisoesAtuais, agora).size,
                         revisoesProximas = proximas(revisoesAtuais, agora).size,
                         revisoesSuspensas = suspensas(revisoesAtuais).size,
-                        casoDoDia = escolherCasoDoDia(casosAtuais, estado.comAnalise, estado.comConversa),
+                        casoDoDia = escolherCasoDoDia(dados.casos, estado.comAnalise, estado.comConversa),
                     )
                 inicio to resultadoSeq
             }
-        persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
+        persistirProtecaoSequencia(resultadoSequencia, dados.sessoes, dados.conversas)
         return resumo
     }
 
+    private suspend fun carregarDadosBase(ciclos: List<CicloProgresso>? = null): DadosBaseProgresso =
+        DadosBaseProgresso(
+            casos = casos.listar(),
+            sessoes = sessoes.listar(),
+            conversas = conversas.listar(),
+            mapas = arquivo.mapas(),
+            diario = arquivo.diario(),
+            ciclos = ciclos ?: arquivo.ciclos(),
+            trechos = arquivo.trechos(),
+        )
+
+    private suspend fun contarSessoesNaSemana(
+        analises: List<SessaoAnalise>,
+        conversas: List<SessaoConversa>,
+        agora: Long,
+    ): Int {
+        if (analises.isEmpty() && conversas.isEmpty()) return 0
+        val trechos = arquivo.trechos()
+        return withContext(dispatcherCalculo) {
+            sessoesNaSemana(
+                analises = analises,
+                conversas = conversas,
+                agora = agora,
+                zona = zona,
+                tempos = trechos,
+            )
+        }
+    }
+
     private suspend fun calcularMetricas(
-        casosAtuais: List<contraprova.caso.Caso>,
-        sessoesAtuais: List<SessaoAnalise>,
-        conversasAtuais: List<SessaoConversa>,
-        mapasAtuais: List<MapaPontosCegos>,
-        diarioAtual: List<EntradaDiario>,
-        ciclosAtuais: List<CicloProgresso>,
-        trechosAtuais: Map<String, List<TrechoAtivo>>,
+        dados: DadosBaseProgresso,
         agora: Long,
     ): MetricasD9 {
         val diasSalvos = config?.carregar()?.diasProtegidosSequencia.orEmpty()
         val (metricas, resultadoSequencia) =
             withContext(dispatcherCalculo) {
-                calcularMetricasPuramente(
-                    casosAtuais = casosAtuais,
-                    sessoesAtuais = sessoesAtuais,
-                    conversasAtuais = conversasAtuais,
-                    mapasAtuais = mapasAtuais,
-                    diarioAtual = diarioAtual,
-                    ciclosAtuais = ciclosAtuais,
-                    trechosAtuais = trechosAtuais,
-                    diasSalvos = diasSalvos,
-                    agora = agora,
-                )
+                calcularMetricasPuramente(dados, diasSalvos, agora)
             }
-        persistirProtecaoSequencia(resultadoSequencia, sessoesAtuais, conversasAtuais)
+        persistirProtecaoSequencia(resultadoSequencia, dados.sessoes, dados.conversas)
         return metricas
     }
 
     private fun calcularMetricasPuramente(
-        casosAtuais: List<contraprova.caso.Caso>,
-        sessoesAtuais: List<SessaoAnalise>,
-        conversasAtuais: List<SessaoConversa>,
-        mapasAtuais: List<MapaPontosCegos>,
-        diarioAtual: List<EntradaDiario>,
-        ciclosAtuais: List<CicloProgresso>,
-        trechosAtuais: Map<String, List<TrechoAtivo>>,
+        dados: DadosBaseProgresso,
         diasSalvos: List<String>,
         agora: Long,
     ): Pair<MetricasD9, ResultadoSequencia> {
-        val mapas = mapasValidos(casosAtuais, sessoesAtuais, mapasAtuais)
-        val avaliadas = sessoesAvaliadas(sessoesAtuais, conversasAtuais, trechosAtuais)
+        val mapas = mapasValidos(dados.casos, dados.sessoes, dados.mapas)
+        val avaliadas = sessoesAvaliadas(dados.sessoes, dados.conversas, dados.trechos)
         val resultadoSequencia =
             calcularSequencia(
                 avaliadas = avaliadas,
@@ -242,13 +196,13 @@ class ServicoProgressoPadrao(
         val metricas =
             metricasD9(
                 mapas = mapas,
-                analises = sessoesAtuais,
-                conversas = conversasAtuais,
-                diario = diarioAtual,
+                analises = dados.sessoes,
+                conversas = dados.conversas,
+                diario = dados.diario,
                 avaliadas = avaliadas,
                 agora = agora,
                 zona = zona,
-                ciclo = cicloMostrado(ciclosAtuais, agora),
+                ciclo = cicloMostrado(dados.ciclos, agora),
                 sequenciaCalculada = resultadoSequencia.resumo,
             )
         return metricas to resultadoSequencia
@@ -304,23 +258,20 @@ class ServicoProgressoPadrao(
         agora: Long,
     ): Pair<List<SessaoAnalise>, List<SessaoConversa>> {
         val (de, ate) = limitesSemanaCivil(agora, zona)
-        val analisesDaSemana =
-            analises.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
-        val conversasDaSemana =
-            conversasAtuais.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        val analisesDaSemana = analises.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
+        val conversasDaSemana = conversasAtuais.filter { s -> s.avaliacao?.avaliadaEm?.let { it in de until ate } == true }
         return analisesDaSemana to conversasDaSemana
     }
 
     private fun mapasValidos(
-        casosAtuais: List<contraprova.caso.Caso>,
+        casosAtuais: List<Caso>,
         sessoesAtuais: List<SessaoAnalise>,
         mapasAtuais: List<MapaPontosCegos>,
     ): List<MapaPontosCegos> {
         val idsCasos = casosAtuais.map { it.id }.toSet()
         val sessoesPorId = sessoesAtuais.associateBy { it.id }
         return mapasAtuais.filter { mapa ->
-            mapa.casoId in idsCasos &&
-                sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
+            mapa.casoId in idsCasos && sessoesPorId[mapa.sessaoId]?.let { mapaCorrespondeASessao(mapa, it) } == true
         }
     }
 
@@ -346,22 +297,17 @@ class ServicoProgressoPadrao(
         val mostrado = cicloMostrado(ciclos, agora)
         val anteriores = ciclos.filter { it != mostrado }.sortedByDescending { it.inicioMs }
         if (anteriores.isEmpty()) return emptyList()
-        val casosAtuais = casos.listar()
-        val sessoesAtuais = sessoes.listar()
-        val conversasAtuais = conversas.listar()
-        val mapasAtuais = arquivo.mapas()
-        val diarioAtual = arquivo.diario()
-        val trechosAtuais = arquivo.trechos()
+        val dados = carregarDadosBase(ciclos = ciclos)
         return withContext(dispatcherCalculo) {
-            val mapas = mapasValidos(casosAtuais, sessoesAtuais, mapasAtuais)
-            val avaliadas = sessoesAvaliadas(sessoesAtuais, conversasAtuais, trechosAtuais)
+            val mapas = mapasValidos(dados.casos, dados.sessoes, dados.mapas)
+            val avaliadas = sessoesAvaliadas(dados.sessoes, dados.conversas, dados.trechos)
             anteriores.map {
                 calcularCiclo(
                     ciclo = it,
                     mapas = mapas,
-                    analises = sessoesAtuais,
-                    diario = diarioAtual,
-                    conversas = conversasAtuais,
+                    analises = dados.sessoes,
+                    diario = dados.diario,
+                    conversas = dados.conversas,
                     avaliadas = avaliadas,
                     zona = zona,
                 )
@@ -468,7 +414,7 @@ class ServicoProgressoPadrao(
      * A IA é chamada antes, fora da transação.
      */
     override suspend fun aposAnalise(
-        caso: contraprova.caso.Caso,
+        caso: Caso,
         sessao: SessaoAnalise,
     ): MapaPontosCegos {
         val mapa = mapeador.mapear(caso, sessao).copy(sessaoAtualizadaEm = sessao.atualizadaEm)
@@ -483,8 +429,7 @@ class ServicoProgressoPadrao(
     override suspend fun aposConversa(sessao: SessaoConversa) {
         val comentarios =
             sessao.avaliacao?.comentarios.orEmpty().filter {
-                it.tipo ==
-                    contraprova.conversa.TipoComentario.PONTO_FRACO
+                it.tipo == TipoComentario.PONTO_FRACO
             }
         if (comentarios.isEmpty()) return
         val falasPorId = sessao.mensagens.associateBy { it.id }
@@ -515,13 +460,11 @@ class ServicoProgressoPadrao(
     ): MapaPontosCegos? {
         val mapa =
             arquivo.mapaPorSessao(sessaoId)?.takeIf {
-                sessaoAtualizadaEm == null ||
-                    it.sessaoAtualizadaEm == sessaoAtualizadaEm
+                sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm
             }
                 ?: return null
         if (mapa.esquecidos.isEmpty()) return mapa
-        val candidatas =
-            mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
+        val candidatas = mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
         // Checagem barata primeiro: consulta indexada só pelas chaves candidatas, sem ler nem decodificar a tabela.
         val jaExistentes = arquivo.chavesExistentes(OrigemRevisao.PONTO_CEGO, candidatas)
         val incompleta =
@@ -567,4 +510,14 @@ class ServicoProgressoPadrao(
         if (trecho.fimMs <= trecho.inicioMs) return
         arquivo.salvarTrecho(sessaoId, trecho)
     }
+
+    private data class DadosBaseProgresso(
+        val casos: List<Caso>,
+        val sessoes: List<SessaoAnalise>,
+        val conversas: List<SessaoConversa>,
+        val mapas: List<MapaPontosCegos>,
+        val diario: List<EntradaDiario>,
+        val ciclos: List<CicloProgresso>,
+        val trechos: Map<String, List<TrechoAtivo>>,
+    )
 }

@@ -52,7 +52,7 @@ class InicioCicloComposeTest {
 
         compose.onNodeWithText("Iniciar quatro semanas").performScrollTo().performClick()
         compose.onNodeWithText("Confirmar").performClick()
-        esperar("Ciclo de 4 semanas")
+        esperar("Semana 1 de 4")
 
         assertEquals(1, progresso.inicios)
         compose.onNodeWithText("Iniciar quatro semanas").assertDoesNotExist()
@@ -67,7 +67,7 @@ class InicioCicloComposeTest {
         compose.onNodeWithText("Confirmar").performClick()
         esperar("Não foi possível iniciar o ciclo")
         compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
-        esperar("Ciclo de 4 semanas")
+        esperar("Semana 1 de 4")
 
         assertEquals(2, progresso.inicios)
     }

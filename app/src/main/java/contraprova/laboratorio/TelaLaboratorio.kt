@@ -4,23 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,13 +31,24 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.caso.Caso
 import contraprova.conversa.AvaliadorConversaIa
-import contraprova.ui.BotaoVoltarPadrao
+import contraprova.ui.Botao
+import contraprova.ui.ChipEscolha
+import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EstadoCarregamento
 import contraprova.ui.EstadoTela
+import contraprova.ui.Fileira
+import contraprova.ui.Fio
+import contraprova.ui.LinhaLigaDesliga
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroLocal
+import contraprova.ui.Tela
+import contraprova.ui.Titulo
+import contraprova.ui.TopoTela
 import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -64,18 +66,18 @@ fun TelaLaboratorio(
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     BackHandler(onBack = onVoltar)
+    val tintas = LocalTintas.current
     var estadoCaso by remember { mutableStateOf<EstadoTela<Caso>>(EstadoTela.Carregando) }
     var recarga by remember { mutableIntStateOf(0) }
     LaunchedEffect(recarga) {
         estadoCaso = EstadoTela.Carregando
-        estadoCaso =
-            executarEstadoTela(mensagemPadrao = "Não foi possível carregar o caso do laboratório.") { carregarCaso() }
+        estadoCaso = executarEstadoTela(mensagemPadrao = "Não foi possível carregar o caso do laboratório.") { carregarCaso() }
     }
     val caso = (estadoCaso as? EstadoTela.Sucesso)?.dados
 
     var marcados by rememberSaveable(stateSaver = SaverParesMarcados) { mutableStateOf(SituacaoPar.entries.toSet()) }
     var candidata by rememberSaveable { mutableStateOf(RoteiroLab.IGUAL) }
-    // Zero = nada executado. Cada clique em Executar cria uma rodada; mudar pares ou versão a zera.
+    // Zero = nada executado. Cada clique em Comparar cria uma rodada; mudar pares ou versão a zera.
     var rodada by rememberSaveable { mutableIntStateOf(0) }
     var resultado by remember { mutableStateOf<ResultadoLab?>(null) }
 
@@ -87,64 +89,100 @@ fun TelaLaboratorio(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
-    ) {
-        BotaoVoltarPadrao(onClick = onVoltar)
-        Text(
-            "Laboratório de IA",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            "Área de diagnóstico, separada do treino. Nada daqui entra no seu histórico, na agenda ou nas métricas.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "Usa respostas simuladas: confere as regras do app, não a qualidade de um modelo real.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val emExecucao = rodada > 0 && resultado == null
 
-        when (val estado = estadoCaso) {
-            EstadoTela.Carregando -> EstadoCarregamento("Carregando o caso do laboratório…")
-            is EstadoTela.Erro ->
-                PainelErroLocal(
-                    mensagem = estado.mensagem,
-                    titulo = estado.titulo,
-                    onTentarDeNovo = { recarga++ },
-                )
-            is EstadoTela.Sucesso -> {
-                val emExecucao = rodada > 0 && resultado == null
-                SecaoPares(marcados) { novos ->
-                    marcados = novos
-                    rodada = 0
-                }
-                SecaoVersoes(candidata) { escolhida ->
-                    if (escolhida != candidata) {
-                        candidata = escolhida
-                        rodada = 0
+    Tela(
+        cor = tintas.papel,
+        topo = {
+            TopoTela(
+                titulo = "Laboratório",
+                subtitulo = "Respostas simuladas, sem custo",
+                onVoltar = onVoltar,
+            )
+        },
+        rodape =
+            if (estadoCaso is EstadoTela.Sucesso) {
+                {
+                    if (marcados.isEmpty()) {
+                        Text(
+                            text = "Escolha ao menos um par.",
+                            color = tintas.tinta2,
+                            style = Escala.apoio,
+                        )
+                    }
+                    Botao(
+                        enabled = marcados.isNotEmpty() && !emExecucao,
+                        onClick = { rodada++ },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val rotulo =
+                            when {
+                                emExecucao -> "Comparando…"
+                                marcados.size == 1 -> "Comparar 1 par"
+                                else -> "Comparar ${marcados.size} pares"
+                            }
+                        Text(rotulo)
                     }
                 }
-                SecaoCusto(avaliacoesPrevistas(marcados.size))
-                Button(
-                    enabled = marcados.isNotEmpty() && !emExecucao,
-                    onClick = { rodada++ },
-                ) {
-                    Text(if (emExecucao) "Executando…" else "Executar")
-                }
-                if (marcados.isEmpty()) {
-                    Text("Escolha ao menos um par.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (rodada > 0) {
-                    val atual = resultado
-                    if (atual != null) SecaoResultado(atual) else Text("Executando…")
+            } else {
+                null
+            },
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = "A versão nova pode substituir a atual?",
+                modifier =
+                    Modifier
+                        .padding(horizontal = MARGEM_TELA)
+                        .semantics { heading() },
+                style = Escala.titulo2.copy(fontSize = 31.sp, lineHeight = 34.sp),
+            )
+            Text(
+                text = "Escolha os pares de falas para comparar.",
+                color = tintas.tinta2,
+                style = Escala.corpo,
+                modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 8.dp, bottom = 12.dp),
+            )
+
+            when (val estado = estadoCaso) {
+                EstadoTela.Carregando ->
+                    EstadoCarregamento(
+                        "Carregando o caso do laboratório…",
+                        Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    )
+                is EstadoTela.Erro ->
+                    PainelErroLocal(
+                        mensagem = estado.mensagem,
+                        titulo = estado.titulo,
+                        onTentarDeNovo = { recarga++ },
+                        modifier = Modifier.padding(horizontal = MARGEM_TELA),
+                    )
+                is EstadoTela.Sucesso -> {
+                    SecaoPares(marcados) { novos ->
+                        marcados = novos
+                        rodada = 0
+                    }
+                    Fio()
+                    SecaoVersoes(candidata, marcados.size) { escolhida ->
+                        if (escolhida != candidata) {
+                            candidata = escolhida
+                            rodada = 0
+                        }
+                    }
+                    if (rodada > 0) {
+                        Fio()
+                        val atual = resultado
+                        if (atual != null) {
+                            SecaoResultado(atual)
+                        } else {
+                            Text(
+                                text = "Comparando…",
+                                color = tintas.tinta2,
+                                style = Escala.apoio,
+                                modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -167,116 +205,100 @@ private fun SecaoPares(
     marcados: Set<SituacaoPar>,
     aoAlterar: (Set<SituacaoPar>) -> Unit,
 ) {
-    Text("1. Pares", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     SituacaoPar.entries.forEach { situacao ->
         val marcado = situacao in marcados
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(
-                    value = marcado,
-                    role = Role.Checkbox,
-                    onValueChange = { novo -> aoAlterar(if (novo) marcados + situacao else marcados - situacao) },
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = marcado, onCheckedChange = null)
-            Text(situacao.rotulo(), modifier = Modifier.padding(start = Espacamento.sm))
-        }
+        Fio()
+        LinhaLigaDesliga(
+            titulo = situacao.rotulo(),
+            ligado = marcado,
+            onMudar = { novo -> aoAlterar(if (novo) marcados + situacao else marcados - situacao) },
+            recuo = PaddingValues(horizontal = MARGEM_TELA, vertical = 8.dp),
+        )
     }
 }
 
 @Composable
 private fun SecaoVersoes(
     candidata: RoteiroLab,
+    quantidadePares: Int,
     aoEscolher: (RoteiroLab) -> Unit,
 ) {
-    Text("2. Versões", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    Text("Referência: roteiro aprovado", style = MaterialTheme.typography.bodyMedium)
-    Column(Modifier.selectableGroup()) {
-        RoteiroLab.entries.filter { it != RoteiroLab.REFERENCIA }.forEach { versao ->
-            val selecionada = versao == candidata
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = selecionada,
-                        onClick = { aoEscolher(versao) },
-                        role = Role.RadioButton,
-                    ).padding(vertical = Espacamento.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = selecionada, onClick = null)
-                Column(Modifier.padding(start = Espacamento.sm)) {
-                    Text(versao.rotulo, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        versao.descricao,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    val tintas = LocalTintas.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "Versão candidata",
+            style = Escala.titulo3,
+            modifier = Modifier.semantics { heading() },
+        )
+        Fileira(Modifier.selectableGroup()) {
+            RoteiroLab.entries.filter { it != RoteiroLab.REFERENCIA }.forEach { versao ->
+                ChipEscolha(
+                    rotulo = versao.rotulo,
+                    marcado = versao == candidata,
+                    onClick = { aoEscolher(versao) },
+                )
             }
         }
+        Text(candidata.descricao, color = tintas.tinta2, style = Escala.apoio)
+        Text(
+            text = "${avaliacoesPrevistas(quantidadePares)} avaliações simuladas · Sem custo",
+            color = tintas.tinta2,
+            style = Escala.apoio,
+        )
     }
-}
-
-@Composable
-private fun SecaoCusto(avaliacoes: Int) {
-    Text("3. Custo", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    Text("$avaliacoes avaliações simuladas. Nenhuma chamada de IA, sem custo.")
-    Text(
-        "Execução com IA real: ainda indisponível. Depende do login e da sua autorização.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
 private fun SecaoResultado(resultado: ResultadoLab) {
+    val tintas = LocalTintas.current
     val comparacao = resultado.comparacao
-    // O botão Executar fica no fim da tela: sem rolar, o veredito apareceria fora da área visível.
     val veredito = remember { BringIntoViewRequester() }
     LaunchedEffect(resultado) { veredito.bringIntoView() }
-    Text("Resultado", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    Text(
-        comparacao.veredito.titulo(),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.bringIntoViewRequester(veredito).semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    Text(comparacao.veredito.explicacao(), style = MaterialTheme.typography.bodyMedium)
-    val mediaRef = resultado.notaMediaReferencia
-    val mediaCand = resultado.notaMediaCandidata
-    if (comparacao.veredito != Veredito.INCOMPLETA && mediaRef != null && mediaCand != null) {
-        Text("Média das notas por critério: referência ${mediaRef.decimal()}, candidata ${mediaCand.decimal()}")
-    }
-    Text(
-        "Divergências (${resultado.divergencias.size})",
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.semantics { heading() },
-    )
-    if (resultado.divergencias.isEmpty()) {
-        Text("Sem divergências.")
-    }
-    resultado.divergencias.forEach { d ->
-        Recolhivel("${d.situacao.rotulo()}: ${CRITERIOS_LAB[d.criterio] ?: "Critério"}") {
-            Text("Esperado: ${if (d.esperado == ESPERADO_BOA_SUPERA) "nota maior na fala boa que na fraca" else d.esperado}")
-            Text("Obtido: ${d.obtido.replace("boa=", "fala boa ").replace(" fraca=", ", fala fraca ")}")
-            val turno = d.turno
-            if (turno == null) {
-                Text("A avaliação não citou a fala que mudou.")
-            } else {
-                // Só a fala do gerente fictício muda entre os lados do par.
-                Text("Fala do gerente: «${turno.texto}»")
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = comparacao.veredito.titulo(),
+            style = Escala.titulo3,
+            modifier = Modifier.bringIntoViewRequester(veredito).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Text(comparacao.veredito.explicacao(), color = tintas.tinta, style = Escala.corpo)
+        val mediaRef = resultado.notaMediaReferencia
+        val mediaCand = resultado.notaMediaCandidata
+        if (comparacao.veredito != Veredito.INCOMPLETA && mediaRef != null && mediaCand != null) {
+            Text(
+                text = "Média das notas por critério: referência ${mediaRef.decimal()}, candidata ${mediaCand.decimal()}",
+                color = tintas.tinta2,
+                style = Escala.apoio,
+            )
+        }
+        Titulo("Divergências (${resultado.divergencias.size})", estilo = Escala.titulo3)
+        if (resultado.divergencias.isEmpty()) {
+            Text("Sem divergências.", color = tintas.tinta2, style = Escala.corpo)
+        }
+        resultado.divergencias.forEach { d ->
+            Recolhivel("${d.situacao.rotulo()}: ${CRITERIOS_LAB[d.criterio] ?: "Critério"}") {
+                Text("Esperado: ${if (d.esperado == ESPERADO_BOA_SUPERA) "nota maior na fala boa que na fraca" else d.esperado}")
+                Text("Obtido: ${d.obtido.replace("boa=", "fala boa ").replace(" fraca=", ", fala fraca ")}")
+                val turno = d.turno
+                if (turno == null) {
+                    Text("A avaliação não citou a fala que mudou.")
+                } else {
+                    Text("Fala do gerente: «${turno.texto}»")
+                }
             }
         }
-    }
-    Recolhivel("Detalhes técnicos") {
-        if (comparacao.motivos.isEmpty()) {
-            Text("Nenhum motivo registrado.")
-        } else {
-            comparacao.motivos.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Recolhivel("Detalhes técnicos") {
+            if (comparacao.motivos.isEmpty()) {
+                Text("Nenhum motivo registrado.")
+            } else {
+                comparacao.motivos.forEach { Text(it, style = Escala.apoio) }
+            }
         }
     }
 }
@@ -287,6 +309,7 @@ private fun Recolhivel(
     titulo: String,
     conteudo: @Composable () -> Unit,
 ) {
+    val tintas = LocalTintas.current
     var aberta by rememberSaveable(titulo) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -299,11 +322,11 @@ private fun Recolhivel(
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(titulo, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(titulo, style = Escala.corpo, modifier = Modifier.weight(1f))
             Text(
                 if (aberta) "Ocultar" else "Ver",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                style = Escala.apoio,
+                color = tintas.azulTexto,
                 modifier = Modifier.padding(start = Espacamento.sm),
             )
         }

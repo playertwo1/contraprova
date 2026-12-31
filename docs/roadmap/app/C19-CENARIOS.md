@@ -4,6 +4,8 @@
 
 **Planejada · CP19 aberto** — CP4 e CP6. Compartilhar a origem das falas com C10 quando disponível.
 
+> **29/12/2026** — O treinador já está em código (`conversa/TreinadorConversa.kt`). Pela [sequência aprovada](../APP.md#interface-nova-e-clientes--proposta-de-29122026), catálogo e pares vão para [C24](C24-CLIENTES.md), níveis e rubricas para [C25](C25-DIFICULDADE.md), dois decisores e editor para [C27](C27-MESA-AUTORIA.md). Esta fase encerra como dividida.
+
 Treinar a mesma competência com personagens, interesses e níveis de resistência distintos.
 
 **Referência** — ConteudoV2Test, VariedadeTest, Motor.mesclarConteudo, obterDicaTreinador, Prompts e content/.

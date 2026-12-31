@@ -19,6 +19,8 @@ import contraprova.analise.Investigador
 import contraprova.analise.InvestigadorIa
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.ArquivoCasosRoom
+import contraprova.caso.ArquivoMarcas
+import contraprova.caso.ArquivoMarcasRoom
 import contraprova.caso.GeradorCaso
 import contraprova.caso.GeradorCasoIa
 import contraprova.conversa.ArquivoConversas
@@ -111,6 +113,8 @@ object Dependencias {
         private set
     lateinit var arquivoConversas: ArquivoConversas
         private set
+    lateinit var arquivoMarcas: ArquivoMarcas
+        private set
     lateinit var progresso: ServicoProgresso
         private set
 
@@ -146,8 +150,7 @@ object Dependencias {
                 )
             arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
             geradorCaso = GeradorCasoIa(provedorIa)
-            investigador =
-                InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
+            investigador = InvestigadorIa(provedorIa, System::currentTimeMillis, { UUID.randomUUID().toString() })
             arquivoSessoes = ArquivoSessoesRoom(RepositorioSessoes(banco.sessaoDao()))
             avisoCota = AvisoCotaRecente(registroCota, System::currentTimeMillis)
             contraditor = ContraditorIa(provedorIa, System::currentTimeMillis)
@@ -157,6 +160,7 @@ object Dependencias {
             treinadorConversa = TreinadorConversaIa(provedorIa)
             avaliadorConversa = AvaliadorConversaIa(provedorIa, System::currentTimeMillis)
             arquivoConversas = ArquivoConversasRoom(RepositorioSessoes(banco.sessaoDao()))
+            arquivoMarcas = ArquivoMarcasRoom(banco.documentoDao())
             progresso =
                 ServicoProgressoPadrao(
                     ArquivoProgressoRoom(banco.progressoDao()),
@@ -218,8 +222,14 @@ internal fun resolverDestinoNovoIntent(
 class MainActivity : ComponentActivity() {
     private var destinoNotificacao by mutableStateOf<Rota?>(null)
 
+    private companion object {
+        var aberturaIniciada = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val aberturaFria = savedInstanceState == null && !aberturaIniciada
+        aberturaIniciada = true
         enableEdgeToEdge()
         Dependencias.inicializar(applicationContext)
         criarCanalLembretes(applicationContext)
@@ -243,6 +253,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 destinoNotificacao = destinoNotificacao,
+                aberturaFria = aberturaFria,
+                oferecerPrimeiraDecisao = true,
                 aoConsumirDestinoNotificacao = {
                     destinoNotificacao = null
                     intent?.removeExtra(EXTRA_DESTINO_NOTIFICACAO)

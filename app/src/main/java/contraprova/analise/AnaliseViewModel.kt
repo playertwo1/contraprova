@@ -1,7 +1,6 @@
 package contraprova.analise
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.caso.Caso
 import contraprova.dados.RegistroFalhas
@@ -87,12 +86,7 @@ class AnaliseViewModel(
                 _estado.value =
                     _estado.value.copy(
                         restaurando = false,
-                        erroRecuperacao =
-                            if (mudou) {
-                                null
-                            } else {
-                                "Não foi possível recuperar a análise."
-                            },
+                        erroRecuperacao = if (mudou) null else "Não foi possível recuperar a análise.",
                     )
             }
         }
@@ -108,9 +102,7 @@ class AnaliseViewModel(
             try {
                 if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
                 gravarSeAtual(atualizada)
-                if (_estado.value.sessao ==
-                    atualizada
-                ) {
+                if (_estado.value.sessao == atualizada) {
                     _estado.value = _estado.value.copy(salvando = false)
                 }
             } catch (e: CancellationException) {
@@ -127,9 +119,7 @@ class AnaliseViewModel(
                 throw e
             } catch (e: Exception) {
                 RegistroFalhas.registrar("salvar análise", e)
-                if (_estado.value.sessao ==
-                    atualizada
-                ) {
+                if (_estado.value.sessao == atualizada) {
                     _estado.value =
                         _estado.value.copy(
                             salvando = false,
@@ -172,13 +162,6 @@ class AnaliseViewModel(
         id: String,
         fallback: SessaoAnalise,
     ) = restaurar(id, fallback)
-
-    fun marcarOperacao(
-        carregando: Boolean,
-        erro: String? = null,
-    ) {
-        _estado.value = _estado.value.copy(carregando = carregando, erro = erro)
-    }
 
     private fun <T> executarTrabalhoIa(
         slot: SlotTrabalhoIa,
@@ -309,16 +292,5 @@ class AnaliseViewModel(
                 erroContraprova = null,
                 erroAvaliacao = null,
             )
-    }
-
-    class Factory(
-        private val arquivo: ArquivoSessoes,
-        private val inicial: SessaoAnalise,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(AnaliseViewModel::class.java))
-            return AnaliseViewModel(arquivo, inicial) as T
-        }
     }
 }

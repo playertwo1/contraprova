@@ -44,8 +44,7 @@ fun compararVersoes(
 ): ResultadoComparacao {
     val condicoes = divergenciaDeCondicoes(referencia, candidata)
     if (condicoes.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, condicoes)
-    val incompletude =
-        incompletudeDe(referencia) + incompletudeDe(candidata) + conjuntoDivergente(referencia, candidata)
+    val incompletude = incompletudeDe(referencia) + incompletudeDe(candidata) + conjuntoDivergente(referencia, candidata)
     if (incompletude.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, incompletude)
     val motivos = violacoesDaCandidata(candidata) + regressaoDeMedia(referencia, candidata)
     val veredito = if (motivos.isEmpty()) Veredito.PROMOVER else Veredito.RECUSAR

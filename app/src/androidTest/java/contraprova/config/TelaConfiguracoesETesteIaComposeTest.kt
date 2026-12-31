@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -104,19 +106,19 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Voltar").assertIsDisplayed()
-        val limitesVoltar = compose.onNodeWithText("Voltar").getUnclippedBoundsInRoot()
+        val voltar = compose.onNodeWithContentDescription("Voltar").assertIsDisplayed()
+        val limitesVoltar = voltar.getUnclippedBoundsInRoot()
         assertTrue(
-            "BotaoVoltarPadrao deve manter alvo de toque mínimo de 48dp",
+            "Botão voltar deve manter alvo de toque mínimo de 48dp",
             (limitesVoltar.bottom - limitesVoltar.top) >= 48.dp,
         )
-        compose.onNode(isHeading()).assertIsDisplayed()
-        compose.onNodeWithText("Teste de IA").assertIsDisplayed()
+        compose.onNode(isHeading() and hasText("Testar a IA")).assertIsDisplayed()
+        compose.onNode(hasClickAction() and hasText("Testar a IA")).assertIsDisplayed()
         compose.onNodeWithText("Ajustes").assertDoesNotExist()
     }
 
     @Test
-    fun conteinerPrincipalExibeBarraInferiorEmAjustes() {
+    fun conteinerPrincipalOcultaBarraInferiorEmAjustes() {
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) {
                 ConteinerPrincipalApp(rotaAtual = Rota.AJUSTES, aoSelecionarRota = {}) {
@@ -129,11 +131,11 @@ class TelaConfiguracoesETesteIaComposeTest {
         }
 
         compose.onNode(hasText("Ajustes") and isHeading()).assertIsDisplayed()
-        compose.onNode(hasText("Ajustes") and !isHeading()).assertIsDisplayed()
-        compose.onNodeWithText("Voltar", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Início").assertIsDisplayed()
-        compose.onNodeWithText("Casos").assertIsDisplayed()
-        compose.onNodeWithText("Progresso").assertIsDisplayed()
+        compose.onNode(hasText("Ajustes") and !isHeading()).assertDoesNotExist()
+        compose.onNodeWithText("Início").assertDoesNotExist()
+        compose.onNodeWithText("Casos").assertDoesNotExist()
+        compose.onNodeWithText("Clientes").assertDoesNotExist()
+        compose.onNodeWithText("Progresso").assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +161,7 @@ class TelaConfiguracoesETesteIaComposeTest {
 
         val noSistema =
             compose
-                .onNode(hasText("Sistema") and isSelectable() and hasAnyAncestor(grupoTema))
+                .onNode(hasText("Do sistema") and isSelectable() and hasAnyAncestor(grupoTema))
                 .assertIsDisplayed()
                 .assertIsSelected()
         val noClaro =
@@ -197,6 +199,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
         compose.onNodeWithText("Exportar backup").assertIsEnabled()
         compose.onNodeWithText("Importar backup").assertIsEnabled()
 
@@ -227,7 +230,7 @@ class TelaConfiguracoesETesteIaComposeTest {
                 }
             }
 
-            compose.onNodeWithText("Ditado por voz").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Guardar o ritmo das falas").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Retirar autorização").performScrollTo().performClick()
 
             compose.onNodeWithText("Autorização retirada.").performScrollTo().assertIsDisplayed()
@@ -252,10 +255,10 @@ class TelaConfiguracoesETesteIaComposeTest {
                 }
             }
 
-            compose.onNodeWithText("Guardar o ritmo das falas ditadas").performScrollTo().assertIsOff()
-            compose.onNodeWithText("Guardar o ritmo das falas ditadas").performClick()
+            compose.onNodeWithText("Guardar o ritmo das falas").performScrollTo().assertIsOff()
+            compose.onNodeWithText("Guardar o ritmo das falas").performClick()
 
-            compose.onNodeWithText("Guardar o ritmo das falas ditadas").assertIsOn()
+            compose.onNodeWithText("Guardar o ritmo das falas").assertIsOn()
             assertTrue(ritmoAutorizado(contexto))
         } finally {
             retirarConsentimentoDitado(contexto)
@@ -277,7 +280,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
 
             compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Ditado por voz").assertDoesNotExist()
+            compose.onNodeWithText("Guardar o ritmo das falas").assertDoesNotExist()
         } finally {
             retirarConsentimentoDitado(contexto)
         }
@@ -407,7 +410,7 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNodeWithText("Não foi possível carregar as configurações.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("disco ocupado").assertDoesNotExist()
         compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
-        compose.onNodeWithText("Aparência").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tema").performScrollTo().assertIsDisplayed()
         assertEquals(2, tentativas)
     }
 
@@ -425,34 +428,29 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        val cabecalhoModelos =
+        val botaoBackup =
             compose
-                .onNode(hasText("Modelos por papel") and isHeading())
-                .performScrollTo()
+                .onNode(
+                    hasText("Backup") and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+                ).performScrollTo()
                 .assertIsDisplayed()
-
-        val cabecalhoDiagnostico =
-            compose
-                .onNode(hasText("Diagnóstico (debug)") and isHeading())
-                .performScrollTo()
-                .assertIsDisplayed()
-        val limitesModelos = cabecalhoModelos.getUnclippedBoundsInRoot()
-        val limitesDiagnostico = cabecalhoDiagnostico.getUnclippedBoundsInRoot()
-        assertTrue(
-            "Diagnóstico (debug) deve aparecer abaixo de Modelos por papel",
-            limitesDiagnostico.top > limitesModelos.top,
-        )
 
         val botaoLaboratorio =
             compose
                 .onNode(
-                    hasText("Laboratório de IA") and
+                    hasText("Laboratório") and
                         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
                 ).performScrollTo()
                 .assertIsDisplayed()
+        val limitesBackup = botaoBackup.getUnclippedBoundsInRoot()
         val limitesLaboratorio = botaoLaboratorio.getUnclippedBoundsInRoot()
         assertTrue(
-            "Linha Laboratório de IA deve ter altura mínima de 48dp",
+            "Laboratório deve aparecer abaixo de Backup",
+            limitesLaboratorio.top > limitesBackup.top,
+        )
+        assertTrue(
+            "Linha Laboratório deve ter altura mínima de 48dp",
             (limitesLaboratorio.bottom - limitesLaboratorio.top) >= 48.dp,
         )
         botaoLaboratorio.performClick()
@@ -475,17 +473,15 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNode(hasText("Conta e conexão") and isHeading()).assertIsDisplayed()
-
         val botaoConta =
             compose
                 .onNode(
-                    hasText("Conta") and
+                    hasText("Conta de IA") and
                         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
                 ).assertIsDisplayed()
         val limitesConta = botaoConta.getUnclippedBoundsInRoot()
         assertTrue(
-            "Linha Conta deve ter altura mínima de 48dp",
+            "Linha Conta de IA deve ter altura mínima de 48dp",
             (limitesConta.bottom - limitesConta.top) >= 48.dp,
         )
         botaoConta.performClick()
@@ -493,20 +489,19 @@ class TelaConfiguracoesETesteIaComposeTest {
         val botaoTestarIa =
             compose
                 .onNode(
-                    hasText("Testar IA") and
+                    hasText("Testar a IA") and
                         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
                 ).assertIsDisplayed()
         val limitesTestarIa = botaoTestarIa.getUnclippedBoundsInRoot()
         assertTrue(
-            "Linha Testar IA deve ter altura mínima de 48dp",
+            "Linha Testar a IA deve ter altura mínima de 48dp",
             (limitesTestarIa.bottom - limitesTestarIa.top) >= 48.dp,
         )
         botaoTestarIa.performClick()
 
         assertEquals(1, abriuConta)
         assertEquals(1, testouIa)
-        compose.onNodeWithText("Laboratório de IA").assertDoesNotExist()
-        compose.onNodeWithText("Diagnóstico (debug)").assertDoesNotExist()
+        compose.onNodeWithText("Laboratório").assertDoesNotExist()
     }
 
     @Test
@@ -564,20 +559,20 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+        compose.onNodeWithText("Modelos por papel").performClick()
+        compose.onNodeWithText("Quem inventa os casos").performScrollTo().performClick()
 
-        compose.onNodeWithText("gpt-6.3-astra").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Baixo").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Médio").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Muito alto").performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("gpt-6.3-astra")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Baixo")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Médio")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Alto")).performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Muito alto")).performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().performClick()
-        compose.onNodeWithText("gemini-3.8-flash").performScrollTo().assertIsDisplayed()
+        compose.onNode(isSelectable() and hasText("Google AI Studio (Gemini)")).performScrollTo().performClick()
+        compose.onNode(isSelectable() and hasText("gemini-3.8-flash")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Muito alto").assertDoesNotExist()
 
-        compose.onNodeWithText("Alto").performScrollTo().performClick()
+        compose.onNode(isSelectable() and hasText("Alto")).performScrollTo().performClick()
         compose.onNodeWithText("Salvar").performClick()
         compose.waitForIdle()
 
@@ -585,11 +580,9 @@ class TelaConfiguracoesETesteIaComposeTest {
         assertEquals(TipoProvedorIa.GEMINI, salvo.provedores[Papel.GERADOR])
         assertEquals("gemini-3.8-flash", salvo.modelos[Papel.GERADOR])
         assertEquals(EsforcoRaciocinio.ALTO, salvo.esforcos[Papel.GERADOR])
-        compose
-            .onNodeWithText(
-                "Google AI Studio (Gemini) · gemini-3.8-flash · Esforço: Alto",
-            ).performScrollTo()
-            .assertIsDisplayed()
+        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("gemini-3.8-flash").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Esforço alto").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -603,10 +596,11 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
+        compose.onNodeWithText("Modelos por papel").performClick()
         val botaoModelo =
             compose
                 .onNode(
-                    hasText("Gerador de casos") and
+                    hasText("Quem inventa os casos") and
                         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
                 ).performScrollTo()
                 .assertIsDisplayed()
@@ -615,10 +609,6 @@ class TelaConfiguracoesETesteIaComposeTest {
         assertTrue(
             "Linha de modelo deve ter altura mínima de 48dp",
             (limites.bottom - limites.top) >= 48.dp,
-        )
-        assertTrue(
-            "Linha de modelo deve conter indicação visual de toque mesclada",
-            botaoModelo.fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text == "Alterar" },
         )
     }
 
@@ -633,7 +623,8 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+        compose.onNodeWithText("Modelos por papel").performClick()
+        compose.onNodeWithText("Quem inventa os casos").performScrollTo().performClick()
 
         val grupo = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
         val radioRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
@@ -693,6 +684,8 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
+
         val regiaoPolite =
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
@@ -732,7 +725,8 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Gerador de casos").performScrollTo().performClick()
+        compose.onNodeWithText("Modelos por papel").performClick()
+        compose.onNodeWithText("Quem inventa os casos").performScrollTo().performClick()
         compose.onNodeWithText("Outro ID").performScrollTo().performClick()
         compose.onNodeWithText("ID do modelo").performScrollTo().performTextInput("modelo-custom-9")
 
@@ -758,6 +752,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
         compose.onNodeWithText("Exportar backup").performScrollTo().performClick()
         compose.onNodeWithText("Com senha (recomendado)").performClick()
         compose.onNodeWithText("Senha (mín. 8 caracteres)").performTextInput("segredo123")
@@ -967,7 +962,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Modelos por papel").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Modelos por papel").performClick()
         assertEquals(
             Papel.entries.size,
             compose.onAllNodesWithText("Sem credencial conectada").fetchSemanticsNodes().size,
@@ -1011,11 +1006,19 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Testar IA").performClick()
+        compose.onNode(hasClickAction() and hasText("Testar a IA")).performClick()
         compose.waitForIdle()
 
         compose
-            .onNodeWithText("Modelo usado: gpt-6.3-astra (OpenAI · Esforço: Médio)")
+            .onNodeWithText("gpt-6.3-astra")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose
+            .onNodeWithText("OpenAI")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose
+            .onNodeWithText("Médio")
             .performScrollTo()
             .assertIsDisplayed()
         compose
@@ -1177,7 +1180,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Lembretes diários").performScrollTo().performClick()
+        compose.onNodeWithText("Lembrete diário").performScrollTo().performClick()
         compose.waitUntil(5_000) { runBlocking { repo.carregar().lembretesAtivos } }
 
         runBlocking {

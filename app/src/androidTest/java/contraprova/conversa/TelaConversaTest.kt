@@ -18,13 +18,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,6 +46,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
+import contraprova.ui.LocalAnimacoes
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,7 +64,7 @@ class TelaConversaTest {
             TelaConversa(caso(), sessao(), ClienteSimulado(), arquivo, {}, {}, {})
         }
         compose.onNodeWithText("Sua fala").performTextInput("Como está o caixa?")
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
         compose.runOnIdle { assertEquals(2, arquivo.sessao?.mensagens?.size) }
     }
@@ -87,7 +88,7 @@ class TelaConversaTest {
             )
         }
         compose.onNodeWithText("Sua fala").performTextInput("Como está o caixa?")
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
 
         compose.onNodeWithText("O cliente está respondendo…").assertIsDisplayed()
         compose.onNodeWithText("Ver avaliação").assertDoesNotExist()
@@ -120,7 +121,7 @@ class TelaConversaTest {
             )
         }
         compose.onNodeWithText("Sua fala").performTextInput("Como está o caixa?")
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("Cancelar").performClick()
 
         compose.waitUntil(5_000) {
@@ -160,6 +161,7 @@ class TelaConversaTest {
             TelaConversa(casoComOculto, sessao(), ClienteSimulado(), ArquivoEmMemoria(), {}, {}, {})
         }
         compose.onNodeWithText("Sua fala").performTextInput("Rascunho importante")
+        compose.onNodeWithContentDescription("Mais opções").performClick()
         compose.onNodeWithText("Contexto").performClick()
 
         compose.onNodeWithText("Dossiê").assertIsDisplayed()
@@ -189,11 +191,10 @@ class TelaConversaTest {
                 {},
             )
         }
-        compose.onNodeWithText("Fatos (1)").assertIsDisplayed()
-        compose.onNodeWithText("Atraso de duas faturas da Rede Regional").performClick()
-        compose.onNodeWithText("Fato novo").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Fechar fato").performClick()
-        compose.onNodeWithText("Fato novo").assertDoesNotExist()
+        compose.onNodeWithText("1 fato: Atraso de duas faturas da Rede Regional").assertIsDisplayed().performClick()
+        compose.onNodeWithText("• Atraso de duas faturas da Rede Regional").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Fechar fatos").performClick()
+        compose.onNodeWithText("• Atraso de duas faturas da Rede Regional").assertDoesNotExist()
     }
 
     @Test fun voltarNoCabecalhoDuranteCarregamentoCancelaSemSairDaTela() {
@@ -210,7 +211,7 @@ class TelaConversaTest {
             )
         }
         compose.onNodeWithText("Sua fala").performTextInput("Pergunta em andamento")
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("O cliente está respondendo…").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Voltar").performClick()
@@ -232,10 +233,11 @@ class TelaConversaTest {
         compose.setContent {
             TelaConversa(casoComOculto, sessao(), ClienteSimulado(), arquivo, {}, {}, {})
         }
-        compose.onNodeWithText("Dica").performClick()
+        compose.onNodeWithContentDescription("Dica").performClick()
         compose.onNodeWithText("Dica do treinador").assertIsDisplayed()
-        compose.onNodeWithText("Foco sugerido").assertIsDisplayed()
-        compose.onNodeWithText("Sugestões rápidas (offline)").assertIsDisplayed()
+        compose.onNodeWithText("Usar e editar").assertIsDisplayed()
+        compose.onNodeWithText("Fechar").assertIsDisplayed()
+        compose.onNodeWithText("Esta conversa passa a contar como assistida").assertIsDisplayed()
         compose.onNodeWithText("Sugestão da IA").assertIsDisplayed()
         compose.onNodeWithText("Segredo trabalhista oculto").assertDoesNotExist()
     }
@@ -256,18 +258,10 @@ class TelaConversaTest {
                 )
             }
         }
-        val nomeBounds = compose.onNodeWithText("Ana").assertIsDisplayed().getUnclippedBoundsInRoot()
-        val dicaBounds =
-            compose
-                .onNodeWithText("Dica")
-                .assertIsDisplayed()
-                .assertHeightIsAtLeast(48.dp)
-                .getUnclippedBoundsInRoot()
-        compose.onNodeWithText("Contexto").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        assertTrue(
-            "Botões de ação devem ficar em uma segunda linha abaixo da identidade",
-            dicaBounds.top >= nomeBounds.bottom,
-        )
+        compose.onNodeWithText("Ana").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dica").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Modo mãos livres").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Mais opções").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
     }
 
     @Test fun folhaDicaIaExibeRotuloEditavelEAcaoDeRecuperacaoEmErroDeCota() {
@@ -294,7 +288,7 @@ class TelaConversaTest {
                 leitorVoz = LeitorFalso(),
             )
         }
-        compose.onNodeWithText("Dica").performClick()
+        compose.onNodeWithContentDescription("Dica").performClick()
         compose.onNodeWithText("Sugestão da IA").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Ajustes").fetchSemanticsNodes().isNotEmpty()
@@ -383,7 +377,7 @@ class TelaConversaTest {
         compose.onNodeWithContentDescription("Ditar fala").performClick()
         compose.runOnIdle { reconhecedor.emitirParcial("Como está o caixa?") }
         compose.onNodeWithText("Parar").performClick()
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
         compose.runOnIdle { reconhecedor.emitirFinal("Como está o caixa?") }
 
@@ -426,6 +420,44 @@ class TelaConversaTest {
                 .config[SemanticsProperties.EditableText]
                 .text
         assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo") && !campo.contains("dia"))
+    }
+
+    @Test fun cancelarEnquantoAFaixaDeGravacaoSomeNaoApagaOQueFoiDigitado() {
+        val reconhecedor = ReconhecedorFalso()
+        compose.setContent {
+            TelaConversa(
+                caso = caso(),
+                inicial = sessao(),
+                cliente = ClienteSimulado(),
+                arquivo = ArquivoEmMemoria(),
+                onSessao = {},
+                onAvaliar = {},
+                onVoltar = {},
+                reconhecedorVoz = reconhecedor,
+                leitorVoz = LeitorFalso(),
+                consentimentoVozInicial = true,
+                permissaoAudioInicial = true,
+            )
+        }
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnIdle { reconhecedor.emitirParcial("Bom") }
+        val cancelar =
+            compose
+                .onNodeWithText("Cancelar")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .action
+
+        compose.onNode(hasSetTextAction()).performTextInput(" certo")
+        compose.runOnIdle { cancelar?.invoke() }
+
+        val campo =
+            compose
+                .onNode(hasSetTextAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.EditableText]
+                .text
+        assertTrue("campo: '$campo'", campo.contains("Bom") && campo.contains("certo"))
     }
 
     @Test fun retornoAtrasadoDeUmDitadoNaoEncerraNemAlteraOSeguinte() {
@@ -573,8 +605,14 @@ class TelaConversaTest {
         val alturaLista = lista.size.height / densidade
         if (alturaLista < 130f) falhas += "lista de mensagens com $alturaLista dp (mínimo 130)"
 
-        listOf("Dica", "Contexto", "Leitura automática", "Enviar", "Encerrar e avaliar").forEach { texto ->
-            val no = compose.onNodeWithText(texto).fetchSemanticsNode()
+        listOf(
+            "Dica" to compose.onNodeWithContentDescription("Dica"),
+            "Modo mãos livres" to compose.onNodeWithContentDescription("Modo mãos livres"),
+            "Mais opções" to compose.onNodeWithContentDescription("Mais opções"),
+            "Enviar fala" to compose.onNodeWithContentDescription("Enviar fala"),
+            "Encerrar e avaliar" to compose.onNodeWithText("Encerrar e avaliar"),
+        ).forEach { (texto, matcher) ->
+            val no = matcher.fetchSemanticsNode()
             val b = Rect(no.positionInRoot, no.size.toSize())
             if (b.top < limites.top || b.bottom > limites.bottom || b.left < limites.left || b.right > limites.right) falhas += "'$texto' fora da área: $b"
             // O Material desenha o botão com 40 dp e completa 48 dp de toque; abaixo de 40 dp ele foi espremido.
@@ -636,7 +674,7 @@ class TelaConversaTest {
             val nos =
                 mapOf(
                     "campo" to compose.onNode(hasSetTextAction()),
-                    "Enviar" to compose.onNodeWithText("Enviar"),
+                    "Enviar" to compose.onNodeWithContentDescription("Enviar fala"),
                     "Ditar fala" to compose.onNodeWithContentDescription("Ditar fala"),
                 )
             nos.forEach { (nome, no) ->
@@ -651,14 +689,14 @@ class TelaConversaTest {
         conferir("teclado aberto")
         compose.onNode(hasSetTextAction()).assertIsFocused()
 
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("Quanto vence este mês?").assertExists()
         conferir("com erro")
         compose.onNodeWithText("Encerrar e avaliar").performScrollTo().assertIsDisplayed()
 
         compose.runOnIdle { altura = 363.dp }
         conferir("com erro, teclado fechado")
-        compose.onNodeWithText("Contexto").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mais opções").assertIsDisplayed()
     }
 
     @Test fun ditadoSemAutorizacaoDoRitmoNaoGuardaRitmoNaFala() {
@@ -722,7 +760,7 @@ class TelaConversaTest {
         reconhecedor.encerrarAoParar = false
         compose.onNodeWithContentDescription("Parar ditado").performClick()
         compose.runOnIdle { finalDepoisDeParar?.invoke("Bom dia Lia") }
-        compose.onNodeWithText("Enviar").performClick()
+        compose.onNodeWithContentDescription("Enviar fala").performClick()
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
     }
 
@@ -854,20 +892,24 @@ class TelaConversaTest {
         compose.onNodeWithContentDescription("Cliente: Nosso caixa está equilibrado.").assertIsDisplayed()
         compose.onNodeWithText("Como está o caixa?").assertIsDisplayed()
 
+        val noDica = compose.onNodeWithContentDescription("Dica").fetchSemanticsNode()
+        assertNull(noDica.config.getOrNull(SemanticsProperties.StateDescription))
+
+        compose.onNodeWithContentDescription("Mais opções").performClick()
         val noLeitura = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
         assertEquals(Role.Switch, noLeitura.config.getOrNull(SemanticsProperties.Role))
         assertEquals("Desativada", noLeitura.config.getOrNull(SemanticsProperties.StateDescription))
 
-        val noDica = compose.onNodeWithText("Dica").fetchSemanticsNode()
-        assertNull(noDica.config.getOrNull(SemanticsProperties.StateDescription))
         val noContexto = compose.onNodeWithText("Contexto").fetchSemanticsNode()
         assertNull(noContexto.config.getOrNull(SemanticsProperties.StateDescription))
 
         compose.onNodeWithText("Leitura automática").performClick()
         val noLeituraAtiva = compose.onNodeWithText("Leitura automática").fetchSemanticsNode()
         assertEquals("Ativada", noLeituraAtiva.config.getOrNull(SemanticsProperties.StateDescription))
-
-        compose.onNodeWithContentDescription("Ditar fala").performClick()
+        compose.runOnUiThread { }
+        compose.onNodeWithText("Contexto").assertIsDisplayed()
+        compose.onNodeWithText("Contexto").performClick()
+        compose.onNodeWithContentDescription("Ditar fala").assertExists()
         val bannerGravando = compose.onNodeWithText("Gravando · pt-BR").fetchSemanticsNode()
         assertEquals(LiveRegionMode.Polite, bannerGravando.parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
 
@@ -941,10 +983,10 @@ class TelaConversaTest {
         compose.runOnIdle { assertTrue(leitor.paradas > paradasAntes) }
         compose.onNodeWithText("Editando fala 1", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Cancelar edição").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("Reenviar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reenviar fala").assertIsDisplayed()
 
         compose.onNode(hasSetTextAction()).performTextInput(" corrigido")
-        compose.onNodeWithText("Reenviar").performClick()
+        compose.onNodeWithContentDescription("Reenviar fala").performClick()
 
         compose.onNodeWithText("Reenviar fala 1?").assertDoesNotExist()
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
@@ -985,14 +1027,14 @@ class TelaConversaTest {
                 leitorVoz = LeitorFalso(),
             )
         }
-        compose.onNodeWithText("Fatos (2)").assertIsDisplayed()
+        compose.onNodeWithText("2 fatos: Fato mantido do turno 1, Fato descartado do turno 2").assertIsDisplayed()
         compose.onNodeWithContentDescription("Editar fala 1").performClick()
 
         compose.onNodeWithText("Editando fala 1 · 1 turno seguinte será descartado").assertIsDisplayed()
-        compose.onNodeWithText("Reenviar").performClick()
+        compose.onNodeWithContentDescription("Reenviar fala").performClick()
 
         compose.onNodeWithText("Reenviar fala 1?").assertIsDisplayed()
-        compose.onAllNodesWithText("Reenviar")[1].performClick()
+        compose.onNodeWithText("Reenviar").performClick()
 
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
         compose.onNodeWithText("Segunda pergunta").assertDoesNotExist()
@@ -1029,7 +1071,7 @@ class TelaConversaTest {
         compose.onNodeWithText("Cancelar edição").performClick()
 
         compose.onNodeWithText("Rascunho anterior").assertIsDisplayed()
-        compose.onNodeWithText("Enviar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Enviar fala").assertIsDisplayed()
     }
 
     @Test fun editarFalaEmSessaoEncerradaReabreCompositorEReenvia() {
@@ -1060,10 +1102,10 @@ class TelaConversaTest {
         compose.onNodeWithContentDescription("Editar fala 1").performClick()
 
         compose.onNodeWithText("Sua fala").assertIsDisplayed()
-        compose.onNodeWithText("Reenviar").performClick()
+        compose.onNodeWithContentDescription("Reenviar fala").performClick()
 
         compose.onNodeWithText("O caixa está estável.").assertIsDisplayed()
-        compose.onNodeWithText("Enviar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Enviar fala").assertIsDisplayed()
         compose.runOnIdle { assertNull(arquivo.sessao?.encerramento) }
     }
 
@@ -1091,14 +1133,13 @@ class TelaConversaTest {
                 leitorVoz = LeitorFalso(),
             )
         }
-        compose.onNodeWithText("Dica").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dica").assertIsDisplayed()
         compose.onNodeWithText("Encerrar e avaliar").assertIsDisplayed()
         compose.onNodeWithContentDescription("Editar fala 1").performClick()
 
-        compose.onNodeWithText("Dica").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dica").assertDoesNotExist()
         compose.onNodeWithText("Encerrar e avaliar").assertDoesNotExist()
-        compose.onNodeWithText("Contexto").assertIsDisplayed()
-        compose.onNodeWithText("Leitura automática").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mais opções").assertIsDisplayed()
         compose.onNodeWithText("Editando").assertIsDisplayed()
         compose.onNodeWithContentDescription("Editar fala 1").assertDoesNotExist()
         compose.onNodeWithContentDescription("Editar fala 2").assertIsDisplayed()
@@ -1106,7 +1147,7 @@ class TelaConversaTest {
 
         compose.onNodeWithText("Cancelar edição").performClick()
 
-        compose.onNodeWithText("Dica").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dica").assertIsDisplayed()
         compose.onNodeWithText("Encerrar e avaliar").assertIsDisplayed()
         compose.onNodeWithContentDescription("Editar fala 1").assertIsDisplayed()
     }
@@ -1138,13 +1179,13 @@ class TelaConversaTest {
         compose.onNodeWithContentDescription("Editar fala 1").performClick()
 
         compose.onNodeWithText("Ver avaliação").assertDoesNotExist()
-        compose.onNodeWithText("Reenviar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reenviar fala").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).assertIsFocused()
 
         compose.onNodeWithText("Cancelar edição").performClick()
 
         compose.onNodeWithText("Ver avaliação").assertIsDisplayed()
-        compose.onNodeWithText("Reenviar").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Reenviar fala").assertDoesNotExist()
     }
 
     private class ReconhecedorFalso(
@@ -1324,11 +1365,11 @@ class TelaConversaTest {
                 atrasoReaberturaMicrofoneMs = 50L,
             )
         }
-        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
         compose.onNodeWithText("Usar ditado por voz").assertIsDisplayed()
         compose.onNodeWithText("Continuar").performClick()
 
-        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+        compose.onNodeWithText("Sua vez, pode falar").assertIsDisplayed()
         compose.onNodeWithText("Sua fala").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(1, reconhecedor.inicios)
@@ -1337,19 +1378,19 @@ class TelaConversaTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Cliente pensando").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Ana está pensando").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Cliente pensando").assertIsDisplayed()
+        compose.onNodeWithText("Ana está pensando").assertIsDisplayed()
 
         resposta.complete(TurnoCliente("Duas parcelas ajuda.", emptyList(), "neutro"))
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Cliente falando").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Ana está falando").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Interromper e falar").assertIsDisplayed()
 
         compose.runOnIdle { leitor.concluirFala() }
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Ouvindo").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Sua vez, pode falar").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle { assertEquals(2, reconhecedor.inicios) }
     }
@@ -1373,7 +1414,7 @@ class TelaConversaTest {
                 duracaoContagemEnvioMs = 2_000L,
             )
         }
-        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
         compose.runOnIdle {
             reconhecedor.emitirFinal("Desconto de dez por cento")
             reconhecedor.encerrar()
@@ -1406,19 +1447,19 @@ class TelaConversaTest {
                 duracaoContagemEnvioMs = 50L,
             )
         }
-        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
         compose.runOnIdle {
             reconhecedor.emitirFinal("Como está o caixa?")
             reconhecedor.encerrar()
         }
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Cliente falando").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Ana está falando").fetchSemanticsNodes().isNotEmpty()
         }
         val paradasAntes = leitor.paradas
         val iniciosAntes = reconhecedor.inicios
         compose.onNodeWithText("Interromper e falar").performClick()
 
-        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+        compose.onNodeWithText("Sua vez, pode falar").assertIsDisplayed()
         compose.runOnIdle {
             assertTrue(leitor.paradas > paradasAntes)
             assertEquals(iniciosAntes + 1, reconhecedor.inicios)
@@ -1445,9 +1486,9 @@ class TelaConversaTest {
                 )
             }
         }
-        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
         compose.runOnIdle { reconhecedor.emitirParcial("Proposta com prazo de 30 dias") }
-        compose.onNodeWithText("Ouvindo").assertIsDisplayed()
+        compose.onNodeWithText("Sua vez, pode falar").assertIsDisplayed()
 
         compose.runOnIdle { dono.registro.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { dono.registro.currentState = Lifecycle.State.RESUMED }
@@ -1455,6 +1496,43 @@ class TelaConversaTest {
         compose.onNodeWithText("Pausado").assertIsDisplayed()
         compose.onNodeWithText("Proposta com prazo de 30 dias").assertIsDisplayed()
         compose.onNodeWithText("Retomar").assertIsDisplayed()
+    }
+
+    @Test fun maosLivresSemAnimacoesExpoeEstadoPorTextoEBotoesNoTalkBack() {
+        val reconhecedor = ReconhecedorFalso()
+        val leitor = LeitorFalso()
+        compose.setContent {
+            CompositionLocalProvider(LocalAnimacoes provides false) {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = ArquivoEmMemoria(),
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = reconhecedor,
+                    leitorVoz = leitor,
+                    consentimentoVozInicial = true,
+                    permissaoAudioInicial = true,
+                    duracaoContagemEnvioMs = 50L,
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
+        compose.runOnIdle {
+            reconhecedor.emitirFinal("Como está o caixa?")
+            reconhecedor.encerrar()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ana está falando").fetchSemanticsNodes().isNotEmpty()
+        }
+        val estadoNode = compose.onNodeWithText("Ana está falando").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, estadoNode.config.getOrNull(SemanticsProperties.LiveRegion))
+        compose.onNodeWithContentDescription("Sair do modo mãos livres").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Interromper e falar").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Pausar").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Teclado").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
     }
 
     @Test fun atingirLimiteDeFalasNoModoMaosLivresEncerraLoopEMostraVerAvaliacao() {
@@ -1476,20 +1554,20 @@ class TelaConversaTest {
                 duracaoContagemEnvioMs = 50L,
             )
         }
-        compose.onNodeWithText("Modo mãos livres").performClick()
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
         compose.runOnIdle {
             reconhecedor.emitirFinal("Última proposta")
             reconhecedor.encerrar()
         }
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Cliente pensando").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Ana está pensando").fetchSemanticsNodes().isNotEmpty()
         }
         resposta.complete(TurnoCliente("Fechado.", emptyList(), "neutro"))
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Ver avaliação").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Ver avaliação").assertIsDisplayed()
-        compose.onNodeWithText("Ouvindo").assertDoesNotExist()
+        compose.onNodeWithText("Sua vez, pode falar").assertDoesNotExist()
     }
 
     private fun sessao() =

@@ -82,17 +82,17 @@ class NavegacaoAvisoTest {
         }
 
         compose.onNodeWithText("Começar análise").assertIsNotEnabled()
-        compose.onNodeWithText("Conversar com o cliente").assertIsNotEnabled()
+        compose.onNodeWithText("Conversar").assertIsNotEnabled()
         compose.onNodeWithText("Começar análise").performClick()
-        compose.onNodeWithText("Conversar com o cliente").performClick()
+        compose.onNodeWithText("Conversar").performClick()
         assertEquals(0, toquesAnalise)
         assertEquals(0, toquesConversa)
 
         compose.runOnIdle { definirBloqueio(false) }
         compose.onNodeWithText("Começar análise").assertIsEnabled()
-        compose.onNodeWithText("Conversar com o cliente").assertIsEnabled()
+        compose.onNodeWithText("Conversar").assertIsEnabled()
         compose.onNodeWithText("Começar análise").performClick()
-        compose.onNodeWithText("Conversar com o cliente").performClick()
+        compose.onNodeWithText("Conversar").performClick()
         assertEquals(1, toquesAnalise)
         assertEquals(1, toquesConversa)
     }
@@ -141,17 +141,17 @@ class NavegacaoAvisoTest {
         compose.onNodeWithText("Começar análise").performClick()
         compose.onNodeWithText("Aviso de cota").assertExists()
         compose.onNodeWithText("Começar análise").assertIsNotEnabled()
-        compose.onNodeWithText("Conversar com o cliente").assertIsNotEnabled()
+        compose.onNodeWithText("Conversar").assertIsNotEnabled()
 
         compose.onNode(hasText("Voltar") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Aviso de cota").assertDoesNotExist()
         compose.onNodeWithText("Começar análise").assertIsEnabled()
-        compose.onNodeWithText("Conversar com o cliente").assertIsEnabled()
+        compose.onNodeWithText("Conversar").assertIsEnabled()
 
         compose.onNodeWithText("Começar análise").performClick()
         assertEquals(2, toquesAnalise)
         compose.onNode(hasText("Voltar") and hasAnyAncestor(isDialog())).performClick()
-        compose.onNodeWithText("Conversar com o cliente").performClick()
+        compose.onNodeWithText("Conversar").performClick()
         assertEquals(1, toquesConversa)
     }
 
@@ -186,15 +186,15 @@ class NavegacaoAvisoTest {
 
         compose.onNodeWithText("Começar análise").performClick()
         compose.onNodeWithText("Começar análise").performClick()
-        compose.onNodeWithText("Conversar com o cliente").performClick()
+        compose.onNodeWithText("Conversar").performClick()
         assertEquals(1, toquesAnalise)
         assertEquals(0, toquesConversa)
         compose.onNodeWithText("Começar análise").assertIsNotEnabled()
-        compose.onNodeWithText("Conversar com o cliente").assertIsNotEnabled()
+        compose.onNodeWithText("Conversar").assertIsNotEnabled()
 
         compose.runOnIdle { liberarGuard() }
-        compose.onNodeWithText("Conversar com o cliente").performClick()
-        compose.onNodeWithText("Conversar com o cliente").performClick()
+        compose.onNodeWithText("Conversar").performClick()
+        compose.onNodeWithText("Conversar").performClick()
         assertEquals(1, toquesAnalise)
         assertEquals(1, toquesConversa)
     }

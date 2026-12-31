@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -98,32 +99,30 @@ class PercursoConversaTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             clicar("Casos")
             clicar(NOME_NA_LISTA)
-            clicar("Conversar com o cliente")
+            clicar("Conversar")
 
-            achar("Conheça o cliente")
-            achar(NOME_PERSONA)
-            achar("46 anos · Sócia-proprietária")
-            clicar("Começar conversa")
+            achar("$NOME_PERSONA, 46")
+            achar("Sócia-proprietária · Oficina Ipê")
+            clicar("Começar")
 
             digitar(FALA_PERGUNTA)
-            clicar("Enviar")
+            clicarEnviar()
             achar(RESPOSTA_REVELACAO)
 
             digitar(FALA_PROPOSTA)
-            clicar("Enviar")
+            clicarEnviar()
             achar(OBJECAO)
 
             digitar(FALA_RESPOSTA_OBJECAO)
-            clicar("Enviar")
+            clicarEnviar()
             achar(RESPOSTA_FINAL)
 
             clicar("Encerrar e avaliar")
             confirmarAvaliacao()
-            achar("72/100")
+            esperar(hasContentDescription("Pontuação total: 72 de 100"))
             achar("Baseado em")
             achar("Você: “$FALA_PERGUNTA”")
             achar("Você: “$FALA_PROPOSTA”")
-            achar("Desfecho")
             achar("Encerrada por você")
             achar("Ponto forte")
             achar(COMENTARIO_FORTE)
@@ -132,11 +131,13 @@ class PercursoConversaTest {
             achar("Reescrita")
             achar(REESCRITA_FRACA)
 
-            clicar("Ver replay comentado")
-            achar("Replay comentado")
-            achar(FALA_PROPOSTA)
-            achar("Ponto fraco")
-            achar("Como poderia ser: $REESCRITA_FRACA")
+            clicar("Ver replay")
+            achar("Replay")
+            clicar("Próxima fala")
+            clicar("Próxima fala")
+            achar("“$FALA_PROPOSTA”")
+            achar("Dava para melhorar")
+            achar(REESCRITA_FRACA)
         }
 
         val sessao = runBlocking { Dependencias.arquivoConversas.doCaso(CASO_ID) }
@@ -170,24 +171,23 @@ class PercursoConversaTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             clicar("Casos")
             clicar(NOME_NA_LISTA)
-            clicar("Conversar com o cliente")
-            achar("72/100")
-            clicar("Ver replay comentado")
-            achar(COMENTARIO_FRACO)
+            clicar("Conversar")
+            esperar(hasContentDescription("Pontuação total: 72 de 100"))
+            clicar("Ver replay")
+            achar("Replay")
 
-            // Os botões seguem a ordem das falas: o segundo repete a partir da resposta anterior à proposta fraca.
-            compose
-                .onAllNodesWithText("Repetir a partir daqui")[1]
-                .performScrollTo()
-                .performClick()
+            // A terceira fala é a proposta fraca: trocá-la recomeça da resposta anterior do cliente.
+            clicar("Próxima fala")
+            clicar("Próxima fala")
+            clicar("Trocar esta fala e seguir")
             digitar(REESCRITA_FRACA)
             compose.onAllNodesWithText(FALA_PROPOSTA).assertCountEquals(0)
-            clicar("Enviar")
+            clicarEnviar()
             achar(RESPOSTA_NEUTRA)
             clicar("Encerrar e avaliar")
             confirmarAvaliacao()
 
-            achar("80/100")
+            esperar(hasContentDescription("Pontuação total: 80 de 100"))
             achar("Comparação com a tentativa original")
             achar("Original: 72/100 · esta tentativa: 80/100")
         }
@@ -249,7 +249,6 @@ class PercursoConversaTest {
             val banco = abrirBanco(contexto)
             banco
                 .sessaoDao()
-                // "conversa" é o modo gravado por ArquivoConversasRoom (MODO_CONVERSA é privado).
                 .doCaso(CASO_ID, MODO_CONVERSA_NO_BANCO)
                 .forEach { banco.sessaoDao().excluir(it.id) }
             banco.casoDao().excluir(CASO_ID)
@@ -283,7 +282,6 @@ class PercursoConversaTest {
     private fun achar(texto: String) {
         esperar(hasText(texto))
         val no = compose.onAllNodesWithText(texto).onFirst()
-        // Nem toda tela tem rolagem; a verificação abaixo decide se o texto está visível.
         runCatching { no.performScrollTo() }
         no.assertIsDisplayed()
     }
@@ -294,6 +292,12 @@ class PercursoConversaTest {
         val no = compose.onAllNodes(botao).onFirst()
         runCatching { no.performScrollTo() }
         no.performClick()
+    }
+
+    private fun clicarEnviar() {
+        val botao = hasContentDescription("Enviar fala") and hasClickAction() and isEnabled()
+        esperar(botao)
+        compose.onNode(botao).performClick()
     }
 
     private fun confirmarAvaliacao() {
@@ -314,7 +318,6 @@ class PercursoConversaTest {
                 compose.onAllNodes(condicao).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (e: ComposeTimeoutException) {
-            // Falha intermitente vista em 24/12/2026: sem a tela não dá para saber se o toque se perdeu ou se a lista não rolou.
             val arvore = compose.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE)
             throw AssertionError("${e.message}\nTela no momento da falha:\n$arvore", e)
         }

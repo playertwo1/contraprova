@@ -1,5 +1,6 @@
 package contraprova.analise
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,11 +16,12 @@ import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -41,7 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class TelaAnaliseComposeTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun sessaoConcluidaSemAvaliacaoSeRecuperaEAbreMapaComUltimaVersaoSalva() {
         val salva =
@@ -104,8 +106,8 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) { arquivo.sessao?.avaliacao?.total == 76 }
-        compose.onNodeWithText("76/100").assertIsDisplayed()
-        compose.onNodeWithText("Ver pontos cegos").performClick()
+        compose.onNodeWithContentDescription("Pontuação total: 76 de 100").assertIsDisplayed()
+        compose.onNodeWithText("Pontos cegos").performClick()
         compose.waitUntil(10_000) { recebidaNoMapa.get() != null }
 
         val enviada = recebidaNoMapa.get()
@@ -180,17 +182,17 @@ class TelaAnaliseComposeTest {
                 .isNotEmpty()
         }
         compose.onNodeWithText("Concluir").assertDoesNotExist()
-        compose.onNodeWithText("Ver pontos cegos").assertDoesNotExist()
+        compose.onNodeWithText("Pontos cegos").assertDoesNotExist()
         assertEquals(null, arquivo.sessao?.avaliacao)
 
-        compose.onNodeWithText("← Voltar ao dossiê").performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         assertEquals(1, voltasAoDossie.get())
 
         compose.runOnIdle { aberta.value = true }
         compose.waitUntil(10_000) { chamadas.get() == 2 }
         compose.waitUntil(10_000) { arquivo.sessao?.avaliacao?.total == 76 }
-        compose.onNodeWithText("76/100").assertIsDisplayed()
-        compose.onNodeWithText("Concluir").assertIsEnabled()
+        compose.onNodeWithContentDescription("Pontuação total: 76 de 100").assertIsDisplayed()
+        compose.onNodeWithText("Concluir").performScrollTo().assertIsEnabled()
     }
 
     @Test fun cancelarEdicaoPreservaNotaOriginalEEditarESalvarSubstituiMesmoId() {
@@ -290,7 +292,7 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty()
         }
         compose
             .onNode(
@@ -300,7 +302,7 @@ class TelaAnaliseComposeTest {
             .onNode(
                 hasSetTextAction() and hasText("Anotação"),
             ).performTextInput("Rascunho preservado")
-        compose.onNodeWithText("Dossiê").performClick()
+        compose.onNodeWithContentDescription("Abrir dossiê").performClick()
 
         compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
         compose.onNodeWithText("Abrir dossiê completo").performScrollTo().assertIsDisplayed()
@@ -323,14 +325,14 @@ class TelaAnaliseComposeTest {
                 onInicio = {},
             )
         }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Salvo").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasStateDescription("Salvo")).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Estoque parado")
-        compose.onNodeWithText("Anotação ainda não salva").assertIsDisplayed()
-        compose.onNodeWithText("Salvo").assertDoesNotExist()
+        compose.onNode(hasText("Anotação ainda não salva", substring = true)).assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertDoesNotExist()
 
         compose.onNodeWithText("Adicionar anotação").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Salvo").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasStateDescription("Salvo")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun voltarDuranteInvestigacaoAtivaCancelaSemSairParaDossie() {
@@ -376,21 +378,22 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Investigar").fetchSemanticsNodes().isNotEmpty()
         }
         compose
             .onNode(
-                hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"),
+                hasSetTextAction() and hasText("Pergunte sobre o caso"),
             ).performTextInput("Como está o fluxo?")
-        compose.onNodeWithText("Perguntar").performClick()
+        compose.onNodeWithContentDescription("Enviar pergunta").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Perguntar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isEmpty()
         }
+        compose.onNodeWithContentDescription("Enviar pergunta").assertIsEnabled()
         assertEquals(0, voltasDossie.get())
     }
 
@@ -420,20 +423,20 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Margem comprimida")
-        compose.onNodeWithText("Seguir para decisão").performScrollTo().performClick()
+        compose.onNodeWithText("Ir para a decisão").performClick()
 
         compose.onNode(hasText("Anotação ainda não salva") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
-        compose.onNodeWithText("2/5 · Hipóteses").assertIsDisplayed()
+        compose.onNodeWithText("Hipóteses e contradições").assertIsDisplayed()
 
-        compose.onNodeWithText("Seguir para decisão").performScrollTo().performClick()
+        compose.onNodeWithText("Ir para a decisão").performClick()
         compose.onNodeWithText("Salvar e continuar").performClick()
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(
             "Margem comprimida",
@@ -483,11 +486,11 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasSetTextAction() and hasText("Condição")).performScrollTo().performTextInput("Trava bancária")
-        compose.onNodeWithText("Condição ainda não salva").assertIsDisplayed()
-        compose.onNodeWithText("Concluir decisão").performScrollTo().performClick()
+        compose.onNode(hasText("Condição ainda não salva", substring = true)).assertIsDisplayed()
+        compose.onNodeWithText("Concluir decisão").performClick()
 
         compose.onNodeWithText("Descartar e continuar").performClick()
         compose.waitUntil(10_000) { arquivo.sessao?.etapa == Etapa.CONTRAPROVA }
@@ -570,9 +573,9 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Investigar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Salvo").assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertIsDisplayed()
 
         // Sem pergunta digitada, voltar vai direto ao dossiê sem diálogo.
         compose.onNodeWithContentDescription("Voltar").performClick()
@@ -580,25 +583,25 @@ class TelaAnaliseComposeTest {
 
         // Ao digitar uma pergunta, o cabeçalho indica rascunho não enviado.
         compose
-            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .onNode(hasSetTextAction() and hasText("Pergunte sobre o caso"))
             .performTextInput("Qual o prazo médio de recebimento?")
-        compose.onNodeWithText("Pergunta ainda não enviada").assertIsDisplayed()
-        compose.onNodeWithText("Salvo").assertDoesNotExist()
+        compose.onNode(hasText("Pergunta ainda não enviada", substring = true)).assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertDoesNotExist()
 
         // Voltar com pergunta aberta pede confirmação; continuar editando permanece na etapa.
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNode(hasText("Pergunta ainda não enviada") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
         assertEquals(1, voltasDossie.get())
-        compose.onNodeWithText("1/5 · Investigar").assertIsDisplayed()
+        compose.onNodeWithText("Investigar").assertIsDisplayed()
 
         // Seguir para hipóteses com pergunta não enviada pede confirmação; descartar limpa e avança.
-        compose.onNodeWithText("Seguir para hipóteses").performScrollTo().performClick()
+        compose.onNodeWithText("Já tenho o que preciso, seguir").performClick()
         compose.onNode(hasText("Pergunta ainda não enviada") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Descartar e continuar").performClick()
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(Etapa.HIPOTESES, arquivo.sessao?.etapa)
     }
@@ -629,16 +632,16 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Investigar").fetchSemanticsNodes().isNotEmpty()
         }
         compose
-            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .onNode(hasSetTextAction() and hasText("Pergunte sobre o caso"))
             .performTextInput("Os sócios oferecem aval?")
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithText("Descartar e sair").performClick()
 
         assertEquals(1, voltasDossie.get())
-        compose.onNodeWithText("Salvo").assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertIsDisplayed()
     }
 
     @Test fun contraprovaLimpaSaiDiretoEMasComRascunhoPedeConfirmacaoEAtualizaCabecalho() {
@@ -678,22 +681,25 @@ class TelaAnaliseComposeTest {
             )
         }
 
-        compose.onNodeWithText("4/5 · Contraprova").assertIsDisplayed()
-        compose.onNodeWithText("Salvo").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Progresso da análise: 80 por cento")).assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertIsDisplayed()
 
         // Sem edições, voltar chama onInicio diretamente sem diálogo.
         compose.onNodeWithContentDescription("Voltar").performClick()
         assertEquals(1, saidas.get())
         compose.onNodeWithText("Sair sem enviar a resposta?").assertDoesNotExist()
 
-        // Ao digitar rascunho, cabeçalho muda para "Rascunho não enviado".
+        // Entra na tela de resposta, digita rascunho e volta para a contraprova.
+        compose.onNodeWithText("Responder").performClick()
         compose
             .onNode(hasSetTextAction() and hasText("Seu argumento (mínimo 30 caracteres)"))
             .performScrollTo()
             .performTextInput("Os contratos principais possuem cláusula de reajuste.")
-        compose.onNodeWithText("Rascunho não enviado").assertIsDisplayed()
+        compose.onNode(hasStateDescription("Rascunho não enviado")).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Responder").assertIsDisplayed()
 
-        // Voltar com rascunho abre o diálogo de confirmação; "Continuar editando" mantém na tela.
+        // Voltar da contraprova com rascunho abre o diálogo de confirmação; "Continuar editando" mantém na tela.
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNode(hasText("Sair sem enviar a resposta?") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
@@ -752,12 +758,12 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("1/5 · Investigar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Investigar").fetchSemanticsNodes().isNotEmpty()
         }
         compose
-            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .onNode(hasSetTextAction() and hasText("Pergunte sobre o caso"))
             .performTextInput("Como está o fluxo de caixa?")
-        compose.onNodeWithText("Perguntar").performClick()
+        compose.onNodeWithContentDescription("Enviar pergunta").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty()
         }
@@ -786,13 +792,13 @@ class TelaAnaliseComposeTest {
                 .isNotEmpty()
         }
         assertEquals(1, chamadas.get())
-        compose.onNodeWithText("Salvo").assertIsDisplayed()
+        compose.onNode(hasStateDescription("Salvo")).assertIsDisplayed()
 
         // Erro da investigação também sobrevive à recriação sem disparar nova chamada.
         compose
-            .onNode(hasSetTextAction() and hasText("Faça uma pergunta sobre o caso"))
+            .onNode(hasSetTextAction() and hasText("Pergunte sobre o caso"))
             .performTextInput("Há atraso com fornecedores?")
-        compose.onNodeWithText("Perguntar").performClick()
+        compose.onNodeWithContentDescription("Enviar pergunta").performClick()
         compose.waitUntil(10_000) {
             compose
                 .onAllNodesWithText("Falha temporária na investigação", substring = true)
@@ -838,10 +844,10 @@ class TelaAnaliseComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("2/5 · Hipóteses").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Dossiê").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("Dossiê").performClick()
+        compose.onNodeWithContentDescription("Abrir dossiê").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Abrir dossiê").performClick()
         compose.onNodeWithText("Dossiê do caso").assertIsDisplayed()
 
         restauracao.emulateSavedInstanceStateRestore()
@@ -898,7 +904,7 @@ class TelaAnaliseComposeTest {
             .onNode(hasContentDescription("Confiança depois da contraprova: 80 por cento"))
             .assertExists()
 
-        compose.onNodeWithText("Exportar relatório").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Exportar relatório").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Seções incluídas").fetchSemanticsNodes().isNotEmpty()
         }
@@ -943,8 +949,108 @@ class TelaAnaliseComposeTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Perguntas relacionadas").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Dossiê").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Abrir dossiê").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Perguntas relacionadas").assert(isHeading())
+    }
+
+    @Test fun resultadoDetalhesAbremOQueANotaLeuEVoltarDoSistemaFechaAntesDeSair() {
+        val sessao =
+            SessaoAnalise(
+                id = "sessao-detalhes-voltar",
+                casoId = "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                confiancaAntes = 72,
+                confiancaDepois = 64,
+                avaliacao =
+                    Avaliacao(
+                        criterios =
+                            listOf(
+                                NotaCriterio(
+                                    Criterio.CAPACIDADE_PAGAMENTO,
+                                    24,
+                                    "A cobertura aguenta a parcela nova",
+                                    "Bom cálculo de cobertura.",
+                                ),
+                            ),
+                        total = 78,
+                        observado = listOf("Cobertura de 1,62x com o pedido"),
+                        inferencia = listOf("O desconto do fornecedor paga o juro"),
+                        desconhecido = listOf("Quanto custa o crédito por mês"),
+                        desfechosAlternativos = listOf("Negar e oferecer limite rotativo"),
+                        avaliadaEm = 20L,
+                    ),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val voltasDossie = AtomicInteger()
+        val modelo = AnaliseViewModel(ArquivoMemoria(sessao), sessao)
+
+        compose.setContent {
+            TelaResultado(
+                caso = casoFicticio(),
+                sessao = sessao,
+                avaliador = avaliadorNaoEsperado(),
+                onSessao = {},
+                onConcluir = {},
+                onDossie = { voltasDossie.incrementAndGet() },
+                modelo = modelo,
+            )
+        }
+
+        compose.onNodeWithText("Detalhes").performClick()
+        compose.onNodeWithText("O que a nota leu").assertIsDisplayed()
+        compose.onNodeWithText("Cobertura de 1,62x com o pedido").assertIsDisplayed()
+        compose.onNodeWithText("O desconto do fornecedor paga o juro").assertIsDisplayed()
+        compose.onNodeWithText("Quanto custa o crédito por mês").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Negar e oferecer limite rotativo").performScrollTo().assertIsDisplayed()
+
+        // Primeiro Voltar do sistema fecha apenas a seção de detalhes.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(0, voltasDossie.get())
+        compose.onNodeWithText("Resultado da análise").assertIsDisplayed()
+
+        // Segundo Voltar do sistema sai para o dossiê.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, voltasDossie.get())
+    }
+
+    @Test fun sliderDecidirAceitaPassoPorLeitorESemanticaDeConfianca() {
+        val salva =
+            SessaoAnalise(
+                id = "sessao-slider-passo",
+                casoId = "caso-ficticio",
+                etapa = Etapa.DECISAO,
+                decisao = Decisao(opcao = OpcaoDecisao.APROVAR, confianca = 72),
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(hasContentDescription("Confiança, 72 por cento"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(85f) }
+        compose
+            .onNode(hasContentDescription("Confiança, 85 por cento"))
+            .assertIsDisplayed()
     }
 
     @Test fun contraprovaExibeToggleSemanticaECarregamentoComLiveRegionPolite() {
@@ -999,7 +1105,6 @@ class TelaAnaliseComposeTest {
         }
         compose
             .onNodeWithText("Não tinha pensado nisso")
-            .performScrollTo()
             .assertIsToggleable()
             .assertIsOff()
             .performClick()

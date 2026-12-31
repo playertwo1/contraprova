@@ -30,8 +30,7 @@ fun criarCanalLembretes(context: Context) {
             "Lembretes de prática e revisão",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description =
-                "Avisos diários quando houver revisões pendentes ou sessões restantes na meta semanal."
+            description = "Avisos diários quando houver revisões pendentes ou sessões restantes na meta semanal."
         }
     manager.createNotificationChannel(canal)
 }

@@ -22,12 +22,7 @@ data class EstadoNovoCaso(
 ) {
     fun parametros(): ParametrosGeracaoCaso =
         ParametrosGeracaoCaso(
-            setorPersonalizado =
-                if (outroSetorAtivo) {
-                    outroSetorTexto.trim().takeIf(String::isNotEmpty)
-                } else {
-                    setorSelecionado
-                },
+            setorPersonalizado = if (outroSetorAtivo) outroSetorTexto.trim().takeIf(String::isNotEmpty) else setorSelecionado,
             incluirSetoresIncomuns = incluirSetoresIncomuns,
             situacaoCredito = situacaoCredito,
             focoConversa = focoConversa.trim().takeIf(String::isNotEmpty),

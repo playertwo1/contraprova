@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="0"
+        android:pivotY="0"
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="54"
+        android:translateY="54">
+        <group android:translateX="-22">
+            <path
+                android:fillColor="@color/abertura_azul"
+                android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+        </group>
+        <group
+            android:pivotX="0"
+            android:pivotY="0"
+            android:scaleX="-1"
+            android:translateX="22">
+            <path
+                android:fillColor="@color/abertura_vermelho"
+                android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+        </group>
+        <group android:translateX="-22">
+            <clip-path android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+            <group
+                android:pivotX="0"
+                android:pivotY="0"
+                android:scaleX="-1"
+                android:translateX="44">
+                <path
+                    android:fillColor="@color/abertura_fato"
+                    android:pathData="M72.83,-72.83 A103,103 0 1 0 72.83,72.83 L43.13,43.13 A61,61 0 1 1 43.13,-43.13 Z" />
+            </group>
+        </group>
+    </group>
+</vector>

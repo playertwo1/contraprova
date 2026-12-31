@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Contraprova" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/abertura_fundo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/abertura_simbolo</item>
+        <item name="android:windowBackground">@color/abertura_fundo</item>
+    </style>
+</resources>

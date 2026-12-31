@@ -2,7 +2,7 @@
 
 [Índice](../APP.md) · [Auditoria do Arena](../../reviews/AUDITORIA-NEGOTIATION-ARENA.md) · [Guia visual](../../../design/jornada/README.md)
 
-**Planejada · CP20 aberto** — CP8 para período fechado. Usar C13 e C15 conforme disponibilidade.
+**Em código · CP20 aberto** (geração em `relatorio/`, conferida por leitura em 29/12/2026; aceite no aparelho pendente) — CP8 para período fechado. Usar C13 e C15 conforme disponibilidade.
 
 Guardar uma avaliação ou um resumo de desenvolvimento em arquivo legível, sob controle do usuário.
 

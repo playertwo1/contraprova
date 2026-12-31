@@ -78,7 +78,7 @@ class FormularioDecisaoComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Validação inline visível enquanto o botão de concluir está desabilitado.
@@ -97,11 +97,11 @@ class FormularioDecisaoComposeTest {
                 "Confiança alta com 2 documentos faltando?",
             ).performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("Concluir decisão").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Concluir decisão").assertIsNotEnabled()
 
         // Slider de confiança expõe descrição para TalkBack.
         compose
-            .onNode(hasContentDescription("Confiança antes da contraprova: 80 por cento"))
+            .onNode(hasContentDescription("Confiança, 80 por cento"))
             .performScrollTo()
             .assertIsDisplayed()
 
@@ -168,7 +168,7 @@ class FormularioDecisaoComposeTest {
             .onNodeWithText(
                 "A justificativa deve ter ao menos 30 caracteres.",
             ).assertDoesNotExist()
-        compose.onNodeWithText("Concluir decisão").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Concluir decisão").assertIsEnabled()
     }
 
     @Test fun telaContraprovaExibeSemanticaTalkBackPermiteTocarRotuloERemoverCondicoes() {
@@ -218,7 +218,8 @@ class FormularioDecisaoComposeTest {
             .onNode(
                 hasContentDescription("Progresso da análise: 80 por cento"),
             ).assertIsDisplayed()
-        compose.onNode(isHeading() and hasText("Contraprova")).assertIsDisplayed()
+        compose.onNode(isHeading() and hasText(contraprova.teseOposta)).assertIsDisplayed()
+        compose.onNodeWithText("Responder").performClick()
         compose
             .onNode(
                 isHeading() and hasText("Como você responde?"),
@@ -239,7 +240,7 @@ class FormularioDecisaoComposeTest {
             .assertIsSelected()
         compose
             .onNode(
-                hasContentDescription("Confiança: 65 por cento"),
+                hasContentDescription("Confiança, 65 por cento"),
             ).performScrollTo()
             .assertIsDisplayed()
 
@@ -284,7 +285,6 @@ class FormularioDecisaoComposeTest {
 
         compose
             .onNodeWithText("Enviar resposta")
-            .performScrollTo()
             .assertIsEnabled()
             .performClick()
         assertEquals(
@@ -369,7 +369,7 @@ class FormularioDecisaoComposeTest {
         val voltarResultadoBounds =
             compose
                 .onNodeWithText(
-                    "← Voltar ao dossiê",
+                    "Resultado da análise",
                 ).assertIsDisplayed()
                 .getUnclippedBoundsInRoot()
 
@@ -419,7 +419,7 @@ class FormularioDecisaoComposeTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("3/5 · Decidir").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNode(ehRadioButton() and hasText("Aprovar")).performClick()

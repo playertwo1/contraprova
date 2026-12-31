@@ -2,19 +2,17 @@ package contraprova.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 
@@ -31,63 +29,82 @@ fun textoErro(tipo: TipoErroIa): TextoErro =
         TipoErroIa.SEM_INTERNET -> TextoErro("Sem conexão", "Tentar de novo")
         TipoErroIa.COTA -> TextoErro("Sua cota de IA acabou por agora", "Tentar de novo")
         TipoErroIa.AUTENTICACAO -> TextoErro("Entre de novo na sua conta", "Tentar de novo")
-        TipoErroIa.AVALIACAO_INVALIDA -> TextoErro("Nenhuma nota foi dada", "Avaliar de novo")
-        TipoErroIa.CASO_INVALIDO -> TextoErro("O caso gerado não fechou as contas", "Gerar outro")
+        TipoErroIa.AVALIACAO_INVALIDA -> TextoErro("Nenhuma nota desta vez.", "Avaliar de novo")
+        TipoErroIa.CASO_INVALIDO -> TextoErro("Os números deste caso não fecharam.", "Gerar outro")
         TipoErroIa.OUTRO -> TextoErro("Não foi possível concluir", "Tentar de novo")
     }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Falha de uma ação de IA: o que houve, o que ficou guardado e o que fazer agora. [guardado] diz o que não se perdeu.
+ * [compacto] serve para quando a falha divide a tela com uma conversa ou um formulário.
+ */
 @Composable
 fun PainelErroIa(
     erro: ErroIa,
     onTentarDeNovo: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
+    guardado: String? = null,
+    compacto: Boolean = false,
 ) {
+    val tintas = LocalTintas.current
     val texto = textoErro(erro.tipo)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "ⓘ",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(texto.titulo, style = MaterialTheme.typography.titleLarge)
-            val descricao =
-                when (erro.tipo) {
-                    TipoErroIa.SEM_INTERNET ->
-                        "Casos e resultados salvos continuam abrindo; gerar, conversar e avaliar precisam de internet." +
-                            (erro.message?.let { "\n$it" } ?: "")
-                    TipoErroIa.COTA -> "Aguarde um pouco ou troque o modelo do papel em Ajustes."
-                    TipoErroIa.AUTENTICACAO ->
-                        "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
-                    TipoErroIa.AVALIACAO_INVALIDA -> "A resposta não passou pela validação. Nenhuma nota foi registrada."
-                    TipoErroIa.CASO_INVALIDO -> "A validação dos números falhou após três tentativas."
-                    TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
-                }
-            Text(descricao, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = onTentarDeNovo) { Text(texto.acao) }
-                // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
-                val abrirConta = LocalAbrirConta.current
-                when (erro.tipo) {
-                    TipoErroIa.COTA ->
-                        onSecundaria?.let {
-                            OutlinedButton(onClick = it) { Text("Ajustes") }
-                        }
-                    TipoErroIa.AUTENTICACAO -> {
-                        abrirConta?.let {
-                            OutlinedButton(onClick = it) { Text("Abrir Conta") }
-                        }
-                        onSecundaria?.let {
-                            OutlinedButton(onClick = it) { Text("Ajustes") }
-                        }
-                    }
-                    else -> Unit
-                }
+    // Cota leva a Ajustes (trocar modelo); autenticação leva à Conta e a Ajustes. Os outros erros só repetem.
+    val semAcesso = erro.tipo == TipoErroIa.AUTENTICACAO
+    val abrirConta = LocalAbrirConta.current.takeIf { semAcesso }
+    val abrirAjustes = onSecundaria.takeIf { semAcesso || erro.tipo == TipoErroIa.COTA }
+    val descricao = descricaoErro(erro)
+
+    if (compacto) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SimboloFalha(Modifier.size(48.dp, 36.dp))
+                Titulo(texto.titulo, Modifier.weight(1f), Escala.titulo3)
             }
+            Text(descricao, style = Escala.corpo)
+            Fileira {
+                Botao(onTentarDeNovo) { Text(texto.acao) }
+                abrirConta?.let { BotaoContorno(it) { Text("Abrir Conta") } }
+                abrirAjustes?.let { BotaoContorno(it) { Text("Ajustes") } }
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(16.dp)) {
+        SimboloFalha(Modifier.size(160.dp, 120.dp))
+        TituloGrande(texto.titulo)
+        Text(descricao, color = tintas.tinta, style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp))
+        val fatos = fatosDoErro(erro.tipo, guardado)
+        if (fatos.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth()) {
+                fatos.forEachIndexed { i, (rotulo, valor) -> LinhaDado(rotulo, valor, fio = i > 0) }
+            }
+        }
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Botao(onTentarDeNovo, Modifier.fillMaxWidth()) { Text(texto.acao) }
+            abrirConta?.let { BotaoContorno(it, Modifier.fillMaxWidth()) { Text("Abrir Conta") } }
+            abrirAjustes?.let { BotaoTexto(it, Modifier.fillMaxWidth()) { Text("Ajustes") } }
         }
     }
 }
+
+private fun descricaoErro(erro: ErroIa): String =
+    when (erro.tipo) {
+        TipoErroIa.SEM_INTERNET -> "O que você já concluiu continua salvo neste aparelho." + (erro.message?.let { "\n$it" } ?: "")
+        TipoErroIa.COTA -> "A ação parou antes de concluir. Espere um pouco ou troque o modelo em Ajustes."
+        TipoErroIa.AUTENTICACAO ->
+            "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
+        TipoErroIa.AVALIACAO_INVALIDA -> "A resposta da IA não passou na conferência do app, então foi descartada."
+        TipoErroIa.CASO_INVALIDO -> "Tentamos três vezes e o balanço continuou sem bater. Melhor começar outro."
+        TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
+    }
+
+internal fun fatosDoErro(
+    tipo: TipoErroIa,
+    guardado: String?,
+): List<Pair<String, String>> =
+    listOfNotNull(guardado?.let { "Guardado" to it }) +
+        when (tipo) {
+            TipoErroIa.SEM_INTERNET -> listOf("Funciona agora" to "Casos salvos e revisões", "Espera a rede" to "Conversar, gerar e avaliar")
+            TipoErroIa.AVALIACAO_INVALIDA -> listOf("Progresso" to "Não mudou")
+            else -> emptyList()
+        }

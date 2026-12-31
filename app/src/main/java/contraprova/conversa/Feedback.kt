@@ -81,8 +81,7 @@ fun compararNotas(
 ): ComparacaoNotas {
     val ids =
         (
-            ordem + original?.criterios.orEmpty().map { it.criterioId } +
-                tentativa?.criterios.orEmpty().map { it.criterioId }
+            ordem + original?.criterios.orEmpty().map { it.criterioId } + tentativa?.criterios.orEmpty().map { it.criterioId }
         ).distinct()
     return ComparacaoNotas(
         originalTotal = original?.total,
@@ -111,9 +110,28 @@ fun repetirAPartirDe(
     agora: Long,
 ): SessaoConversa? {
     val indice = original.mensagens.indexOfFirst { it.id == mensagemId }
-    if (indice < 0) return null
+    return if (indice < 0) null else repetirCom(original, indice + 1, novoId, agora)
+}
+
+/** Nova tentativa que para logo antes de [mensagemId], para o gerente dizer outra coisa no lugar. */
+fun trocarFala(
+    original: SessaoConversa,
+    mensagemId: String,
+    novoId: String,
+    agora: Long,
+): SessaoConversa? {
+    val indice = original.mensagens.indexOfFirst { it.id == mensagemId }
+    return if (indice < 0) null else repetirCom(original, indice, novoId, agora)
+}
+
+private fun repetirCom(
+    original: SessaoConversa,
+    quantas: Int,
+    novoId: String,
+    agora: Long,
+): SessaoConversa {
     val copiadas =
-        original.mensagens.take(indice + 1).mapIndexed { i, mensagem ->
+        original.mensagens.take(quantas).mapIndexed { i, mensagem ->
             mensagem.copy(id = "$novoId-$i")
         }
     return SessaoConversa(

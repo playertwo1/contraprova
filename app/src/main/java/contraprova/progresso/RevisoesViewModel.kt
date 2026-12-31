@@ -1,7 +1,6 @@
 package contraprova.progresso
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import contraprova.dados.RegistroFalhas
 import contraprova.ui.EstadoTela
@@ -244,8 +243,7 @@ class RevisoesViewModel(
         viewModelScope.launch {
             try {
                 progresso.restaurarRevisao(pendente.snapshot)
-                val retencaoRestaurada =
-                    if (pendente.atualizarRetencao) progresso.retencaoRevisoes() else null
+                val retencaoRestaurada = if (pendente.atualizarRetencao) progresso.retencaoRevisoes() else null
                 val eventoRevelacao =
                     if (pendente.manterReveladaAoDesfazer) {
                         EventoRevelacaoRevisao(
@@ -257,19 +255,11 @@ class RevisoesViewModel(
                         null
                     }
                 _estado.update { estadoAtual ->
-                    val novoEstadoTela =
-                        (estadoAtual.estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                            val restaurado = sucesso.dados.inserirNaFila(pendente.snapshot, pendente.filaOrigem)
-                            EstadoTela.Sucesso(
-                                if (retencaoRestaurada != null) {
-                                    restaurado.copy(retencao = retencaoRestaurada)
-                                } else {
-                                    restaurado
-                                },
-                            )
-                        } ?: estadoAtual.estadoTela
                     estadoAtual.copy(
-                        estadoTela = novoEstadoTela,
+                        estadoTela =
+                            estadoAtual.comDadosAtualizados(retencaoRestaurada) {
+                                it.inserirNaFila(pendente.snapshot, pendente.filaOrigem)
+                            },
                         eventoRevelacao = eventoRevelacao ?: estadoAtual.eventoRevelacao,
                     )
                 }
@@ -347,19 +337,11 @@ class RevisoesViewModel(
                         manterReveladaAoDesfazer = manterReveladaAoDesfazer,
                     )
                 _estado.update { estadoAtual ->
-                    val novoEstadoTela =
-                        (estadoAtual.estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
-                            val atualizado = atualizarEstadoLocal(sucesso.dados, momento)
-                            EstadoTela.Sucesso(
-                                if (novaRetencao != null) {
-                                    atualizado.copy(retencao = novaRetencao)
-                                } else {
-                                    atualizado
-                                },
-                            )
-                        } ?: estadoAtual.estadoTela
                     estadoAtual.copy(
-                        estadoTela = novoEstadoTela,
+                        estadoTela =
+                            estadoAtual.comDadosAtualizados(novaRetencao) {
+                                atualizarEstadoLocal(it, momento)
+                            },
                         desfazerPendente = desfazer,
                         eventoRevelacao = eventoOcultar,
                     )
@@ -375,15 +357,12 @@ class RevisoesViewModel(
         }
     }
 
-    class Factory(
-        private val progresso: ServicoProgresso,
-        private val agora: () -> Long = System::currentTimeMillis,
-        private val zona: ZoneId = ZoneId.systemDefault(),
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass.isAssignableFrom(RevisoesViewModel::class.java))
-            return RevisoesViewModel(progresso, agora, zona) as T
-        }
-    }
+    private fun EstadoRevisoes.comDadosAtualizados(
+        novaRetencao: RetencaoRevisao?,
+        transformar: (DadosRevisoes) -> DadosRevisoes,
+    ): EstadoTela<DadosRevisoes> =
+        (estadoTela as? EstadoTela.Sucesso)?.let { sucesso ->
+            val atualizado = transformar(sucesso.dados)
+            EstadoTela.Sucesso(if (novaRetencao != null) atualizado.copy(retencao = novaRetencao) else atualizado)
+        } ?: estadoTela
 }

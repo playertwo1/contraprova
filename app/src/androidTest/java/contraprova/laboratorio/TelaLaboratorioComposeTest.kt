@@ -35,7 +35,7 @@ class TelaLaboratorioComposeTest {
                 TelaLaboratorio(onVoltar = {}, carregarCaso = carregar)
             }
         }
-        esperar("1. Pares")
+        esperar("Pergunta genérica ou específica")
     }
 
     private fun escolher(texto: String) {
@@ -43,7 +43,7 @@ class TelaLaboratorioComposeTest {
     }
 
     private fun executar() {
-        compose.onNodeWithText("Executar").performScrollTo().performClick()
+        compose.onNodeWithText("Comparar ", substring = true).performClick()
     }
 
     @Test
@@ -97,8 +97,8 @@ class TelaLaboratorioComposeTest {
             "Concessão sem contrapartida",
         ).forEach { escolher(it) }
 
-        compose.onNodeWithText("Executar").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Escolha ao menos um par.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Comparar 0 pares").assertIsNotEnabled()
+        compose.onNodeWithText("Escolha ao menos um par.").assertIsDisplayed()
     }
 
     @Test
@@ -110,7 +110,7 @@ class TelaLaboratorioComposeTest {
         escolher("Piora na nota")
 
         compose.onNodeWithText("Pode substituir a referência").assertDoesNotExist()
-        compose.onNodeWithText("Resultado").assertDoesNotExist()
+        compose.onNodeWithText("Divergências", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -121,7 +121,7 @@ class TelaLaboratorioComposeTest {
                 TelaLaboratorio(onVoltar = {}, carregarCaso = carregarCaso)
             }
         }
-        esperar("1. Pares")
+        esperar("Pergunta genérica ou específica")
         escolher("Concessão sem contrapartida")
         escolher("Piora na nota")
         executar()
@@ -130,8 +130,8 @@ class TelaLaboratorioComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
 
         esperar("Divergências (5)")
-        compose.onNodeWithText("Piora na nota").assertIsSelected()
-        compose.onNodeWithText("Concessão sem contrapartida").assertIsOff()
+        compose.onNodeWithText("Piora na nota").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Concessão sem contrapartida").performScrollTo().assertIsOff()
         compose.onNodeWithText("Não pode substituir a referência").performScrollTo().assertIsDisplayed()
     }
 
@@ -153,7 +153,7 @@ class TelaLaboratorioComposeTest {
         compose.onNodeWithText("caminho interno do asset").assertDoesNotExist()
 
         compose.onNodeWithText("Tentar de novo").performScrollTo().performClick()
-        esperar("1. Pares")
+        esperar("Pergunta genérica ou específica")
         assertEquals(2, tentativas)
     }
 }

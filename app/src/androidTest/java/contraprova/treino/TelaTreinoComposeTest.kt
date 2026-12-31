@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -75,20 +76,20 @@ class TelaTreinoComposeTest {
             }
         }
 
-        compose.onNodeWithText("Gerar caso recomendado").performClick()
+        compose.onNodeWithText("Gerar caso para este treino").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Gerar caso recomendado").assertIsNotEnabled()
-        compose.onNodeWithText("Treino livre").assertIsNotEnabled()
-        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        compose.onNodeWithText("Escrevendo a empresa e os números").assertIsDisplayed()
+        compose.onNodeWithText("Gerar caso para este treino").assertDoesNotExist()
+        compose.onNodeWithText("Cancelar").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isEmpty()
         }
         assertTrue(cancelado)
-        compose.onNodeWithText("Gerar caso recomendado").assertIsEnabled()
-        compose.onNodeWithText("Treino livre").assertIsEnabled()
+        compose.onNodeWithText("Gerar caso para este treino").assertIsEnabled()
+        compose.onNodeWithText("Treino livre").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -114,7 +115,7 @@ class TelaTreinoComposeTest {
             }
         }
 
-        compose.onNodeWithText("Gerar caso recomendado").performClick()
+        compose.onNodeWithText("Gerar caso para este treino").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Ajustes").fetchSemanticsNodes().isNotEmpty()
         }
@@ -238,7 +239,7 @@ class TelaTreinoComposeTest {
         }
 
         compose.onNode(hasSetTextAction()).performTextInput("EBITDA informado não fecha.")
-        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.onNodeWithText("Ver uma leitura possível").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
@@ -285,7 +286,7 @@ class TelaTreinoComposeTest {
         }
 
         compose.onNode(hasSetTextAction()).performTextInput("EBITDA informado não fecha.")
-        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.onNodeWithText("Ver uma leitura possível").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Dispensar").fetchSemanticsNodes().isNotEmpty()
@@ -353,7 +354,7 @@ class TelaTreinoComposeTest {
         }
 
         compose.onNodeWithText("Avançado").performClick()
-        compose.onNodeWithText("Gerar caso recomendado").performClick()
+        compose.onNodeWithText("Gerar caso para este treino").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Cancelar").fetchSemanticsNodes().isNotEmpty()
         }
@@ -361,13 +362,13 @@ class TelaTreinoComposeTest {
         restauracao.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Avançado").assertIsSelected()
-        compose.onNodeWithText("Cancelar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").assertIsDisplayed()
 
         val gerado = casoReferenciaExemplo().caso
         portao.complete(gerado)
         compose.waitUntil(5_000) { casosRecebidos.size == 1 }
         assertEquals(listOf(gerado), casosRecebidos)
+        assertEquals(Nivel.AVANCADO, modelo.estado.value.nivel)
 
         restauracao.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
@@ -417,7 +418,7 @@ class TelaTreinoComposeTest {
         compose.waitForIdle()
         compose.onNodeWithText(rascunho).assertIsDisplayed()
 
-        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.onNodeWithText("Ver uma leitura possível").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
         }
@@ -456,7 +457,7 @@ class TelaTreinoComposeTest {
         val rascunho = "O EBITDA apresentado está acima da conta."
         compose.onNode(hasSetTextAction()).performTextInput(rascunho)
 
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithText("Sair sem enviar a resposta?").assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
         compose.waitUntil(5_000) {
@@ -498,7 +499,7 @@ class TelaTreinoComposeTest {
             compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
         }
 
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(TipoExercicioRapido.PROXIMA_PERGUNTA.rotulo)
@@ -512,12 +513,12 @@ class TelaTreinoComposeTest {
             compose.onAllNodesWithText("Ver uma leitura possível").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasSetTextAction()).performTextInput("Resposta enviada.")
-        compose.onNodeWithText("Ver uma leitura possível").performScrollTo().performClick()
+        compose.onNodeWithText("Ver uma leitura possível").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Uma leitura possível").fetchSemanticsNodes().isNotEmpty()
         }
 
-        compose.onNodeWithText("Voltar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitUntil(5_000) {
             compose
                 .onAllNodesWithText(TipoExercicioRapido.PROXIMA_PERGUNTA.rotulo)

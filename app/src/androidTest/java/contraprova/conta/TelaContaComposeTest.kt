@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -52,7 +53,7 @@ class TelaContaComposeTest {
             }
         }
 
-        compose.onNode(hasText("Conta") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Quem faz o outro lado?") and isHeading()).assertIsDisplayed()
     }
 
     @Test
@@ -79,9 +80,9 @@ class TelaContaComposeTest {
 
         compose.onNodeWithText("Entrar com ChatGPT").performClick()
         compose.onNodeWithText("Aguardando login com ChatGPT…").assertIsDisplayed()
-        compose.onNodeWithText("Cancelar login").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar login").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Entrar com ChatGPT").assertIsNotEnabled()
-        compose.onNodeWithText("Usar chave de API").assertIsNotEnabled()
+        compose.onNodeWithText("Chave da OpenAI").assertIsNotEnabled()
 
         compose.onNodeWithText("Cancelar login").performClick()
         compose.waitForIdle()
@@ -89,7 +90,7 @@ class TelaContaComposeTest {
         assertTrue(cancelado)
         compose.onNodeWithText("Cancelar login").assertDoesNotExist()
         compose.onNodeWithText("Entrar com ChatGPT").assertIsEnabled()
-        compose.onNodeWithText("Usar chave de API").assertIsEnabled()
+        compose.onNodeWithText("Chave da OpenAI").assertIsEnabled()
     }
 
     @Test
@@ -115,7 +116,7 @@ class TelaContaComposeTest {
         }
 
         compose.onNodeWithText("Entrar com ChatGPT").performClick()
-        compose.onNodeWithText("Cancelar login").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar login").performScrollTo().assertIsDisplayed()
 
         compose.runOnUiThread {
             compose.activity.onBackPressedDispatcher.onBackPressed()
@@ -125,7 +126,7 @@ class TelaContaComposeTest {
         assertTrue(cancelado)
         compose.onNodeWithText("Cancelar login").assertDoesNotExist()
         compose.onNodeWithText("Entrar com ChatGPT").assertIsEnabled()
-        compose.onNodeWithText("Usar chave de API").assertIsEnabled()
+        compose.onNodeWithText("Chave da OpenAI").assertIsEnabled()
     }
 
     @Test
@@ -162,7 +163,7 @@ class TelaContaComposeTest {
         }
 
         compose.onNodeWithText("Entrar com ChatGPT").performClick()
-        compose.onNodeWithText("Cancelar login").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar login").performScrollTo().assertIsDisplayed()
 
         compose.runOnUiThread {
             compose.activity.onBackPressedDispatcher.onBackPressed()
@@ -214,9 +215,9 @@ class TelaContaComposeTest {
         }
 
         compose.onNodeWithText("Entrar com ChatGPT").performClick()
-        compose.onNodeWithText("Cancelar login").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar login").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Voltar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitForIdle()
 
         assertTrue(cancelado)
@@ -249,7 +250,7 @@ class TelaContaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Usar chave de API").performScrollTo().performClick()
+        compose.onNodeWithText("Chave da OpenAI").performScrollTo().performClick()
         compose
             .onNodeWithText(
                 "Chave de API",
@@ -265,7 +266,7 @@ class TelaContaComposeTest {
         compose.waitForIdle()
 
         assertEquals("chave-ficticia-teste", chaveSalva)
-        compose.onNodeWithText("Voltar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Voltar").assertIsDisplayed()
     }
 
     @Test
@@ -284,8 +285,8 @@ class TelaContaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Google AI Studio (Gemini)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose.onNodeWithText("Chave do Gemini").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Google AI Studio").performScrollTo().performClick()
         compose
             .onNodeWithText(
                 "Chave de API do Google AI Studio",
@@ -303,7 +304,7 @@ class TelaContaComposeTest {
         compose.waitForIdle()
 
         assertEquals(null, gemini.chave)
-        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Google AI Studio").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Conectado com chave do Google AI Studio").assertDoesNotExist()
         assertEquals(2, concluidos)
     }
@@ -326,7 +327,7 @@ class TelaContaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose.onNodeWithText("Google AI Studio").performScrollTo().performClick()
         compose
             .onNodeWithText("Chave de API do Google AI Studio")
             .performScrollTo()
@@ -360,7 +361,7 @@ class TelaContaComposeTest {
             }
         }
 
-        compose.onNodeWithText("Usar chave do Google AI Studio").performScrollTo().performClick()
+        compose.onNodeWithText("Google AI Studio").performScrollTo().performClick()
         compose
             .onNodeWithText("Chave de API do Google AI Studio")
             .performScrollTo()

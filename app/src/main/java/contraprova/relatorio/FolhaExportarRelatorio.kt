@@ -2,36 +2,37 @@ package contraprova.relatorio
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,20 +41,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import contraprova.dados.RegistroFalhas
+import contraprova.ui.Botao
+import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
+import contraprova.ui.Escala
+import contraprova.ui.Fio
 import contraprova.ui.IconesContraprova
+import contraprova.ui.LinhaLigaDesliga
+import contraprova.ui.LocalTintas
+import contraprova.ui.MARGEM_TELA
+import contraprova.ui.ParDeBotoes
 import contraprova.ui.Raios
-import contraprova.ui.numero
+import contraprova.ui.Simbolo
+import contraprova.ui.TintasClaras
+import contraprova.ui.TopoTela
+import contraprova.ui.archivo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.ZoneId
+
+private val REGEX_RAZAO_NOTA = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:de|/)\\s*(\\d+(?:[.,]\\d+)?)")
 
 /**
  * Folha modal reutilizável para prévia, seleção de seções, salvamento local em PDF A4,
@@ -67,387 +86,469 @@ fun FolhaExportarRelatorio(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val tintas = LocalTintas.current
     val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var secoesSelecionadas by remember(relatorio.geradoEm, relatorio.nomeArquivoSugerido) {
-        mutableStateOf(relatorio.secoesPadrao())
-    }
-    var processando by remember { mutableStateOf(false) }
-    var mensagemStatus by remember { mutableStateOf<String?>(null) }
-    var statusErro by remember { mutableStateOf(false) }
-
-    val paginasEstimadas =
-        remember(relatorio, secoesSelecionadas) {
-            estimarQuantidadePaginas(relatorio, secoesSelecionadas)
+    val estado =
+        remember(relatorio.geradoEm, relatorio.nomeArquivoSugerido, context, scope) {
+            EstadoExportacaoRelatorio(relatorio, context, scope)
         }
-    val textoPrevia =
-        remember(relatorio, secoesSelecionadas) {
-            formatarTextoResumo(relatorio, secoesSelecionadas)
-        }
-    val podeExportar = secoesSelecionadas.isNotEmpty() && !processando
-
+    // O relatório pode ser corrigido com o mesmo nome e horário: a seleção fica, o documento acompanha.
+    SideEffect { estado.relatorio = relatorio }
     val salvarDocumento =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/pdf"),
-        ) { uri ->
-            if (uri == null) {
-                statusErro = true
-                mensagemStatus = "Salvamento cancelado. Nenhum arquivo foi gravado."
-                return@rememberLauncherForActivityResult
-            }
-            if (processando) return@rememberLauncherForActivityResult
-            processando = true
-            statusErro = false
-            mensagemStatus = "Gerando PDF…"
-            scope.launch {
-                try {
-                    val bytes =
-                        withContext(Dispatchers.IO) {
-                            RenderizadorPdfAndroid.gerarBytes(relatorio, secoesSelecionadas)
-                        }
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { saida ->
-                            saida.write(bytes)
-                            saida.flush()
-                        } ?: error("Não foi possível abrir o destino escolhido.")
-                    }
-                    statusErro = false
-                    mensagemStatus = "PDF salvo localmente."
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    RegistroFalhas.registrar("salvar relatório pdf", e)
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            DocumentsContract.deleteDocument(context.contentResolver, uri)
-                        }
-                    }
-                    statusErro = true
-                    mensagemStatus =
-                        "Não foi possível concluir o PDF. Verifique o espaço disponível e tente novamente."
-                } finally {
-                    processando = false
-                }
-            }
-        }
+        ) { uri -> estado.aoEscolherDestinoSalvar(uri) }
 
     ModalBottomSheet(
-        onDismissRequest = {
-            if (!processando) {
-                onDispensar()
-            }
-        },
+        onDismissRequest = { if (!estado.processando) onDispensar() },
         sheetState = estadoFolha,
+        containerColor = tintas.bandeja,
+        contentColor = tintas.tinta,
+        dragHandle = null,
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
         ) {
-            // Cabeçalho da folha
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+            TopoTela(
+                titulo = "Exportar relatório",
+                onVoltar = { if (!estado.processando) onDispensar() },
+                iconeVoltar = IconesContraprova.Fechar,
+                descricaoVoltar = "Fechar",
+            )
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = "Exportar relatório",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    val rotuloPaginas =
-                        if (paginasEstimadas == 1) "1 página A4" else "$paginasEstimadas páginas A4"
-                    Text(
-                        text = "Geração local em PDF · $rotuloPaginas",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        if (!processando) {
-                            onDispensar()
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = IconesContraprova.Fechar,
-                        contentDescription = "Fechar",
-                    )
-                }
-            }
-
-            // Seleção de seções
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Seções incluídas",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { heading() },
+                PreviaPaginaRelatorio(
+                    relatorio = relatorio,
+                    secoesSelecionadas = estado.secoesSelecionadas,
                 )
-                relatorio.secoes.forEach { secao ->
-                    val marcada = secao.id in secoesSelecionadas
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .toggleable(
-                                    value = marcada,
-                                    role = Role.Checkbox,
-                                    onValueChange = { ativo ->
-                                        secoesSelecionadas =
-                                            if (ativo) {
-                                                secoesSelecionadas + secao.id
-                                            } else {
-                                                secoesSelecionadas - secao.id
-                                            }
-                                        mensagemStatus = null
-                                    },
-                                ).padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Checkbox(
-                            checked = marcada,
-                            onCheckedChange = null,
-                        )
-                        Text(
-                            text = secao.titulo,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color =
-                                if (marcada) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                        )
+                val rotuloPaginas =
+                    if (estado.paginasEstimadas == 1) {
+                        "Prévia · 1 página A4"
+                    } else {
+                        "Prévia · ${estado.paginasEstimadas} páginas A4"
                     }
-                }
-                if (secoesSelecionadas.isEmpty()) {
-                    Text(
-                        text = "Selecione ao menos uma seção para exportar.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-
-            // Cartão compacto e rolável de prévia textual acessível
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Raios.padrao),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 112.dp, max = 188.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Text(
+                    text = rotuloPaginas,
+                    color = tintas.tinta2,
+                    style = Escala.apoio,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 14.dp),
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Raios.papel),
+                    color = tintas.papel,
+                    contentColor = tintas.tinta,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Column(Modifier.fillMaxWidth()) {
                         Text(
-                            text = relatorio.tituloDocumento,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
+                            text = "Seções incluídas",
+                            style = Escala.apoio.copy(fontFamily = archivo(640), fontWeight = FontWeight(640)),
+                            color = tintas.tinta2,
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = MARGEM_TELA, vertical = 10.dp)
+                                    .semantics { heading() },
                         )
-                        Text(
-                            text = "PDF",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = relatorio.tituloPrincipal,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        relatorio.pontuacaoDestaque?.let { nota ->
+                        relatorio.secoes.forEach { secao ->
+                            Fio()
+                            LinhaLigaDesliga(
+                                titulo = secao.titulo,
+                                ligado = secao.id in estado.secoesSelecionadas,
+                                onMudar = { ativo -> estado.alternarSecao(secao.id, ativo) },
+                                recuo = PaddingValues(horizontal = MARGEM_TELA, vertical = 6.dp),
+                            )
+                        }
+                        if (estado.secoesSelecionadas.isEmpty()) {
                             Text(
-                                text = nota,
-                                style = MaterialTheme.typography.numero,
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "Selecione ao menos uma seção para exportar.",
+                                color = tintas.tinta,
+                                style = Escala.apoio,
+                                modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp),
+                            )
+                        }
+                        Fio()
+                        AvisoPrivacidadeRelatorio(
+                            avisoPrivacidade = relatorio.avisoPrivacidade,
+                            modifier = Modifier.padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+                        )
+                        estado.mensagemStatus?.let { texto ->
+                            Text(
+                                text = texto,
+                                style = Escala.apoio,
+                                color = if (estado.statusErro) tintas.tinta else tintas.azulTexto,
+                                modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 12.dp),
                             )
                         }
                     }
-                    Text(
-                        text = relatorio.resumoCurto,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    relatorio.recomendacaoCurta?.let { recomendacao ->
-                        Text(
-                            text = recomendacao,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (secoesSelecionadas.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = textoPrevia,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
-
-            // Aviso de privacidade
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                color = tintas.papel,
+                contentColor = tintas.tinta,
             ) {
-                Icon(
-                    imageVector = IconesContraprova.Cadeado,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = relatorio.avisoPrivacidade,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            // Mensagem de status / erro / recuperação
-            mensagemStatus?.let { texto ->
-                Text(
-                    text = texto,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color =
-                        if (statusErro) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                )
-            }
-
-            // Barra de ações separadas: Salvar PDF, Compartilhar e Copiar resumo
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        mensagemStatus = null
+                AcoesExportarRelatorio(
+                    processando = estado.processando,
+                    podeExportar = estado.podeExportar,
+                    onSalvar = {
+                        estado.limparStatus()
                         salvarDocumento.launch(relatorio.nomeArquivoSugerido)
                     },
-                    enabled = podeExportar,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text(if (processando) "Gerando PDF…" else "Salvar PDF")
+                    onCompartilhar = estado::compartilharPdf,
+                    onCopiar = estado::copiarResumo,
+                )
+            }
+        }
+    }
+}
+
+@Stable
+private class EstadoExportacaoRelatorio(
+    relatorioInicial: RelatorioCoaching,
+    private val context: Context,
+    private val scope: CoroutineScope,
+) {
+    var relatorio by mutableStateOf(relatorioInicial)
+    var secoesSelecionadas by mutableStateOf(relatorioInicial.secoesPadrao())
+        private set
+    var processando by mutableStateOf(false)
+        private set
+    var mensagemStatus by mutableStateOf<String?>(null)
+        private set
+    var statusErro by mutableStateOf(false)
+        private set
+
+    val paginasEstimadas by derivedStateOf { estimarQuantidadePaginas(relatorio, secoesSelecionadas) }
+    val textoPrevia by derivedStateOf { formatarTextoResumo(relatorio, secoesSelecionadas) }
+
+    val podeExportar: Boolean
+        get() = secoesSelecionadas.isNotEmpty() && !processando
+
+    fun alternarSecao(
+        id: String,
+        ativo: Boolean,
+    ) {
+        secoesSelecionadas = if (ativo) secoesSelecionadas + id else secoesSelecionadas - id
+        mensagemStatus = null
+    }
+
+    fun limparStatus() {
+        mensagemStatus = null
+    }
+
+    fun aoEscolherDestinoSalvar(uri: Uri?) {
+        if (uri == null) {
+            statusErro = true
+            mensagemStatus = "Salvamento cancelado. Nenhum arquivo foi gravado."
+            return
+        }
+        if (processando) return
+        processando = true
+        statusErro = false
+        mensagemStatus = "Gerando PDF…"
+        scope.launch {
+            try {
+                val bytes =
+                    withContext(Dispatchers.IO) {
+                        RenderizadorPdfAndroid.gerarBytes(relatorio, secoesSelecionadas)
+                    }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { saida ->
+                        saida.write(bytes)
+                        saida.flush()
+                    } ?: error("Não foi possível abrir o destino escolhido.")
                 }
+                statusErro = false
+                mensagemStatus = "PDF salvo localmente."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RegistroFalhas.registrar("salvar relatório pdf", e)
+                withContext(Dispatchers.IO) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                }
+                statusErro = true
+                mensagemStatus = "Não foi possível concluir o PDF. Verifique o espaço disponível e tente novamente."
+            } finally {
+                processando = false
+            }
+        }
+    }
+
+    fun compartilharPdf() {
+        if (!podeExportar) return
+        processando = true
+        statusErro = false
+        mensagemStatus = "Preparando compartilhamento…"
+        scope.launch {
+            var criado: File? = null
+            try {
+                val arquivo =
+                    withContext(Dispatchers.IO) {
+                        val bytes = RenderizadorPdfAndroid.gerarBytes(relatorio, secoesSelecionadas)
+                        criarArquivoTemporarioRelatorio(
+                            context.cacheDir,
+                            relatorio.nomeArquivoSugerido,
+                            bytes,
+                        ).also { criado = it }
+                    }
+                val intent = criarIntentCompartilharPdf(context, arquivo, relatorio.tituloPrincipal)
+                mensagemStatus = null
+                context.startActivity(intent)
+            } catch (e: Exception) {
+                criado?.let { withContext(NonCancellable + Dispatchers.IO) { apagarTemporarioRelatorio(it) } }
+                if (e is CancellationException) throw e
+                RegistroFalhas.registrar("compartilhar relatório pdf", e)
+                statusErro = true
+                mensagemStatus = "Não foi possível preparar o compartilhamento do PDF."
+            } finally {
+                processando = false
+            }
+        }
+    }
+
+    fun copiarResumo() {
+        val gerenciador = context.getSystemService(ClipboardManager::class.java)
+        if (gerenciador != null) {
+            gerenciador.setPrimaryClip(ClipData.newPlainText(relatorio.tituloDocumento, textoPrevia))
+            statusErro = false
+            mensagemStatus = "Resumo copiado para a área de transferência."
+        } else {
+            statusErro = true
+            mensagemStatus = "Não foi possível copiar o resumo."
+        }
+    }
+}
+
+@Composable
+private fun PreviaPaginaRelatorio(
+    relatorio: RelatorioCoaching,
+    secoesSelecionadas: Set<String>,
+) {
+    val zona = remember { ZoneId.systemDefault() }
+    val dataFormatada = remember(relatorio.geradoEm) { formatarDataRelatorio(relatorio.geradoEm, zona) }
+    val ativas = relatorio.secoesAtivas(secoesSelecionadas)
+    val criterios =
+        ativas
+            .flatMap { it.blocos }
+            .filterIsInstance<BlocoRelatorio.BlocoCriterio>()
+            .take(6)
+    val metas =
+        ativas
+            .flatMap { it.blocos }
+            .filterIsInstance<BlocoRelatorio.BlocoMeta>()
+            .take(4)
+    val citacao =
+        criterios.firstNotNullOfOrNull { it.citacoes.firstOrNull() }
+            ?: relatorio.recomendacaoCurta
+
+    // A folha A4 impressa é sempre papel claro, inclusive quando o app está no tema escuro.
+    CompositionLocalProvider(LocalTintas provides TintasClaras) {
+        Surface(
+            modifier = Modifier.widthIn(max = 264.dp).fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(Raios.papel),
+            color = TintasClaras.papel,
+            contentColor = TintasClaras.tinta,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            if (!podeExportar) return@OutlinedButton
-                            processando = true
-                            statusErro = false
-                            mensagemStatus = "Preparando compartilhamento…"
-                            scope.launch {
-                                var criado: File? = null
-                                try {
-                                    val arquivo =
-                                        withContext(Dispatchers.IO) {
-                                            val bytes =
-                                                RenderizadorPdfAndroid.gerarBytes(
-                                                    relatorio,
-                                                    secoesSelecionadas,
-                                                )
-                                            criarArquivoTemporarioRelatorio(
-                                                context.cacheDir,
-                                                relatorio.nomeArquivoSugerido,
-                                                bytes,
-                                            ).also { criado = it }
-                                        }
-                                    val intent =
-                                        criarIntentCompartilharPdf(
-                                            context,
-                                            arquivo,
-                                            relatorio.tituloPrincipal,
-                                        )
-                                    mensagemStatus = null
-                                    context.startActivity(intent)
-                                } catch (e: CancellationException) {
-                                    if (criado != null) {
-                                        withContext(NonCancellable + Dispatchers.IO) {
-                                            apagarTemporarioRelatorio(criado)
+                    Simbolo(Modifier.size(34.dp, 26.dp))
+                    Text(
+                        text = dataFormatada,
+                        color = TintasClaras.tinta2,
+                        style = Escala.apoio.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                    )
+                }
+                Text(
+                    text = relatorio.tituloPrincipal,
+                    color = TintasClaras.tinta,
+                    style =
+                        Escala.titulo2.copy(
+                            fontSize = 17.sp,
+                            lineHeight = 19.sp,
+                            fontFamily = archivo(720, 88f),
+                            fontWeight = FontWeight(720),
+                        ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = relatorio.subtitulo,
+                    color = TintasClaras.tinta2,
+                    style = Escala.apoio.copy(fontSize = 8.5.sp, lineHeight = 11.5.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                relatorio.pontuacaoDestaque?.let { nota ->
+                    Text(
+                        text = nota,
+                        color = TintasClaras.tinta,
+                        style =
+                            Escala.nota.copy(
+                                fontSize = 36.sp,
+                                lineHeight = 36.sp,
+                                fontFamily = archivo(780, 80f),
+                                fontWeight = FontWeight(780),
+                            ),
+                    )
+                }
+                when {
+                    criterios.isNotEmpty() -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            criterios.forEach { criterio ->
+                                val fracao = fracaoDaNota(criterio.notaTexto)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = criterio.nome,
+                                        color = TintasClaras.tinta,
+                                        style = Escala.corpo.copy(fontSize = 8.sp, lineHeight = 10.sp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1.2f),
+                                    )
+                                    if (fracao != null) {
+                                        Box(Modifier.weight(1f).height(5.dp).background(TintasClaras.fio)) {
+                                            Box(Modifier.fillMaxWidth(fracao).height(5.dp).background(TintasClaras.azul))
                                         }
                                     }
-                                    throw e
-                                } catch (e: Exception) {
-                                    RegistroFalhas.registrar("compartilhar relatório pdf", e)
-                                    if (criado != null) {
-                                        withContext(NonCancellable + Dispatchers.IO) {
-                                            apagarTemporarioRelatorio(criado)
-                                        }
-                                    }
-                                    statusErro = true
-                                    mensagemStatus =
-                                        "Não foi possível preparar o compartilhamento do PDF."
-                                } finally {
-                                    processando = false
+                                    Text(
+                                        text = criterio.notaTexto,
+                                        color = TintasClaras.tinta,
+                                        style = Escala.numero.copy(fontSize = 8.sp, lineHeight = 10.sp),
+                                        maxLines = 1,
+                                    )
                                 }
                             }
-                        },
-                        enabled = podeExportar,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Text("Compartilhar")
+                        }
                     }
-                    TextButton(
-                        onClick = {
-                            val gerenciador =
-                                context.getSystemService(ClipboardManager::class.java)
-                            if (gerenciador != null) {
-                                gerenciador.setPrimaryClip(
-                                    ClipData.newPlainText(
-                                        relatorio.tituloDocumento,
-                                        textoPrevia,
-                                    ),
-                                )
-                                statusErro = false
-                                mensagemStatus = "Resumo copiado para a área de transferência."
-                            } else {
-                                statusErro = true
-                                mensagemStatus = "Não foi possível copiar o resumo."
+                    metas.isNotEmpty() -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            metas.forEach { meta ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = meta.nome,
+                                        color = TintasClaras.tinta,
+                                        style = Escala.corpo.copy(fontSize = 8.sp, lineHeight = 10.sp),
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = meta.status,
+                                        color = TintasClaras.tinta2,
+                                        style = Escala.apoio.copy(fontSize = 8.sp, lineHeight = 10.sp),
+                                    )
+                                }
                             }
-                        },
-                        enabled = podeExportar,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Text("Copiar resumo")
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text = relatorio.resumoCurto,
+                            color = TintasClaras.tinta2,
+                            style = Escala.apoio.copy(fontSize = 8.5.sp, lineHeight = 11.5.sp),
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
+                citacao?.takeIf { it.isNotBlank() && ativas.isNotEmpty() }?.let { trecho ->
+                    Text(
+                        text = trecho,
+                        color = TintasClaras.tinta,
+                        style = Escala.apoio.copy(fontSize = 8.sp, lineHeight = 11.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+    }
+}
+
+/** Nula quando o texto não traz "x de y": sem fração, a prévia não desenha barra. */
+internal fun fracaoDaNota(notaTexto: String): Float? {
+    val match = REGEX_RAZAO_NOTA.find(notaTexto) ?: return null
+    val num = match.groupValues[1].replace(',', '.').toFloatOrNull() ?: return null
+    val den = match.groupValues[2].replace(',', '.').toFloatOrNull() ?: return null
+    return if (den > 0f) (num / den).coerceIn(0f, 1f) else null
+}
+
+@Composable
+private fun AvisoPrivacidadeRelatorio(
+    avisoPrivacidade: String,
+    modifier: Modifier = Modifier,
+) {
+    val tintas = LocalTintas.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = IconesContraprova.Cadeado,
+            contentDescription = null,
+            tint = tintas.tinta2,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(avisoPrivacidade, color = tintas.tinta2, style = Escala.apoio)
+    }
+}
+
+@Composable
+private fun AcoesExportarRelatorio(
+    processando: Boolean,
+    podeExportar: Boolean,
+    onSalvar: () -> Unit,
+    onCompartilhar: () -> Unit,
+    onCopiar: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ParDeBotoes {
+            BotaoContorno(
+                onClick = onCompartilhar,
+                enabled = podeExportar,
+                modifier = Modifier.weight(0.9f),
+            ) {
+                Text("Compartilhar")
+            }
+            Botao(
+                onClick = onSalvar,
+                enabled = podeExportar,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(if (processando) "Gerando PDF…" else "Salvar PDF")
+            }
+        }
+        BotaoTexto(
+            onClick = onCopiar,
+            enabled = podeExportar,
+        ) {
+            Text("Copiar resumo")
         }
     }
 }

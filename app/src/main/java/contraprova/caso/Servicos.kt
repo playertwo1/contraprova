@@ -2,7 +2,6 @@ package contraprova.caso
 
 import contraprova.dados.CasoEntidade
 import contraprova.dados.RepositorioCasos
-import contraprova.ia.ErroIa
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +15,7 @@ data class ParametrosGeracaoCaso(
     val focoConversa: String? = null,
 )
 
-/** Gera um caso novo que já passou em [validarCaso]. Lança [ErroIa] com mensagem legível em falha. */
+/** Gera um caso novo que já passou em [validarCaso]. Lança [contraprova.ia.ErroIa] com mensagem legível em falha. */
 interface GeradorCaso {
     suspend fun gerar(nivel: Nivel): Caso
 

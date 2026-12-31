@@ -1,62 +1,31 @@
 package contraprova
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.abertura.TelaAbertura
+import contraprova.abertura.TelaPrimeiraDecisao
 import contraprova.analise.SessaoAnalise
 import contraprova.analise.TelaAnalise
 import contraprova.android.BuildConfig
-import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.Nivel
 import contraprova.caso.TelaCasoGerado
@@ -65,6 +34,8 @@ import contraprova.caso.TelaDossie
 import contraprova.caso.TelaNovoCaso
 import contraprova.caso.carregarDossiesReferenciaAssets
 import contraprova.caso.garantirCasoReferenciaSalvo
+import contraprova.caso.rememberMarcacaoCaso
+import contraprova.clientes.TelaClientes
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
 import contraprova.conversa.*
@@ -76,209 +47,34 @@ import contraprova.ia.EstadoConta
 import contraprova.laboratorio.CASO_PARES
 import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
-import contraprova.treino.CartaoTreinoDeHoje
 import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
 import contraprova.treino.TelaTreino
+import contraprova.treino.TipoExercicioRapido
 import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
 import contraprova.treino.carregarCasosReferenciaAssets
 import contraprova.treino.novaSessaoAnalise
 import contraprova.treino.novaSessaoConversa
-import contraprova.treino.recomendarTreino
+import contraprova.treino.recomendarOuPadrao
 import contraprova.ui.ContraprovaTema
 import contraprova.ui.EstadoCarregamento
-import contraprova.ui.EstadoTela
-import contraprova.ui.IconesContraprova
-import contraprova.ui.LocalCoresContraprova
+import contraprova.ui.LocalAbrirConta
+import contraprova.ui.LocalAnimacoes
 import contraprova.ui.PainelErroLocal
-import contraprova.ui.Raios
-import contraprova.ui.executarEstadoTela
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
-
-internal enum class ModoInicioAviso { ANALISE, CONVERSA }
-
-internal data class AcaoAvisoPendente(
-    val modo: ModoInicioAviso,
-    val casoId: String,
-)
-
-internal val ROTAS_QUE_EXIGEM_IA: Set<Rota> =
-    setOf(
-        Rota.NOVO_CASO,
-        Rota.TESTE_IA,
-        Rota.ANALISE,
-        Rota.MAPA,
-        Rota.PERSONA,
-        Rota.CONVERSA,
-        Rota.RESULTADO_CONVERSA,
-        Rota.REPLAY,
-    )
-
-internal fun resolverRotaParaEstadoConta(
-    rota: Rota,
-    conectada: Boolean,
-    laboratorioDisponivel: Boolean = BuildConfig.DEBUG,
-): Rota =
-    when {
-        rota == Rota.LABORATORIO && !laboratorioDisponivel -> Rota.AJUSTES
-        !conectada && rota in ROTAS_QUE_EXIGEM_IA -> Rota.INICIO
-        else -> rota
-    }
-
-internal sealed interface AcaoIaPendente {
-    val titulo: String
-    val descricao: String
-
-    data object NovoCaso : AcaoIaPendente {
-        override val titulo = "Conectar IA para gerar novo caso"
-        override val descricao = "Gerar um caso personalizado usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando nos casos de referência e exercícios rápidos."
-    }
-
-    data class GerarCasoTreino(
-        val nivel: Nivel,
-    ) : AcaoIaPendente {
-        override val titulo = "Conectar IA para gerar caso recomendado"
-        override val descricao = "Gerar o caso recomendado do treino usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando offline."
-    }
-
-    data class IniciarAnalise(
-        val caso: Caso,
-    ) : AcaoIaPendente {
-        override val titulo = "Conectar IA para iniciar análise"
-        override val descricao = "A análise interativa com contraprova e avaliação usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar lendo o dossiê offline."
-    }
-
-    data class IniciarConversa(
-        val caso: Caso,
-    ) : AcaoIaPendente {
-        override val titulo = "Conectar IA para conversar com o cliente"
-        override val descricao = "A simulação de conversa com cliente virtual usa sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Você pode conectar agora ou continuar praticando offline."
-    }
-
-    data object TestarIa : AcaoIaPendente {
-        override val titulo = "Conectar IA para testar a conexão"
-        override val descricao = "O teste de IA envia uma chamada ao provedor usando sua conta ChatGPT, chave da OpenAI ou chave do Google AI Studio. Conecte uma credencial para executar o teste."
-    }
-}
-
-internal fun AcaoIaPendente.paraSalva(): AcaoIaPendenteSalva =
-    when (this) {
-        AcaoIaPendente.NovoCaso -> AcaoIaPendenteSalva(TipoAcaoIaPendente.NOVO_CASO)
-        is AcaoIaPendente.GerarCasoTreino ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.GERAR_CASO_TREINO, nivel = nivel)
-        is AcaoIaPendente.IniciarAnalise ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_ANALISE, casoId = caso.id)
-        is AcaoIaPendente.IniciarConversa ->
-            AcaoIaPendenteSalva(TipoAcaoIaPendente.INICIAR_CONVERSA, casoId = caso.id)
-        AcaoIaPendente.TestarIa -> AcaoIaPendenteSalva(TipoAcaoIaPendente.TESTAR_IA)
-    }
-
-internal suspend fun AcaoIaPendenteSalva.resolver(
-    casoAtual: Caso?,
-    arquivoCasos: ArquivoCasos,
-): AcaoIaPendente? =
-    when (tipo) {
-        TipoAcaoIaPendente.NOVO_CASO -> AcaoIaPendente.NovoCaso
-        TipoAcaoIaPendente.TESTAR_IA -> AcaoIaPendente.TestarIa
-        TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivel?.let { AcaoIaPendente.GerarCasoTreino(it) }
-        TipoAcaoIaPendente.INICIAR_ANALISE ->
-            casoId?.let { id ->
-                (casoAtual?.takeIf { it.id == id } ?: arquivoCasos.buscar(id))
-                    ?.let { AcaoIaPendente.IniciarAnalise(it) }
-            }
-        TipoAcaoIaPendente.INICIAR_CONVERSA ->
-            casoId?.let { id ->
-                (casoAtual?.takeIf { it.id == id } ?: arquivoCasos.buscar(id))
-                    ?.let { AcaoIaPendente.IniciarConversa(it) }
-            }
-    }
-
-internal sealed interface RetornoConta {
-    data class Navegar(
-        val rota: Rota,
-    ) : RetornoConta
-
-    data class RetomarAcao(
-        val acao: AcaoIaPendente,
-    ) : RetornoConta
-}
-
-internal fun resolverAposConclusaoConta(
-    estavaConectada: Boolean,
-    agoraConectada: Boolean,
-    rotaAnterior: Rota,
-    acaoPendente: AcaoIaPendente?,
-): RetornoConta =
-    when {
-        agoraConectada && acaoPendente != null -> RetornoConta.RetomarAcao(acaoPendente)
-        agoraConectada -> RetornoConta.Navegar(rotaAnterior)
-        estavaConectada -> RetornoConta.Navegar(Rota.INICIO)
-        else -> RetornoConta.Navegar(resolverRotaParaEstadoConta(rotaAnterior, conectada = false))
-    }
-
-internal fun resolverAoVoltarDaConta(
-    rotaAnterior: Rota,
-    conectada: Boolean,
-): Rota = resolverRotaParaEstadoConta(rotaAnterior, conectada)
-
-@androidx.compose.runtime.Composable
-internal fun DialogoContaNecessaria(
-    acao: AcaoIaPendente?,
-    aoContinuarOffline: () -> Unit,
-    aoConectar: (AcaoIaPendente) -> Unit,
-) {
-    if (acao != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = aoContinuarOffline,
-            title = { Text(acao.titulo) },
-            text = { Text(acao.descricao) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    aoConectar(acao)
-                }) { Text("Conectar conta") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = aoContinuarOffline) {
-                    Text("Continuar offline")
-                }
-            },
-        )
-    }
-}
-
-@androidx.compose.runtime.Composable
-internal fun DialogoAvisoCota(
-    texto: String,
-    acao: AcaoAvisoPendente?,
-    aoDispensar: () -> Unit,
-    aoConfirmar: (AcaoAvisoPendente) -> Unit,
-) {
-    if (acao != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = aoDispensar,
-            title = { Text("Aviso de cota") },
-            text = { Text(texto) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    aoConfirmar(acao)
-                }) { Text("Começar mesmo assim") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = aoDispensar) { Text("Voltar") }
-            },
-        )
-    }
-}
 
 @Composable
 fun App(
     destinoNotificacao: Rota? = null,
     aoConsumirDestinoNotificacao: () -> Unit = {},
+    aberturaFria: Boolean = false,
+    oferecerPrimeiraDecisao: Boolean = aberturaFria,
 ) {
     val navegacao = viewModel<NavegacaoViewModel>()
     val estadoNavegacao by navegacao.estado.collectAsState()
@@ -287,69 +83,72 @@ fun App(
             Dependencias.repositorioConfig.observar()
         }.collectAsState(initial = ConfigApp())
     ContraprovaTema(configApp.modoTema) {
-        var conectada by remember {
-            mutableStateOf(
-                Dependencias.conta.estado() != EstadoConta.DESCONECTADA ||
-                    Dependencias.contaGemini.conectada(),
-            )
-        }
-        var rota by remember {
-            val rotaInicial =
-                runCatching {
-                    Rota.valueOf(estadoNavegacao.rota)
-                }.getOrDefault(Rota.INICIO)
-            mutableStateOf(resolverRotaParaEstadoConta(rotaInicial, conectada))
-        }
-        val rotaAnteriorConta =
-            runCatching { Rota.valueOf(estadoNavegacao.rotaAnteriorConta) }
-                .getOrDefault(Rota.INICIO)
+        var conectada by remember { mutableStateOf(algumaContaConectada()) }
+        var rota by remember { mutableStateOf(resolverRotaParaEstadoConta(rotaDe(estadoNavegacao.rota), conectada)) }
         var dialogoContaPendente by remember { mutableStateOf<AcaoIaPendente?>(null) }
+        var tipoExercicioPendente by rememberSaveable { mutableStateOf<TipoExercicioRapido?>(null) }
         var gerarTreinoNivelPendente by remember { mutableStateOf<Nivel?>(null) }
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
         var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
         var mensagemFocoReplay by remember { mutableStateOf<String?>(null) }
-        var avisoInicial by remember { mutableStateOf<String?>(null) }
         var avisoRestauracao by remember { mutableStateOf<String?>(null) }
         var erroAcaoCaso by remember { mutableStateOf<String?>(null) }
-        var mostrarAviso by remember { mutableStateOf(false) }
+        var avisoCota by remember { mutableStateOf("") }
         var acaoAvisoPendente by remember { mutableStateOf<AcaoAvisoPendente?>(null) }
         var iniciandoAcaoDossie by remember { mutableStateOf(false) }
         var temAnaliseDoCaso by remember { mutableStateOf(false) }
-        var revisoesPendentes by remember { mutableStateOf(0) }
         var recomendacao by remember { mutableStateOf<RecomendacaoDia?>(null) }
         val contexto = LocalContext.current
         val registroTreino = remember { abrirRegistroTreino(contexto) }
         val scope = rememberCoroutineScope()
+        val marcacao = rememberMarcacaoCaso(casoSelecionado?.id, Dependencias.arquivoMarcas)
         // A seleção abaixo nasce vazia quando a Activity é recriada; nada é gravado nem desenhado antes de restaurá-la.
         var restaurado by remember { mutableStateOf(false) }
-        androidx.compose.runtime.LaunchedEffect(Unit) {
+        val notificacaoAtual by rememberUpdatedState(destinoNotificacao)
+        val animacoes = LocalAnimacoes.current
+        var tempoAberturaCumprido by remember { mutableStateOf(!aberturaFria) }
+        LaunchedEffect(animacoes) {
+            if (aberturaFria && animacoes && !tempoAberturaCumprido) delay(650)
+            tempoAberturaCumprido = true
+        }
+        val exibirAbertura = aberturaFria && (!restaurado || (animacoes && !tempoAberturaCumprido))
+        LaunchedEffect(Unit) {
+            val rotaInicial = rotaDe(estadoNavegacao.rota)
             navegacao.restaurar(
                 scope,
                 Dependencias.arquivoCasos,
                 Dependencias.arquivoSessoes,
                 Dependencias.arquivoConversas,
-            ) {
-                rotaRestaurada,
-                caso,
-                analise,
-                conversa,
-                ->
-                val rotaEfetiva = resolverRotaParaEstadoConta(rotaRestaurada, conectada)
-                rota = rotaEfetiva
-                if (rotaEfetiva == rotaRestaurada) {
-                    casoSelecionado = caso
-                    sessaoSelecionada = analise
-                    conversaSelecionada = conversa
-                } else {
-                    casoSelecionado = null
-                    sessaoSelecionada = null
-                    conversaSelecionada = null
+            ) { rotaRestaurada, caso, analise, conversa ->
+                rota = resolverRotaParaEstadoConta(rotaRestaurada, conectada)
+                val mesmaRota = rota == rotaRestaurada
+                casoSelecionado = caso.takeIf { mesmaRota }
+                sessaoSelecionada = analise.takeIf { mesmaRota }
+                conversaSelecionada = conversa.takeIf { mesmaRota }
+                scope.launch {
+                    if (oferecerPrimeiraDecisao && deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, false, false)) {
+                        try {
+                            val config = Dependencias.repositorioConfig.carregar()
+                            val temCaso = !config.primeiraDecisaoVista && Dependencias.arquivoCasos.listar().isNotEmpty()
+                            if (deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, temCaso, config.primeiraDecisaoVista)) {
+                                Dependencias.repositorioConfig.atualizar { it.copy(primeiraDecisaoVista = true) }
+                                if (notificacaoAtual == null) {
+                                    rota = Rota.PRIMEIRA_DECISAO
+                                    navegacao.atualizarContexto(rota.name, null, null, null)
+                                }
+                            }
+                        } catch (cancelamento: CancellationException) {
+                            throw cancelamento
+                        } catch (erro: Exception) {
+                            RegistroFalhas.registrar("preparar primeira decisão", erro)
+                        }
+                    }
+                    restaurado = true
                 }
-                restaurado = true
             }
         }
-        androidx.compose.runtime.LaunchedEffect(destinoNotificacao, restaurado) {
+        LaunchedEffect(destinoNotificacao, restaurado) {
             if (restaurado && destinoNotificacao != null) {
                 navegacao.limparPilhaRetorno()
                 rota = resolverRotaParaEstadoConta(destinoNotificacao, conectada)
@@ -359,7 +158,7 @@ fun App(
                 aoConsumirDestinoNotificacao()
             }
         }
-        androidx.compose.runtime.LaunchedEffect(
+        LaunchedEffect(
             rota,
             casoSelecionado?.id,
             sessaoSelecionada?.id,
@@ -376,140 +175,184 @@ fun App(
                 )
             }
         }
-        val abrirContaManual: (Rota) -> Unit = { origem ->
+
+        fun irParaAjustes() {
+            navegacao.abrirAjustes(rota)
+            rota = Rota.AJUSTES
+        }
+
+        fun voltarDosAjustes() {
+            rota = resolverRotaParaEstadoConta(navegacao.desempilharRetorno(), conectada)
+        }
+
+        fun voltarDaConversa() {
+            if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.CLIENTES.name) {
+                rota = navegacao.desempilharRetorno()
+            } else {
+                navegacao.limparPilhaRetorno()
+                rota = Rota.INICIO
+            }
+        }
+
+        fun voltarInicio() {
+            navegacao.limparPilhaRetorno()
+            rota = Rota.INICIO
+        }
+
+        /** Abre [destino] guardando [origem] para o Voltar. */
+        fun abrirDe(
+            origem: Rota,
+            destino: Rota,
+        ) {
+            navegacao.empilharRetorno(origem)
+            rota = destino
+        }
+
+        fun irParaConta(origem: Rota) {
+            navegacao.definirRotaAnteriorConta(origem)
+            abrirDe(origem, Rota.CONTA)
+        }
+
+        fun abrirContaManual(origem: Rota) {
             navegacao.limparAcaoIaPendente()
             dialogoContaPendente = null
-            navegacao.definirRotaAnteriorConta(origem)
-            navegacao.empilharRetorno(origem)
-            rota = Rota.CONTA
+            irParaConta(origem)
         }
-        val abrirNovoCaso: () -> Unit = {
-            if (conectada) {
-                rota = Rota.NOVO_CASO
-            } else {
-                dialogoContaPendente = AcaoIaPendente.NovoCaso
-            }
+
+        fun irParaTesteIa() {
+            navegacao.definirVeioDeAjustesTeste(true)
+            abrirDe(Rota.AJUSTES, Rota.TESTE_IA)
         }
-        val abrirTesteIa: () -> Unit = {
-            if (conectada) {
-                navegacao.definirVeioDeAjustesTeste(true)
-                navegacao.empilharRetorno(Rota.AJUSTES)
-                rota = Rota.TESTE_IA
-            } else {
-                dialogoContaPendente = AcaoIaPendente.TestarIa
-            }
+
+        /** Só segue com uma conta de IA; sem ela, pergunta antes. */
+        fun comConta(
+            acao: AcaoIaPendente,
+            seguir: () -> Unit,
+        ) {
+            if (conectada) seguir() else dialogoContaPendente = acao
         }
-        val abrirLaboratorio: () -> Unit = {
-            if (BuildConfig.DEBUG) {
-                rota = Rota.LABORATORIO
-            }
-        }
-        val abrirAnalise: (Caso) -> Unit = { caso ->
-            if (!conectada) {
-                dialogoContaPendente = AcaoIaPendente.IniciarAnalise(caso)
-            } else if (!iniciandoAcaoDossie) {
-                iniciandoAcaoDossie = true
-                erroAcaoCaso = null
-                casoSelecionado = caso
-                scope.launch {
-                    try {
-                        val existente = Dependencias.arquivoSessoes.doCaso(caso.id)
-                        if (casoSelecionado?.id != caso.id) return@launch
-                        if (existente != null) {
-                            sessaoSelecionada = existente
-                            rota = Rota.ANALISE
-                        } else {
-                            avisoInicial = Dependencias.avisoCota.aviso()
-                            mostrarAviso = avisoInicial != null
-                            acaoAvisoPendente =
-                                AcaoAvisoPendente(ModoInicioAviso.ANALISE, caso.id).takeIf {
-                                    avisoInicial !=
-                                        null
-                                }
-                            if (avisoInicial ==
-                                null
-                            ) {
-                                iniciarAnalise(caso, {
-                                    sessaoSelecionada = it
-                                    rota =
-                                        Rota.ANALISE
-                                }, Dependencias.arquivoSessoes)
-                            }
-                        }
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (erro: Exception) {
-                        RegistroFalhas.registrar("iniciar análise", erro)
-                        erroAcaoCaso = "Não foi possível iniciar a análise. Tente novamente."
-                    } finally {
-                        iniciandoAcaoDossie = false
-                    }
+
+        fun abrirNovoCaso() = comConta(AcaoIaPendente.NovoCaso) { rota = Rota.NOVO_CASO }
+
+        suspend fun iniciarSessao(
+            caso: Caso,
+            modo: ModoInicioAviso,
+        ) {
+            val config = Dependencias.repositorioConfig.carregar()
+            val agora = System.currentTimeMillis()
+            val novoId = { UUID.randomUUID().toString() }
+            when (modo) {
+                ModoInicioAviso.ANALISE -> {
+                    val sessao = novaSessaoAnalise(caso.id, config, agora, novoId)
+                    Dependencias.arquivoSessoes.salvar(sessao)
+                    sessaoSelecionada = sessao
+                    rota = Rota.ANALISE
+                }
+                ModoInicioAviso.CONVERSA -> {
+                    val sessao = novaSessaoConversa(caso.id, config, agora, novoId)
+                    Dependencias.arquivoConversas.salvar(sessao)
+                    conversaSelecionada = sessao
+                    rota = Rota.PERSONA
                 }
             }
         }
-        val abrirConversa: (Caso) -> Unit = { caso ->
-            if (!conectada) {
-                dialogoContaPendente = AcaoIaPendente.IniciarConversa(caso)
-            } else if (!iniciandoAcaoDossie) {
-                iniciandoAcaoDossie = true
-                erroAcaoCaso = null
-                casoSelecionado = caso
-                scope.launch {
-                    try {
-                        val existente = Dependencias.arquivoConversas.doCaso(caso.id)
-                        if (casoSelecionado?.id != caso.id) return@launch
-                        if (existente != null && sessaoConversaPertenceAoCaso(caso.id, existente)) {
-                            conversaSelecionada = existente
-                            rota =
-                                if (existente.persona ==
-                                    null
-                                ) {
-                                    Rota.PERSONA
-                                } else if (existente.avaliacao !=
-                                    null
-                                ) {
-                                    Rota.RESULTADO_CONVERSA
-                                } else {
-                                    Rota.CONVERSA
-                                }
-                        } else {
-                            avisoInicial = Dependencias.avisoCota.aviso()
-                            mostrarAviso =
-                                avisoInicial != null
-                            acaoAvisoPendente =
-                                AcaoAvisoPendente(ModoInicioAviso.CONVERSA, caso.id).takeIf {
-                                    avisoInicial !=
-                                        null
-                                }
-                            if (avisoInicial ==
-                                null
-                            ) {
-                                iniciarConversa(caso, Dependencias.arquivoConversas) {
-                                    conversaSelecionada =
-                                        it
-                                    rota = Rota.PERSONA
-                                }
-                            }
-                        }
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (erro: Exception) {
-                        RegistroFalhas.registrar("abrir conversa", erro)
-                        erroAcaoCaso = "Não foi possível abrir a conversa. Tente novamente."
-                    } finally {
-                        iniciandoAcaoDossie = false
-                    }
+
+        suspend fun avisarCotaOuIniciar(
+            caso: Caso,
+            modo: ModoInicioAviso,
+        ) {
+            val aviso = Dependencias.avisoCota.aviso() ?: return iniciarSessao(caso, modo)
+            avisoCota = aviso
+            acaoAvisoPendente = AcaoAvisoPendente(modo, caso.id)
+        }
+
+        /** Uma ação do dossiê por vez: toques durante o trabalho são ignorados. */
+        fun executarAcaoDossie(
+            operacao: String,
+            falha: String,
+            preparar: () -> Unit,
+            acao: suspend () -> Unit,
+        ) {
+            if (iniciandoAcaoDossie) return
+            iniciandoAcaoDossie = true
+            erroAcaoCaso = null
+            preparar()
+            scope.launch {
+                try {
+                    acao()
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (erro: Exception) {
+                    RegistroFalhas.registrar(operacao, erro)
+                    erroAcaoCaso = falha
+                } finally {
+                    iniciandoAcaoDossie = false
                 }
             }
         }
-        val retomarAcaoIaPendente: (AcaoIaPendente, Rota) -> Unit = { pendente, origem ->
+
+        fun abrirAnalise(
+            caso: Caso,
+            sessaoId: String? = null,
+        ) = comConta(AcaoIaPendente.IniciarAnalise(caso, sessaoId)) {
+            executarAcaoDossie(
+                "iniciar análise",
+                "Não foi possível iniciar a análise. Tente novamente.",
+                preparar = { casoSelecionado = caso },
+            ) {
+                val existente =
+                    if (sessaoId == null) {
+                        Dependencias.arquivoSessoes.doCaso(caso.id)
+                    } else {
+                        Dependencias.arquivoSessoes.buscar(sessaoId)?.takeIf { it.casoId == caso.id }
+                            ?: error("Análise não encontrada")
+                    }
+                if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                if (existente == null) return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.ANALISE)
+                sessaoSelecionada = existente
+                rota = Rota.ANALISE
+            }
+        }
+
+        fun abrirConversa(
+            caso: Caso,
+            sessaoId: String? = null,
+        ) = comConta(AcaoIaPendente.IniciarConversa(caso, sessaoId)) {
+            executarAcaoDossie(
+                "abrir conversa",
+                "Não foi possível abrir a conversa. Tente novamente.",
+                preparar = { casoSelecionado = caso },
+            ) {
+                val existente =
+                    if (sessaoId == null) {
+                        Dependencias.arquivoConversas.doCaso(caso.id)
+                    } else {
+                        Dependencias.arquivoConversas
+                            .buscar(sessaoId)
+                            ?.takeIf { sessaoConversaPertenceAoCaso(caso.id, it) }
+                            ?: error("Conversa não encontrada")
+                    }
+                if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                if (existente == null || !sessaoConversaPertenceAoCaso(caso.id, existente)) {
+                    return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.CONVERSA)
+                }
+                conversaSelecionada = existente
+                rota =
+                    when {
+                        existente.persona == null -> Rota.PERSONA
+                        existente.avaliacao != null -> Rota.RESULTADO_CONVERSA
+                        else -> Rota.CONVERSA
+                    }
+            }
+        }
+
+        fun retomarAcaoIaPendente(
+            pendente: AcaoIaPendente,
+            origem: Rota,
+        ) {
             when (pendente) {
                 AcaoIaPendente.NovoCaso -> rota = Rota.NOVO_CASO
-                AcaoIaPendente.TestarIa -> {
-                    navegacao.definirVeioDeAjustesTeste(true)
-                    navegacao.empilharRetorno(Rota.AJUSTES)
-                    rota = Rota.TESTE_IA
-                }
+                AcaoIaPendente.TestarIa -> irParaTesteIa()
                 is AcaoIaPendente.GerarCasoTreino -> {
                     gerarTreinoNivelPendente = pendente.nivel
                     rota = Rota.TREINO
@@ -517,48 +360,66 @@ fun App(
                 is AcaoIaPendente.IniciarAnalise -> {
                     casoSelecionado = pendente.caso
                     rota = Rota.DOSSIÊ
-                    abrirAnalise(pendente.caso)
+                    abrirAnalise(pendente.caso, pendente.sessaoId)
                 }
                 is AcaoIaPendente.IniciarConversa -> {
                     casoSelecionado = pendente.caso
                     rota = origem
-                    abrirConversa(pendente.caso)
+                    abrirConversa(pendente.caso, pendente.sessaoId)
                 }
             }
         }
-        androidx.compose.runtime.LaunchedEffect(rota) {
-            erroAcaoCaso = null
-        }
-        androidx.compose.runtime.LaunchedEffect(casoSelecionado?.id, rota) {
-            temAnaliseDoCaso =
-                casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) != null } ?: false
-        }
-        androidx.compose.runtime.LaunchedEffect(rota) {
-            if (rota == Rota.TREINO) {
-                recomendacao =
+
+        fun concluirConta() {
+            val estavaConectada = conectada
+            conectada = algumaContaConectada()
+            val salva = estadoNavegacao.acaoIaPendente
+            navegacao.limparAcaoIaPendente()
+            val origem = navegacao.desempilharRetorno(padrao = rotaDe(estadoNavegacao.rotaAnteriorConta))
+
+            fun seguir(pendente: AcaoIaPendente?) {
+                when (val retorno = resolverAposConclusaoConta(estavaConectada, conectada, origem, pendente)) {
+                    is RetornoConta.RetomarAcao -> retomarAcaoIaPendente(retorno.acao, origem)
+                    is RetornoConta.Navegar -> rota = retorno.rota
+                }
+            }
+
+            if (!conectada) navegacao.definirRotaAnteriorConta(Rota.INICIO)
+            if (!conectada || salva == null) return seguir(null)
+            scope.launch {
+                val pendente =
                     try {
-                        recomendarTreino(
-                            calcularPerfil(
-                                Dependencias.arquivoSessoes.listar(),
-                                Dependencias.arquivoConversas.listar(),
-                                Dependencias.progresso.exportarMapas(),
-                                Dependencias.progresso.exportarRevisoes(),
-                            ),
-                        )
+                        salva.resolver(casoSelecionado, Dependencias.arquivoCasos)
                     } catch (cancelamento: CancellationException) {
                         throw cancelamento
-                    } catch (_: Exception) {
-                        recomendarTreino(
-                            calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()),
+                    } catch (erro: Exception) {
+                        RegistroFalhas.registrar("retomar ação de IA", erro)
+                        null
+                    }
+                seguir(pendente)
+            }
+        }
+
+        LaunchedEffect(rota) {
+            erroAcaoCaso = null
+        }
+        LaunchedEffect(casoSelecionado?.id, rota) {
+            temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) } != null
+        }
+        LaunchedEffect(rota) {
+            if (rota == Rota.TREINO) {
+                recomendacao =
+                    recomendarOuPadrao {
+                        calcularPerfil(
+                            Dependencias.arquivoSessoes.listar(),
+                            Dependencias.arquivoConversas.listar(),
+                            Dependencias.progresso.exportarMapas(),
+                            Dependencias.progresso.exportarRevisoes(),
                         )
                     }
             }
         }
-        val voltarInicio: () -> Unit = {
-            navegacao.limparPilhaRetorno()
-            rota = Rota.INICIO
-        }
-        androidx.compose.runtime.LaunchedEffect(estadoNavegacao.erro) {
+        LaunchedEffect(estadoNavegacao.erro) {
             estadoNavegacao.erro?.let {
                 avisoRestauracao = it
                 navegacao.limparErro()
@@ -567,102 +428,74 @@ fun App(
 
         ConteinerPrincipalApp(
             rotaAtual = rota,
+            exibirAbas = restaurado && !exibirAbertura,
+            rotasEmAjustes =
+                if (rota == Rota.AJUSTES || Rota.AJUSTES.name in estadoNavegacao.pilhaRetorno) {
+                    estadoNavegacao.pilhaRetorno
+                } else {
+                    emptyList()
+                },
             aoSelecionarRota = { destino ->
                 navegacao.selecionarAbaPrincipal(destino)
                 rota = destino
             },
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                contraprova.ui.LocalAbrirConta provides { abrirContaManual(rota) },
+            CompositionLocalProvider(
+                LocalAbrirConta provides { abrirContaManual(rota) },
             ) {
-                if (estadoNavegacao.carregando || !restaurado) {
+                if (exibirAbertura) {
+                    TelaAbertura()
+                } else if (estadoNavegacao.carregando || !restaurado || destinoNotificacao != null) {
                     EstadoCarregamento(
                         "Restaurando sessão…",
                         Modifier.fillMaxSize().safeDrawingPadding(),
                     )
                 } else {
                     when (rota) {
+                        Rota.PRIMEIRA_DECISAO -> {
+                            BackHandler(onBack = ::voltarInicio)
+                            TelaPrimeiraDecisao(
+                                onConta = { abrirContaManual(Rota.INICIO) },
+                                onOffline = ::voltarInicio,
+                            )
+                        }
+                        Rota.CLIENTES ->
+                            TelaClientes(
+                                arquivoCasos = Dependencias.arquivoCasos,
+                                arquivoConversas = Dependencias.arquivoConversas,
+                                abrirCasos = {
+                                    navegacao.selecionarAbaPrincipal(Rota.CASOS)
+                                    rota = Rota.CASOS
+                                },
+                                abrirConversa = ::abrirConversa,
+                                erroAoAbrir = erroAcaoCaso,
+                                onDispensarErro = { erroAcaoCaso = null },
+                            )
                         Rota.CONTA ->
                             TelaConta(
                                 conta = Dependencias.conta,
                                 contaGemini = Dependencias.contaGemini,
                                 repositorioConfig = Dependencias.repositorioConfig,
-                                onConcluido = {
-                                    val estavaConectada = conectada
-                                    val agoraConectada =
-                                        Dependencias.conta.estado() != EstadoConta.DESCONECTADA ||
-                                            Dependencias.contaGemini.conectada()
-                                    conectada = agoraConectada
-                                    val pendenteSalva = estadoNavegacao.acaoIaPendente
-                                    navegacao.limparAcaoIaPendente()
-                                    val origem = navegacao.desempilharRetorno(padrao = rotaAnteriorConta)
-                                    if (agoraConectada && pendenteSalva != null) {
-                                        scope.launch {
-                                            val pendente =
-                                                try {
-                                                    pendenteSalva.resolver(
-                                                        casoSelecionado,
-                                                        Dependencias.arquivoCasos,
-                                                    )
-                                                } catch (cancelamento: CancellationException) {
-                                                    throw cancelamento
-                                                } catch (erro: Exception) {
-                                                    RegistroFalhas.registrar("retomar ação de IA", erro)
-                                                    null
-                                                }
-                                            when (
-                                                val retorno =
-                                                    resolverAposConclusaoConta(
-                                                        estavaConectada,
-                                                        agoraConectada,
-                                                        origem,
-                                                        pendente,
-                                                    )
-                                            ) {
-                                                is RetornoConta.RetomarAcao ->
-                                                    retomarAcaoIaPendente(retorno.acao, origem)
-                                                is RetornoConta.Navegar -> rota = retorno.rota
-                                            }
-                                        }
-                                    } else {
-                                        when (
-                                            val retorno =
-                                                resolverAposConclusaoConta(
-                                                    estavaConectada,
-                                                    agoraConectada,
-                                                    origem,
-                                                    null,
-                                                )
-                                        ) {
-                                            is RetornoConta.RetomarAcao ->
-                                                retomarAcaoIaPendente(retorno.acao, origem)
-                                            is RetornoConta.Navegar -> {
-                                                if (!agoraConectada) {
-                                                    navegacao.definirRotaAnteriorConta(Rota.INICIO)
-                                                }
-                                                rota = retorno.rota
-                                            }
-                                        }
-                                    }
-                                },
+                                onConcluido = ::concluirConta,
                                 onVoltar = {
                                     navegacao.limparAcaoIaPendente()
-                                    val origem = navegacao.desempilharRetorno(padrao = rotaAnteriorConta)
+                                    val origem = navegacao.desempilharRetorno(padrao = rotaDe(estadoNavegacao.rotaAnteriorConta))
                                     rota = resolverAoVoltarDaConta(origem, conectada)
                                 },
                             )
                         Rota.AJUSTES ->
                             TelaConfiguracoes(
                                 repo = Dependencias.repositorioConfig,
-                                onVoltar = voltarInicio,
+                                onVoltar = ::voltarDosAjustes,
                                 configAtual = configApp,
                                 abrirConta = { abrirContaManual(Rota.AJUSTES) },
                                 casos = Dependencias.arquivoCasos,
                                 sessoes = Dependencias.arquivoSessoes,
                                 conversas = Dependencias.arquivoConversas,
                                 progresso = Dependencias.progresso,
-                                testarIa = abrirTesteIa,
-                                abrirLaboratorio = abrirLaboratorio,
+                                marcas = Dependencias.arquivoMarcas,
+                                testarIa = { comConta(AcaoIaPendente.TestarIa, ::irParaTesteIa) },
+                                abrirLaboratorio = { if (BuildConfig.DEBUG) abrirDe(Rota.AJUSTES, Rota.LABORATORIO) },
                                 exibirLaboratorio = BuildConfig.DEBUG,
                                 openAiConectada = Dependencias.conta.estado() != EstadoConta.DESCONECTADA,
                                 geminiConectada = Dependencias.contaGemini.conectada(),
@@ -670,14 +503,18 @@ fun App(
                         Rota.LABORATORIO ->
                             if (BuildConfig.DEBUG) {
                                 TelaLaboratorio(
-                                    onVoltar = { rota = Rota.AJUSTES },
+                                    onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.AJUSTES) },
                                     carregarCaso = {
                                         carregarDossiesReferenciaAssets(contexto.assets).first { it.id == CASO_PARES }
                                     },
                                 )
                             } else {
-                                androidx.compose.runtime.LaunchedEffect(Unit) {
-                                    rota = Rota.AJUSTES
+                                LaunchedEffect(Unit) {
+                                    if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.AJUSTES.name) {
+                                        rota = navegacao.desempilharRetorno()
+                                    } else {
+                                        irParaAjustes()
+                                    }
                                 }
                             }
                         Rota.TESTE_IA ->
@@ -685,23 +522,19 @@ fun App(
                                 Dependencias.provedorIa,
                                 Dependencias.repositorioConfig,
                                 {
-                                    val padrao =
-                                        if (estadoNavegacao.veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO
+                                    val padrao = if (estadoNavegacao.veioDeAjustesTeste) Rota.AJUSTES else Rota.INICIO
                                     navegacao.definirVeioDeAjustesTeste(false)
                                     rota = navegacao.desempilharRetorno(padrao = padrao)
                                 },
-                                onSecundaria = {
-                                    navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
-                                    rota = Rota.AJUSTES
-                                },
+                                onSecundaria = ::irParaAjustes,
                             )
                         Rota.CASOS ->
                             TelaHistorico(
                                 arquivoCasos = Dependencias.arquivoCasos,
                                 arquivoSessoes = Dependencias.arquivoSessoes,
                                 arquivoConversas = Dependencias.arquivoConversas,
-                                voltar = voltarInicio,
-                                novoCaso = abrirNovoCaso,
+                                voltar = ::voltarInicio,
+                                novoCaso = ::abrirNovoCaso,
                                 modoSelecionado = estadoNavegacao.filtroModoCasos,
                                 setorSelecionado = estadoNavegacao.filtroSetorCasos,
                                 buscaAtual = estadoNavegacao.buscaCasos,
@@ -710,52 +543,40 @@ fun App(
                                 onSetorSelecionado = navegacao::definirFiltroSetorCasos,
                                 onBuscaAlterada = navegacao::definirBuscaCasos,
                                 onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
+                                abrirCasosProntos = { abrirDe(Rota.CASOS, Rota.CASOS_REFERENCIA) },
                             ) {
-                                navegacao.empilharRetorno(Rota.CASOS)
                                 casoSelecionado = it
-                                rota = Rota.DOSSIÊ
+                                abrirDe(Rota.CASOS, Rota.DOSSIÊ)
                             }
                         Rota.CASOS_REFERENCIA ->
-                            TelaCasosReferencia(voltarInicio) { ref ->
+                            TelaCasosReferencia({ rota = navegacao.desempilharRetorno() }) { ref ->
                                 scope.launch {
-                                    casoSelecionado =
-                                        garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos)
-                                    navegacao.empilharRetorno(Rota.CASOS_REFERENCIA)
-                                    rota = Rota.DOSSIÊ
+                                    casoSelecionado = garantirCasoReferenciaSalvo(ref, Dependencias.arquivoCasos)
+                                    abrirDe(Rota.CASOS_REFERENCIA, Rota.DOSSIÊ)
                                 }
                             }
                         Rota.PROGRESSO ->
-                            TelaProgresso(Dependencias.progresso, voltarInicio) {
-                                rota =
-                                    Rota.DIARIO
-                            }
+                            TelaProgresso(
+                                Dependencias.progresso,
+                                ::voltarInicio,
+                                abrirRevisoes = { abrirDe(Rota.PROGRESSO, Rota.REVISOES) },
+                                carregarAnalises = Dependencias.arquivoSessoes::listar,
+                            ) { rota = Rota.DIARIO }
                         Rota.DIARIO -> TelaDiario(Dependencias.progresso) { rota = Rota.PROGRESSO }
                         Rota.REVISOES -> {
-                            val fabricaRevisoes =
-                                remember(Dependencias.progresso) {
-                                    RevisoesViewModel.Factory(Dependencias.progresso)
-                                }
-                            val modeloRevisoes =
-                                viewModel<RevisoesViewModel>(
-                                    key = "revisoes",
-                                    factory = fabricaRevisoes,
-                                )
+                            val modeloRevisoes = viewModel(key = "revisoes") { RevisoesViewModel(Dependencias.progresso) }
                             TelaRevisoes(
                                 progresso = Dependencias.progresso,
                                 modelo = modeloRevisoes,
                             ) {
                                 modeloRevisoes.invalidar()
-                                rota = Rota.INICIO
+                                rota = navegacao.desempilharRetorno(padrao = Rota.INICIO)
                             }
                         }
                         Rota.TREINO -> {
-                            val fabricaTreino =
-                                remember(Dependencias.geradorCaso, Dependencias.arquivoCasos) {
-                                    TreinoViewModel.Factory(Dependencias.geradorCaso, Dependencias.arquivoCasos)
-                                }
-                            val modeloTreino = viewModel<TreinoViewModel>(key = "treino", factory = fabricaTreino)
+                            val modeloTreino = viewModel(key = "treino") { TreinoViewModel(Dependencias.geradorCaso, Dependencias.arquivoCasos) }
                             val estadoTreino by modeloTreino.estado.collectAsState()
-                            androidx.compose.runtime.LaunchedEffect(recomendacao) {
+                            LaunchedEffect(recomendacao) {
                                 recomendacao?.let(modeloTreino::atualizarRecomendacao)
                             }
                             val recomendacaoAtual = recomendacao ?: estadoTreino.recomendacao
@@ -768,16 +589,13 @@ fun App(
                                         casoSelecionado = it
                                         rota = Rota.CASO_GERADO
                                     },
-                                    onLivre = abrirNovoCaso,
-                                    onExercicios = {
-                                        navegacao.empilharRetorno(Rota.TREINO)
-                                        rota = Rota.EXERCICIOS_RAPIDOS
+                                    onLivre = ::abrirNovoCaso,
+                                    onExercicios = { tipo ->
+                                        tipoExercicioPendente = tipo
+                                        abrirDe(Rota.TREINO, Rota.EXERCICIOS_RAPIDOS)
                                     },
-                                    onVoltar = voltarInicio,
-                                    onAbrirAjustes = {
-                                        navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
-                                        rota = Rota.AJUSTES
-                                    },
+                                    onVoltar = ::voltarInicio,
+                                    onAbrirAjustes = ::irParaAjustes,
                                     onAntesDeGerar = { nivel ->
                                         if (conectada) {
                                             true
@@ -797,22 +615,16 @@ fun App(
                                 )
                         }
                         Rota.EXERCICIOS_RAPIDOS -> {
-                            val fabricaExercicios =
-                                remember(registroTreino, contexto) {
-                                    ExerciciosRapidosViewModel.Factory(
-                                        registro = registroTreino,
-                                        carregar = { carregarCasosReferenciaAssets(contexto) },
-                                    )
-                                }
                             val modeloExercicios =
-                                viewModel<ExerciciosRapidosViewModel>(
-                                    key = "exercicios-rapidos",
-                                    factory = fabricaExercicios,
-                                )
+                                viewModel(key = "exercicios-rapidos") {
+                                    ExerciciosRapidosViewModel(registroTreino, { carregarCasosReferenciaAssets(contexto) })
+                                }
                             TelaExerciciosRapidos(
                                 registro = registroTreino,
                                 onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
                                 modelo = modeloExercicios,
+                                tipoInicial = tipoExercicioPendente,
+                                aoAbrirTipoInicial = { tipoExercicioPendente = null },
                             )
                         }
                         Rota.NOVO_CASO ->
@@ -823,8 +635,8 @@ fun App(
                                     casoSelecionado = it
                                     rota = Rota.CASO_GERADO
                                 },
-                                onVoltar = voltarInicio,
-                                onSecundaria = { rota = Rota.AJUSTES },
+                                onVoltar = ::voltarInicio,
+                                onSecundaria = ::irParaAjustes,
                             )
                         Rota.CASO_GERADO ->
                             casoSelecionado?.let { caso ->
@@ -842,12 +654,7 @@ fun App(
                                         )
                                     }
                                     Box(Modifier.weight(1f)) {
-                                        TelaCasoGerado(caso, onAnalisar = {
-                                            navegacao.empilharRetorno(Rota.CASO_GERADO)
-                                            rota = Rota.DOSSIÊ
-                                        }, onVoltar = voltarInicio, onConversar = {
-                                            abrirConversa(caso)
-                                        })
+                                        TelaCasoGerado(caso, { abrirDe(Rota.CASO_GERADO, Rota.DOSSIÊ) }, ::voltarInicio, onConversar = { abrirConversa(caso) })
                                     }
                                 }
                             } ?: run { rota = Rota.INICIO }
@@ -859,120 +666,94 @@ fun App(
                                     { rota = navegacao.desempilharRetorno(padrao = Rota.INICIO) },
                                     onComecarAnalise = { abrirAnalise(caso) },
                                     textoAcaoAnalise = if (temAnaliseDoCaso) "Continuar análise" else "Começar análise",
-                                    onConversar = {
-                                        abrirConversa(caso)
-                                    },
-                                    acoesBloqueadas =
-                                        iniciandoAcaoDossie || mostrarAviso || dialogoContaPendente != null,
+                                    onConversar = { abrirConversa(caso) },
+                                    acoesBloqueadas = iniciandoAcaoDossie || acaoAvisoPendente != null || dialogoContaPendente != null,
                                     erroAcao = erroAcaoCaso,
                                     onDispensarErroAcao = { erroAcaoCaso = null },
+                                    marcacao = marcacao,
                                 )
                             } ?: run { rota = Rota.INICIO }
                         Rota.ANALISE -> {
                             val caso = casoSelecionado
                             val sessao = sessaoSelecionada
-                            if (caso != null &&
-                                sessao != null &&
-                                sessao.casoId == caso.id
-                            ) {
-                                TelaAnalise(caso, sessao, Dependencias.investigador, Dependencias.arquivoSessoes, Dependencias.arquivoCasos, Dependencias.contraditor, Dependencias.avaliador, {
-                                    rota =
-                                        Rota.DOSSIÊ
-                                }, voltarInicio, { atual ->
-                                    sessaoSelecionada = atual
-                                    navegacao.empilharRetorno(Rota.ANALISE)
-                                    rota =
-                                        Rota.MAPA
-                                }, {
-                                    navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
-                                    rota = Rota.AJUSTES
-                                }, { atual ->
-                                    Dependencias.progresso.mapaDaSessao(atual.id, atual.atualizadaEm)
-                                })
+                            if (caso != null && sessao != null && sessao.casoId == caso.id) {
+                                TelaAnalise(
+                                    caso,
+                                    sessao,
+                                    Dependencias.investigador,
+                                    Dependencias.arquivoSessoes,
+                                    Dependencias.arquivoCasos,
+                                    Dependencias.contraditor,
+                                    Dependencias.avaliador,
+                                    onDossie = { rota = Rota.DOSSIÊ },
+                                    onInicio = ::voltarInicio,
+                                    onMapaPontosCegos = {
+                                        sessaoSelecionada = it
+                                        abrirDe(Rota.ANALISE, Rota.MAPA)
+                                    },
+                                    onSecundaria = ::irParaAjustes,
+                                    carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it.id, it.atualizadaEm) },
+                                    marcacao = marcacao,
+                                )
                             } else {
                                 rota = Rota.INICIO
                             }
                         }
                         Rota.MAPA -> {
-                            val c = casoSelecionado
-                            val s = sessaoSelecionada
-                            if (c != null &&
-                                s != null
-                            ) {
+                            val caso = casoSelecionado
+                            val sessao = sessaoSelecionada
+                            if (caso != null && sessao != null) {
                                 TelaMapaPontosCegos(
-                                    s.id,
-                                    c,
-                                    s,
+                                    sessao.id,
+                                    caso,
+                                    sessao,
                                     Dependencias.progresso,
                                     { rota = navegacao.desempilharRetorno(padrao = Rota.ANALISE) },
-                                    { id ->
-                                        contraprova.progresso.CATALOGO_PONTOS
-                                            .find {
-                                                it.id ==
-                                                    id
-                                            }?.texto
-                                            ?: id
-                                    },
-                                    { id ->
-                                        contraprova.progresso.CATALOGO_PONTOS
-                                            .find { it.id == id }
-                                            ?.tipo
-                                    },
-                                    {
-                                        navegacao.selecionarAbaPrincipal(Rota.AJUSTES)
-                                        rota = Rota.AJUSTES
-                                    },
+                                    { id -> pontoDoCatalogo(id)?.texto ?: id },
+                                    { id -> pontoDoCatalogo(id)?.tipo },
+                                    ::irParaAjustes,
                                 )
                             } else {
                                 rota = Rota.INICIO
                             }
                         }
                         Rota.PERSONA -> {
-                            val c = casoSelecionado
-                            val s = conversaSelecionada
-                            if (c != null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
-                                TelaPersona(c, s, Dependencias.geradorPersona, Dependencias.arquivoConversas, {
-                                    conversaSelecionada =
-                                        it
-                                }, {
-                                    conversaSelecionada = it
-                                    rota = Rota.CONVERSA
-                                }, voltarInicio) {
-                                    rota =
-                                        Rota.AJUSTES
-                                }
+                            val caso = casoSelecionado
+                            val conversa = conversaSelecionada
+                            if (caso != null && conversa != null && sessaoConversaPertenceAoCaso(caso.id, conversa)) {
+                                TelaPersona(
+                                    caso,
+                                    conversa,
+                                    Dependencias.geradorPersona,
+                                    Dependencias.arquivoConversas,
+                                    onSessao = { conversaSelecionada = it },
+                                    onComecar = {
+                                        conversaSelecionada = it
+                                        rota = Rota.CONVERSA
+                                    },
+                                    onVoltar = ::voltarDaConversa,
+                                    onSecundaria = ::irParaAjustes,
+                                )
                             } else {
                                 rota = Rota.INICIO
                             }
                         }
                         Rota.CONVERSA -> {
-                            val c = casoSelecionado
-                            val s = conversaSelecionada
-                            if (c != null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
+                            val caso = casoSelecionado
+                            val conversa = conversaSelecionada
+                            if (caso != null && conversa != null && sessaoConversaPertenceAoCaso(caso.id, conversa)) {
                                 TelaConversa(
-                                    caso = c,
-                                    inicial = s,
+                                    caso = caso,
+                                    inicial = conversa,
                                     cliente = Dependencias.clienteVirtual,
                                     arquivo = Dependencias.arquivoConversas,
-                                    onSessao = {
-                                        conversaSelecionada =
-                                            it
-                                    },
+                                    onSessao = { conversaSelecionada = it },
                                     onAvaliar = {
                                         conversaSelecionada = it
                                         rota = Rota.RESULTADO_CONVERSA
                                     },
-                                    onVoltar = voltarInicio,
-                                    onSecundaria = {
-                                        rota =
-                                            Rota.AJUSTES
-                                    },
+                                    onVoltar = ::voltarDaConversa,
+                                    onSecundaria = ::irParaAjustes,
                                     treinadorIa = Dependencias.treinadorConversa,
                                     velocidadeLeituraInicial = configApp.velocidadeLeitura,
                                     onAlterarVelocidadeLeitura = { novaVelocidade ->
@@ -995,31 +776,23 @@ fun App(
                             }
                         }
                         Rota.RESULTADO_CONVERSA -> {
-                            val c = casoSelecionado
-                            val s = conversaSelecionada
-                            if (c !=
-                                null &&
-                                s != null &&
-                                sessaoConversaPertenceAoCaso(c.id, s)
-                            ) {
+                            val caso = casoSelecionado
+                            val conversa = conversaSelecionada
+                            if (caso != null && conversa != null && sessaoConversaPertenceAoCaso(caso.id, conversa)) {
                                 TelaResultadoConversa(
-                                    caso = c,
-                                    inicial = s,
+                                    caso = caso,
+                                    inicial = conversa,
                                     avaliador = Dependencias.avaliadorConversa,
                                     arquivo = Dependencias.arquivoConversas,
-                                    onSessao = {
-                                        conversaSelecionada = it
-                                    },
+                                    onSessao = { conversaSelecionada = it },
                                     onReplay = {
                                         mensagemFocoReplay = null
                                         conversaSelecionada = it
                                         rota = Rota.REPLAY
                                     },
-                                    onVoltar = voltarInicio,
+                                    onVoltar = ::voltarDaConversa,
                                     aposAvaliar = { Dependencias.progresso.aposConversa(it) },
-                                    onSecundaria = {
-                                        rota = Rota.AJUSTES
-                                    },
+                                    onSecundaria = ::irParaAjustes,
                                     onReplayEmMensagem = { atual, mensagemId ->
                                         mensagemFocoReplay = mensagemId
                                         conversaSelecionada = atual
@@ -1039,14 +812,7 @@ fun App(
                                             Dependencias.arquivoConversas.salvar(nova)
                                             mensagemFocoReplay = null
                                             conversaSelecionada = nova
-                                            rota =
-                                                if (nova.persona ==
-                                                    null
-                                                ) {
-                                                    Rota.PERSONA
-                                                } else {
-                                                    Rota.CONVERSA
-                                                }
+                                            rota = if (nova.persona == null) Rota.PERSONA else Rota.CONVERSA
                                         }
                                     },
                                     mensagemDestacadaId = mensagemFocoReplay,
@@ -1063,27 +829,28 @@ fun App(
                                 onDispensarAvisoRestauracao = { avisoRestauracao = null },
                                 erroAcao = erroAcaoCaso,
                                 onDispensarErroAcao = { erroAcaoCaso = null },
-                                onResumoCarregado = { resumo, rec ->
-                                    revisoesPendentes = resumo.revisoesPendentes
-                                    recomendacao = rec
-                                },
+                                onResumoCarregado = { recomendacao = it },
                                 onAbrirTreino = { rota = Rota.TREINO },
-                                onAbrirExerciciosRapidos = {
-                                    navegacao.empilharRetorno(Rota.INICIO)
-                                    rota = Rota.EXERCICIOS_RAPIDOS
-                                },
+                                onAbrirExerciciosRapidos = { abrirDe(Rota.INICIO, Rota.EXERCICIOS_RAPIDOS) },
                                 onAbrirCaso = {
-                                    navegacao.empilharRetorno(Rota.INICIO)
                                     casoSelecionado = it
-                                    rota = Rota.DOSSIÊ
+                                    abrirDe(Rota.INICIO, Rota.DOSSIÊ)
                                 },
                                 onConversar = { abrirConversa(it) },
-                                onNovoCaso = abrirNovoCaso,
-                                onAbrirRevisoes = { rota = Rota.REVISOES },
+                                onNovoCaso = ::abrirNovoCaso,
+                                onAbrirRevisoes = { abrirDe(Rota.INICIO, Rota.REVISOES) },
                                 onAbrirCasosReferencia = { rota = Rota.CASOS_REFERENCIA },
                                 onAbrirProgresso = { rota = Rota.PROGRESSO },
                                 conectada = conectada,
                                 onAbrirConta = { abrirContaManual(Rota.INICIO) },
+                                onAbrirAjustes = ::irParaAjustes,
+                                onRetomar = { parada ->
+                                    when (parada) {
+                                        is SessaoParada.Analise -> abrirAnalise(parada.caso, parada.sessao.id)
+                                        is SessaoParada.Conversa -> abrirConversa(parada.caso, parada.sessao.id)
+                                    }
+                                },
+                                carregarCapasProntas = { carregarDossiesReferenciaAssets(contexto.assets) },
                             )
                         }
                     }
@@ -1096,551 +863,30 @@ fun App(
             aoConectar = { pendente ->
                 dialogoContaPendente = null
                 navegacao.definirAcaoIaPendente(pendente.paraSalva())
-                navegacao.definirRotaAnteriorConta(rota)
-                navegacao.empilharRetorno(rota)
-                rota = Rota.CONTA
+                irParaConta(rota)
             },
         )
-        if (mostrarAviso && acaoAvisoPendente != null) {
-            DialogoAvisoCota(
-                texto = avisoInicial.orEmpty(),
-                acao = acaoAvisoPendente,
-                aoDispensar = {
-                    mostrarAviso = false
-                    acaoAvisoPendente = null
-                },
-                aoConfirmar = { pendente ->
-                    if (!iniciandoAcaoDossie) {
-                        // O estado é limpo antes de iniciar trabalho assíncrono: um segundo toque não repete a ação.
-                        acaoAvisoPendente = null
-                        mostrarAviso = false
-                        iniciandoAcaoDossie = true
-                        erroAcaoCaso = null
-                        scope.launch {
-                            try {
-                                val caso =
-                                    Dependencias.arquivoCasos.buscar(pendente.casoId)
-                                        ?: return@launch
-                                when (pendente.modo) {
-                                    ModoInicioAviso.ANALISE ->
-                                        iniciarAnalise(caso, {
-                                            sessaoSelecionada =
-                                                it
-                                            rota = Rota.ANALISE
-                                        }, Dependencias.arquivoSessoes)
-                                    ModoInicioAviso.CONVERSA ->
-                                        iniciarConversa(
-                                            caso,
-                                            Dependencias.arquivoConversas,
-                                        ) {
-                                            conversaSelecionada =
-                                                it
-                                            rota = Rota.PERSONA
-                                        }
-                                }
-                            } catch (cancelamento: CancellationException) {
-                                throw cancelamento
-                            } catch (erro: Exception) {
-                                RegistroFalhas.registrar("iniciar sessão do dossiê", erro)
-                                erroAcaoCaso = "Não foi possível iniciar a sessão. Tente novamente."
-                            } finally {
-                                iniciandoAcaoDossie = false
-                            }
-                        }
-                    }
-                },
-            )
-        }
-    }
-}
-
-internal fun casoDestaqueInicio(resumo: ResumoInicio): Caso? = resumo.casoDoDia ?: resumo.casos.firstOrNull()
-
-internal fun rotuloEntradaRevisoes(resumo: ResumoInicio): String? =
-    when {
-        resumo.revisoesPendentes > 0 -> "Revisões pendentes (${resumo.revisoesPendentes})"
-        resumo.revisoesProximas > 0 -> "Revisões · ${resumo.revisoesProximas} próximas"
-        resumo.revisoesSuspensas > 0 -> "Revisões · ${resumo.revisoesSuspensas} suspensas"
-        else -> null
-    }
-
-@Composable
-private fun CartaoBannerOffline(onAbrirConta: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.ModoOffline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Modo offline",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Conecte uma conta para gerar novos casos e conversar com clientes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                FilledTonalButton(onClick = onAbrirConta) {
-                    Text("Conectar conta de IA")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TelaInicio(
-    progresso: ServicoProgresso,
-    avisoRestauracao: String? = null,
-    onDispensarAvisoRestauracao: () -> Unit = {},
-    erroAcao: String? = null,
-    onDispensarErroAcao: () -> Unit = {},
-    onResumoCarregado: (ResumoInicio, RecomendacaoDia) -> Unit = { _, _ -> },
-    onAbrirTreino: () -> Unit = {},
-    onAbrirExerciciosRapidos: () -> Unit = {},
-    onAbrirCaso: (Caso) -> Unit = {},
-    onConversar: (Caso) -> Unit = {},
-    onNovoCaso: () -> Unit = {},
-    onAbrirRevisoes: () -> Unit = {},
-    onAbrirCasosReferencia: () -> Unit = {},
-    onAbrirProgresso: () -> Unit = {},
-    conectada: Boolean = true,
-    onAbrirConta: () -> Unit = {},
-) {
-    var estadoTela by remember {
-        mutableStateOf<EstadoTela<Pair<ResumoInicio, RecomendacaoDia>>>(EstadoTela.Carregando)
-    }
-    var tentativa by remember { mutableStateOf(0) }
-
-    androidx.compose.runtime.LaunchedEffect(tentativa) {
-        estadoTela = EstadoTela.Carregando
-        estadoTela =
-            executarEstadoTela("Não foi possível carregar o resumo inicial.") {
-                val resumo = progresso.resumoInicio()
-                val recomendacaoCalculada =
-                    try {
-                        recomendarTreino(
-                            calcularPerfil(
-                                resumo.sessoes,
-                                resumo.conversas,
-                                resumo.mapas,
-                                resumo.revisoes,
-                            ),
-                        )
-                    } catch (cancelamento: CancellationException) {
-                        throw cancelamento
-                    } catch (_: Exception) {
-                        recomendarTreino(calcularPerfil(emptyList(), emptyList(), emptyList(), emptyList()))
-                    }
-                onResumoCarregado(resumo, recomendacaoCalculada)
-                resumo to recomendacaoCalculada
-            }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            "Início",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                },
+        DialogoAvisoCota(
+            texto = avisoCota,
+            acao = acaoAvisoPendente,
+            aoDispensar = { acaoAvisoPendente = null },
+            aoConfirmar = { pendente ->
+                executarAcaoDossie(
+                    "iniciar sessão do dossiê",
+                    "Não foi possível iniciar a sessão. Tente novamente.",
+                    // O aviso fecha antes do trabalho assíncrono: um segundo toque não repete a ação.
+                    preparar = { acaoAvisoPendente = null },
+                ) { Dependencias.arquivoCasos.buscar(pendente.casoId)?.let { iniciarSessao(it, pendente.modo) } }
+            },
         )
-        avisoRestauracao?.let { aviso ->
-            PainelErroLocal(
-                titulo = "Não foi possível restaurar a sessão",
-                mensagem = aviso,
-                onDispensar = onDispensarAvisoRestauracao,
-            )
-        }
-        erroAcao?.let { mensagem ->
-            PainelErroLocal(
-                titulo = "Não foi possível abrir a sessão",
-                mensagem = mensagem,
-                onDispensar = onDispensarErroAcao,
-            )
-        }
-        when (val atual = estadoTela) {
-            is EstadoTela.Carregando -> {
-                EstadoCarregamento(
-                    "Carregando seu resumo…",
-                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                )
-            }
-            is EstadoTela.Erro -> {
-                PainelErroLocal(
-                    titulo = atual.titulo,
-                    mensagem = atual.mensagem,
-                    onTentarDeNovo = { tentativa++ },
-                )
-            }
-            is EstadoTela.Sucesso -> {
-                val (resumo, recomendacao) = atual.dados
-                val metricas = resumo.metricas
-                val recentes = resumo.casos
-                val casoDestaque = casoDestaqueInicio(resumo)
-                val inicioOfflineVazio = !conectada && recentes.isEmpty()
-                if (!conectada) {
-                    CartaoBannerOffline(onAbrirConta = onAbrirConta)
-                }
-                Text(
-                    "${textoMetaSemanal(
-                        metricas.sessoesNaSemana,
-                        metricas.metaSemanal,
-                    )} nesta semana",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                ResumoSequenciaInicio(
-                    sequencia = metricas.sequencia,
-                    onAbrirProgresso = onAbrirProgresso,
-                )
-                if (inicioOfflineVazio) {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                "Pratique offline antes de conectar",
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                "Explore 12 casos de referência com dossiê completo ou faça exercícios rápidos de 5 minutos sem precisar conectar ChatGPT ou chave de API.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Button(
-                                onClick = onAbrirCasosReferencia,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Explorar 12 casos de referência")
-                            }
-                            OutlinedButton(
-                                onClick = onAbrirExerciciosRapidos,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Fazer exercício de 5 minutos")
-                            }
-                        }
-                    }
-                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        TextButton(
-                            onClick = onAbrirRevisoes,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(rotuloRevisoes)
-                        }
-                    }
-                } else {
-                    CartaoTreinoDeHoje(
-                        recomendacao,
-                        onAbrir = onAbrirTreino,
-                        onRapidos = onAbrirExerciciosRapidos,
-                    )
-                    Button(onClick = onNovoCaso, modifier = Modifier.fillMaxWidth()) {
-                        Text("Novo caso")
-                    }
-                    rotuloEntradaRevisoes(resumo)?.let { rotuloRevisoes ->
-                        TextButton(
-                            onClick = onAbrirRevisoes,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(rotuloRevisoes)
-                        }
-                    }
-                    Text(
-                        "Casos recentes",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    if (casoDestaque == null) {
-                        Text(
-                            "Seus casos gerados aparecerão aqui.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    "${casoDestaque.empresa.nomeFantasia} · ${casoDestaque.empresa.setor}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { onAbrirCaso(casoDestaque) }) {
-                                        Text("Abrir caso")
-                                    }
-                                    OutlinedButton(onClick = { onConversar(casoDestaque) }) {
-                                        Text("Conversar")
-                                    }
-                                }
-                            }
-                        }
-                        recentes
-                            .filter { it.id != casoDestaque.id }
-                            .forEach { caso ->
-                                TextButton(onClick = { onAbrirCaso(caso) }) {
-                                    Text("${caso.empresa.nomeFantasia} · ${caso.empresa.setor}")
-                                }
-                            }
-                    }
-                    OutlinedButton(
-                        onClick = onAbrirCasosReferencia,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Casos de referência")
-                    }
-                }
-            }
-        }
     }
 }
 
-private val ROTAS_COM_BARRA_INFERIOR = setOf(Rota.INICIO, Rota.CASOS, Rota.PROGRESSO, Rota.AJUSTES)
+private fun algumaContaConectada() = Dependencias.conta.estado() != EstadoConta.DESCONECTADA || Dependencias.contaGemini.conectada()
 
-@Composable
-internal fun ConteinerPrincipalApp(
-    rotaAtual: Rota,
-    aoSelecionarRota: (Rota) -> Unit,
-    conteudo: @Composable () -> Unit,
-) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        bottomBar = {
-            if (rotaAtual in ROTAS_COM_BARRA_INFERIOR) {
-                BarraNavegacaoPrincipal(rotaAtual = rotaAtual, aoSelecionar = aoSelecionarRota)
-            }
-        },
-        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
-    ) { innerPadding ->
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
-        ) {
-            conteudo()
-        }
-    }
-}
-
-@Composable
-internal fun BarraNavegacaoPrincipal(
-    rotaAtual: Rota,
-    aoSelecionar: (Rota) -> Unit,
-) {
-    val abas =
-        listOf(
-            Triple(Rota.INICIO, "Início", IconesContraprova.Inicio),
-            Triple(Rota.CASOS, "Casos", IconesContraprova.Casos),
-            Triple(Rota.PROGRESSO, "Progresso", IconesContraprova.Progresso),
-            Triple(Rota.AJUSTES, "Ajustes", IconesContraprova.Ajustes),
-        )
-    NavigationBar {
-        abas.forEach { (destino, rotulo, icone) ->
-            NavigationBarItem(
-                selected = rotaAtual == destino,
-                onClick = { aoSelecionar(destino) },
-                icon = { Icon(imageVector = icone, contentDescription = null) },
-                label = { Text(rotulo) },
-            )
-        }
-    }
-}
-
-private suspend fun iniciarAnalise(
-    caso: Caso,
-    aoIniciar: (SessaoAnalise) -> Unit,
-    arquivo: contraprova.analise.ArquivoSessoes,
-) {
-    val sessao =
-        novaSessaoAnalise(
-            caso.id,
-            Dependencias.repositorioConfig.carregar(),
-            System.currentTimeMillis(),
-        ) {
-            UUID.randomUUID().toString()
-        }
-    arquivo.salvar(sessao)
-    aoIniciar(sessao)
-}
-
-private suspend fun iniciarConversa(
-    caso: Caso,
-    arquivo: ArquivoConversas,
-    aoIniciar: (SessaoConversa) -> Unit,
-) {
-    val sessao =
-        novaSessaoConversa(
-            caso.id,
-            Dependencias.repositorioConfig.carregar(),
-            System.currentTimeMillis(),
-        ) {
-            UUID.randomUUID().toString()
-        }
-    arquivo.salvar(sessao)
-    aoIniciar(sessao)
-}
+private fun rotaDe(nome: String): Rota = Rota.entries.find { it.name == nome } ?: Rota.INICIO
 
 internal fun sessaoConversaPertenceAoCaso(
     casoId: String,
     sessao: SessaoConversa,
 ): Boolean = sessao.casoId == casoId
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ResumoSequenciaInicio(
-    sequencia: ResumoSequencia,
-    onAbrirProgresso: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    val cores = LocalCoresContraprova.current
-    val textoDias = textoDiasSeguidos(sequencia.diasConsecutivos)
-    val textoProtecao =
-        when {
-            sequencia.protecaoUsadaNaSemana -> "Proteção usada"
-            sequencia.protecaoPendenteHoje -> "Proteção pendente"
-            else -> "Proteção disponível"
-        }
-    val descricaoCompleta =
-        when {
-            sequencia.protecaoUsadaNaSemana ->
-                "Sequência atual: $textoDias. Proteção semanal usada nesta semana."
-            sequencia.protecaoPendenteHoje ->
-                "Sequência atual: $textoDias. Pratique hoje para ativar a proteção semanal."
-            else ->
-                "Sequência atual: $textoDias. Proteção semanal disponível."
-        }
-    val destaqueAviso = sequencia.protecaoUsadaNaSemana || sequencia.protecaoPendenteHoje
-    val fundoProtecao =
-        if (destaqueAviso) {
-            cores.warningContainer
-        } else {
-            cores.successContainer
-        }
-    val bordaProtecao =
-        if (destaqueAviso) {
-            cores.warning.copy(alpha = 0.6f)
-        } else {
-            cores.success.copy(alpha = 0.4f)
-        }
-    val corTextoProtecao =
-        if (destaqueAviso) {
-            cores.onWarningContainer
-        } else {
-            cores.onSuccessContainer
-        }
-
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(Raios.sm))
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "Abrir progresso",
-                    onClick = onAbrirProgresso,
-                ).padding(vertical = 4.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = descricaoCompleta
-                },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(Raios.sm))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Chama,
-                    contentDescription = null,
-                    tint =
-                        if (sequencia.diasConsecutivos > 0) {
-                            cores.success
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = textoDias,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Row(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(Raios.sm))
-                        .background(fundoProtecao)
-                        .border(BorderStroke(1.dp, bordaProtecao), RoundedCornerShape(Raios.sm))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = IconesContraprova.Escudo,
-                    contentDescription = null,
-                    tint = corTextoProtecao,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = textoProtecao,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = corTextoProtecao,
-                )
-            }
-        }
-        Icon(
-            imageVector = IconesContraprova.SetaDireita,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}

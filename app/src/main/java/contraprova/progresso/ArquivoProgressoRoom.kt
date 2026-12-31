@@ -99,9 +99,7 @@ class ArquivoProgressoRoom(
             mapa = entidadeDoMapa,
             origem = origem.name,
             referenciasCandidatas = referenciasCandidatas.toList(),
-            novas = { atuais ->
-                novas(atuais.mapNotNullTo(HashSet(), ::paraChave)).map(::entidade)
-            },
+            novas = { atuais -> novas(atuais.mapNotNullTo(HashSet(), ::paraChave)).map(::entidade) },
             aposEtapa = aposEtapa,
         )
     }

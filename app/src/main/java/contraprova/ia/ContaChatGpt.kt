@@ -79,8 +79,7 @@ internal fun parseCallbackChatGpt(
         }
     if (params["state"] != expectedState) throw ErroIa("Resposta de login inválida")
     if (params.containsKey("error")) throw ErroIa("Login com ChatGPT cancelado ou recusado")
-    val code =
-        params["code"]?.takeIf(String::isNotBlank) ?: throw ErroIa("Resposta de login incompleta")
+    val code = params["code"]?.takeIf(String::isNotBlank) ?: throw ErroIa("Resposta de login incompleta")
     return CallbackOAuth(code, expectedState, params["client_id"]?.takeIf(String::isNotBlank))
 }
 
@@ -239,14 +238,10 @@ class ContaChatGpt(
                 etapa = "receber a volta do navegador"
                 val callback = server.use { lerCallbackLoopback(it, callbackUri, state) }
                 val issued =
-                    if (oldClient ==
-                        null
-                    ) {
+                    if (oldClient == null) {
                         callback.clientId ?: throw ErroIa("Registro ChatGPT não foi concluído")
                     } else {
-                        if (callback.clientId != null &&
-                            callback.clientId != oldClient
-                        ) {
+                        if (callback.clientId != null && callback.clientId != oldClient) {
                             throw ErroIa("Registro ChatGPT não corresponde a esta conta")
                         }
                         oldClient
@@ -307,10 +302,7 @@ class ContaChatGpt(
                 val claims = validarIdToken(idToken, issued, nonce)
                 etapa = "guardar a sessão"
                 val subAntigo = cofre.ler("subject", ERRO_SESSAO)
-                if (subAntigo != null &&
-                    oldClient == issued &&
-                    claims["sub"]?.jsonPrimitive?.content != subAntigo
-                ) {
+                if (subAntigo != null && oldClient == issued && claims["sub"]?.jsonPrimitive?.content != subAntigo) {
                     throw ErroIa("A conta ChatGPT mudou durante o login")
                 }
                 cofre.gravar(
@@ -322,11 +314,10 @@ class ContaChatGpt(
                         "subject" to claims["sub"]!!.jsonPrimitive.content,
                         "expires" to
                             (
-                                System.currentTimeMillis() / 1000 +
-                                    (
-                                        tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull
-                                            ?: 3600
-                                    )
+                                System.currentTimeMillis() / 1000 + (
+                                    tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull
+                                        ?: 3600
+                                )
                             ).toString(),
                     ),
                     ERRO_GRAVAR,
@@ -374,9 +365,7 @@ class ContaChatGpt(
                         )
                     val novo = body["access_token"]!!.jsonPrimitive.content
                     val renovacao = body["refresh_token"]!!.jsonPrimitive.content
-                    val expira =
-                        System.currentTimeMillis() / 1000 +
-                            (body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)
+                    val expira = System.currentTimeMillis() / 1000 + (body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)
                     cofre.gravar(
                         mapOf(
                             "access" to novo,
@@ -434,8 +423,7 @@ class ContaChatGpt(
                             requestMethod = "POST"
                             connectTimeout = 10_000
                             readTimeout = 15_000
-                            doOutput =
-                                true
+                            doOutput = true
                             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                         }
                     c.outputStream.use {
@@ -469,8 +457,7 @@ class ContaChatGpt(
                     requestMethod = "POST"
                     connectTimeout = 20_000
                     readTimeout = 30_000
-                    doOutput =
-                        true
+                    doOutput = true
                     setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                 }
             }
@@ -519,9 +506,7 @@ class ContaChatGpt(
                         ),
                     ),
                 ).jsonObject
-        if (header["alg"]?.jsonPrimitive?.content !=
-            "RS256"
-        ) {
+        if (header["alg"]?.jsonPrimitive?.content != "RS256") {
             throw ErroIa("Assinatura de identidade inválida")
         }
         val jwksConn =
@@ -532,8 +517,7 @@ class ContaChatGpt(
                             "https://auth.openai.com/.well-known/jwks.json",
                         ).openConnection() as HttpsURLConnection
                 ).apply {
-                    connectTimeout =
-                        10_000
+                    connectTimeout = 10_000
                     readTimeout = 15_000
                 }
             }
@@ -548,8 +532,7 @@ class ContaChatGpt(
         val jwk =
             keys
                 .firstOrNull {
-                    it.jsonObject["kid"]?.jsonPrimitive?.content ==
-                        header["kid"]?.jsonPrimitive?.content
+                    it.jsonObject["kid"]?.jsonPrimitive?.content == header["kid"]?.jsonPrimitive?.content
                 }?.jsonObject
                 ?: throw ErroIa("Chave de identidade desconhecida")
         val n =
@@ -596,8 +579,7 @@ class ContaChatGpt(
                 if (it is JsonArray) {
                     it.any { a -> a.jsonPrimitive.content == clientId }
                 } else {
-                    it.jsonPrimitive.content ==
-                        clientId
+                    it.jsonPrimitive.content == clientId
                 }
             }
                 ?: false
@@ -644,12 +626,5 @@ class ContaUnificada(
         return remotoOk
     }
 
-    override suspend fun credencialParaUso(): CredencialIa =
-        if (estado() ==
-            EstadoConta.CHATGPT
-        ) {
-            CredencialIa(chatGpt.token(), true)
-        } else {
-            api.credencialParaUso()
-        }
+    override suspend fun credencialParaUso(): CredencialIa = if (estado() == EstadoConta.CHATGPT) CredencialIa(chatGpt.token(), true) else api.credencialParaUso()
 }
