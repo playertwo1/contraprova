@@ -523,6 +523,9 @@ internal fun EfeitosVoz(
     LaunchedEffect(voz, voz.maosLivres, voz.estado, voz.geracaoContagem) { voz.contarEEnviar(enviar) }
     LaunchedEffect(voz, voz.pedidoReabertura) { voz.reabrirMicrofone(atrasoReaberturaMs) }
     LaunchedEffect(voz, fechado) { if (fechado) voz.aoFechar() }
+    LaunchedEffect(tela.avisoDadosReais, voz.maosLivres) {
+        if (tela.avisoDadosReais != null && voz.maosLivres) voz.sairParaTeclado()
+    }
     LaunchedEffect(tela.carregando, tela.erro, voz.lendoId, voz.maosLivres) { voz.aoMudarResposta(tela.carregando, tela.erro != null) }
     LaunchedEffect(ultima?.id, voz.leituraAutomatica) { ultima?.let(voz::aoChegarMensagem) }
 }

@@ -196,7 +196,7 @@ fun TelaConversa(
     }
 
     fun enviarOuConfirmarReenvio() {
-        if (edicao != null && edicao.turnosSeguintesDescartados > 0) {
+        if (edicao != null && edicao.turnosSeguintesDescartados > 0 && detectarDadosBancariosReais(estado.texto).isEmpty()) {
             voz.interromperDitado()
             confirmarReenvioEdicao = true
         } else {
@@ -301,6 +301,7 @@ fun TelaConversa(
                 }
             }
             estado.erro?.let { PainelErroIa(it, onTentarDeNovo = ::enviarMensagem, onSecundaria = onSecundaria, compacto = true) }
+            estado.avisoDadosReais?.let { AvisoDadosReaisBanner(it) }
             voz.aviso?.let { AvisoVoz(it, voz::fecharAviso) }
             AnimatedVisibility(
                 voz.gravando && !maosLivresVisivel,
@@ -589,6 +590,36 @@ private fun BotaoEnviarRedondo(
     ) {
         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
             Icon(IconesContraprova.Enviar, contentDescription = null, Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun AvisoDadosReaisBanner(aviso: AvisoDadosReais) {
+    val tintas = LocalTintas.current
+    Surface(
+        Modifier
+            .fillMaxWidth()
+            .semantics {
+                liveRegion = LiveRegionMode.Assertive
+                contentDescription = aviso.mensagem
+            },
+        shape = RoundedCornerShape(Raios.papel),
+        color = tintas.bandeja,
+        border = BorderStroke(1.5.dp, tintas.fato),
+    ) {
+        Row(
+            Modifier.padding(horizontal = Espacamento.md, vertical = Espacamento.sm),
+            horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(IconesContraprova.Escudo, contentDescription = null, Modifier.size(18.dp), tint = tintas.fato)
+            Text(
+                aviso.mensagem,
+                Modifier.weight(1f),
+                color = tintas.tinta,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

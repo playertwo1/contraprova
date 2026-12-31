@@ -100,6 +100,11 @@ fun problemaQualidadeFalaCliente(
         return "emoção '$humor' fora da lista permitida (${EMOCOES_CLIENTE.joinToString()})"
     }
 
+    val dadosReais = detectarDadosBancariosReais(resposta)
+    if (dadosReais.isNotEmpty()) {
+        return "mencionou dados pessoais ou bancários reais (${dadosReais.joinToString { it.rotulo }}) — use apenas dados e bancos fictícios"
+    }
+
     val problemaEstilo = problemaFalaAssistenteOuFormato(resposta)
     if (problemaEstilo != null) {
         return problemaEstilo
