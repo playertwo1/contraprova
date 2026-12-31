@@ -2,6 +2,7 @@ package contraprova.progresso
 
 import contraprova.analise.ArquivoSessoes
 import contraprova.analise.SessaoAnalise
+import contraprova.calibracao.avaliacaoVisivel
 import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
@@ -190,10 +191,10 @@ suspend fun carregarEstadoDosCasos(
             val ultimaAnalise = analisesPorCaso[casoId]?.maxByOrNull { it.atualizadaEm }
             val ultimaConversa = conversasPorCaso[casoId]?.maxByOrNull { it.atualizadaEm }
             ResumoHistoricoCaso(
-                notaAnalise = ultimaAnalise?.avaliacao?.total,
-                notaConversa = ultimaConversa?.avaliacao?.total,
-                analiseEmAndamento = ultimaAnalise != null && ultimaAnalise.avaliacao == null,
-                conversaEmAndamento = ultimaConversa != null && ultimaConversa.avaliacao == null,
+                notaAnalise = ultimaAnalise?.avaliacaoVisivel?.total,
+                notaConversa = ultimaConversa?.avaliacaoVisivel?.total,
+                analiseEmAndamento = ultimaAnalise != null && ultimaAnalise.avaliacaoVisivel == null,
+                conversaEmAndamento = ultimaConversa != null && ultimaConversa.avaliacaoVisivel == null,
                 ultimaAtividadeEm =
                     listOfNotNull(
                         ultimaAnalise?.atualizadaEm,

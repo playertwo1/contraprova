@@ -123,6 +123,12 @@ Combinado: sem limite de perguntas · ritmo normal · saída obrigatória: AGENT
 - Risco: a OpenAI não diz claramente se o uso do plano vale para app privado no celular.
 - Revisar se: o login ou o uso do plano for recusado no aparelho.
 
+### D16 - Resultados depois de sair da conta
+- Pergunta: depois de sair da conta de IA, análises e conversas já avaliadas continuam abrindo para leitura?
+- Decisão: sim. Resultado, mapa e replay de sessão avaliada abrem sem conta. Perguntar, conversar, avaliar ou repetir uma fala continua pedindo a conta. O autor decidiu em 31/12/2026.
+- Por quê: os dados já estão no aparelho e a leitura não chama a IA.
+- Risco: quem pega o celular desbloqueado lê os resultados mesmo sem conta conectada.
+
 ## Decidir vendo
 - Visual e UX do app unificado (Conversa + Análise) — aprovado quando: o usuário aprovar as telas em `C:\Users\notefael\projetos\contraprova\design\telas\`.
 

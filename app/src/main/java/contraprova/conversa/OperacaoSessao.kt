@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import contraprova.dados.RegistroFalhas
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal data class EstadoOperacaoSessao(
     val sessao: SessaoConversa,
@@ -97,6 +100,7 @@ internal class ExecutorOperacaoSessao(
     private val _estado = MutableStateFlow(EstadoOperacaoSessao(inicial))
     val estado: StateFlow<EstadoOperacaoSessao> = _estado.asStateFlow()
     private var job: Job? = null
+    private val travaGravacao = Mutex()
 
     fun definirAoSessao(callback: ((SessaoConversa) -> Unit)?) {
         entregaSessao.definirCallback(callback)
@@ -142,18 +146,12 @@ internal class ExecutorOperacaoSessao(
                         }
                     val resultado = operacao(sessaoEntrada)
                     val fallback = if (recarregarAntesDaOperacao) sessaoEntrada else _estado.value.sessao
-                    val maisRecente = arquivo.buscar(fallback.id) ?: fallback
-                    val atualizada =
-                        mesclar(maisRecente, resultado).copy(
-                            atualizadaEm = maxOf(System.currentTimeMillis(), maisRecente.atualizadaEm),
-                        )
-                    arquivo.salvar(atualizada)
-                    _estado.value = _estado.value.copy(sessao = atualizada)
-                    entregaSessao.notificar(atualizada)
+                    gravar(fallback) { mesclar(it, resultado) }
                 } catch (e: CancellationException) {
                     _estado.value = _estado.value.copy(cancelada = true)
                     throw e
                 } catch (e: ErroIa) {
+                    RegistroFalhas.registrar("operação de IA na conversa", e)
                     _estado.value = _estado.value.copy(erro = e)
                 } catch (_: Exception) {
                     _estado.value =
@@ -165,6 +163,37 @@ internal class ExecutorOperacaoSessao(
                     job = null
                 }
             }
+    }
+
+    /** Altera a sessão gravada sem interromper a operação em andamento nem perder o resultado dela. */
+    fun alterar(
+        aoFalhar: () -> Unit = {},
+        transformar: (SessaoConversa) -> SessaoConversa,
+    ) {
+        scope.launch {
+            try {
+                gravar(_estado.value.sessao, transformar)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RegistroFalhas.registrar("gravar nota do gerente", e)
+                aoFalhar()
+            }
+        }
+    }
+
+    private suspend fun gravar(
+        fallback: SessaoConversa,
+        transformar: (SessaoConversa) -> SessaoConversa,
+    ) = travaGravacao.withLock {
+        val maisRecente = arquivo.buscar(fallback.id) ?: fallback
+        val atualizada =
+            transformar(maisRecente).copy(
+                atualizadaEm = maxOf(System.currentTimeMillis(), maisRecente.atualizadaEm),
+            )
+        arquivo.salvar(atualizada)
+        _estado.value = _estado.value.copy(sessao = atualizada)
+        entregaSessao.notificar(atualizada)
     }
 
     fun executarInicialSeNecessario(

@@ -29,6 +29,8 @@
 - `contraprova.config`: `TelaConfiguracoes`.
 - `contraprova.diagnostico`: `TelaTesteIa`.
 - `contraprova.ui`: tema, tintas, tipografia, movimento e componentes de tela. Use-os antes de criar estilo novo; vermelho é o outro lado, nunca erro.
+- `contraprova.calibracao`: nota do gerente antes da IA, comparação, resumo por régua e nota para a IA. Nada daqui entra no prompt da IA avaliadora.
+- `contraprova.registro`: registro de uso local e pacote de envio. Nunca guarde nele prompt, resposta, chave ou mensagem de exceção; arquivos enviados pelo autor não vão para o repositório.
 - `contraprova.laboratorio`: `TelaLaboratorio` e o núcleo simulado da C21; não usa a gravação do app (`IsolamentoLaboratorioTest`).
 
 ## Regras

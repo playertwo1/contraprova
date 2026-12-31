@@ -11,6 +11,17 @@ import java.io.File
  */
 class IsolamentoLaboratorioTest {
     @Test
+    fun observacaoCegaFicaForaDaMontagemEDaAvaliacaoDasSessoes() {
+        val pasta = File("src/main/java/contraprova/laboratorio")
+        val foraDaTela =
+            fontesKt(pasta).filterNot { it.name in setOf("TelaLaboratorio.kt", "ObservacaoCega.kt") }
+        assertTrue("ExecutorPares.kt ausente", foraDaTela.any { it.name == "ExecutorPares.kt" })
+        val referenciasHumanas = Regex("\\b(EscolhaCega|ComparacaoObservacao|compararObservacao)\\b")
+
+        assertEquals(emptyList<String>(), foraDaTela.filter { referenciasHumanas.containsMatchIn(it.readText()) }.map { it.name })
+    }
+
+    @Test
     fun soOAppMencionaOLaboratorioForaDaPasta() {
         val fontes = fontesKt(File("src/main/java"))
         assertTrue("nenhum .kt encontrado em src/main/java", fontes.isNotEmpty())

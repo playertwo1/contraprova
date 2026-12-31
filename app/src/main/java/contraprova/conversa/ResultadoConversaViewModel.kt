@@ -51,6 +51,11 @@ internal class ResultadoConversaViewModel(
         executor.executarInicialSeNecessario({ it.avaliacao == null }, ::avaliar)
     }
 
+    fun alterar(
+        aoFalhar: () -> Unit,
+        transformar: (SessaoConversa) -> SessaoConversa,
+    ) = executor.alterar(aoFalhar, transformar)
+
     fun cancelar() {
         executor.cancelar()
     }

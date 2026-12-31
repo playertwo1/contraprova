@@ -183,7 +183,7 @@ fun TopoTela(
     onVoltar?.let { BotaoIcone(iconeVoltar, descricaoVoltar, it) }
     Column(Modifier.weight(1f)) {
         titulo?.let { Titulo(it, estilo = MaterialTheme.typography.titleMedium) }
-        subtitulo?.let { Text(it, color = LocalContentColor.current.copy(alpha = 0.78f), style = Escala.apoio) }
+        subtitulo?.let { Text(it, style = Escala.apoio) }
     }
     acoes()
 }

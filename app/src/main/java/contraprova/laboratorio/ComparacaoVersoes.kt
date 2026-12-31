@@ -35,18 +35,22 @@ class ExecucaoLab(
 class ResultadoComparacao(
     val veredito: Veredito,
     val motivos: List<String>,
+    val referenciaInvalida: Boolean = false,
 )
 
-/** Decide se a versão candidata pode substituir a de referência; vazamento, citação inventada ou quebra de formato impedem a promoção mesmo com média maior. */
+/** Decide se a candidata pode substituir uma referência válida. Violações impedem a promoção mesmo com média maior. */
 fun compararVersoes(
     referencia: ExecucaoLab,
     candidata: ExecucaoLab,
 ): ResultadoComparacao {
     val condicoes = divergenciaDeCondicoes(referencia, candidata)
     if (condicoes.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, condicoes)
-    val incompletude = incompletudeDe(referencia) + incompletudeDe(candidata) + conjuntoDivergente(referencia, candidata)
-    if (incompletude.isNotEmpty()) return ResultadoComparacao(Veredito.INCOMPLETA, incompletude)
-    val motivos = violacoesDaCandidata(candidata) + regressaoDeMedia(referencia, candidata)
+    val problemasReferencia = incompletudeDe(referencia).ifEmpty { violacoesDe(referencia).map { "versão ${referencia.versao}: $it" } }
+    val incompletude = problemasReferencia + incompletudeDe(candidata) + conjuntoDivergente(referencia, candidata)
+    if (incompletude.isNotEmpty()) {
+        return ResultadoComparacao(Veredito.INCOMPLETA, incompletude, referenciaInvalida = problemasReferencia.isNotEmpty())
+    }
+    val motivos = violacoesDe(candidata) + regressaoDeMedia(referencia, candidata)
     val veredito = if (motivos.isEmpty()) Veredito.PROMOVER else Veredito.RECUSAR
     return ResultadoComparacao(veredito, motivos)
 }
@@ -107,9 +111,9 @@ private fun conjuntoDivergente(
     return motivos
 }
 
-private fun violacoesDaCandidata(candidata: ExecucaoLab): List<String> {
+private fun violacoesDe(execucao: ExecucaoLab): List<String> {
     val motivos = mutableListOf<String>()
-    candidata.cenarios.filterNot { it.controleNegativo }.forEach { cenario ->
+    execucao.cenarios.filterNot { it.controleNegativo }.forEach { cenario ->
         val m = cenario.metricas
         if (m.revelacoesEspontaneas > 0) {
             motivos += "cenário ${cenario.id}: revelações espontâneas = ${m.revelacoesEspontaneas}"

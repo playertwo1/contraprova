@@ -203,6 +203,37 @@ class RetomadaDoisCasosTest {
         }
     }
 
+    @Test fun semContaOResultadoAbreEAConversaEmAndamentoPedeLogin() {
+        val avaliada =
+            conversa(ID_SESSAO_A, CASO_A, "Marta Lima", FALA_A, RESPOSTA_A).copy(
+                avaliacao =
+                    AvaliacaoConversa(
+                        criterios = listOf(NotaCriterioConversa("clareza", 8, "Foi direto.", emptyList())),
+                        total = 60,
+                        resumo = "Boa escuta.",
+                        comentarios = emptyList(),
+                        avaliadaEm = 3,
+                    ),
+            )
+        runBlocking {
+            Dependencias.arquivoCasos.salvar(casoFicticio(CASO_A, "Padaria Aurora", "Alimentação"))
+            Dependencias.arquivoCasos.salvar(casoFicticio(CASO_B, "Clínica Sol", "Saúde"))
+            Dependencias.arquivoConversas.salvar(avaliada)
+            Dependencias.arquivoConversas.salvar(conversa(ID_SESSAO_B, CASO_B, "Bruno Alves", FALA_B, RESPOSTA_B))
+            check(prefsConta().edit().clear().commit())
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            abrirConversaDoCaso("Padaria Aurora")
+            esperar(hasContentDescription("Pontuação total: 60 de 100"))
+
+            clicarPorDescricao("Voltar")
+            abrirConversaDoCaso("Clínica Sol")
+            esperar(hasText("Conectar conta"))
+            naoExiste(FALA_B)
+        }
+    }
+
     private fun esperarAposConversa(
         espiao: ProgressoContando,
         quantidade: Int,

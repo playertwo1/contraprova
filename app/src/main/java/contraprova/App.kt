@@ -47,9 +47,11 @@ import contraprova.dados.RegistroFalhas
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
+import contraprova.ia.Papel
 import contraprova.laboratorio.CASO_PARES
 import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
+import contraprova.registro.TipoEventoUso
 import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
@@ -59,6 +61,7 @@ import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
 import contraprova.treino.carregarCasosReferenciaAssets
+import contraprova.treino.modeloDoPapel
 import contraprova.treino.novaSessaoAnalise
 import contraprova.treino.novaSessaoConversa
 import contraprova.treino.recomendarOuPadrao
@@ -125,7 +128,12 @@ fun App(
                 Dependencias.arquivoSessoes,
                 Dependencias.arquivoConversas,
             ) { rotaRestaurada, caso, analise, conversa ->
-                rota = resolverRotaParaEstadoConta(rotaRestaurada, conectada)
+                rota =
+                    resolverRotaParaEstadoConta(
+                        rotaRestaurada,
+                        conectada,
+                        resultadoSalvo = analise?.avaliacao != null || conversa?.avaliacao != null,
+                    )
                 val mesmaRota = rota == rotaRestaurada
                 casoSelecionado = caso.takeIf { mesmaRota }
                 sessaoSelecionada = analise.takeIf { mesmaRota }
@@ -237,8 +245,16 @@ fun App(
             rota = Rota.AJUSTES
         }
 
+        fun resultadoAberto(destino: Rota): Boolean =
+            when (destino) {
+                Rota.ANALISE, Rota.MAPA -> sessaoSelecionada?.avaliacao != null
+                Rota.RESULTADO_CONVERSA, Rota.REPLAY -> conversaSelecionada?.avaliacao != null
+                else -> false
+            }
+
         fun voltarDosAjustes() {
-            rota = resolverRotaParaEstadoConta(navegacao.desempilharRetorno(), conectada)
+            val destino = navegacao.desempilharRetorno()
+            rota = resolverRotaParaEstadoConta(destino, conectada, resultadoSalvo = resultadoAberto(destino))
         }
 
         fun voltarDaConversa() {
@@ -369,7 +385,7 @@ fun App(
         fun abrirAnalise(
             caso: Caso,
             sessaoId: String? = null,
-        ) = comConta(AcaoIaPendente.IniciarAnalise(caso, sessaoId)) {
+        ) {
             executarAcaoDossie(
                 "iniciar análise",
                 "Não foi possível iniciar a análise. Tente novamente.",
@@ -383,6 +399,11 @@ fun App(
                             ?: error("Análise não encontrada")
                     }
                 if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                // Resultado já avaliado é leitura e abre sem conta (D16).
+                if (existente?.avaliacao == null && !contaPronta()) {
+                    dialogoContaPendente = AcaoIaPendente.IniciarAnalise(caso, sessaoId)
+                    return@executarAcaoDossie
+                }
                 if (existente == null) return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.ANALISE)
                 sessaoSelecionada = existente
                 rota = Rota.ANALISE
@@ -392,7 +413,7 @@ fun App(
         fun abrirConversa(
             caso: Caso,
             sessaoId: String? = null,
-        ) = comConta(AcaoIaPendente.IniciarConversa(caso, sessaoId)) {
+        ) {
             executarAcaoDossie(
                 "abrir conversa",
                 "Não foi possível abrir a conversa. Tente novamente.",
@@ -408,6 +429,10 @@ fun App(
                             ?: error("Conversa não encontrada")
                     }
                 if (casoSelecionado?.id != caso.id) return@executarAcaoDossie
+                if (existente?.avaliacao == null && !contaPronta()) {
+                    dialogoContaPendente = AcaoIaPendente.IniciarConversa(caso, sessaoId)
+                    return@executarAcaoDossie
+                }
                 if (existente == null || !sessaoConversaPertenceAoCaso(caso.id, existente)) {
                     return@executarAcaoDossie avisarCotaOuIniciar(caso, ModoInicioAviso.CONVERSA)
                 }
@@ -424,7 +449,7 @@ fun App(
         fun abrirEncontro(
             sessaoId: String,
             origemExplicita: Rota? = null,
-        ) = comConta(AcaoIaPendente.AbrirEncontro(sessaoId)) {
+        ) {
             val origem = origemExplicita ?: rota
             executarAcaoDossie(
                 "abrir encontro",
@@ -434,6 +459,10 @@ fun App(
                 val existente =
                     Dependencias.arquivoConversas.buscar(sessaoId)?.takeIf { it.ehEncontro }
                         ?: error("Encontro não encontrado")
+                if (existente.avaliacao == null && !contaPronta()) {
+                    dialogoContaPendente = AcaoIaPendente.AbrirEncontro(sessaoId)
+                    return@executarAcaoDossie
+                }
                 val casoSintetico =
                     casoSinteticoDaSessao(existente)
                         ?: error("Cliente ou situação do encontro não encontrados")
@@ -441,7 +470,7 @@ fun App(
                 navegacao.definirClienteSelecionado(existente.clienteId)
                 casoSelecionado = casoSintetico
                 conversaSelecionada = existente
-                if (origem != Rota.CONVERSA && origem != Rota.RESULTADO_CONVERSA && origem != Rota.CONTA) {
+                if (origem !in setOf(Rota.CONVERSA, Rota.RESULTADO_CONVERSA, Rota.REPLAY, Rota.CONTA)) {
                     navegacao.empilharRetorno(origem)
                 }
                 rota = if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA
@@ -560,6 +589,7 @@ fun App(
         LaunchedEffect(rota) {
             contaPronta()
             erroAcaoCaso = null
+            Dependencias.registroUso.registrar(TipoEventoUso.TELA, mapOf("rota" to rota.name))
         }
         LaunchedEffect(casoSelecionado?.id, rota) {
             temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) } != null
@@ -671,7 +701,7 @@ fun App(
                                 onVoltar = {
                                     navegacao.limparAcaoIaPendente()
                                     val origem = navegacao.desempilharRetorno(padrao = rotaDe(estadoNavegacao.rotaAnteriorConta))
-                                    rota = resolverAoVoltarDaConta(origem, contaPronta())
+                                    rota = resolverAoVoltarDaConta(origem, contaPronta(), resultadoAberto(origem))
                                 },
                             )
                         Rota.AJUSTES ->
@@ -685,6 +715,7 @@ fun App(
                                 conversas = Dependencias.arquivoConversas,
                                 progresso = Dependencias.progresso,
                                 marcas = Dependencias.arquivoMarcas,
+                                registro = Dependencias.registroUso,
                                 testarIa = { comConta(AcaoIaPendente.TestarIa, ::irParaTesteIa) },
                                 abrirLaboratorio = { if (BuildConfig.DEBUG) abrirDe(Rota.AJUSTES, Rota.LABORATORIO) },
                                 exibirLaboratorio = BuildConfig.DEBUG,
@@ -717,7 +748,15 @@ fun App(
                                     navegacao.definirVeioDeAjustesTeste(false)
                                     rota = navegacao.desempilharRetorno(padrao = padrao)
                                 },
-                                onSecundaria = ::irParaAjustes,
+                                // Quem veio de Ajustes volta para lá, sem empilhar o teste de novo.
+                                onSecundaria = {
+                                    if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.AJUSTES.name) {
+                                        navegacao.definirVeioDeAjustesTeste(false)
+                                        rota = navegacao.desempilharRetorno()
+                                    } else {
+                                        irParaAjustes()
+                                    }
+                                },
                             )
                         Rota.CASOS ->
                             TelaHistorico(
@@ -886,6 +925,8 @@ fun App(
                                     onSecundaria = ::irParaAjustes,
                                     carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it.id, it.atualizadaEm) },
                                     marcacao = marcacao,
+                                    notaAntesDaIa = configApp.notaAntesDaIa,
+                                    modeloAvaliador = modeloDoPapel(configApp, Papel.AVALIADOR),
                                 )
                             } else {
                                 rota = Rota.INICIO
@@ -990,6 +1031,8 @@ fun App(
                                         conversaSelecionada = atual
                                         rota = Rota.REPLAY
                                     },
+                                    notaAntesDaIa = configApp.notaAntesDaIa,
+                                    modeloAvaliador = modeloDoPapel(configApp, Papel.AVALIADOR),
                                 )
                             } else {
                                 rota = Rota.INICIO
@@ -1000,6 +1043,16 @@ fun App(
                                 TelaReplay(
                                     sessao = atual,
                                     onRepetir = { nova ->
+                                        if (!contaPronta()) {
+                                            // Sem conta nada é criado; ao conectar, volta a este resultado.
+                                            dialogoContaPendente =
+                                                if (atual.ehEncontro) {
+                                                    AcaoIaPendente.AbrirEncontro(atual.id)
+                                                } else {
+                                                    casoSelecionado?.let { AcaoIaPendente.IniciarConversa(it, atual.id) }
+                                                }
+                                            return@TelaReplay
+                                        }
                                         scope.launch {
                                             Dependencias.arquivoConversas.salvar(nova)
                                             mensagemFocoReplay = null

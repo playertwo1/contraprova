@@ -1,12 +1,20 @@
 # C6 — Calibração
 
-**Estado:** Não iniciada. **Checkpoint:** CP6. **Índice:** [APP](../APP.md).
+**Estado:** Em andamento: ferramentas no app; rodadas e notas do autor pendentes. **Checkpoint:** CP6. **Índice:** [APP](../APP.md).
 
 **Resultado:** Personagens, casos e contraprova foram conferidos pelo autor e estão bons para virar hábito. (pré-mortem)
 
 **Pré-requisito:** CP4, CP5 e [CP6A](C6A-CONFIABILIDADE-TREINAMENTO.md) aprovados. As simulações de [Análise](../../reviews/C6-simulacao.md) e [Conversa](../../reviews/C6-simulacao-conversa.md) servem de referência para as regressões. O aceite exige os exercícios do autor.
 
 **Referência de método:** [melanieyes/grading-tool](https://github.com/melanieyes/grading-tool) (`docs/CALIBRATION.md`). Aproveitamos o erro normalizado pelo máximo, o sentido do erro, o foco de revisão com casos concordantes e a melhor versão guardada. Não copiamos o loop automático de reescrita: com 10 casos ele aprenderia o estilo de um só avaliador, e o próprio projeto alerta para esse viés.
+
+## Apoio no app
+- [x] **Ficha cega** — Ajustes → Calibração → "Dar minha nota antes da IA". A nota do autor por critério é pedida antes da nota da IA, com opção de pular. A sessão guarda a nota, o comentário, a versão da régua e o modelo.
+- [x] **Resumo** — Ajustes → Calibração mostra, por régua, versão e modelo, o erro médio por critério, a tolerância e o sentido do erro a partir de 5 sessões. Atende à conta da C6.2.
+- [x] **Nota para a IA** — no fim do resultado de cada conversa e análise, de 1 a 5, com comentário opcional.
+- [x] **Registro de uso** — Ajustes → Registro de uso guarda no aparelho telas, chamadas de IA, falhas e anotações. "Enviar registro" gera o arquivo para análise. Não leva conta, chaves, diário nem ritmo da voz.
+
+As notas do autor nunca entram no pedido enviado à IA avaliadora.
 
 ## Subfases
 - [ ] **C6.0** Antes da nota do autor, rodar o avaliador 3 vezes no mesmo caso, em 2 casos de cada modo. Se um critério variar mais que a tolerância, tratar como instabilidade do papel (modelo ou prompt), não como divergência com o autor. Registrar em `docs/reviews/C6.md`.
