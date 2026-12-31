@@ -177,12 +177,14 @@ class ReplayEBackupC28Test {
             )
 
         val avaliador = sessao.paraAvaliador()
+        val serializada = json.encodeToString(avaliador)
 
-        assertNull(avaliador.estadoMental)
-        assertTrue(avaliador.mudancasConfianca.isEmpty())
-        assertNull(avaliador.mensagens.single().confiancaApos)
-        assertNull(avaliador.mensagens.single().ritmo)
-        assertNull(avaliador.resumoEntrega)
-        assertFalse(avaliador.mensagens.single().ritmo != null)
+        assertEquals(sessao.id, avaliador.id)
+        assertEquals(listOf(MensagemParaAvaliador("g2", Autor.GERENTE, "Vamos por partes.", 3)), avaliador.mensagens)
+        assertFalse(serializada.contains("estadoMental"))
+        assertFalse(serializada.contains("mudancasConfianca"))
+        assertFalse(serializada.contains("confiancaApos"))
+        assertFalse(serializada.contains("ritmo"))
+        assertFalse(serializada.contains("resumoEntrega"))
     }
 }
