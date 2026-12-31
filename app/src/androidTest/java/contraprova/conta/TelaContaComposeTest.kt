@@ -386,10 +386,40 @@ class TelaContaComposeTest {
         }
     }
 
+    @Test
+    fun loginChatGptAvisaConclusaoMesmoComGravacaoLentaDaConfig() {
+        val gravacao = CompletableDeferred<Unit>()
+        var concluidos = 0
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConta(
+                    conta = ContaFicticia(),
+                    onConcluido = { concluidos++ },
+                    onVoltar = {},
+                    contaGemini = ContaGeminiFicticia(),
+                    repositorioConfig = RepoConfigFalso(aoCarregar = { gravacao.await() }),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Entrar com ChatGPT").performClick()
+        compose.waitForIdle()
+        assertEquals(0, concluidos)
+
+        gravacao.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(1, concluidos)
+    }
+
     private class RepoConfigFalso(
         var atual: ConfigApp = ConfigApp(),
+        private val aoCarregar: suspend () -> Unit = {},
     ) : RepositorioConfig {
-        override suspend fun carregar(): ConfigApp = atual
+        override suspend fun carregar(): ConfigApp {
+            aoCarregar()
+            return atual
+        }
 
         override suspend fun salvar(c: ConfigApp) {
             atual = c

@@ -162,6 +162,21 @@ class PercursoConversaTest {
         )
     }
 
+    /** A conta conectada depois de o app abrir vale na hora, mesmo sem a tela de Conta avisar a conclusão. */
+    @Test fun contaConectadaComOAppAbertoLiberaAConversa() {
+        check(prefsConta().edit().clear().commit())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            clicar("Casos")
+            clicar(NOME_NA_LISTA)
+            esperar(hasText("Conversar") and hasClickAction() and isEnabled())
+            runBlocking { Dependencias.conta.definirChaveApi(CHAVE_FICTICIA) }
+
+            clicar("Conversar")
+
+            achar("$NOME_PERSONA, 46")
+        }
+    }
+
     /** C6A.8: achar o erro no replay, praticar outra abordagem, comparar e revisar, sem tocar na original. */
     @Test fun repetirPeloReplayComparaPreservaAOriginalEAgendaARevisao() {
         val original = conversaAvaliada()

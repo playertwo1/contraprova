@@ -209,10 +209,13 @@ fun TelaConta(
             LaunchedEffect(estadoLogin.concluido) {
                 if (loginVm.consumirConcluido()) {
                     revisao++
-                    finalizarConexaoProvedor(
-                        provedor = TipoProvedorIa.OPENAI,
-                        outroProvedorConectado = contaGemini?.conectada() ?: false,
-                    )
+                    // Consumir a conclusão muda a chave deste efeito e o cancela; a gravação precisa seguir fora dele.
+                    scope.launch {
+                        finalizarConexaoProvedor(
+                            provedor = TipoProvedorIa.OPENAI,
+                            outroProvedorConectado = contaGemini?.conectada() ?: false,
+                        )
+                    }
                 }
             }
             if (estadoLogin.ocupado) {
