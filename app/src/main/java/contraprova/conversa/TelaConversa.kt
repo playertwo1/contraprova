@@ -335,7 +335,8 @@ fun TelaConversa(
                 }
             }
             sessao.encerramento?.let { motivo ->
-                Text("O cliente encerrou: $motivo", style = Escala.apoio)
+                val cansaco = sessao.tipoEncerramento == TipoEncerramento.CANSACO
+                Text(if (cansaco) motivo else "O cliente encerrou: $motivo", style = Escala.apoio)
                 if (sessao.tipoEncerramento == TipoEncerramento.DESISTENCIA) {
                     sessao.mensagens
                         .firstOrNull { it.id == sessao.encerramentoMensagemId && it.autor == Autor.GERENTE }

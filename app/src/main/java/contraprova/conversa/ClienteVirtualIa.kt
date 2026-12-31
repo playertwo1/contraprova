@@ -166,6 +166,8 @@ class ClienteVirtualIa(
         var correcao = ""
         var ultimoProblemaFormato = false
         var ultimoProblemaRevelacao = false
+        // Primeira classificação da fala: a retentativa pode baixá-la, nunca subi-la para liberar um fato já recusado.
+        var tipoDaFala: TipoPergunta? = null
         repeat(TENTATIVAS_REVELACAO) {
             val schema = if (regras == null) SCHEMA_LEGADO else SCHEMA
             val resposta = lerRespostaOuNulo(provedor.gerarJson(Papel.PERSONA, prompt + correcao, schema))
@@ -176,6 +178,8 @@ class ClienteVirtualIa(
                     "\nA TENTATIVA ANTERIOR VEIO EM FORMATO INVÁLIDO: responda somente JSON estrito conforme o schema, com resposta não vazia."
                 return@repeat
             }
+            val tipoInformado = TipoPergunta.entries.find { it.name == resposta.tipoPergunta }
+            tipoDaFala = listOfNotNull(tipoDaFala, tipoInformado).minOrNull()
             val problemaRev =
                 problemaRevelacao(
                     resposta.resposta,
@@ -183,7 +187,7 @@ class ClienteVirtualIa(
                     fatosOcultos,
                     revelados,
                     regras,
-                    TipoPergunta.entries.find { it.name == resposta.tipoPergunta },
+                    tipoDaFala.takeIf { tipoInformado != null },
                 )
             val problemaQual =
                 if (problemaRev == null) {
@@ -294,7 +298,7 @@ internal fun problemaRevelacao(
     }
     if (novos.isNotEmpty() && regras != null && (tipoPergunta == null || !regras.aceita(tipoPergunta))) {
         return "tipoPergunta ausente, desconhecido ou insuficiente para revelar fato neste nível. " +
-            "Classifique a fala atual com um tipo válido e deixe fatosRevelados vazio se ela não atingir ${regras.perguntaMinima.name}"
+            "Mantenha a classificação da fala atual, deixe fatosRevelados vazio e responda sem contar o fato"
     }
     val normalizado = normalizarAlfanumerico(texto)
     val vazados =
