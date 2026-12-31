@@ -2,7 +2,7 @@
 
 ## Fontes de verdade
 - `docs/roadmap/APP.md` e `STATE.md`.
-- `docs/questionario/2026-12-08-contraprova.md` (decisões D1–D14).
+- `docs/questionario/2026-12-08-contraprova.md` (decisões D1–D16).
 - `design/stitch/` e os artefatos aprovados em `design/`.
 
 ## Comandos Android

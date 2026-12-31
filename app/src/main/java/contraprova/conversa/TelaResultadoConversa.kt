@@ -48,7 +48,6 @@ import contraprova.caso.Nivel
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import contraprova.relatorio.FolhaExportarRelatorio
-import contraprova.relatorio.RelatorioCoaching
 import contraprova.relatorio.montarRelatorioConversa
 import contraprova.ui.Apoio
 import contraprova.ui.ApoioNoBloco
@@ -114,7 +113,7 @@ fun TelaResultadoConversa(
     val erro = estado.erro
     var erroAgenda by remember(inicial.id) { mutableStateOf<ErroIa?>(null) }
     var original by remember(inicial.id) { mutableStateOf<SessaoConversa?>(null) }
-    var relatorioExportacao by remember(inicial.id) { mutableStateOf<RelatorioCoaching?>(null) }
+    var exportarEm by rememberSaveable(inicial.id) { mutableStateOf<Long?>(null) }
     val estadoAncoras = rememberEstadoAncorasResultado(inicial.id)
     val tintas = LocalTintas.current
 
@@ -194,7 +193,7 @@ fun TelaResultadoConversa(
                     BotaoIcone(
                         IconesContraprova.Exportar,
                         "Exportar em PDF",
-                        onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, criteriosRubrica) },
+                        onClick = { exportarEm = System.currentTimeMillis() },
                     )
                 }
             }
@@ -204,7 +203,7 @@ fun TelaResultadoConversa(
                 {
                     ParDeBotoes {
                         BotaoContorno(
-                            onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, criteriosRubrica) },
+                            onClick = { exportarEm = System.currentTimeMillis() },
                             modifier = Modifier.weight(1f),
                         ) { Text("Exportar PDF") }
                         Botao(
@@ -422,7 +421,10 @@ fun TelaResultadoConversa(
             }
         }
     }
-    relatorioExportacao?.let { FolhaExportarRelatorio(it, onDispensar = { relatorioExportacao = null }) }
+    exportarEm?.let { quando ->
+        remember(caso, s, criteriosRubrica, quando) { montarRelatorioConversa(caso, s, criteriosRubrica, agora = quando) }
+            ?.let { FolhaExportarRelatorio(it, onDispensar = { exportarEm = null }) }
+    }
 }
 
 @Composable
