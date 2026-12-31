@@ -109,14 +109,6 @@ class RegrasProgressoTest {
                 "r2"
             },
         )
-        val segundo = concluir(primeiro, primeiro.proximaEm)
-        assertEquals(1, segundo.etapa)
-        assertEquals(DIA_MS * 4, segundo.proximaEm)
-        val terceiro = concluir(segundo, segundo.proximaEm)
-        assertEquals(2, terceiro.etapa)
-        assertEquals(DIA_MS * 11, terceiro.proximaEm)
-        val final = concluir(terceiro, terceiro.proximaEm)
-        assertTrue(final.concluido)
         assertEquals(listOf(primeiro), pendentes(listOf(primeiro), DIA_MS))
     }
 

@@ -44,6 +44,14 @@ class RegistroUsoTest {
     }
 
     @Test
+    fun anotacaoDizSeFoiGravada() {
+        assertTrue(registro().anotar("ficou boa", "Ajustes"))
+        // Um arquivo no lugar da pasta impede qualquer gravação.
+        val ocupado = File(pasta.root, "ocupado").apply { writeText("x") }
+        assertFalse(RegistroUso(ocupado, { it.run() }).anotar("não cabe", "Ajustes"))
+    }
+
+    @Test
     fun anotacaoVaziaNaoEntra() {
         registro().anotar("   ", "Ajustes")
         assertTrue(registro().listar().isEmpty())
@@ -55,6 +63,18 @@ class RegistroUsoTest {
         File(pasta.root, "uso/uso.jsonl").appendText("{\"quando\":1,\"ti\n")
         registro().registrar(TipoEventoUso.FALHA)
         assertEquals(2, registro().listar().size)
+    }
+
+    @Test
+    fun linhaPartidaSemQuebraNoFimNaoEngoleAnotacaoSeguinte() {
+        registro().registrar(TipoEventoUso.TELA)
+        File(pasta.root, "uso/uso.jsonl").appendText("{\"quando\":1,\"ti")
+
+        assertTrue(registro().anotar("anotação preservada", "Ajustes"))
+
+        val eventos = registro().listar()
+        assertEquals(listOf(TipoEventoUso.TELA, TipoEventoUso.ANOTACAO), eventos.map { it.tipo })
+        assertEquals("anotação preservada", eventos.last().detalhes["texto"])
     }
 
     @Test

@@ -101,8 +101,8 @@ class ProgressoRoomTest {
             val servico = servico()
             servico.responderRevisao("a", RespostaRevisao.ACERTEI, agora)
             servico.responderRevisao("a", RespostaRevisao.ACERTEI, agora + 1)
-            servico.concluirRevisao("b", agora)
-            servico.concluirRevisao("b", agora + 1)
+            servico.responderRevisao("b", RespostaRevisao.ACERTEI, agora)
+            servico.responderRevisao("b", RespostaRevisao.ACERTEI, agora + 1)
             reabrir()
             assertEquals(1, itens().getValue("a").etapa)
             assertEquals(listOf(RespostaRevisao.ACERTEI), itens().getValue("a").respostas)
@@ -118,9 +118,9 @@ class ProgressoRoomTest {
             ids.forEach { id ->
                 juntas(
                     {
-                        primeiro.concluirRevisao(id, agora)
+                        primeiro.responderRevisao(id, RespostaRevisao.ACERTEI, agora)
                     },
-                    { segundo.concluirRevisao(id, agora + 1) },
+                    { segundo.responderRevisao(id, RespostaRevisao.ACERTEI, agora + 1) },
                     { segundo.responderRevisao(id, RespostaRevisao.ACERTEI, agora + 2) },
                 )
             }

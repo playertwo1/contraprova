@@ -411,7 +411,7 @@ class ProgressoConsultasAlvoTest {
                 )
 
             dao.zerarContadores()
-            servico.concluirRevisao("r0", agora)
+            servico.responderRevisao("r0", RespostaRevisao.ACERTEI, agora)
             assertEquals(1, dao["revisaoPorId"])
             assertEquals(1, dao["salvarRevisao"])
             assertEquals(0, dao["revisoes"])

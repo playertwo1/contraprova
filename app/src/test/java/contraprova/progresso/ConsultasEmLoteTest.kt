@@ -473,7 +473,7 @@ class ConsultasEmLoteTest {
             assertEquals("m1", primeira.referencia)
             // Conclui toda a sequência (1, 3 e 7 dias) e reabre a conversa antiga, que reavalia e chama aposConversa de novo.
             var item = primeira
-            repeat(3) { item = concluir(item, agora) }
+            repeat(3) { item = responder(item, RespostaRevisao.ACERTEI, agora) }
             assertTrue(item.concluido)
             progresso.revisoesSalvas = listOf(item)
             servico.aposConversa(sessao)

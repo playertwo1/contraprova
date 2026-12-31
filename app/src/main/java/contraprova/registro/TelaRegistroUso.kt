@@ -24,10 +24,10 @@ import contraprova.ui.Fio
 import contraprova.ui.MARGEM_TELA
 import contraprova.ui.Titulo
 
-/** Conteúdo de Ajustes → Registro de uso: anotar um atrito, enviar o arquivo ou apagar. */
+/** Conteúdo de Ajustes → Registro de uso: anotar um atrito, enviar o arquivo ou apagar. O texto só some quando [aoAnotar] confirma. */
 @Composable
 internal fun ConteudoRegistroUso(
-    aoAnotar: (String) -> Unit,
+    aoAnotar: (texto: String, aoGuardar: () -> Unit) -> Unit,
     aoEnviar: () -> Unit,
     aoApagar: () -> Unit,
     enviando: Boolean,
@@ -46,10 +46,10 @@ internal fun ConteudoRegistroUso(
         )
         BotaoContorno(
             onClick = {
-                aoAnotar(texto)
-                texto = ""
+                val enviado = texto
+                aoAnotar(enviado) { if (texto == enviado) texto = "" }
             },
-            enabled = texto.isNotBlank(),
+            enabled = texto.isNotBlank() && !enviando,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Guardar anotação") }
         Fio()
