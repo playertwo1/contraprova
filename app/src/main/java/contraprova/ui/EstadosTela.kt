@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -111,6 +112,9 @@ fun EstadoVazio(
     }
 }
 
+/** O leitor de tela fala [texto] quando o painel entra na tela, sem tirar o foco de onde está. */
+internal fun Modifier.anunciaAoAparecer(texto: String) = semantics { paneTitle = texto }
+
 @Composable
 fun PainelErroLocal(
     mensagem: String,
@@ -121,7 +125,7 @@ fun PainelErroLocal(
     acaoDispensar: String = "Dispensar",
     onDispensar: (() -> Unit)? = null,
 ) {
-    Cartao(modifier, recuo = Espacamento.xl, espaco = Espacamento.md) {
+    Cartao(modifier.anunciaAoAparecer(titulo), recuo = Espacamento.xl, espaco = Espacamento.md) {
         SimboloFalha(Modifier.semantics { contentDescription = "Aviso de erro" })
         Titulo(titulo, estilo = MaterialTheme.typography.titleLarge)
         Apoio(mensagem)

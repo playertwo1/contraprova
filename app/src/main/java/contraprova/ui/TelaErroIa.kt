@@ -55,7 +55,7 @@ fun PainelErroIa(
     val descricao = descricaoErro(erro)
 
     if (compacto) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).anunciaAoAparecer(texto.titulo), Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SimboloFalha(Modifier.size(48.dp, 36.dp))
                 Titulo(texto.titulo, Modifier.weight(1f), Escala.titulo3)
@@ -69,7 +69,7 @@ fun PainelErroIa(
         }
         return
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).anunciaAoAparecer(texto.titulo), Arrangement.spacedBy(16.dp)) {
         SimboloFalha(Modifier.size(160.dp, 120.dp))
         TituloGrande(texto.titulo)
         Text(descricao, color = tintas.tinta, style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp))

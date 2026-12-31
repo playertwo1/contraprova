@@ -56,19 +56,30 @@ class PersonalidadeMotorTest {
             assertNull(dossieDono.dre)
             assertNull(dossieDono.balanco)
             assertNull(dossieDono.fluxo)
+            assertTrue(dossieDono.dividas.isEmpty())
+            assertTrue(dossieDono.garantias.isEmpty())
             assertNotNull(dossieDono.resumoOperacional)
             assertEquals(aproximarValorOperacional(caso.dre.receitaBruta), dossieDono.resumoOperacional!!.receitaBrutaAproximada)
+            assertTrue(dossieDono.resumoOperacional!!.temDividasCadastradas)
+            assertTrue(dossieDono.resumoOperacional!!.temGarantiasCadastradas)
 
-            // Receita operacional aproximada e respeito a naoSabe para dívidas e história com fato oculto.
+            // Receita operacional aproximada e respeito a naoSabe para dívidas, garantias e história com fato oculto.
             val casoComHistoriaVazada =
                 caso.copy(
                     empresa = caso.empresa.copy(historia = "Negócio familiar. A empresa vendeu o galpão da matriz no ano passado."),
                     dre = caso.dre.copy(receitaBruta = 512_345),
                 )
-            val donoSemDividas = personaTeste(cargo = "Dono de padaria", naoSabe = listOf("Saldo exato das dívidas"))
+            val donoSemDividas =
+                personaTeste(
+                    cargo = "Dono de padaria",
+                    naoSabe = listOf("Saldo exato das dívidas", "Avaliação de imóveis"),
+                )
             val dossieFiltrado = filtrarDossieParaCliente(casoComHistoriaVazada, donoSemDividas)
             assertEquals(510_000L, dossieFiltrado.resumoOperacional!!.receitaBrutaAproximada)
+            assertFalse(dossieFiltrado.resumoOperacional!!.temDividasCadastradas)
+            assertFalse(dossieFiltrado.resumoOperacional!!.temGarantiasCadastradas)
             assertTrue(dossieFiltrado.dividas.isEmpty())
+            assertTrue(dossieFiltrado.garantias.isEmpty())
             assertFalse(dossieFiltrado.empresa.historia.contains("vendeu o galpão"))
 
             val dossieDiretor = filtrarDossieParaCliente(caso, diretor)
@@ -76,6 +87,8 @@ class PersonalidadeMotorTest {
             assertEquals(caso.dre, dossieDiretor.dre)
             assertEquals(caso.balanco, dossieDiretor.balanco)
             assertEquals(caso.fluxo, dossieDiretor.fluxo)
+            assertEquals(caso.dividas, dossieDiretor.dividas)
+            assertEquals(caso.garantias, dossieDiretor.garantias)
             assertNull(dossieDiretor.resumoOperacional)
 
             // Verifica que o bloco DOSSIÊ: enviado ao cliente nunca contém fatosOcultos.
@@ -94,6 +107,44 @@ class PersonalidadeMotorTest {
             assertFalse(blocoDossie.contains("depreciacao"))
             assertFalse(blocoDossie.contains("Reinvestiu os dividendos"))
         }
+
+    @Test fun filtroDossieUsaLimiteDePalavraEmCargoENaoSabeComPlurais() {
+        val caso = casoTeste()
+
+        // Limite de palavra em cargo financeiro técnico.
+        assertTrue(ehCargoFinanceiroTecnico("Diretor financeiro"))
+        assertTrue(ehCargoFinanceiroTecnico("Sócio-diretor / CFO"))
+        assertTrue(ehCargoFinanceiroTecnico("Controller"))
+        assertFalse(ehCargoFinanceiroTecnico("Gerente administrativo"))
+        assertFalse(ehCargoFinanceiroTecnico("Consultor microfinanceiro"))
+        assertFalse(ehCargoFinanceiroTecnico("Proprietário"))
+
+        // "administrativo" não pode casar com "ativo" e esconder o balanço.
+        val diretorAdministrativo =
+            personaTeste(
+                cargo = "Diretor financeiro",
+                naoSabe = listOf("Fluxo administrativo interno"),
+            )
+        val dossieAdministrativo = filtrarDossieParaCliente(caso, diretorAdministrativo)
+        assertNotNull(dossieAdministrativo.balanco)
+        assertNull(dossieAdministrativo.fluxo)
+
+        // "ativo" e plural "ativos" escondem o balanço.
+        val diretorSemAtivo = personaTeste(cargo = "CFO", naoSabe = listOf("Composição do ativo circulante"))
+        assertNull(filtrarDossieParaCliente(caso, diretorSemAtivo).balanco)
+        val diretorSemAtivos = personaTeste(cargo = "CFO", naoSabe = listOf("Valor dos ativos imobilizados"))
+        assertNull(filtrarDossieParaCliente(caso, diretorSemAtivos).balanco)
+
+        // Plurais regulares e irregulares ("imóveis") com acento em naoSabe.
+        val diretorSemDividasEImoveis =
+            personaTeste(
+                cargo = "Diretor financeiro",
+                naoSabe = listOf("Parcelas e empréstimos antigos", "Garantias de imóveis"),
+            )
+        val dossiePlurais = filtrarDossieParaCliente(caso, diretorSemDividasEImoveis)
+        assertTrue(dossiePlurais.dividas.isEmpty())
+        assertTrue(dossiePlurais.garantias.isEmpty())
+    }
 
     @Test fun verificarFatosOcultosForaDeNaoSabeRemoveConflitos() {
         val fatos =
@@ -215,6 +266,98 @@ class PersonalidadeMotorTest {
             assertEquals(2, provedor.prompts.size)
             assertEquals("Prefiro ver o custo total antes de fechar.", turno.resposta)
             assertTrue(provedor.prompts[1].contains("A TENTATIVA ANTERIOR FOI REJEITADA"))
+        }
+
+    @Test fun problemaQualidadeFalaClienteRejeitaAssistenteMarkdownTravessaoEmojiERegenera() =
+        runBlocking {
+            val persona = personaTeste()
+
+            // Fechos de assistente / atendente
+            assertNotNull(
+                problemaQualidadeFalaCliente("Qualquer coisa, fico à disposição.", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("É isso, espero ter ajudado!", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Como posso ajudar você hoje?", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Não hesite em me procurar se surgir dúvida.", "neutro", emptyList(), persona),
+            )
+
+            // Elogios de professor / avaliador
+            assertNotNull(
+                problemaQualidadeFalaCliente("Ótima pergunta, vou te explicar o prazo.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Excelente ponto que você levantou.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Boa pergunta, o caixa anda apertado.", "cauteloso", emptyList(), persona),
+            )
+
+            // Aberturas bajuladoras / artificiais
+            assertNotNull(
+                problemaQualidadeFalaCliente("Absolutamente, podemos olhar a taxa.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Entendo perfeitamente o que você colocou.", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("A verdade é que estou sem tempo hoje.", "apressado", emptyList(), persona),
+            )
+
+            // Markdown (negrito e lista), travessão e emoji
+            assertNotNull(
+                problemaQualidadeFalaCliente("A **taxa** está alta demais.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Preciso ver __esse prazo__ no papel.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Meus pontos:\n- Taxa alta\n- Prazo curto", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("1. Primeiro quero ver o CET.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Olha — não sei se cabe no caixa.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Beleza, vamos ver isso 👍", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Combinado então ✅", "aberto", emptyList(), persona),
+            )
+
+            // Fala natural em pt-BR não deve ser rejeitada falsamente
+            assertNull(
+                problemaQualidadeFalaCliente("Olha, 30 dias fica apertado pro nosso caixa.", "cauteloso", emptyList(), persona),
+            )
+            assertNull(
+                problemaQualidadeFalaCliente("1° de março vence a duplicata do fornecedor.", "neutro", emptyList(), persona),
+            )
+            assertNull(
+                problemaQualidadeFalaCliente("Me manda os números por e-mail que eu olho com calma.", "aberto", emptyList(), persona),
+            )
+
+            // Retentativa envia o motivo exato da rejeição local e aceita quando a IA reescreve limpo.
+            val provedor =
+                ProvedorSequencia(
+                    """{"resposta":"Ótima pergunta! A **taxa** precisa caber no caixa, fico à disposição 😊","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"taxa","motivoConfianca":""}""",
+                    """{"resposta":"Essa taxa só funciona se a parcela couber no caixa do mês.","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"taxa","motivoConfianca":""}""",
+                )
+            val turno =
+                ClienteVirtualIa(provedor).responder(
+                    casoTeste(),
+                    sessaoTeste(persona),
+                    "Qual parcela fica confortável?",
+                )
+            assertEquals(2, provedor.prompts.size)
+            assertEquals("Essa taxa só funciona se a parcela couber no caixa do mês.", turno.resposta)
+            assertTrue(provedor.prompts[1].contains("A TENTATIVA ANTERIOR FOI REJEITADA"))
+            assertTrue(provedor.prompts[1].contains("negrito em markdown"))
         }
 
     @Test fun lembretePosHistoricoTemAteTresLinhasEOpcional() =

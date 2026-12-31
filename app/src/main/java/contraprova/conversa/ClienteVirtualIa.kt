@@ -6,6 +6,7 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
 import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -36,13 +37,23 @@ class ClienteVirtualIa(
         val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
         val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
         val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(fatosOcultos, personaOriginal.naoSabe)
+        val objecoesEncontro =
+            if (regras != null && situacao != null) {
+                combinarObjecoesEncontro(
+                    objecoesSituacao = situacao.objecoes.map { it.frase },
+                    objecoesPersona = personaOriginal.objecoes,
+                    limite = regras.objecoesAtivas,
+                )
+            } else {
+                null
+            }
         val persona =
             personaOriginal.copy(
                 naoSabe = naoSabeSeguro,
                 objecoes =
                     when {
                         regras == null -> personaOriginal.objecoes
-                        situacao != null -> emptyList()
+                        objecoesEncontro != null -> objecoesEncontro.daPersona
                         else -> personaOriginal.objecoes.take(regras.objecoesAtivas)
                     },
             )
@@ -73,7 +84,7 @@ class ClienteVirtualIa(
                         setor = clienteElenco?.setor ?: caso.empresa.setor,
                         porte = clienteElenco?.porte.orEmpty(),
                         bancoAtual = clienteElenco?.bancoAtual.orEmpty(),
-                        objecoes = situacao.objecoes.take(regras?.objecoesAtivas ?: situacao.objecoes.size).map { it.frase },
+                        objecoes = objecoesEncontro?.daSituacao ?: situacao.objecoes.map { it.frase },
                         nivel = nivel,
                         posturaNivel = if (regras == null) descricaoNivelEncontro(nivel) else "",
                         varianteAbertura = sessao.aberturaIndice?.let { it + 1 },
@@ -223,11 +234,25 @@ class ClienteVirtualIa(
             if (problema == null) {
                 val idsValidos = fatosOcultos.map { it.id }.toSet()
                 val confiancaFinal = limitarPassoConfianca(estadoAtual.confianca, resposta.confianca, regras?.quedaMaxima ?: 1)
+                val preocupacaoFinal = resposta.preocupacaoAberta?.trim()?.ifBlank { null }
+                val motivoConfiancaFinal = resposta.motivoConfianca.trim().ifBlank { null }
+                val preocupacaoEfetiva =
+                    if (resposta.preocupacaoAberta != null) preocupacaoFinal else estadoAtual.preocupacaoAberta
+                val naoAceitaViolado =
+                    limiteNaoAceitaAtivo(
+                        naoAceita = persona.naoAceita,
+                        preocupacaoAberta = preocupacaoEfetiva,
+                        motivoConfianca = motivoConfiancaFinal,
+                        falaGerente = texto,
+                    )
                 val tipo = TipoEncerramento.entries.find { it.name == resposta.tipoEncerramento }
                 val motivo =
                     motivoEncerramento(resposta.encerrar)
                         ?: "Desistiu da conversa.".takeIf { tipo == TipoEncerramento.DESISTENCIA }
-                val tipoValidado = regras?.validarEncerramento(tipo)?.takeIf { motivo != null }
+                val tipoValidado =
+                    regras
+                        ?.validarEncerramento(tipo, confiancaFinal, naoAceitaViolado)
+                        ?.takeIf { motivo != null }
                 return TurnoCliente(
                     resposta = resposta.resposta,
                     fatosRevelados =
@@ -240,8 +265,8 @@ class ClienteVirtualIa(
                     encerrar = motivo.takeIf { regras == null || tipoValidado != null },
                     tipoEncerramento = tipoValidado,
                     confianca = confiancaFinal,
-                    preocupacaoAberta = resposta.preocupacaoAberta?.trim()?.ifBlank { null },
-                    motivoConfianca = resposta.motivoConfianca.trim().ifBlank { null },
+                    preocupacaoAberta = preocupacaoFinal,
+                    motivoConfianca = motivoConfiancaFinal,
                     preocupacaoAtualizada = resposta.preocupacaoAberta != null,
                 )
             }
@@ -250,7 +275,11 @@ class ClienteVirtualIa(
             val criterioRevelacao =
                 if (regras == null) "somente se o gatilho corresponder à fala atual" else "respeitando a exigência do nível para a fala atual"
             correcao =
-                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                if (problemaRev != null) {
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                } else {
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Reescreva apenas esta fala mantendo o sentido no personagem, em fala natural de cliente (sem frase de assistente, elogio de professor, markdown, travessão ou emoji), sem repetir frases ou exemplos e usando emoção da lista permitida."
+                }
         }
         val mensagemFinal =
             when {
@@ -275,7 +304,7 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v7"
+        const val VERSAO_PROMPT = "cliente-virtual-v8"
         internal const val SCHEMA_LEGADO = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"},"tipoPergunta":{"type":"string","enum":["NENHUMA","ABERTA","DIRECIONADA","INVESTIGATIVA","TECNICA_COM_IMPACTO"]},"tipoEncerramento":{"type":"string","enum":["","ACORDO","DESISTENCIA"]}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca","tipoPergunta","tipoEncerramento"],"additionalProperties":false}"""
     }
@@ -397,9 +426,16 @@ private fun montarPosturaNivel(
             4 -> "Questione respostas vagas e peça dados objetivos."
             else -> "Seja exigente com o tempo e peça explicações ligadas ao negócio."
         }
+    val avisoUltimaFala =
+        if (numeroFala >= regras.paciencia) {
+            "\n            |- Esta é a última fala disponível nesta conversa. Se não houver acordo agora, encerre sua resposta com uma despedida natural no personagem (ex.: encerrar a reunião por falta de tempo ou para pensar com calma), sem deixar pergunta em aberto."
+        } else {
+            ""
+        }
     return "\n            |- Nível ${regras.nivel}. $postura O nível não muda a voz, a história nem as crenças da persona." +
         "\n            |- Use somente as objeções fornecidas para esta conversa, até ${regras.objecoesAtivas}." +
-        "\n            |- Esta é a fala $numeroFala de ${regras.paciencia} do gerente. O app controla o encerramento por cansaço."
+        "\n            |- Esta é a fala $numeroFala de ${regras.paciencia} do gerente. O app controla o encerramento por cansaço." +
+        avisoUltimaFala
 }
 
 private fun orientacaoRevelacao(regras: RegrasNivel): String {
@@ -417,10 +453,18 @@ private fun orientacaoRevelacao(regras: RegrasNivel): String {
 }
 
 private fun orientacaoEncerramento(regras: RegrasNivel): String {
-    val acordo = "- Use tipoEncerramento=ACORDO e dê um motivo curto em encerrar quando concluir um acordo ou encaminhamento natural."
+    val acordo =
+        "- Use tipoEncerramento=ACORDO e dê um motivo curto em encerrar apenas quando concluir um acordo ou encaminhamento natural, " +
+            "com confiança pelo menos ${regras.confiancaMinimaAcordo}/$CONFIANCA_MAXIMA e sem violar o naoAceita da PERSONA."
     val desistir =
         if (regras.podeDesistir) {
-            "Pode usar tipoEncerramento=DESISTENCIA e dar um motivo curto em encerrar diante de pressão, jargão vazio ou desrespeito."
+            val limite =
+                if (regras.confiancaMaximaDesistencia == CONFIANCA_MINIMA) {
+                    "quando a confiança cair para $CONFIANCA_MINIMA/$CONFIANCA_MAXIMA"
+                } else {
+                    "com confiança baixa"
+                }
+            "Pode usar tipoEncerramento=DESISTENCIA e dar um motivo curto em encerrar diante de pressão, jargão vazio ou desrespeito ($limite)."
         } else {
             "O cliente permanece na conversa diante de pressão, jargão vazio ou desrespeito."
         }
@@ -435,6 +479,61 @@ internal fun descricaoNivelEncontro(nivel: Int): String =
         4 -> "Nível 4 (exigente): cético, interrompe respostas vagas e exige dados objetivos."
         else -> "Nível 5 (alta resistência): rígido com tempo, pressiona por transparência total e encerra diante de jargão vazio ou pressão."
     }
+
+internal data class ObjecoesEncontroSelecionadas(
+    val daSituacao: List<String>,
+    val daPersona: List<String>,
+)
+
+/**
+ * Intercala objeções da situação e do elenco, remove duplicatas por [normalizarAlfanumerico]
+ * e respeita o limite combinado de objeções ativas do nível.
+ */
+internal fun combinarObjecoesEncontro(
+    objecoesSituacao: List<String>,
+    objecoesPersona: List<String>,
+    limite: Int?,
+): ObjecoesEncontroSelecionadas {
+    val maximo = limite ?: Int.MAX_VALUE
+    if (maximo <= 0) return ObjecoesEncontroSelecionadas(emptyList(), emptyList())
+
+    val daSituacao = mutableListOf<String>()
+    val daPersona = mutableListOf<String>()
+    val vistas = mutableSetOf<String>()
+    var indiceSituacao = 0
+    var indicePersona = 0
+
+    fun proximaUnica(
+        origem: List<String>,
+        inicio: Int,
+    ): Pair<String?, Int> {
+        var i = inicio
+        while (i < origem.size) {
+            val candidata = origem[i++]
+            val norm = normalizarAlfanumerico(candidata)
+            if (norm.isNotEmpty() && vistas.add(norm)) {
+                return candidata to i
+            }
+        }
+        return null to i
+    }
+
+    while (daSituacao.size + daPersona.size < maximo &&
+        (indiceSituacao < objecoesSituacao.size || indicePersona < objecoesPersona.size)
+    ) {
+        if (indiceSituacao < objecoesSituacao.size && daSituacao.size + daPersona.size < maximo) {
+            val (proxima, novoIndice) = proximaUnica(objecoesSituacao, indiceSituacao)
+            indiceSituacao = novoIndice
+            if (proxima != null) daSituacao += proxima
+        }
+        if (indicePersona < objecoesPersona.size && daSituacao.size + daPersona.size < maximo) {
+            val (proxima, novoIndice) = proximaUnica(objecoesPersona, indicePersona)
+            indicePersona = novoIndice
+            if (proxima != null) daPersona += proxima
+        }
+    }
+    return ObjecoesEncontroSelecionadas(daSituacao = daSituacao, daPersona = daPersona)
+}
 
 @Serializable private data class ContextoEncontroPrompt(
     val nome: String,

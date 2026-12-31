@@ -8,8 +8,6 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
 import contraprova.dados.RepositorioConfig
-import contraprova.dados.mesclarDiario
-import contraprova.dados.mesclarRevisoes
 import contraprova.dados.normalizarDiasProtegidos
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -35,13 +33,6 @@ class ServicoProgressoPadrao(
     override suspend fun exportarMapas() = arquivo.mapas()
 
     override suspend fun exportarRevisoes() = arquivo.revisoes()
-
-    override suspend fun importarMapa(mapa: MapaPontosCegos) = arquivo.salvarMapa(mapa)
-
-    // Em conflito de identificador vence o registro mais recente (mesma regra da prévia de backup).
-    override suspend fun importarRevisoes(itens: List<ItemRevisao>) = arquivo.salvarRevisoes(mesclarRevisoes(arquivo.revisoes(), itens).valores)
-
-    override suspend fun importarDiario(entradas: List<EntradaDiario>) = arquivo.salvarDiario(mesclarDiario(arquivo.diario(), entradas).valores)
 
     /**
      * Lê casos, sessões, conversas, mapas, diário, ciclos e trechos em uma consulta cada, sem consulta por caso (M05),
@@ -326,21 +317,27 @@ class ServicoProgressoPadrao(
 
     override suspend fun contarRevisoesPendentes(agora: Long): Int = arquivo.contarRevisoesPendentes(agora)
 
-    override suspend fun concluirRevisao(
-        id: String,
-        agora: Long,
-    ) = atualizarRevisaoAtiva(id, agora, permitirAntecipada = false, estadoEsperado = null) {
-        concluir(it, agora)
-    }
-
+    /**
+     * Item concluído ou suspenso fica como está. Sem [permitirAntecipada], item ainda não vencido
+     * também é ignorado. Quando [estadoEsperado] é informado, garante idempotência em toque duplo
+     * mesmo em revisão antecipada.
+     */
     override suspend fun responderRevisao(
         id: String,
         resposta: RespostaRevisao,
         agora: Long,
         permitirAntecipada: Boolean,
         estadoEsperado: EstadoEsperadoRevisao?,
-    ) = atualizarRevisaoAtiva(id, agora, permitirAntecipada, estadoEsperado) {
-        responder(it, resposta, agora)
+    ) = arquivo.atualizarRevisao(id) {
+        if (it.concluido || it.suspenso) {
+            null
+        } else if (!permitirAntecipada && it.proximaEm > agora) {
+            null
+        } else if (estadoEsperado != null && it.estadoEsperado() != estadoEsperado) {
+            null
+        } else {
+            responder(it, resposta, agora)
+        }
     }
 
     override suspend fun adiarRevisaoParaAmanha(
@@ -369,29 +366,6 @@ class ServicoProgressoPadrao(
     override suspend fun excluirRevisao(id: String) = arquivo.excluirRevisao(id)
 
     override suspend fun restaurarRevisao(item: ItemRevisao) = arquivo.salvarRevisao(item.copy(atualizadoEm = maxOf(item.atualizadoEm, agora())))
-
-    /**
-     * Item concluído ou suspenso fica como está. Sem [permitirAntecipada], item ainda não vencido
-     * também é ignorado. Quando [estadoEsperado] é informado, garante idempotência em toque duplo
-     * mesmo em revisão antecipada.
-     */
-    private suspend fun atualizarRevisaoAtiva(
-        id: String,
-        agora: Long,
-        permitirAntecipada: Boolean,
-        estadoEsperado: EstadoEsperadoRevisao?,
-        transformar: (ItemRevisao) -> ItemRevisao,
-    ) = arquivo.atualizarRevisao(id) {
-        if (it.concluido || it.suspenso) {
-            null
-        } else if (!permitirAntecipada && it.proximaEm > agora) {
-            null
-        } else if (estadoEsperado != null && it.estadoEsperado() != estadoEsperado) {
-            null
-        } else {
-            transformar(it)
-        }
-    }
 
     override suspend fun retencaoRevisoes(): RetencaoRevisao = arquivo.retencaoRevisoes()
 

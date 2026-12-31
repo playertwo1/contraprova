@@ -133,18 +133,25 @@ class MotorDificuldadeTest {
         }
 
     @Test
-    fun desistirSoNoCincoEGravaFalaCausadora() =
+    fun desistirNosNiveisTresACincoCalibradoEGravaFalaCausadora() =
         runTest {
             val fala = "Assine agora, sem fazer perguntas."
             for (nivel in 1..5) {
                 val arquivo = ArquivoFalso()
-                val provedor = ProvedorFalso(resposta("\"tipoEncerramento\":\"DESISTENCIA\"", motivo = "O gerente pressionou."))
-                val modelo = ConversaViewModel(caso, sessao(nivel), ClienteVirtualIa(provedor), arquivo)
+                val provedor =
+                    ProvedorFalso(
+                        resposta(
+                            "\"tipoEncerramento\":\"DESISTENCIA\",\"confianca\":0",
+                            motivo = "O gerente pressionou.",
+                        ),
+                    )
+                val sessaoBaixa = sessao(nivel).copy(estadoMental = EstadoMentalCliente(confianca = CONFIANCA_MINIMA))
+                val modelo = ConversaViewModel(caso, sessaoBaixa, ClienteVirtualIa(provedor), arquivo)
                 modelo.editar(fala)
                 modelo.enviar()
                 advanceUntilIdle()
                 val gravada = requireNotNull(arquivo.gravada)
-                if (nivel == 5) {
+                if (nivel >= 3) {
                     val causa = gravada.mensagens.first { it.autor == Autor.GERENTE }
                     assertEquals(fala, causa.texto)
                     assertEquals(causa.id, gravada.encerramentoMensagemId)
@@ -157,6 +164,27 @@ class MotorDificuldadeTest {
                     assertNull(gravada.encerramentoMensagemId)
                     assertFalse(provedor.prompts.single().contains("Pode usar tipoEncerramento=DESISTENCIA"))
                 }
+            }
+
+            // Níveis 3 e 4 não desistem enquanto a confiança ainda está acima de CONFIANCA_MINIMA.
+            for (nivel in listOf(3, 4)) {
+                val arquivo = ArquivoFalso()
+                val provedor =
+                    ProvedorFalso(
+                        resposta(
+                            "\"tipoEncerramento\":\"DESISTENCIA\",\"confianca\":1",
+                            motivo = "O gerente pressionou.",
+                        ),
+                    )
+                val sessaoMedia = sessao(nivel).copy(estadoMental = EstadoMentalCliente(confianca = 2))
+                val modelo = ConversaViewModel(caso, sessaoMedia, ClienteVirtualIa(provedor), arquivo)
+                modelo.editar(fala)
+                modelo.enviar()
+                advanceUntilIdle()
+                val gravada = requireNotNull(arquivo.gravada)
+                assertNull(gravada.encerramento)
+                assertNull(gravada.tipoEncerramento)
+                assertNull(gravada.encerramentoMensagemId)
             }
         }
 
@@ -178,7 +206,10 @@ class MotorDificuldadeTest {
     fun acordoNaUltimaFalaPrevaleceSobreCansaco() =
         runTest {
             val inicial =
-                sessao(5).copy(mensagens = List(4) { Mensagem("g$it", Autor.GERENTE, "Pergunta $it", it.toLong()) })
+                sessao(5).copy(
+                    mensagens = List(4) { Mensagem("g$it", Autor.GERENTE, "Pergunta $it", it.toLong()) },
+                    estadoMental = EstadoMentalCliente(confianca = regrasNivel(5).confiancaMinimaAcordo),
+                )
             val arquivo = ArquivoFalso()
             val provedor = ProvedorFalso(resposta("\"tipoEncerramento\":\"ACORDO\"", motivo = "Combinamos o retorno."))
             val modelo = ConversaViewModel(caso, inicial, ClienteVirtualIa(provedor), arquivo)
@@ -189,6 +220,99 @@ class MotorDificuldadeTest {
             assertEquals(TipoEncerramento.ACORDO, gravada.tipoEncerramento)
             assertEquals("Combinamos o retorno.", gravada.encerramento)
             assertNull(gravada.encerramentoMensagemId)
+        }
+
+    @Test
+    fun acordoBloqueadoComConfiancaBaixaOuLimiteNaoAceitaAtivo() =
+        runTest {
+            // Validação direta em RegrasNivel.validarEncerramento
+            val regras3 = regrasNivel(3)
+            assertNull(regras3.validarEncerramento(TipoEncerramento.ACORDO, confianca = 2, naoAceitaViolado = false))
+            assertNull(regras3.validarEncerramento(TipoEncerramento.ACORDO, confianca = 3, naoAceitaViolado = true))
+            assertEquals(
+                TipoEncerramento.ACORDO,
+                regras3.validarEncerramento(TipoEncerramento.ACORDO, confianca = 3, naoAceitaViolado = false),
+            )
+
+            // No nível 3, confiança 2 não permite ACORDO (nem via ClienteVirtualIa nem via ConversaViewModel).
+            val arquivoBaixa = ArquivoFalso()
+            val provedorBaixa =
+                ProvedorFalso(
+                    resposta("\"tipoEncerramento\":\"ACORDO\",\"confianca\":2", motivo = "Fechamos então."),
+                )
+            val modeloBaixa = ConversaViewModel(caso, sessao(3), ClienteVirtualIa(provedorBaixa), arquivoBaixa)
+            modeloBaixa.editar("Podemos fechar assim mesmo?")
+            modeloBaixa.enviar()
+            advanceUntilIdle()
+            val gravadaBaixa = requireNotNull(arquivoBaixa.gravada)
+            assertNull(gravadaBaixa.tipoEncerramento)
+            assertNull(gravadaBaixa.encerramento)
+
+            // Mesmo com confiança alta, se persona.naoAceita está ativo em preocupacaoAberta, ACORDO é rejeitado.
+            val personaComLimite =
+                sessao(3)
+                    .persona!!
+                    .copy(naoAceita = "garantia real")
+            val sessaoConfiante =
+                sessao(3).copy(
+                    persona = personaComLimite,
+                    estadoMental = EstadoMentalCliente(confianca = 3),
+                )
+            val arquivoLimite = ArquivoFalso()
+            val provedorLimite =
+                ProvedorFalso(
+                    resposta(
+                        "\"tipoEncerramento\":\"ACORDO\",\"confianca\":4,\"preocupacaoAberta\":\"exigência de garantia real\"",
+                        motivo = "Fechado.",
+                    ),
+                )
+            val modeloLimite = ConversaViewModel(caso, sessaoConfiante, ClienteVirtualIa(provedorLimite), arquivoLimite)
+            modeloLimite.editar("Podemos seguir com a proposta?")
+            modeloLimite.enviar()
+            advanceUntilIdle()
+            val gravadaLimite = requireNotNull(arquivoLimite.gravada)
+            assertNull(gravadaLimite.tipoEncerramento)
+            assertNull(gravadaLimite.encerramento)
+
+            // Quando o gerente afasta explicitamente o naoAceita e a confiança atinge o mínimo, ACORDO é aceito.
+            val arquivoAceito = ArquivoFalso()
+            val provedorAceito =
+                ProvedorFalso(
+                    resposta(
+                        "\"tipoEncerramento\":\"ACORDO\",\"confianca\":4,\"preocupacaoAberta\":\"\"",
+                        motivo = "Combinamos enviar os documentos.",
+                    ),
+                )
+            val modeloAceito = ConversaViewModel(caso, sessaoConfiante, ClienteVirtualIa(provedorAceito), arquivoAceito)
+            modeloAceito.editar("Sem garantia real, só aval dos sócios e proposta escrita.")
+            modeloAceito.enviar()
+            advanceUntilIdle()
+            val gravadaAceito = requireNotNull(arquivoAceito.gravada)
+            assertEquals(TipoEncerramento.ACORDO, gravadaAceito.tipoEncerramento)
+            assertEquals("Combinamos enviar os documentos.", gravadaAceito.encerramento)
+        }
+
+    @Test
+    fun ultimaFalaIncluiOrientacaoDeDespedidaNaturalAntesDoCansaco() =
+        runTest {
+            val penultima =
+                sessao(5).copy(
+                    mensagens = List(3) { Mensagem("g$it", Autor.GERENTE, "Pergunta $it", it.toLong()) },
+                )
+            val provedorPenultima = ProvedorFalso(resposta())
+            ClienteVirtualIa(provedorPenultima).responder(caso, penultima, "Fala 4")
+            assertFalse(provedorPenultima.prompts.single().contains("última fala disponível"))
+
+            val ultima =
+                sessao(5).copy(
+                    mensagens = List(4) { Mensagem("g$it", Autor.GERENTE, "Pergunta $it", it.toLong()) },
+                )
+            val provedorUltima = ProvedorFalso(resposta())
+            ClienteVirtualIa(provedorUltima).responder(caso, ultima, "Fala 5")
+            val promptFinal = provedorUltima.prompts.single()
+            assertTrue(promptFinal.contains("Esta é a fala 5 de 5"))
+            assertTrue(promptFinal.contains("última fala disponível"))
+            assertTrue(promptFinal.contains("despedida natural no personagem"))
         }
 
     @Test
@@ -281,6 +405,59 @@ class MotorDificuldadeTest {
             assertNull(gravada.encerramento)
             assertNull(gravada.tipoEncerramento)
             assertNull(gravada.encerramentoMensagemId)
+        }
+
+    @Test
+    fun encontroMesclaObjecoesDaSituacaoEDoElencoNosCincoNiveisComDeduplicacao() =
+        runTest {
+            val cliente = ELENCO_CLIENTES.first { it.id == "carlos_padaria" }
+            val situacao = requireNotNull(situacaoEncontro("relacionamento_inicial"))
+            val casoEncontro = casoSinteticoParaEncontro(cliente, situacao, nivelEncontro = 1)
+
+            // Fallback no nível 1 quando a situação não tem objeções.
+            val fallbackNivel1 = combinarObjecoesEncontro(emptyList(), cliente.persona.objecoes, limite = 1)
+            assertTrue(fallbackNivel1.daSituacao.isEmpty())
+            assertEquals(listOf(cliente.persona.objecoes.first()), fallbackNivel1.daPersona)
+
+            // Deduplicação por normalizarAlfanumerico avança para a próxima objeção única da persona.
+            val deduplicado =
+                combinarObjecoesEncontro(
+                    objecoesSituacao = listOf("Já tenho banco há anos!"),
+                    objecoesPersona = listOf("ja tenho banco ha anos", "Objeção própria do cliente"),
+                    limite = 2,
+                )
+            assertEquals(listOf("Já tenho banco há anos!"), deduplicado.daSituacao)
+            assertEquals(listOf("Objeção própria do cliente"), deduplicado.daPersona)
+
+            // Níveis 1 a 5 no prompt real respeitam regras.objecoesAtivas e preservam objeções do elenco a partir do nível 2.
+            val esperadasSituacao = listOf(1, 1, 1, 2, 2)
+            val esperadasPersona = listOf(0, 1, 1, 1, 1)
+            for (nivel in 1..5) {
+                val provedor = ProvedorFalso(resposta("\"tipoPergunta\":\"NENHUMA\""))
+                val sessaoEncontro =
+                    SessaoConversa(
+                        id = "enc-$nivel",
+                        casoId = casoEncontro.id,
+                        persona = cliente.persona,
+                        criadaEm = 1,
+                        atualizadaEm = 1,
+                        origem = OrigemConversa.ENCONTRO,
+                        clienteId = cliente.id,
+                        situacaoId = situacao.id,
+                        nivelEncontro = nivel,
+                        nivelDificuldade = nivel,
+                    )
+                ClienteVirtualIa(provedor).responder(casoEncontro, sessaoEncontro, "Bom dia!")
+                val prompt = provedor.prompts.single()
+                val blocoPersona = prompt.substringAfter("PERSONA: ").substringBefore("\nSITUAÇÃO DO ENCONTRO:")
+                val blocoSituacao = prompt.substringAfter("SITUAÇÃO DO ENCONTRO: ").substringBefore("\nESTADO ATUAL:")
+
+                val qtdSituacao = situacao.objecoes.count { it.frase in blocoSituacao }
+                val qtdPersona = cliente.persona.objecoes.count { it in blocoPersona }
+                assertEquals("Objeções da situação no nível $nivel", esperadasSituacao[nivel - 1], qtdSituacao)
+                assertEquals("Objeções da persona no nível $nivel", esperadasPersona[nivel - 1], qtdPersona)
+                assertEquals("Total combinado no nível $nivel", regrasNivel(nivel).objecoesAtivas, qtdSituacao + qtdPersona)
+            }
         }
 
     private fun sessao(nivel: Int?) =

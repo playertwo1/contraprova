@@ -579,7 +579,7 @@ fun TelaContraprova(
                 ) {
                     Text(
                         "O outro lado",
-                        color = tintas.sobreVermelho.copy(alpha = 0.85f),
+                        color = tintas.sobreVermelho,
                         style = Escala.apoio,
                     )
                     val tamVerm = lerp(24.sp, tamanhoDaTese(cp.teseOposta) * 0.82f, q)

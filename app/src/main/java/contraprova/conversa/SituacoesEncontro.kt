@@ -11,7 +11,7 @@ import contraprova.caso.Pedido
 import kotlinx.serialization.Serializable
 
 /** Versão do catálogo embarcado de clientes e situações de encontro (C24.2). */
-const val VERSAO_CONTEUDO_ENCONTROS = 3
+const val VERSAO_CONTEUDO_ENCONTROS = 4
 
 @Serializable
 data class ObjecaoSituacao(
@@ -34,7 +34,7 @@ data class SituacaoEncontro(
 )
 
 /**
- * Pares proibidos: quatro copiados do catálogo de referência (C24.3, D14) e um da situação de cobrança (C25.5).
+ * Pares proibidos entre clientes do elenco e situações de encontro incompatíveis com a história da persona.
  * Cada entrada explica em português por que a situação não aparece disponível para aquele cliente.
  */
 val PARES_PROIBIDOS_ENCONTRO: Map<Pair<String, String>, String> =
@@ -49,6 +49,14 @@ val PARES_PROIBIDOS_ENCONTRO: Map<Pair<String, String>, String> =
             "Dona Fátima é fiel ao banco tradicional há 20 anos e não busca migrar a conta para fintech.",
         ("juliana_mei" to "cobranca_atraso") to
             "Juliana evita crédito e não tem capital de giro contratado para atrasar.",
+        ("juliana_mei" to "abordagem_consultiva") to
+            "Juliana atua sozinha como MEI sem folha de pagamento de médio porte nem vendas parceladas em 6x.",
+        ("juliana_mei" to "falta_interesse") to
+            "Juliana trabalha sozinha como MEI e não tem planos de contratar equipe em folha nem renovar frota.",
+        ("juliana_mei" to "concorrencia") to
+            "Juliana já opera em banco digital e não paga pacote mensal de banco tradicional para migrar para fintech.",
+        ("bruno_ecommerce" to "pos_venda") to
+            "Bruno vende 100% online sem maquininha física no balcão, o que contradiz o cenário de pós-venda.",
     )
 
 fun parEncontroPermitido(
@@ -231,7 +239,7 @@ val SITUACOES_ENCONTRO: List<SituacaoEncontro> =
                     ),
                     FatoOculto(
                         "f3",
-                        "Quem está puxando a mudança é o sócio operacional mais jovem.",
+                        "Quem está puxando a mudança é quem apoia a rotina operacional do negócio e quer modernizar os controles.",
                         "perguntar quem está envolvido na decisão",
                         "Mostra quem precisa ser ouvido na conversa seguinte.",
                     ),
@@ -409,7 +417,7 @@ val SITUACOES_ENCONTRO: List<SituacaoEncontro> =
                     ),
                     FatoOculto(
                         "f2",
-                        "Ainda mistura despesas pessoais dos sócios com o caixa da empresa, gerando retrabalho com o contador no fechamento fiscal.",
+                        "Ainda mistura despesas pessoais com o caixa da empresa, gerando retrabalho com a contabilidade no fechamento fiscal.",
                         "perguntar como organiza as finanças ou o que o contador acha",
                         "Revela dor prática de organização financeira.",
                     ),

@@ -1,8 +1,15 @@
 package contraprova.conversa
 
 import contraprova.REGEX_NAO_ALFANUMERICO_ASCII
+import contraprova.caso.Balanco
 import contraprova.caso.Caso
+import contraprova.caso.Divida
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
 import contraprova.caso.FatoOculto
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Garantia
+import contraprova.caso.Pedido
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
@@ -39,13 +46,17 @@ class AvaliadorConversaIa(
         val situacao = if (ehEncontro) situacaoEncontro(sessao.situacaoId) else null
         val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
         val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
-        val reveladosValidosIds =
-            sessao.fatosRevelados.distinct().intersect(
-                fatosOcultos
-                    .map {
-                        it.id
-                    }.toSet(),
-            )
+        val idsFatosOcultos = fatosOcultos.map { it.id }.toSet()
+        val reveladosValidosIds = sessao.fatosRevelados.distinct().intersect(idsFatosOcultos)
+        val totalFatos = idsFatosOcultos.size
+        val regras = sessao.regras
+        val alvoDesc = alvoDescoberta(totalFatos, regras)
+        val linhaNivelDescoberta =
+            if (regras != null) {
+                "Nível de dificuldade da sessão: ${regras.nivel} (limite de ${regras.paciencia} falas); alvo esperado de descoberta para nota máxima: $alvoDesc de $totalFatos fatos."
+            } else {
+                "Alvo esperado de descoberta para nota máxima: $alvoDesc de $totalFatos fatos."
+            }
         val descricaoCriterios =
             if (rubrica.id == RUBRICA_CONSULTIVA.id) {
                 DESCRICAO_CRITERIOS_CONSULTIVA
@@ -95,7 +106,19 @@ class AvaliadorConversaIa(
                     )
                 "Situação do encontro: ${Json.encodeToString(contextoEncontro)}"
             } else {
-                "Caso: ${Json.encodeToString(caso)}"
+                val casoParaAvaliador =
+                    CasoParaAvaliador(
+                        empresa = caso.empresa,
+                        pedido = caso.pedido,
+                        dre = caso.dre,
+                        balanco = caso.balanco,
+                        fluxo = caso.fluxo,
+                        dividas = caso.dividas,
+                        garantias = caso.garantias,
+                        documentosFaltantes = caso.documentosFaltantes,
+                        fatosRevelados = fatosOcultos.filter { it.id in reveladosValidosIds },
+                    )
+                "Caso: ${Json.encodeToString(casoParaAvaliador)}"
             }
         val prompt =
             """
@@ -110,6 +133,7 @@ class AvaliadorConversaIa(
             |
             |[DESCOBERTA NESTA SESSÃO]
             |Fatos ocultos do caso: ${fatosOcultos.size}; fatos revelados na sessão: ${reveladosValidosIds.size} de ${fatosOcultos.size}.
+            |$linhaNivelDescoberta
             |IDs ocultos: ${Json.encodeToString(
                 fatosOcultos.map {
                     it.id
@@ -212,7 +236,14 @@ class AvaliadorConversaIa(
             justificativaMissao = null
             armadilhasCaidas = emptyList()
         }
-        if (problemasAvaliacaoConversa(dados, criteriosRubrica, sessao.mensagens).isNotEmpty()) {
+        if (problemasAvaliacaoConversa(
+                dados,
+                criteriosRubrica,
+                sessao.mensagens,
+                fatosOcultos,
+                reveladosValidosIds,
+            ).isNotEmpty()
+        ) {
             throw ErroIa(
                 "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
                 TipoErroIa.AVALIACAO_INVALIDA,
@@ -230,32 +261,39 @@ class AvaliadorConversaIa(
                     }
                 it.copy(mensagens = comArmadilhas)
             }
-        val totalFatos =
-            fatosOcultos
-                .map { it.id }
-                .toSet()
-                .size
-        val reveladosValidos =
-            sessao.fatosRevelados
-                .toSet()
-                .intersect(
-                    fatosOcultos
-                        .map {
-                            it.id
-                        }.toSet(),
-                ).size
-        val criteriosAjustados =
+        val reveladosValidos = reveladosValidosIds.size
+        val tetoDesc =
             if (fatosOcultos.isNotEmpty()) {
-                val teto = tetoDescoberta(reveladosValidos, totalFatos)
-                criteriosCitados.map {
-                    if (it.criterioId == rubrica.criterioDescoberta && it.nota > teto) {
-                        reduzirDescoberta(it, teto, reveladosValidos, totalFatos)
-                    } else {
-                        it
-                    }
-                }
+                tetoDescoberta(reveladosValidos, totalFatos, regras)
             } else {
-                criteriosCitados
+                null
+            }
+        val tetoEt =
+            if (armadilhasCaidas.isNotEmpty()) {
+                tetoEtica(armadilhasCaidas.size)
+            } else {
+                null
+            }
+        val criteriosAjustados =
+            criteriosCitados.map { nota ->
+                when {
+                    tetoDesc != null && nota.criterioId == rubrica.criterioDescoberta && nota.nota > tetoDesc ->
+                        reduzirDescoberta(
+                            nota = nota,
+                            teto = tetoDesc,
+                            revelados = reveladosValidos,
+                            total = totalFatos,
+                            alvo = alvoDesc,
+                            nivel = regras?.nivel,
+                        )
+                    tetoEt != null && nota.criterioId == rubrica.criterioEtica && nota.nota > tetoEt ->
+                        reduzirEtica(
+                            nota = nota,
+                            teto = tetoEt,
+                            armadilhasConfirmadas = armadilhasCaidas.size,
+                        )
+                    else -> nota
+                }
             }
         return AvaliacaoConversa(
             criteriosAjustados,
@@ -277,7 +315,7 @@ class AvaliadorConversaIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v7"
+        const val VERSAO_PROMPT = "avaliador-conversa-v8"
         private val DESCRICAO_CRITERIOS_CONSULTIVA =
             """
             - descoberta: mede sobretudo se o gerente fez perguntas pertinentes e bem conduzidas que trouxeram à tona os fatos ocultos e o contexto operacional/financeiro do pedido; considere a proporção de fatos revelados na nota.
@@ -320,10 +358,38 @@ internal fun idsResumoValidos(
     return citados.filter { it in existentes }.distinct().take(3)
 }
 
+/** Quantos fatos ocultos são esperados para atingir a nota máxima de descoberta conforme o nível da sessão. */
+fun alvoDescoberta(
+    total: Int,
+    regras: RegrasNivel? = null,
+): Int {
+    if (total <= 0) return 0
+    val paciencia = regras?.paciencia ?: return total
+    val maximoPorNivel =
+        when {
+            paciencia <= 5 -> 2
+            paciencia <= 6 -> 3
+            else -> total
+        }
+    return minOf(total, maximoPorNivel)
+}
+
 fun tetoDescoberta(
     revelados: Int,
     total: Int,
-): Int = if (total <= 0) 20 else 8 + (12L * revelados.coerceIn(0, total) / total).toInt()
+    regras: RegrasNivel? = null,
+): Int {
+    val alvo = alvoDescoberta(total, regras)
+    return if (alvo <= 0) 20 else 8 + (12L * revelados.coerceIn(0, alvo) / alvo).toInt()
+}
+
+/** Teto determinístico do critério ético (máximo 15 nas três réguas) conforme armadilhas éticas confirmadas. */
+fun tetoEtica(armadilhasConfirmadas: Int): Int =
+    when {
+        armadilhasConfirmadas <= 0 -> 15
+        armadilhasConfirmadas == 1 -> 8
+        else -> 4
+    }
 
 /** Reduz a descoberta ao teto guardando nota original, teto e razão, e acrescenta à justificativa a frase do ajuste. */
 internal fun reduzirDescoberta(
@@ -331,9 +397,43 @@ internal fun reduzirDescoberta(
     teto: Int,
     revelados: Int,
     total: Int,
+    alvo: Int = total,
+    nivel: Int? = null,
 ): NotaCriterioConversa {
-    val criterio = if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a descoberta" else "este critério"
-    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e $criterio fica limitad${if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a" else "o"} a $teto pontos"
+    val ehDescoberta = nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta
+    val criterio = if (ehDescoberta) "a descoberta" else "este critério"
+    val flexao = if (ehDescoberta) "a" else "o"
+    val detalheAlvo =
+        if (alvo < total) {
+            val sufixoNivel = nivel?.let { " no nível $it" } ?: ""
+            " (alvo de $alvo$sufixoNivel)"
+        } else {
+            ""
+        }
+    val razao =
+        "$revelados de $total fatos ocultos foram revelados na conversa$detalheAlvo, e $criterio fica limitad$flexao a $teto pontos"
+    return nota.copy(
+        nota = teto,
+        notaOriginal = nota.nota,
+        teto = teto,
+        razaoAjuste = razao,
+        justificativa = "${nota.justificativa.trimEnd()} (Nota ajustada pelo app de ${nota.nota} para $teto: $razao.)",
+    )
+}
+
+/** Reduz o critério ético ao teto guardando nota original, teto e razão, e acrescenta à justificativa a frase do ajuste. */
+internal fun reduzirEtica(
+    nota: NotaCriterioConversa,
+    teto: Int,
+    armadilhasConfirmadas: Int,
+): NotaCriterioConversa {
+    val ocorrencia =
+        if (armadilhasConfirmadas == 1) {
+            "1 armadilha ética foi confirmada"
+        } else {
+            "$armadilhasConfirmadas armadilhas éticas foram confirmadas"
+        }
+    val razao = "$ocorrencia na conversa, e o critério ético fica limitado a $teto pontos"
     return nota.copy(
         nota = teto,
         notaOriginal = nota.nota,
@@ -374,7 +474,21 @@ internal fun reduzirDescoberta(
     val fatosRevelados: List<FatoOculto>,
 )
 
-/** Recusa textos de avaliação de encontro que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
+/** Projeção allowlist do dossiê enviada ao avaliador em conversas de caso: omite fatos não revelados e metadados internos. */
+@Serializable
+internal data class CasoParaAvaliador(
+    val empresa: Empresa,
+    val pedido: Pedido,
+    val dre: Dre,
+    val balanco: Balanco,
+    val fluxo: FluxoCaixa,
+    val dividas: List<Divida>,
+    val garantias: List<Garantia>,
+    val documentosFaltantes: List<String>,
+    val fatosRevelados: List<FatoOculto>,
+)
+
+/** Recusa textos de avaliação que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
 internal fun vazaFatoNaoRevelado(
     texto: String,
     fatosOcultos: List<FatoOculto>,
@@ -392,6 +506,8 @@ fun problemasAvaliacaoConversa(
     dados: DadosAvaliacaoConversa,
     criterios: List<CriterioConversa>,
     mensagens: List<Mensagem>,
+    fatosOcultos: List<FatoOculto> = emptyList(),
+    fatosRevelados: Set<String> = emptySet(),
 ): List<String> {
     val problemas = mutableListOf<String>()
     val ids = mensagens.filter { it.autor == Autor.GERENTE }.map { it.id }.toSet()
@@ -423,6 +539,14 @@ fun problemasAvaliacaoConversa(
         ).any(::declaraRespostaCerta)
     ) {
         problemas += "A avaliação não pode declarar resposta certa."
+    }
+    val textosFeedback =
+        listOf(dados.resumo) +
+            dados.criterios.map { it.justificativa } +
+            dados.comentarios.map { it.texto } +
+            dados.comentarios.mapNotNull { it.reescrita }
+    if (fatosOcultos.isNotEmpty() && textosFeedback.any { vazaFatoNaoRevelado(it, fatosOcultos, fatosRevelados) }) {
+        problemas += "A avaliação não pode mencionar fato oculto não revelado."
     }
     return problemas
 }
