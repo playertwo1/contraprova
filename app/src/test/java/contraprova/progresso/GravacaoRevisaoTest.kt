@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -82,7 +83,7 @@ class GravacaoRevisaoTest {
         runBlocking {
             val arquivo =
                 ArquivoRevisao(
-                    ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", proximaEm = 0),
+                    ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:ciclo_caixa", "texto", etapa = 2, proximaEm = 0),
                 )
             arquivo.seguir.complete(Unit)
             val servico =
@@ -93,9 +94,11 @@ class GravacaoRevisaoTest {
                     ConversasVazias,
                     MapeadorParado,
                 )
-            servico.concluirRevisao("r", 10)
-            servico.concluirRevisao("r", 11)
-            assertEquals(1, arquivo.salvas.single().etapa)
+            servico.responderRevisao("r", RespostaRevisao.ACERTEI, 10)
+            servico.responderRevisao("r", RespostaRevisao.ACERTEI, 11)
+            val salva = arquivo.salvas.single()
+            assertEquals(3, salva.etapa)
+            assertTrue(salva.concluido)
             assertEquals(1, arquivo.escritas)
         }
 
