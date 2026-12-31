@@ -298,4 +298,7 @@ private val REGEX_BANCOS_REAIS_DIRETOS =
     )
 
 private val REGEX_BANCOS_REAIS_CONTEXTUAIS =
-    Regex("""\b(?:no|do|pelo|na|da|pela|banco)\s+(?:inter|c6|bb|safra|xp|cef|brb|bmg|stone|neon)\b""")
+    Regex(
+        """\b(?:no|do|pelo|na|da|pela|banco)\s+(?:inter|c6|bb|xp|cef|brb|bmg|stone|neon)\b""" +
+            """|\b(?:no|do|pelo|banco)\s+safra\b""",
+    )

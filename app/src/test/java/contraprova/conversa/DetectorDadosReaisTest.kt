@@ -91,6 +91,7 @@ class DetectorDadosReaisTest {
             "Fechei capital de giro no Sicredi.",
             "Tenho limite no Sicoob e no C6 Bank.",
             "A empresa opera com o Banco Safra.",
+            "Consegui uma proposta melhor no Safra.",
         ).forEach { frase ->
             assertTrue(
                 "Esperava detectar banco real em: $frase",
@@ -125,6 +126,8 @@ class DetectorDadosReaisTest {
             "Qual é o prazo médio de recebimento: 30, 45 ou 60 dias?",
             "Como está o fluxo de caixa da empresa depois de pagar fornecedores?",
             "Na época de safra o movimento sobe 40% e depois volta ao contrato original.",
+            "Queda de preço do café ou de produtividade da safra.",
+            "Na safra o faturamento dobra.",
             "Não precisa ir à agência toda semana; conseguimos resolver por aqui.",
             "A conta de energia subiu para R$ 4.500 no mês passado.",
             "Prefiro continuar resolvendo tudo no Pix da minha conta PJ sem tarifa fixa.",
