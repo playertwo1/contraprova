@@ -13,7 +13,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -143,18 +143,21 @@ fun ContraprovaTema(
     val material = remember(escuro) { esquema(tintas, escuro) }
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
-            val activity = view.context as? ComponentActivity ?: return@SideEffect
-            val estilo =
-                if (escuro) {
-                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT,
-                    )
-                }
-            activity.enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+        DisposableEffect(view, escuro) {
+            val activity = view.context as? ComponentActivity
+            if (activity != null) {
+                val estilo =
+                    if (escuro) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        )
+                    }
+                activity.enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+            }
+            onDispose {}
         }
     }
     CompositionLocalProvider(

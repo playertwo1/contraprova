@@ -1,9 +1,9 @@
-# Estado em 29/12/2026
+# Estado em 30/12/2026
 
-[Roadmap](docs/roadmap/APP.md) · [Fase C22](docs/roadmap/app/C22-LINGUAGEM.md) · [Resultados da C22](docs/reviews/C22.md)
+[Roadmap](docs/roadmap/APP.md) · [Fase C23](docs/roadmap/app/C23-TELAS.md) · [Resultados da C23](docs/reviews/C23.md) · [Fase C28](docs/roadmap/app/C28-PERSONALIDADE.md)
 
-- **Base** — `main` com a v0.3.14 (`versionCode` 17) e, sem publicar, a linguagem "Duas tintas" (C22) e a revisão do código. A C22 espera a medição em aparelho físico (C22.6) e o aceite do autor. Depois: C23, [C28](docs/roadmap/app/C28-PERSONALIDADE.md) (clientes com personalidade), C24, C25 e só então C6, C7 e C8.
-- **Verificação** — Em 29/12, no emulador API 36: `ktlintCheck`, lint, **830 testes unitários** e os dois APKs: PASS. Instrumentados: 271 testes, 264 aprovados e 7 falhas, as mesmas que já existiam antes da revisão ([lista](docs/reviews/C22.md)). Voz real, TalkBack, IA real e aparelho físico: NOT_RUN nesta revisão.
+- **Base** — `main` com a v0.3.14 (`versionCode` 17), linguagem "Duas tintas" (C22) e todas as telas redesenhadas + marca a lápis nos números (C23.1–C23.8), mesclada com `origin/main` (PRs #81–#83). A C22 espera medição em aparelho físico (C22.6) e a C23 espera aceite visual e rodada instrumentada integral. Próxima fase em execução: [C28](docs/roadmap/app/C28-PERSONALIDADE.md) (clientes com personalidade), seguida de C24, C25 e só então C6, C7 e C8.
+- **Verificação** — Em 30/12: `ktlintCheck`, `:app:lintDebug`, **867 testes unitários (0 falhas)** e os dois APKs (`assembleDebug` e `assembleDebugAndroidTest`): PASS. Instrumentados no emulador API 36: rodada parcial (`contraprova.dados` 21/21, `TelaContaComposeTest`, `EstadosTelaComposeTest` e `dossie200` PASS após corrigir `SideEffect` → `DisposableEffect` no `ContraprovaTema`); emulador encerrou durante a execução completa em bloco ([resultados C23](docs/reviews/C23.md)). Voz real, TalkBack, IA real e aparelho físico: NOT_RUN.
 - **Falha intermitente aberta** — `PercursoConversaTest.repetirPeloReplay…`: a fala é enviada e contada, mas às vezes a lista não rola até a resposta. Repetida isolada, passou 6 de 6. O código da rolagem não mudou.
 - **Aparelho físico** — o pacote de teste `contraprova.android.teste` pode ainda estar instalado no Galaxy SM-S938B; falta conferir e remover.
 - **Laboratório (C21)** — C21.1 no app, em Ajustes → Laboratório de IA, só com respostas simuladas. C21.2, C21.4 e C21.5 prontas e C21.3 parcial nos testes locais. Faltam o aceite visual, as observações humanas cegas, a escolha dos cenários reservados e chamadas reais autorizadas.
