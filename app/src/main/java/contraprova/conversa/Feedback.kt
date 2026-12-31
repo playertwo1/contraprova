@@ -74,7 +74,7 @@ data class ComparacaoNotas(
     val mesmaRegua: Boolean = true,
 )
 
-private fun AvaliacaoConversa.chaveRegua(): String = rubricaId ?: RUBRICA_CONSULTIVA.id
+private fun AvaliacaoConversa.chaveRegua(): Pair<String, Int> = (rubricaId ?: RUBRICA_CONSULTIVA.id) to (rubricaVersao ?: 1)
 
 /** Compara as notas da sessão original e da repetição, na ordem da rubrica, somente quando usam a mesma régua. */
 fun compararNotas(
