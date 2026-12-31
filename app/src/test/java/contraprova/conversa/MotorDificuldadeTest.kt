@@ -283,6 +283,59 @@ class MotorDificuldadeTest {
             assertNull(gravada.encerramentoMensagemId)
         }
 
+    @Test
+    fun encontroMesclaObjecoesDaSituacaoEDoElencoNosCincoNiveisComDeduplicacao() =
+        runTest {
+            val cliente = ELENCO_CLIENTES.first { it.id == "carlos_padaria" }
+            val situacao = requireNotNull(situacaoEncontro("relacionamento_inicial"))
+            val casoEncontro = casoSinteticoParaEncontro(cliente, situacao, nivelEncontro = 1)
+
+            // Fallback no nível 1 quando a situação não tem objeções.
+            val fallbackNivel1 = combinarObjecoesEncontro(emptyList(), cliente.persona.objecoes, limite = 1)
+            assertTrue(fallbackNivel1.daSituacao.isEmpty())
+            assertEquals(listOf(cliente.persona.objecoes.first()), fallbackNivel1.daPersona)
+
+            // Deduplicação por normalizarAlfanumerico avança para a próxima objeção única da persona.
+            val deduplicado =
+                combinarObjecoesEncontro(
+                    objecoesSituacao = listOf("Já tenho banco há anos!"),
+                    objecoesPersona = listOf("ja tenho banco ha anos", "Objeção própria do cliente"),
+                    limite = 2,
+                )
+            assertEquals(listOf("Já tenho banco há anos!"), deduplicado.daSituacao)
+            assertEquals(listOf("Objeção própria do cliente"), deduplicado.daPersona)
+
+            // Níveis 1 a 5 no prompt real respeitam regras.objecoesAtivas e preservam objeções do elenco a partir do nível 2.
+            val esperadasSituacao = listOf(1, 1, 1, 2, 2)
+            val esperadasPersona = listOf(0, 1, 1, 1, 1)
+            for (nivel in 1..5) {
+                val provedor = ProvedorFalso(resposta("\"tipoPergunta\":\"NENHUMA\""))
+                val sessaoEncontro =
+                    SessaoConversa(
+                        id = "enc-$nivel",
+                        casoId = casoEncontro.id,
+                        persona = cliente.persona,
+                        criadaEm = 1,
+                        atualizadaEm = 1,
+                        origem = OrigemConversa.ENCONTRO,
+                        clienteId = cliente.id,
+                        situacaoId = situacao.id,
+                        nivelEncontro = nivel,
+                        nivelDificuldade = nivel,
+                    )
+                ClienteVirtualIa(provedor).responder(casoEncontro, sessaoEncontro, "Bom dia!")
+                val prompt = provedor.prompts.single()
+                val blocoPersona = prompt.substringAfter("PERSONA: ").substringBefore("\nSITUAÇÃO DO ENCONTRO:")
+                val blocoSituacao = prompt.substringAfter("SITUAÇÃO DO ENCONTRO: ").substringBefore("\nESTADO ATUAL:")
+
+                val qtdSituacao = situacao.objecoes.count { it.frase in blocoSituacao }
+                val qtdPersona = cliente.persona.objecoes.count { it in blocoPersona }
+                assertEquals("Objeções da situação no nível $nivel", esperadasSituacao[nivel - 1], qtdSituacao)
+                assertEquals("Objeções da persona no nível $nivel", esperadasPersona[nivel - 1], qtdPersona)
+                assertEquals("Total combinado no nível $nivel", regrasNivel(nivel).objecoesAtivas, qtdSituacao + qtdPersona)
+            }
+        }
+
     private fun sessao(nivel: Int?) =
         SessaoConversa(
             "s",

@@ -116,7 +116,7 @@ class EncontrosMotorTest {
 
     @Test
     fun paresProibidosC24_3_saoValidosEExplicados() {
-        assertEquals(5, PARES_PROIBIDOS_ENCONTRO.size)
+        assertEquals(9, PARES_PROIBIDOS_ENCONTRO.size)
         val idsClientes = ELENCO_CLIENTES.map { it.id }.toSet()
         val idsSituacoes = SITUACOES_ENCONTRO.map { it.id }.toSet()
 
@@ -128,6 +128,16 @@ class EncontrosMotorTest {
             assertEquals(motivo, motivoParProibido(clienteId, situacaoId))
             assertTrue("Motivo vazio para $par", motivo.isNotBlank())
         }
+
+        assertFalse(parEncontroPermitido("juliana_mei", "abordagem_consultiva"))
+        assertFalse(parEncontroPermitido("juliana_mei", "falta_interesse"))
+        assertFalse(parEncontroPermitido("juliana_mei", "concorrencia"))
+        assertFalse(parEncontroPermitido("bruno_ecommerce", "pos_venda"))
+
+        val fatoConcorrenciaF3 = situacaoEncontro("concorrencia")!!.fatosOcultos.first { it.id == "f3" }
+        val fatoFaltaInteresseF2 = situacaoEncontro("falta_interesse")!!.fatosOcultos.first { it.id == "f2" }
+        assertFalse(normalizarAlfanumerico(fatoConcorrenciaF3.descricao).contains("socio"))
+        assertFalse(normalizarAlfanumerico(fatoFaltaInteresseF2.descricao).contains("socio"))
 
         assertTrue(parEncontroPermitido("carlos_padaria", "objecao_taxa"))
         assertNull(motivoParProibido("carlos_padaria", "objecao_taxa"))
