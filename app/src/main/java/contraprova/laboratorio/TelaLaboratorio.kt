@@ -81,6 +81,8 @@ fun TelaLaboratorio(
     var referencia by rememberSaveable { mutableStateOf(RoteiroLab.REFERENCIA) }
     var candidata by rememberSaveable { mutableStateOf(RoteiroLab.IGUAL) }
     var observacoes by rememberSaveable(stateSaver = SaverObservacoes) { mutableStateOf(emptyMap<SituacaoPar, EscolhaCega>()) }
+    // Pares cuja resposta da IA já foi exibida não voltam a abrir para edição, mesmo trocando versões.
+    var revelados by rememberSaveable(stateSaver = SaverParesMarcados) { mutableStateOf(emptySet<SituacaoPar>()) }
     // Zero = nada executado. Cada clique em Comparar cria uma rodada; mudar pares ou versão a zera.
     var rodada by rememberSaveable { mutableIntStateOf(0) }
     var resultado by remember { mutableStateOf<ResultadoLab?>(null) }
@@ -90,7 +92,16 @@ fun TelaLaboratorio(
     LaunchedEffect(rodada, marcados, referencia, candidata, caso) {
         resultado = null
         if (rodada > 0 && caso != null && !versoesIguais && escolhidos.isNotEmpty()) {
-            resultado = withContext(dispatcher) { executarPares(caso, escolhidos, candidata, referencia) }
+            val executado = withContext(dispatcher) { executarPares(caso, escolhidos, candidata, referencia) }
+            val novosRevelados =
+                executado.notasDaCandidata.mapNotNull { (situacao, notas) ->
+                    val observacao = observacoes[situacao] ?: return@mapNotNull null
+                    situacao.takeIf { compararObservacao(observacao, notas).escolhaIa != null }
+                } + executado.divergencias.map { it.situacao }
+            if (novosRevelados.isNotEmpty()) {
+                revelados = revelados + novosRevelados
+            }
+            resultado = executado
         }
     }
 
@@ -171,7 +182,7 @@ fun TelaLaboratorio(
                 is EstadoTela.Sucesso -> {
                     SecaoPares(marcados) { novos ->
                         marcados = novos
-                        observacoes = observacoes.filterKeys { it in novos }
+                        observacoes = observacoes.filterKeys { it in novos || it in revelados }
                         rodada = 0
                     }
                     Fio()
@@ -194,7 +205,12 @@ fun TelaLaboratorio(
                     )
                     if (escolhidos.isNotEmpty()) {
                         Fio()
-                        SecaoObservacoes(escolhidos, observacoes, editavel = rodada == 0) { situacao, escolha ->
+                        SecaoObservacoes(
+                            pares = escolhidos,
+                            observacoes = observacoes,
+                            bloqueados = if (rodada > 0) marcados else revelados,
+                            comparacaoAtiva = rodada > 0,
+                        ) { situacao, escolha ->
                             observacoes = if (observacoes[situacao] == escolha) observacoes - situacao else observacoes + (situacao to escolha)
                         }
                     }
@@ -304,25 +320,28 @@ private fun EscolhaDeVersao(
 private fun SecaoObservacoes(
     pares: List<ParNegociacao>,
     observacoes: Map<SituacaoPar, EscolhaCega>,
-    editavel: Boolean,
+    bloqueados: Set<SituacaoPar>,
+    comparacaoAtiva: Boolean,
     aoEscolher: (SituacaoPar, EscolhaCega) -> Unit,
 ) {
     val tintas = LocalTintas.current
+    val temBloqueado = pares.any { it.situacao in bloqueados }
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = Espacamento.lg),
         verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
     ) {
         Titulo("Qual fala é melhor?", estilo = Escala.titulo3)
         val instrucao =
-            if (editavel) {
-                "Se quiser, escolha a melhor fala de cada par antes de comparar."
-            } else {
-                "Para editar as observações, mude os pares ou uma das versões."
+            when {
+                comparacaoAtiva -> "As observações ficam travadas enquanto o resultado está na tela."
+                temBloqueado -> "Pares já revelados ficam travados para manter a observação cega."
+                else -> "Se quiser, escolha a melhor fala de cada par antes de comparar."
             }
         Text(instrucao, color = tintas.tinta2, style = Escala.apoio)
         pares.forEach { par ->
             val situacao = par.situacao.rotulo()
             val (fala1, fala2) = par.falasCegas()
+            val editavel = par.situacao !in bloqueados
             Fio()
             Titulo("Par para observar: $situacao", estilo = Escala.corpo)
             Text("Fala 1 — $fala1", style = Escala.corpo)
@@ -426,8 +445,14 @@ private fun SecaoConcordancia(
     Text(resumo, color = tintas.tinta2, style = Escala.apoio)
     comparacoes.forEach { (situacao, comparacao) ->
         Titulo("Par avaliado: ${situacao.rotulo()}", estilo = Escala.corpo)
-        val pessoa = observacoes[situacao]?.rotulo ?: "Sem observação"
-        val ia = comparacao.escolhaIa?.rotulo ?: "Sem avaliação"
+        val observacao = observacoes[situacao]
+        val pessoa = observacao?.rotulo ?: "Sem observação"
+        val ia =
+            when {
+                comparacao.escolhaIa == null -> "Sem avaliação"
+                observacao == null -> "Oculta"
+                else -> comparacao.escolhaIa.rotulo
+            }
         Text("Você: $pessoa · IA: $ia · ${comparacao.concordancia.rotulo}", style = Escala.corpo)
     }
 }

@@ -66,6 +66,18 @@ class RegistroUsoTest {
     }
 
     @Test
+    fun linhaPartidaSemQuebraNoFimNaoEngoleAnotacaoSeguinte() {
+        registro().registrar(TipoEventoUso.TELA)
+        File(pasta.root, "uso/uso.jsonl").appendText("{\"quando\":1,\"ti")
+
+        assertTrue(registro().anotar("anotação preservada", "Ajustes"))
+
+        val eventos = registro().listar()
+        assertEquals(listOf(TipoEventoUso.TELA, TipoEventoUso.ANOTACAO), eventos.map { it.tipo })
+        assertEquals("anotação preservada", eventos.last().detalhes["texto"])
+    }
+
+    @Test
     fun arquivoCheioViraAnteriorEOTotalFicaLimitado() {
         val registro = registro(limite = 500)
         repeat(200) { registro.registrar(TipoEventoUso.TELA, mapOf("rota" to "TELA_$it")) }

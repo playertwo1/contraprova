@@ -1158,7 +1158,7 @@ class TelaAnaliseComposeTest {
         bloqueio.cancel()
     }
 
-    @Test fun fichaDaAnaliseSoFechaDepoisDeGravarANota() {
+    @Test fun fichaDaAnaliseSoFechaDepoisDeGravarANotaEMantemBloqueioAoReabrir() {
         val inicial =
             SessaoAnalise(
                 "sessao-ficha",
@@ -1170,6 +1170,7 @@ class TelaAnaliseComposeTest {
                 atualizadaEm = 10,
             )
         var falhar = true
+        val aberta = mutableStateOf(true)
         val memoria = ArquivoMemoria(inicial)
         val arquivo =
             object : ArquivoSessoes by memoria {
@@ -1179,17 +1180,19 @@ class TelaAnaliseComposeTest {
                 }
             }
         compose.setContent {
-            TelaAnalise(
-                caso = casoFicticio(),
-                inicial = inicial,
-                investigador = investigadorNaoEsperado(),
-                arquivo = arquivo,
-                arquivoCasos = CasosVazios,
-                contraditor = contraditorNaoEsperado(),
-                avaliador = avaliadorNaoEsperado(),
-                onDossie = {},
-                onInicio = {},
-            )
+            if (aberta.value) {
+                TelaAnalise(
+                    caso = casoFicticio(),
+                    inicial = inicial,
+                    investigador = investigadorNaoEsperado(),
+                    arquivo = arquivo,
+                    arquivoCasos = CasosVazios,
+                    contraditor = contraditorNaoEsperado(),
+                    avaliador = avaliadorNaoEsperado(),
+                    onDossie = { aberta.value = false },
+                    onInicio = {},
+                )
+            }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Sua nota primeiro").fetchSemanticsNodes().isNotEmpty() }
         Criterio.entries.forEach { criterio ->
@@ -1203,6 +1206,21 @@ class TelaAnaliseComposeTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Não foi possível guardar a sua nota.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sua nota primeiro").assertIsDisplayed()
 
+        // Sair para o dossiê e reabrir na mesma atividade não pode revelar a nota da IA.
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Sair").performClick()
+        compose.waitUntil(5_000) { !aberta.value }
+        compose.runOnIdle { aberta.value = true }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sua nota primeiro").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Pontuação total: 76 de 100").assertDoesNotExist()
+
+        Criterio.entries.forEach { criterio ->
+            compose
+                .onNodeWithContentDescription("Sua nota em ${criterio.rotulo}")
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.SetProgress) { mudar -> mudar(5f) }
+        }
         falhar = false
         compose.onNodeWithText("Ver a nota da IA").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Sua nota primeiro").fetchSemanticsNodes().isEmpty() }

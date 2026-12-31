@@ -311,6 +311,38 @@ class TestAnalisarRegistro(unittest.TestCase):
         # IA (11) - autor (16) = -5
         self.assertIn("| a-sinal | Risco e mitigação | 16 | 11 | -5 | conferir sinal |", relatorio)
 
+    def test_empates_nao_entram_em_maiores_divergencias(self):
+        pacote = _pacote_base(
+            _ms(2026, 12, 10),
+            analises=[
+                {
+                    "id": "a-empate",
+                    "casoId": "c-1",
+                    "criadaEm": _ms(2026, 12, 10),
+                    "atualizadaEm": _ms(2026, 12, 10),
+                    "calibracao": {
+                        "notas": {"CAPACIDADE_PAGAMENTO": 20, "RISCO": 15},
+                        "criadaEm": _ms(2026, 12, 10),
+                    },
+                    "avaliacao": {
+                        "criterios": [
+                            {"criterio": "CAPACIDADE_PAGAMENTO", "pontos": 20, "evidencia": "", "comentario": ""},
+                            {"criterio": "RISCO", "pontos": 15, "evidencia": "", "comentario": ""},
+                        ],
+                        "total": 35,
+                        "observado": [],
+                        "inferencia": [],
+                        "desconhecido": [],
+                        "desfechosAlternativos": [],
+                        "avaliadaEm": _ms(2026, 12, 10),
+                    },
+                }
+            ],
+        )
+        relatorio = ar.gerar_relatorio(ar.mesclar_pacotes([("empate.json", pacote)]))
+        self.assertIn("Nenhuma divergência (todas as notas coincidiram).", relatorio)
+        self.assertNotIn("| a-empate |", relatorio)
+
     def test_cli_saida_em_arquivo(self):
         with tempfile.TemporaryDirectory() as tmp:
             entrada = Path(tmp) / "reg.json"

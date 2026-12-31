@@ -40,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -256,14 +255,15 @@ fun TelaConversa(
 
     // Sem leitura em voz alta, o leitor de tela anuncia a resposta nova sem tirar o foco do campo.
     val vista = LocalView.current
-    var falasAnunciadas by rememberSaveable(inicial.id) { mutableIntStateOf(inicial.mensagens.size) }
-    LaunchedEffect(sessao.mensagens.size) {
-        val ultima = sessao.mensagens.lastOrNull()
-        if (sessao.mensagens.size > falasAnunciadas && ultima?.autor == Autor.CLIENTE && !leituraAutomatica.value) {
+    val ultimaMensagem = sessao.mensagens.lastOrNull()
+    var ultimoIdAnunciado by rememberSaveable(inicial.id) { mutableStateOf(inicial.mensagens.lastOrNull()?.id) }
+    LaunchedEffect(ultimaMensagem?.id) {
+        val ultima = ultimaMensagem ?: return@LaunchedEffect
+        if (ultima.id != ultimoIdAnunciado && ultima.autor == Autor.CLIENTE && !leituraAutomatica.value) {
             @Suppress("DEPRECATION")
             vista.announceForAccessibility("${sessao.persona?.nome ?: "Cliente"}: ${ultima.texto}")
         }
-        falasAnunciadas = sessao.mensagens.size
+        ultimoIdAnunciado = ultima.id
     }
 
     // A última fala permitida já fecha a sessão; a tela dividida fica até a resposta do cliente chegar.

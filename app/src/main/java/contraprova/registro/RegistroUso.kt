@@ -3,6 +3,7 @@ package contraprova.registro
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -101,11 +102,29 @@ class RegistroUso(
     private fun gravar(evento: EventoUso): Boolean =
         runCatching {
             pasta.mkdirs()
-            val linha = (jsonEvento.encodeToString(EventoUso.serializer(), evento) + "\n").encodeToByteArray()
-            if (atual.length() + linha.size > limiteBytes) {
+            val corpo = (jsonEvento.encodeToString(EventoUso.serializer(), evento) + "\n").encodeToByteArray()
+            val precisaQuebraAntes = terminaSemQuebra(atual)
+            val tamanhoExtra = if (precisaQuebraAntes) 1 else 0
+            if (atual.length() + tamanhoExtra + corpo.size > limiteBytes) {
                 anterior.delete()
                 atual.renameTo(anterior)
             }
+            val linha =
+                if (terminaSemQuebra(atual)) {
+                    byteArrayOf('\n'.code.toByte()) + corpo
+                } else {
+                    corpo
+                }
             atual.appendBytes(linha)
         }.isSuccess
+
+    /** Se uma queda deixou uma linha parcial sem quebra, fecha essa linha antes de gravar o próximo evento. */
+    private fun terminaSemQuebra(arquivo: File): Boolean {
+        val tamanho = arquivo.length()
+        if (!arquivo.exists() || tamanho <= 0L) return false
+        return RandomAccessFile(arquivo, "r").use { raf ->
+            raf.seek(tamanho - 1L)
+            raf.read() != '\n'.code
+        }
+    }
 }

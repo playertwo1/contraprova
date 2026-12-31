@@ -127,7 +127,7 @@ class TelaConfiguracoesETesteIaComposeTest {
                     prompt: String,
                     schema: String,
                     timeoutSegundos: Long,
-                ): String = """{"setor":"Comércio"}"""
+                ): String = """{"empresa":42,"setor":"Comércio"}"""
             }
         compose.setContent {
             ContraprovaTema(ModoTema.CLARO) { TelaTesteIa(provedor, RepoConfigFalso(), onVoltar = {}) }
@@ -155,7 +155,7 @@ class TelaConfiguracoesETesteIaComposeTest {
             }
         }
         compose.onNode(hasSetTextAction()).performTextInput("o botão ficou escondido")
-        compose.onNodeWithText("Guardar anotação").performScrollTo().performClick()
+        compose.onNodeWithText("Guardar anotação").performClick()
 
         compose.onNodeWithText("o botão ficou escondido").assertExists()
         compose.runOnIdle { guardar!!() }

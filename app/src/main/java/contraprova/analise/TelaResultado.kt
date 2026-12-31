@@ -130,12 +130,9 @@ fun TelaResultado(
     val sessaoAtualizada = estadoAnalise.sessao
     val abreFicha = rememberSaveable(sessao.id) { notaAntesDaIa && !somenteLeitura && avaliacao == null && sessao.calibracao == null }
     var fichaPulada by rememberSaveable(sessao.id) { mutableStateOf(false) }
-    // Enquanto a gravação da nota não se confirma, a ficha continua aberta com o que foi preenchido.
-    var gravandoNota by rememberSaveable(sessao.id) { mutableStateOf(false) }
-    val notaConfirmada = gravandoNota && sessaoAtualizada.calibracao != null && !estadoAnalise.salvando && estadoAnalise.erro == null
-    LaunchedEffect(notaConfirmada) { if (notaConfirmada) gravandoNota = false }
+    var avisoNota by remember(sessao.id) { mutableStateOf<String?>(null) }
     val faltaNota = sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
-    val fichaAberta = !somenteLeitura && !fichaPulada && (faltaNota || (gravandoNota && !notaConfirmada))
+    val fichaAberta = !somenteLeitura && !fichaPulada && faltaNota
     LaunchedEffect(sessao.id) {
         if (fichaAberta && !sessaoAtualizada.fichaPendente) {
             modelo.atualizar(
@@ -152,12 +149,11 @@ fun TelaResultado(
             releitura = trechosParaReler(sessao),
             onSalvar = { notas, comentario ->
                 val nota = NotaAutor(notas, comentario, System.currentTimeMillis(), AvaliadorIa.VERSAO_PROMPT, modeloAvaliador)
-                gravandoNota = true
-                // A avaliação pode ter chegado enquanto a ficha estava aberta: parte do estado atual, não do parâmetro.
-                modelo.atualizar(
-                    modelo.estado.value.sessao
-                        .copy(calibracao = nota, fichaPendente = false),
-                )
+                avisoNota = null
+                // Só publica calibracao e limpa fichaPendente depois que a gravação confirmar.
+                modelo.salvarConfirmado({ avisoNota = AVISO_NOTA_NAO_GUARDADA }) {
+                    it.copy(calibracao = nota, fichaPendente = false)
+                }
             },
             onPular = {
                 fichaPulada = true
@@ -167,7 +163,7 @@ fun TelaResultado(
                 )
             },
             onVoltar = onDossie,
-            aviso = AVISO_NOTA_NAO_GUARDADA.takeIf { gravandoNota && estadoAnalise.erro != null },
+            aviso = avisoNota,
         )
         return
     }

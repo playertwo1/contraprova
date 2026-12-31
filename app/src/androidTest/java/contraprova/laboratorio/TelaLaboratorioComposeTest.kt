@@ -156,7 +156,7 @@ class TelaLaboratorioComposeTest {
     }
 
     @Test
-    fun observacaoSobreviveARecriacaoEFicaTravadaAteMudarVersao() {
+    fun observacaoOcultaIaNosParesSemObservacaoETravaAposRevelar() {
         val restauracao = StateRestorationTester(compose)
         restauracao.setContent {
             ContraprovaTema(ModoTema.CLARO) {
@@ -164,25 +164,35 @@ class TelaLaboratorioComposeTest {
             }
         }
         esperar("Pergunta genérica ou específica")
-        val escolha = compose.onNodeWithContentDescription("Objeção do cliente: Fala 2")
-        escolha.performScrollTo().performClick()
+        val escolhaObservada = compose.onNodeWithContentDescription("Objeção do cliente: Fala 2")
+        val escolhaNaoObservada = compose.onNodeWithContentDescription("Pergunta genérica ou específica: Fala 1")
+        escolhaObservada.performScrollTo().performClick()
         compose.onNodeWithText("Você e a IA").assertDoesNotExist()
 
         restauracao.emulateSavedInstanceStateRestore()
 
         esperar("Pergunta genérica ou específica")
-        escolha.performScrollTo().assertIsSelected()
+        escolhaObservada.performScrollTo().assertIsSelected()
         executar()
         esperar("Você e a IA")
 
         compose.onNodeWithText("Concordância em 1 de 1.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Você: Fala 2 · IA: Fala 2 · Concordam").performScrollTo().assertIsDisplayed()
-        escolha.performScrollTo().assertIsSelected().assertIsNotEnabled()
+        // Pares sem observação não revelam qual fala a IA escolheu.
+        compose.onNodeWithText("Você: Sem observação · IA: Fala", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Você: Sem observação · IA: Oculta · Sem observação")[0].performScrollTo().assertIsDisplayed()
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
 
         compose.onNodeWithContentDescription("Versão de referência: Sem mudança").performScrollTo().performClick()
 
         compose.onNodeWithText("Você e a IA").assertDoesNotExist()
-        escolha.performScrollTo().assertIsSelected().assertIsEnabled()
+        // O par já revelado continua travado mesmo após trocar a versão; o não revelado continua livre.
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
+        escolhaNaoObservada.performScrollTo().assertIsEnabled()
+
+        restauracao.emulateSavedInstanceStateRestore()
+        esperar("Pergunta genérica ou específica")
+        escolhaObservada.performScrollTo().assertIsSelected().assertIsNotEnabled()
     }
 
     @Test

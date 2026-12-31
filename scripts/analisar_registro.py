@@ -237,8 +237,9 @@ def _nomes_criterios_conversa(sessao: dict[str, Any]) -> dict[str, str]:
 def _coletar_divergencias(
     conversas: list[dict[str, Any]],
     analises: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], int]:
     linhas: list[dict[str, Any]] = []
+    comparados = 0
 
     for sessao in analises:
         autor = _como_dict(sessao.get("calibracao"))
@@ -257,15 +258,19 @@ def _coletar_divergencias(
         for crit_id, nota_autor_raw in notas_autor.items():
             if crit_id not in notas_ia:
                 continue
+            comparados += 1
             nota_autor = _como_int(nota_autor_raw)
             nota_ia = notas_ia[crit_id]
+            diferenca = nota_ia - nota_autor
+            if diferenca == 0:
+                continue
             linhas.append(
                 {
                     "sessao": sessao_id,
                     "criterio": CRITERIOS_ANALISE.get(crit_id, crit_id),
                     "autor": nota_autor,
                     "ia": nota_ia,
-                    "diferenca": nota_ia - nota_autor,
+                    "diferenca": diferenca,
                     "comentario": comentario,
                 }
             )
@@ -288,21 +293,25 @@ def _coletar_divergencias(
         for crit_id, nota_autor_raw in notas_autor.items():
             if crit_id not in notas_ia:
                 continue
+            comparados += 1
             nota_autor = _como_int(nota_autor_raw)
             nota_ia = notas_ia[crit_id]
+            diferenca = nota_ia - nota_autor
+            if diferenca == 0:
+                continue
             linhas.append(
                 {
                     "sessao": sessao_id,
                     "criterio": nomes.get(crit_id, crit_id),
                     "autor": nota_autor,
                     "ia": nota_ia,
-                    "diferenca": nota_ia - nota_autor,
+                    "diferenca": diferenca,
                     "comentario": comentario,
                 }
             )
 
     linhas.sort(key=lambda item: (-abs(item["diferenca"]), item["sessao"], item["criterio"]))
-    return linhas
+    return linhas, comparados
 
 
 def _timestamps_uso(dados: dict[str, Any]) -> list[int]:
@@ -409,9 +418,13 @@ def gerar_relatorio(dados: dict[str, Any]) -> str:
     # 3. Maiores divergências
     linhas.append("## 3. Maiores divergências")
     linhas.append("")
-    divergencias = _coletar_divergencias(conversas, analises)[:10]
+    todas_divergencias, criterios_comparados = _coletar_divergencias(conversas, analises)
+    divergencias = todas_divergencias[:10]
     if not divergencias:
-        linhas.extend(["Sem dados.", ""])
+        if criterios_comparados == 0:
+            linhas.extend(["Sem dados.", ""])
+        else:
+            linhas.extend(["Nenhuma divergência (todas as notas coincidiram).", ""])
     else:
         linhas.append("| Sessão | Critério | Autor | IA | Diferença (IA − autor) | Comentário do autor |")
         linhas.append("| --- | --- | ---: | ---: | ---: | --- |")
