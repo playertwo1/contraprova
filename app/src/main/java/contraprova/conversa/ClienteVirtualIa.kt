@@ -37,13 +37,23 @@ class ClienteVirtualIa(
         val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
         val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
         val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(fatosOcultos, personaOriginal.naoSabe)
+        val objecoesEncontro =
+            if (regras != null && situacao != null) {
+                combinarObjecoesEncontro(
+                    objecoesSituacao = situacao.objecoes.map { it.frase },
+                    objecoesPersona = personaOriginal.objecoes,
+                    limite = regras.objecoesAtivas,
+                )
+            } else {
+                null
+            }
         val persona =
             personaOriginal.copy(
                 naoSabe = naoSabeSeguro,
                 objecoes =
                     when {
                         regras == null -> personaOriginal.objecoes
-                        situacao != null -> emptyList()
+                        objecoesEncontro != null -> objecoesEncontro.daPersona
                         else -> personaOriginal.objecoes.take(regras.objecoesAtivas)
                     },
             )
@@ -74,7 +84,7 @@ class ClienteVirtualIa(
                         setor = clienteElenco?.setor ?: caso.empresa.setor,
                         porte = clienteElenco?.porte.orEmpty(),
                         bancoAtual = clienteElenco?.bancoAtual.orEmpty(),
-                        objecoes = situacao.objecoes.take(regras?.objecoesAtivas ?: situacao.objecoes.size).map { it.frase },
+                        objecoes = objecoesEncontro?.daSituacao ?: situacao.objecoes.map { it.frase },
                         nivel = nivel,
                         posturaNivel = if (regras == null) descricaoNivelEncontro(nivel) else "",
                         varianteAbertura = sessao.aberturaIndice?.let { it + 1 },
@@ -441,6 +451,61 @@ internal fun descricaoNivelEncontro(nivel: Int): String =
         4 -> "Nível 4 (exigente): cético, interrompe respostas vagas e exige dados objetivos."
         else -> "Nível 5 (alta resistência): rígido com tempo, pressiona por transparência total e encerra diante de jargão vazio ou pressão."
     }
+
+internal data class ObjecoesEncontroSelecionadas(
+    val daSituacao: List<String>,
+    val daPersona: List<String>,
+)
+
+/**
+ * Intercala objeções da situação e do elenco, remove duplicatas por [normalizarAlfanumerico]
+ * e respeita o limite combinado de objeções ativas do nível.
+ */
+internal fun combinarObjecoesEncontro(
+    objecoesSituacao: List<String>,
+    objecoesPersona: List<String>,
+    limite: Int?,
+): ObjecoesEncontroSelecionadas {
+    val maximo = limite ?: Int.MAX_VALUE
+    if (maximo <= 0) return ObjecoesEncontroSelecionadas(emptyList(), emptyList())
+
+    val daSituacao = mutableListOf<String>()
+    val daPersona = mutableListOf<String>()
+    val vistas = mutableSetOf<String>()
+    var indiceSituacao = 0
+    var indicePersona = 0
+
+    fun proximaUnica(
+        origem: List<String>,
+        inicio: Int,
+    ): Pair<String?, Int> {
+        var i = inicio
+        while (i < origem.size) {
+            val candidata = origem[i++]
+            val norm = normalizarAlfanumerico(candidata)
+            if (norm.isNotEmpty() && vistas.add(norm)) {
+                return candidata to i
+            }
+        }
+        return null to i
+    }
+
+    while (daSituacao.size + daPersona.size < maximo &&
+        (indiceSituacao < objecoesSituacao.size || indicePersona < objecoesPersona.size)
+    ) {
+        if (indiceSituacao < objecoesSituacao.size && daSituacao.size + daPersona.size < maximo) {
+            val (proxima, novoIndice) = proximaUnica(objecoesSituacao, indiceSituacao)
+            indiceSituacao = novoIndice
+            if (proxima != null) daSituacao += proxima
+        }
+        if (indicePersona < objecoesPersona.size && daSituacao.size + daPersona.size < maximo) {
+            val (proxima, novoIndice) = proximaUnica(objecoesPersona, indicePersona)
+            indicePersona = novoIndice
+            if (proxima != null) daPersona += proxima
+        }
+    }
+    return ObjecoesEncontroSelecionadas(daSituacao = daSituacao, daPersona = daPersona)
+}
 
 @Serializable private data class ContextoEncontroPrompt(
     val nome: String,
