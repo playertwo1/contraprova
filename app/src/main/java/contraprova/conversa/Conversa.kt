@@ -4,7 +4,16 @@ import contraprova.caso.Caso
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
-/** Cliente virtual gerado a partir do caso (C4.2). Fatos ocultos são os do próprio [Caso]. */
+/** Par de falas de exemplo para ensinar a voz do cliente sem copiar o texto na conversa (C28.3). */
+@Serializable data class ExemploFalaCliente(
+    val gerente: String,
+    val cliente: String,
+)
+
+/**
+ * Cliente virtual gerado a partir do caso (C4.2) ou do elenco fixo (C28.1/C28.3).
+ * Fatos ocultos continuam no [Caso]. Todos os campos da C28 são opcionais para manter sessões e backups antigos válidos.
+ */
 @Serializable data class PersonaCliente(
     val nome: String,
     val idade: Int,
@@ -15,6 +24,48 @@ import kotlin.math.roundToInt
     val irritaCom: List<String>,
     val objecoes: List<String>,
     val naoAceita: String,
+    val historia: String = "",
+    val crencas: List<String> = emptyList(),
+    val sabe: List<String> = emptyList(),
+    val naoSabe: List<String> = emptyList(),
+    val pessoasEmVolta: List<String> = emptyList(),
+    val quandoConfia: String = "",
+    val quandoDesconfia: String = "",
+    val exemplosFala: List<ExemploFalaCliente> = emptyList(),
+    val aberturaTipica: String = "",
+)
+
+const val CONFIANCA_MINIMA = 0
+const val CONFIANCA_INICIAL = 2
+const val CONFIANCA_MAXIMA = 4
+
+/** Lista fechada de emoções aceitas no estado entre falas (C28.5/C28.7). */
+val EMOCOES_CLIENTE: List<String> =
+    listOf(
+        "neutro",
+        "aberto",
+        "cauteloso",
+        "desconfiado",
+        "irritado",
+        "apressado",
+        "aliviado",
+        "empolgado",
+    )
+
+/** Estado interno do cliente entre falas (C28.5). Muda o tom, nunca libera fato oculto nem entra na avaliação. */
+@Serializable data class EstadoMentalCliente(
+    val confianca: Int = CONFIANCA_INICIAL,
+    val emocao: String = "neutro",
+    val preocupacaoAberta: String? = null,
+)
+
+/** Registro de mudança de confiança e da fala do gerente que a causou, exibido apenas no replay (C28.5/C28.8). */
+@Serializable data class MudancaConfianca(
+    val mensagemGerenteId: String,
+    val mensagemClienteId: String,
+    val de: Int,
+    val para: Int,
+    val motivo: String = "",
 )
 
 @Serializable enum class Autor { GERENTE, CLIENTE }
@@ -87,6 +138,8 @@ import kotlin.math.roundToInt
     val ritmo: RitmoFala? = null,
     /** Humor do cliente após esta fala; nulo em falas do gerente e em conversas antigas. */
     val humor: String? = null,
+    /** Confiança (0..4) do cliente após esta fala; nulo em falas do gerente e em conversas antigas (C28.5). */
+    val confiancaApos: Int? = null,
 )
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */
@@ -95,6 +148,9 @@ import kotlin.math.roundToInt
     val fatosRevelados: List<String>,
     val humor: String,
     val encerrar: String? = null,
+    val confianca: Int? = null,
+    val preocupacaoAberta: String? = null,
+    val motivoConfianca: String? = null,
 )
 
 /** Critério da rubrica de conversa (6 critérios, D3). */
@@ -165,6 +221,10 @@ import kotlin.math.roundToInt
     val dicasUsadas: Int = 0,
     /** Resumo descritivo de entrega da fala calculado localmente; nulo em sessões antigas ou ainda não avaliadas. */
     val resumoEntrega: ResumoEntrega? = null,
+    /** Estado mental atual do cliente entre falas; nulo em sessões antigas (C28.5). Nunca vai para o avaliador. */
+    val estadoMental: EstadoMentalCliente? = null,
+    /** Histórico de variações de confiança para o replay (C28.5/C28.8). Nunca vai para o avaliador. */
+    val mudancasConfianca: List<MudancaConfianca> = emptyList(),
 )
 
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */
@@ -188,10 +248,22 @@ internal fun SessaoConversa.semRitmo(): SessaoConversa =
         resumoEntrega = null,
     )
 
-/** Parâmetros opcionais para ajustar temperamento e objeção inicial da persona antes da conversa. */
+/**
+ * Cópia para o avaliador (C28.5): além de remover ritmo e entrega, remove estado mental e mudanças de confiança
+ * para que a nota avalie exclusivamente a atuação do gerente, nunca se o cliente ficou mais ou menos simpático.
+ */
+internal fun SessaoConversa.paraAvaliador(): SessaoConversa =
+    semRitmo().copy(
+        mensagens = mensagens.map { it.copy(ritmo = null, confiancaApos = null) },
+        estadoMental = null,
+        mudancasConfianca = emptyList(),
+    )
+
+/** Parâmetros opcionais para ajustar temperamento, objeção inicial e evitar repetição das últimas personas (C28.4). */
 data class ParametrosPersona(
     val temperamento: String? = null,
     val objecaoPersonalizada: String? = null,
+    val personasRecentes: List<PersonaCliente> = emptyList(),
 )
 
 val TEMPERAMENTOS_PERSONA =
