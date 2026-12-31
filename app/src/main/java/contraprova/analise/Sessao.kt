@@ -1,5 +1,7 @@
 package contraprova.analise
 
+import contraprova.calibracao.NotaAutor
+import contraprova.calibracao.OpiniaoIa
 import contraprova.caso.Caso
 import kotlinx.serialization.Serializable
 
@@ -57,6 +59,12 @@ import kotlinx.serialization.Serializable
     val confiancaAntes: Int? = null,
     /** Confiança (0–100) registrada depois da contraprova (M11). Indicador exploratório, não probabilidade de acerto. */
     val confiancaDepois: Int? = null,
+    /** Nota do gerente por critério, dada antes de ver a da IA (C6.1). Nunca vai para o avaliador. */
+    val calibracao: NotaAutor? = null,
+    /** A ficha cega foi aberta e ainda não foi respondida nem pulada: a nota da IA segue escondida (C6.1). */
+    val fichaPendente: Boolean = false,
+    /** Nota e comentário do gerente sobre a IA. Nunca vai para o avaliador. */
+    val opiniaoIa: OpiniaoIa? = null,
 )
 
 /** Versão conjunta dos prompts do modo Análise: muda quando qualquer motor muda a sua. */

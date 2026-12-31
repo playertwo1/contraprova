@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.analise.Criterio
 import contraprova.analise.SessaoAnalise
+import contraprova.calibracao.avaliacaoVisivel
 import contraprova.relatorio.FolhaExportarRelatorio
 import contraprova.relatorio.montarRelatorioCiclo
 import contraprova.ui.*
@@ -51,7 +52,7 @@ private fun chaveCiclo(m: MetricasCiclo): String = "${m.ciclo.inicioMs}:${m.cicl
         val leitura =
             executarEstadoTela("Não foi possível carregar as notas.") {
                 carregarAnalises()
-                    .mapNotNull { it.avaliacao }
+                    .mapNotNull { it.avaliacaoVisivel }
                     .filter { it.avaliadaEm in ciclo.inicioMs until ciclo.fimMs }
                     .flatMap { it.criterios }
                     .groupBy { it.criterio }

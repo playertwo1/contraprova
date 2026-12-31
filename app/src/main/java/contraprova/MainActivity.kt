@@ -56,6 +56,9 @@ import contraprova.progresso.ArquivoProgressoRoom
 import contraprova.progresso.MapeadorPontosCegosIa
 import contraprova.progresso.ServicoProgresso
 import contraprova.progresso.ServicoProgressoPadrao
+import contraprova.registro.ProvedorIaRegistrado
+import contraprova.registro.RegistroUso
+import contraprova.registro.iniciarRegistroUso
 import contraprova.relatorio.limparTemporariosRelatorio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +120,8 @@ object Dependencias {
         private set
     lateinit var progresso: ServicoProgresso
         private set
+    lateinit var registroUso: RegistroUso
+        private set
 
     fun inicializar(context: android.content.Context) {
         guardaInicializacao.garantir {
@@ -127,6 +132,7 @@ object Dependencias {
             conta = contaUnificada
             contaGemini = ContaGeminiKeystore(context.applicationContext)
             repositorioConfig = repo
+            registroUso = iniciarRegistroUso(context.applicationContext)
             val registroCota = RegistroCota(context.applicationContext)
             val provedorOpenAi =
                 ProvedorOpenAi(
@@ -143,10 +149,14 @@ object Dependencias {
                     { papel -> repo.carregar().esforcos.getValue(papel) },
                 )
             provedorIa =
-                ProvedorIaRoteado(
-                    { papel -> repo.carregar().provedores.getValue(papel) },
-                    provedorOpenAi,
-                    provedorGemini,
+                ProvedorIaRegistrado(
+                    ProvedorIaRoteado(
+                        { papel -> repo.carregar().provedores.getValue(papel) },
+                        provedorOpenAi,
+                        provedorGemini,
+                    ),
+                    registroUso,
+                    repo::carregar,
                 )
             arquivoCasos = ArquivoCasosRoom(RepositorioCasos(banco.casoDao()))
             geradorCaso = GeradorCasoIa(provedorIa)

@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Porcentagem de 0 a 100 numa régua fina com um botão redondo. A semântica e o teclado são os do Slider. */
+/** De 0 a [maximo], em pontos inteiros quando não é porcentagem, numa régua fina com um botão redondo. A semântica e o teclado são os do Slider. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Deslizante(
@@ -20,6 +20,7 @@ fun Deslizante(
     onValor: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onFim: (() -> Unit)? = null,
+    maximo: Int = 100,
 ) {
     val tintas = LocalTintas.current
     val cores = SliderDefaults.colors(thumbColor = tintas.azul, activeTrackColor = tintas.azul, inactiveTrackColor = tintas.fio)
@@ -28,7 +29,8 @@ fun Deslizante(
         onValueChange = onValor,
         modifier = modifier,
         onValueChangeFinished = onFim,
-        valueRange = 0f..100f,
+        valueRange = 0f..maximo.toFloat(),
+        steps = if (maximo == 100) 0 else maximo - 1,
         thumb = { Box(Modifier.size(28.dp).background(tintas.azul, CircleShape)) },
         track = {
             SliderDefaults.Track(
@@ -36,6 +38,7 @@ fun Deslizante(
                 modifier = Modifier.height(5.dp),
                 colors = cores,
                 drawStopIndicator = null,
+                drawTick = { _, _ -> },
                 thumbTrackGapSize = 0.dp,
             )
         },

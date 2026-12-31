@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -15,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
 import contraprova.caso.Dre
@@ -30,6 +34,7 @@ import contraprova.ui.ContraprovaTema
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -117,6 +122,121 @@ class TelaResultadoConversaComposeTest {
             .onNodeWithContentDescription(
                 "Equilíbrio de fala: você falou 77%, Cliente falou 23%.",
             ).assertIsDisplayed()
+    }
+
+    @Test
+    fun fichaCegaEscondeANotaDaIaAteOGerenteNotar() {
+        val inicial = sessao(mensagensFicticias(), encerramento = null)
+        val arquivo = ArquivoPorId(inicial)
+        exibirComFicha(inicial, arquivo)
+
+        compose.waitUntil("avaliação gravada") { arquivo.salva?.avaliacao != null }
+        compose.onAllNodesWithContentDescription("Pontuação total: 72 de 100").assertCountEquals(0)
+        compose.onNodeWithText("Faltam 6 critérios").assertIsNotEnabled()
+
+        listOf("Descoberta e perguntas", "Escuta ativa", "Clareza", "Tratamento de objeções", "Ética e compliance", "Próximo passo").forEach {
+            compose.onNodeWithContentDescription("Sua nota em $it").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { mudar -> mudar(7f) }
+        }
+        compose.onNodeWithText("Ver a nota da IA").performClick()
+
+        compose.waitUntil("nota da IA") {
+            compose.onAllNodesWithContentDescription("Pontuação total: 72 de 100").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil("comparação") { compose.onAllNodesWithText("Sua nota e a da IA").fetchSemanticsNodes().isNotEmpty() }
+        exibido("Você 7, IA 10: IA 3 acima")
+        assertEquals(
+            6,
+            arquivo.salva
+                ?.calibracao
+                ?.notas
+                ?.size,
+        )
+        assertEquals(72, arquivo.salva?.avaliacao?.total)
+    }
+
+    @Test
+    fun pularAFichaMostraANotaSemGuardarNada() {
+        val inicial = sessao(mensagensFicticias(), encerramento = null)
+        val arquivo = ArquivoPorId(inicial)
+        exibirComFicha(inicial, arquivo)
+
+        compose.onNodeWithText("Pular desta vez").performClick()
+
+        compose.waitUntil("nota da IA") {
+            compose.onAllNodesWithContentDescription("Pontuação total: 72 de 100").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertNull(arquivo.salva?.calibracao)
+        compose.waitUntil("pendência resolvida") { arquivo.salva?.fichaPendente == false }
+    }
+
+    @Test
+    fun sairEVoltarComFichaPendenteNaoRevelaANota() {
+        val pendente = sessaoComComentarios(encerramento = null).copy(fichaPendente = true)
+        exibirComFicha(pendente, ArquivoPorId(pendente))
+
+        compose.onNodeWithText("Sua nota primeiro").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Pontuação total: 10 de 100").assertCountEquals(0)
+    }
+
+    @Test
+    fun falhaAoGuardarANotaMantemAFichaENaoRevelaAIa() {
+        val inicial = sessaoComComentarios(encerramento = null).copy(fichaPendente = true)
+        val arquivo =
+            object : ArquivoConversas by ArquivoPorId(inicial) {
+                override suspend fun salvar(sessao: SessaoConversa) = error("sem espaço")
+            }
+        exibirComFicha(inicial, arquivo)
+
+        listOf("Descoberta e perguntas", "Escuta ativa", "Clareza", "Tratamento de objeções", "Ética e compliance", "Próximo passo").forEach {
+            compose.onNodeWithContentDescription("Sua nota em $it").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { mudar -> mudar(7f) }
+        }
+        compose.onNodeWithText("Ver a nota da IA").performClick()
+
+        compose.waitUntil("aviso") { compose.onAllNodesWithText("Não foi possível guardar a sua nota.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Ver a nota da IA").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Pontuação total: 10 de 100").assertCountEquals(0)
+    }
+
+    @Test
+    fun conversaJaAvaliadaNaoPedeFicha() {
+        exibirComFicha(sessaoComComentarios(encerramento = null), ArquivoPorId())
+        compose.onNodeWithText("Sua nota primeiro").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pontuação total: 10 de 100").assertIsDisplayed()
+    }
+
+    @Test
+    fun notaParaAIaGuardaValorEComentario() {
+        val inicial = sessaoComComentarios(encerramento = null)
+        val arquivo = ArquivoPorId(inicial)
+        exibirComFicha(inicial, arquivo)
+
+        compose.onNodeWithText("Guardar minha nota").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("O cliente pareceu uma pessoa de verdade? Nota 4 de 5").performScrollTo().performClick()
+        compose.onNodeWithText("Comentário (opcional)").performScrollTo().performTextInput("Respondeu como gente")
+        compose.onNodeWithText("Guardar minha nota").performScrollTo().performClick()
+
+        compose.waitUntil("nota guardada") { arquivo.salva?.opiniaoIa != null }
+        assertEquals(mapOf("cliente_real" to 4), arquivo.salva?.opiniaoIa?.notas)
+        assertEquals("Respondeu como gente", arquivo.salva?.opiniaoIa?.comentario)
+        compose.waitUntil("botão confirma") { compose.onAllNodesWithText("Nota guardada").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun exibirComFicha(
+        inicial: SessaoConversa,
+        arquivo: ArquivoConversas,
+    ) = compose.setContent {
+        ContraprovaTema(ModoTema.CLARO) {
+            TelaResultadoConversa(
+                caso = caso(),
+                inicial = inicial,
+                avaliador = AvaliadorFixo(avaliacaoComTotal(72)),
+                arquivo = arquivo,
+                onSessao = {},
+                onReplay = {},
+                onVoltar = {},
+                notaAntesDaIa = true,
+            )
+        }
     }
 
     @Test

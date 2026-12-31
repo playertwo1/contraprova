@@ -79,6 +79,8 @@ fun TelaAnalise(
     onSecundaria: (() -> Unit)? = null,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
     marcacao: MarcacaoNumeros? = null,
+    notaAntesDaIa: Boolean = false,
+    modeloAvaliador: String? = null,
 ) {
     val modelo = viewModel(key = "analise-${inicial.id}") { AnaliseViewModel(arquivo, inicial) }
     val estado by modelo.estado.collectAsState()
@@ -233,6 +235,8 @@ fun TelaAnalise(
             onMapaPontosCegos,
             onSecundaria,
             carregarMapaPontosCegos,
+            notaAntesDaIa,
+            modeloAvaliador,
         )
         return
     }
@@ -597,6 +601,8 @@ private fun ResultadoNaAnalise(
     onMapaPontosCegos: (SessaoAnalise) -> Unit,
     onSecundaria: (() -> Unit)?,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)?,
+    notaAntesDaIa: Boolean,
+    modeloAvaliador: String?,
 ) {
     Column(Modifier.fillMaxSize()) {
         mensagemErro?.let { mensagem ->
@@ -647,6 +653,8 @@ private fun ResultadoNaAnalise(
                 },
                 onSecundaria = onSecundaria,
                 carregarMapaPontosCegos = carregarMapaPontosCegos,
+                notaAntesDaIa = notaAntesDaIa,
+                modeloAvaliador = modeloAvaliador,
                 modelo = modelo,
             )
         }
