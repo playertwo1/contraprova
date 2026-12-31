@@ -193,7 +193,6 @@ fun TelaTreino(
         Column(
             Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
                 .background(tintas.papel),
         ) {
             Text(

@@ -391,7 +391,7 @@ private class ProvedorSimulado : ProvedorIa {
     ): String =
         when (schema) {
             GeradorPersonaIa.SCHEMA -> personaSimulada().toString()
-            ClienteVirtualIa.SCHEMA -> respostaClienteSimulada(prompt).toString()
+            ClienteVirtualIa.SCHEMA, ClienteVirtualIa.SCHEMA_LEGADO -> respostaClienteSimulada(prompt).toString()
             AvaliadorConversaIa.SCHEMA -> avaliacaoSimulada(prompt).toString()
             else -> throw IllegalStateException("Sem resposta simulada para o papel ${papel.name}")
         }
@@ -438,9 +438,9 @@ private fun respostaClienteSimulada(prompt: String): JsonObject {
                     "cauteloso",
                 )
             fala.contains("meses de prazo") ->
-                Turno("Essa parcela ainda pesa no caixa e não sei se aguento.", emptyList(), "preocupado")
+                Turno("Essa parcela ainda pesa no caixa e não sei se aguento.", emptyList(), "desconfiado")
             fala.contains("Entendo a preocupação") ->
-                Turno("Combinado, então vamos ver os números juntos.", emptyList(), "satisfeito")
+                Turno("Combinado, então vamos ver os números juntos.", emptyList(), "aliviado")
             else -> Turno("Entendi.", emptyList(), "neutro")
         }
     return buildJsonObject {
@@ -448,6 +448,8 @@ private fun respostaClienteSimulada(prompt: String): JsonObject {
         put("fatosRevelados", JsonArray(turno.fatos.map { JsonPrimitive(it) }))
         put("humor", turno.humor)
         put("encerrar", "")
+        put("tipoPergunta", if (fala.contains("?")) "DIRECIONADA" else "NENHUMA")
+        put("tipoEncerramento", "")
     }
 }
 

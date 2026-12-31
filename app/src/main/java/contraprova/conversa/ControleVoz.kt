@@ -517,7 +517,7 @@ internal fun EfeitosVoz(
         }
     }
 
-    val fechado = tela.sessao.fechada(tela.sessao.limiteDeFalas(limiteFalas))
+    val fechado = !tela.carregando && tela.sessao.fechada(tela.sessao.limiteDeFalas(limiteFalas))
     val ultima = tela.sessao.mensagens.lastOrNull()
     LaunchedEffect(voz) { voz.carregarPreferencias() }
     LaunchedEffect(voz, voz.maosLivres, voz.estado, voz.geracaoContagem) { voz.contarEEnviar(enviar) }
