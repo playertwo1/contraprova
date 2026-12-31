@@ -420,12 +420,6 @@ interface ServicoProgresso {
 
     suspend fun exportarRevisoes(): List<ItemRevisao> = emptyList()
 
-    suspend fun importarMapa(mapa: MapaPontosCegos) = Unit
-
-    suspend fun importarRevisoes(itens: List<ItemRevisao>) = Unit
-
-    suspend fun importarDiario(entradas: List<EntradaDiario>) = Unit
-
     suspend fun metricas(agora: Long = System.currentTimeMillis()): MetricasD9
 
     /** Conta sessões válidas na semana civil atual sem carregar tabelas usadas apenas pelo ciclo de quatro semanas. */
@@ -472,11 +466,6 @@ interface ServicoProgresso {
 
     /** Conta revisões pendentes sem materializar nem decodificar cada item. */
     suspend fun contarRevisoesPendentes(agora: Long = System.currentTimeMillis()): Int = revisoesPendentes(agora).size
-
-    suspend fun concluirRevisao(
-        id: String,
-        agora: Long = System.currentTimeMillis(),
-    )
 
     /** Registra a resposta da revisão ativa e reagenda pelo intervalo da dificuldade (M15). */
     suspend fun responderRevisao(

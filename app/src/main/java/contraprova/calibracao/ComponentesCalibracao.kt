@@ -27,6 +27,7 @@ import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Deslizante
+import contraprova.ui.DialogoConfirmacao
 import contraprova.ui.Escala
 import contraprova.ui.Fileira
 import contraprova.ui.Fio
@@ -61,7 +62,9 @@ fun FichaCega(
     var notas by rememberSaveable(chave) { mutableStateOf(List(criterios.size) { SEM_NOTA }) }
     var comentario by rememberSaveable(chave) { mutableStateOf("") }
     var relendo by rememberSaveable(chave) { mutableStateOf(false) }
+    var confirmarSaida by rememberSaveable(chave) { mutableStateOf(false) }
     val faltam = notas.count { it == SEM_NOTA }
+    val sair = { if (faltam < criterios.size || comentario.isNotBlank()) confirmarSaida = true else onVoltar() }
 
     fun definir(
         indice: Int,
@@ -70,9 +73,9 @@ fun FichaCega(
         notas = notas.toMutableList().also { it[indice] = nota }
     }
 
-    BackHandler(onBack = onVoltar)
+    BackHandler(onBack = sair)
     Tela(
-        topo = { TopoTela("Sua nota primeiro", onVoltar, subtitulo = subtitulo) },
+        topo = { TopoTela("Sua nota primeiro", sair, subtitulo = subtitulo) },
         rodape = {
             aviso?.let { Text(it, style = Escala.corpo) }
             Botao(
@@ -134,6 +137,18 @@ fun FichaCega(
                 minLines = 2,
             )
         }
+    }
+    if (confirmarSaida) {
+        DialogoConfirmacao(
+            titulo = "Sair sem guardar suas notas?",
+            confirmar = "Sair",
+            onConfirmar = {
+                confirmarSaida = false
+                onVoltar()
+            },
+            dispensar = "Continuar",
+            onDispensar = { confirmarSaida = false },
+        ) { Text("O que você preencheu se perde. A nota da IA continua escondida até você voltar.") }
     }
 }
 

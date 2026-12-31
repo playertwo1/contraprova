@@ -69,4 +69,32 @@ class DificuldadeERubricasTest {
         val antiga = AvaliacaoConversa(emptyList(), 70, "r", emptyList(), 1)
         assertEquals(RUBRICA_CONSULTIVA, encontro("falta_interesse").copy(avaliacao = antiga).rubrica())
     }
+
+    @Test
+    fun rubricasEstaoNaVersao2EPromptNaV8() {
+        RUBRICAS_CONVERSA.forEach { r ->
+            assertEquals(r.id, 2, r.versao)
+        }
+        assertEquals("avaliador-conversa-v8", AvaliadorConversaIa.VERSAO_PROMPT)
+    }
+
+    @Test
+    fun tetoDescobertaRespeitaAlvoPorNivelEMantemLegado() {
+        val esperadoPlano = listOf(8, 11, 14, 17, 20)
+        assertEquals(esperadoPlano, (0..4).map { tetoDescoberta(it, 4, null) })
+        for (nivel in 1..3) {
+            assertEquals(4, alvoDescoberta(4, regrasNivel(nivel)))
+            assertEquals("nível $nivel", esperadoPlano, (0..4).map { tetoDescoberta(it, 4, regrasNivel(nivel)) })
+        }
+
+        // Nível 4: alvo min(total, 3) -> 3 de 4 dá 20.
+        assertEquals(3, alvoDescoberta(4, regrasNivel(4)))
+        assertEquals(2, alvoDescoberta(2, regrasNivel(4)))
+        assertEquals(listOf(8, 12, 16, 20, 20), (0..4).map { tetoDescoberta(it, 4, regrasNivel(4)) })
+
+        // Nível 5: alvo min(total, 2) -> 2 de 4 dá 20.
+        assertEquals(2, alvoDescoberta(4, regrasNivel(5)))
+        assertEquals(1, alvoDescoberta(1, regrasNivel(5)))
+        assertEquals(listOf(8, 14, 20, 20, 20), (0..4).map { tetoDescoberta(it, 4, regrasNivel(5)) })
+    }
 }

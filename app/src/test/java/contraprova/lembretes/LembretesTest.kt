@@ -214,11 +214,6 @@ class LembretesTest {
             error("não deve carregar métricas completas")
         }
 
-        override suspend fun concluirRevisao(
-            id: String,
-            agora: Long,
-        ) = error("não usado")
-
         override suspend fun registrarDiario(
             texto: String,
             pontoId: String?,
