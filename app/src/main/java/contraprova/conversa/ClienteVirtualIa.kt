@@ -73,7 +73,7 @@ class ClienteVirtualIa(
             } else {
                 ""
             }
-        val blocoContextoPrincipal =
+        val (blocoContextoPrincipal, contextoVisivelJson) =
             if (ehEncontro && situacao != null) {
                 val nivel = regras?.nivel ?: (sessao.nivelEncontro ?: 1).coerceIn(1, 5)
                 val contextoEncontro =
@@ -103,10 +103,12 @@ class ClienteVirtualIa(
                     } else {
                         ""
                     }
-                "SITUAÇÃO DO ENCONTRO: ${Json.encodeToString(contextoEncontro)}$orientacaoAbertura"
+                val contextoJson = Json.encodeToString(contextoEncontro)
+                "SITUAÇÃO DO ENCONTRO: $contextoJson$orientacaoAbertura" to contextoJson
             } else {
                 val dossieVisivel = filtrarDossieParaCliente(caso, persona)
-                "DOSSIÊ: ${Json.encodeToString(dossieVisivel)}"
+                val dossieJson = Json.encodeToString(dossieVisivel)
+                "DOSSIÊ: $dossieJson" to dossieJson
             }
         val posturaNivel = regras?.let { montarPosturaNivel(it, falasAnteriores + 1) }.orEmpty()
         val formatoEstado = if (regras == null) Json else JSON_ESTADO_NIVEL
@@ -174,10 +176,19 @@ class ClienteVirtualIa(
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             """.trimMargin()
         // Fala que viola formato, revelação de fatos ou regras locais de qualidade é rejeitada e regenerada dentro do limite de tentativas.
+        val (numerosPermitidos, tokensPermitidos) = extrairPermitidosDeContexto(contextoVisivelJson)
+        val fatosNaoRevelados = fatosOcultos.filter { it.id !in revelados }
+        val historicoAnterior = if (atualIncluida) historico.dropLast(1) else historico
+        val tetoLocal =
+            if (regras != null) {
+                classificarTetoLocalPergunta(texto, historicoAnterior, fatosNaoRevelados)
+            } else {
+                null
+            }
         var correcao = ""
         var ultimoProblemaFormato = false
         var ultimoProblemaRevelacao = false
-        // Primeira classificação da fala: a retentativa pode baixá-la, nunca subi-la para liberar um fato já recusado.
+        // Primeira classificação da fala limitada pelo teto local: a retentativa pode baixá-la, nunca subi-la.
         var tipoDaFala: TipoPergunta? = null
         repeat(TENTATIVAS_REVELACAO) {
             val schema = if (regras == null) SCHEMA_LEGADO else SCHEMA
@@ -190,7 +201,13 @@ class ClienteVirtualIa(
                 return@repeat
             }
             val tipoInformado = TipoPergunta.entries.find { it.name == resposta.tipoPergunta }
-            tipoDaFala = listOfNotNull(tipoDaFala, tipoInformado).minOrNull()
+            val tipoLimitado =
+                if (tipoInformado != null && tetoLocal != null) {
+                    minOf(tetoLocal, tipoInformado)
+                } else {
+                    tipoInformado
+                }
+            tipoDaFala = listOfNotNull(tipoDaFala, tipoLimitado).minOrNull()
             val problemaRev =
                 problemaRevelacao(
                     resposta.resposta,
@@ -199,6 +216,8 @@ class ClienteVirtualIa(
                     revelados,
                     regras,
                     tipoDaFala.takeIf { tipoInformado != null },
+                    numerosPermitidos,
+                    tokensPermitidos,
                 )
             val problemaQual =
                 if (problemaRev == null) {
@@ -311,8 +330,10 @@ internal const val TENTATIVAS_REVELACAO = 3
 
 /**
  * Devolve o motivo da rejeição, ou null se a fala é aceitável: no máximo um fato oculto novo declarado
- * e nenhum fato oculto ainda não revelado contado no texto sem estar declarado (texto x ids divergentes).
- * A checagem do texto é literal (descrição do fato); a correspondência semântica com o gatilho fica no prompt.
+ * e nenhum fato oculto ainda não revelado contado ou parafraseado no texto sem estar declarado.
+ * A checagem detecta substring literal, sobreposição de tokens significativos e números/percentuais
+ * distintivos, ignorando números e termos já presentes em [numerosPermitidos], [tokensPermitidos]
+ * ou em fatos já revelados/declarados.
  */
 internal fun problemaRevelacao(
     texto: String,
@@ -321,6 +342,8 @@ internal fun problemaRevelacao(
     jaRevelados: Set<String>,
     regras: RegrasNivel? = null,
     tipoPergunta: TipoPergunta? = null,
+    numerosPermitidos: Set<String> = emptySet(),
+    tokensPermitidos: Set<String> = emptySet(),
 ): String? {
     val idsValidos = fatosOcultos.map { it.id }.toSet()
     val novos = declarados.filter { it in idsValidos && it !in jaRevelados }.distinct()
@@ -331,12 +354,17 @@ internal fun problemaRevelacao(
         return "tipoPergunta ausente, desconhecido ou insuficiente para revelar fato neste nível. " +
             "Mantenha a classificação da fala atual, deixe fatosRevelados vazio e responda sem contar o fato"
     }
-    val normalizado = normalizarAlfanumerico(texto)
+    val idsIgnorados = jaRevelados + novos
+    val textosLiberados = fatosOcultos.filter { it.id in idsIgnorados }.map { it.descricao }
+    val (numerosLiberados, tokensLiberados) = extrairPermitidosDeContexto(*textosLiberados.toTypedArray())
     val vazados =
-        fatosOcultos.filter { fato ->
-            val descricao = normalizarAlfanumerico(fato.descricao)
-            fato.id !in jaRevelados && fato.id !in novos && descricao.length >= 12 && descricao in normalizado
-        }
+        fatosVazadosNoTexto(
+            texto = texto,
+            fatosOcultos = fatosOcultos,
+            ignorarIds = idsIgnorados,
+            numerosPermitidos = numerosPermitidos + numerosLiberados,
+            tokensPermitidos = tokensPermitidos + tokensLiberados,
+        )
     if (vazados.isNotEmpty()) {
         return "o texto da fala conta fato oculto que não foi declarado (${vazados.joinToString {
             it.id

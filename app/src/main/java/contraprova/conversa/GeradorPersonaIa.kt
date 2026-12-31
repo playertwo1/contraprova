@@ -1,16 +1,107 @@
 package contraprova.conversa
 
+import contraprova.caso.Balanco
 import contraprova.caso.Caso
+import contraprova.caso.Divida
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Garantia
+import contraprova.caso.Nivel
+import contraprova.caso.Pedido
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.normalizarAlfanumerico
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private const val TENTATIVAS_PERSONA = 3
+
+/** Recorte do [Caso] enviado ao gerador de persona: nunca inclui [Caso.fatosOcultos]. */
+@Serializable
+internal data class CasoParaPersona(
+    val id: String,
+    val empresa: Empresa,
+    val nivel: Nivel,
+    val incomum: Boolean,
+    val pedido: Pedido,
+    val dre: Dre,
+    val balanco: Balanco,
+    val fluxo: FluxoCaixa,
+    val dividas: List<Divida>,
+    val garantias: List<Garantia>,
+    val documentosFaltantes: List<String>,
+)
+
+internal fun casoParaPersona(caso: Caso): CasoParaPersona =
+    CasoParaPersona(
+        id = caso.id,
+        empresa = caso.empresa.copy(historia = sanitizarHistoriaEmpresa(caso.empresa.historia, caso.fatosOcultos)),
+        nivel = caso.nivel,
+        incomum = caso.incomum,
+        pedido = caso.pedido,
+        dre = caso.dre,
+        balanco = caso.balanco,
+        fluxo = caso.fluxo,
+        dividas = caso.dividas,
+        garantias = caso.garantias,
+        documentosFaltantes = caso.documentosFaltantes,
+    )
+
+/**
+ * Confere todos os campos textuais de [candidata] contra [caso.fatosOcultos], rejeitando vazamentos
+ * literais, por sobreposição de tokens significativos ou por números distintivos ausentes do dossiê visível.
+ */
+internal fun problemaVazamentoPersona(
+    candidata: PersonaCliente,
+    caso: Caso,
+    dossieJson: String = Json.encodeToString(casoParaPersona(caso)),
+): String? {
+    if (caso.fatosOcultos.isEmpty()) return null
+    val (numerosPermitidos, tokensPermitidos) = extrairPermitidosDeContexto(dossieJson)
+    val campos: List<Pair<String, String>> =
+        buildList {
+            add("nome" to candidata.nome)
+            add("cargo" to candidata.cargo)
+            add("temperamento" to candidata.temperamento)
+            add("estiloFala" to candidata.estiloFala)
+            add("naoAceita" to candidata.naoAceita)
+            add("historia" to candidata.historia)
+            add("quandoConfia" to candidata.quandoConfia)
+            add("quandoDesconfia" to candidata.quandoDesconfia)
+            add("aberturaTipica" to candidata.aberturaTipica)
+            candidata.prioridades.forEach { add("prioridades" to it) }
+            candidata.irritaCom.forEach { add("irritaCom" to it) }
+            candidata.objecoes.forEach { add("objecoes" to it) }
+            candidata.crencas.forEach { add("crencas" to it) }
+            candidata.sabe.forEach { add("sabe" to it) }
+            candidata.naoSabe.forEach { add("naoSabe" to it) }
+            candidata.pessoasEmVolta.forEach { add("pessoasEmVolta" to it) }
+            candidata.exemplosFala.forEach { par ->
+                add("exemplosFala.gerente" to par.gerente)
+                add("exemplosFala.cliente" to par.cliente)
+            }
+        }
+    for ((campo, texto) in campos) {
+        val vazados =
+            fatosVazadosNoTexto(
+                texto = texto,
+                fatosOcultos = caso.fatosOcultos,
+                numerosPermitidos = numerosPermitidos,
+                tokensPermitidos = tokensPermitidos,
+            )
+        if (vazados.isNotEmpty()) {
+            val ids = vazados.joinToString { it.id }
+            return "o campo '$campo' antecipou ou vazou fato oculto ($ids)"
+        }
+    }
+    return null
+}
 
 /** Confere se algum campo textual da [persona] contém identificadores pessoais ou bancários reais. */
 internal fun problemaDadosReaisPersona(persona: PersonaCliente): String? {
@@ -142,6 +233,7 @@ class GeradorPersonaIa(
                 }
             }
         val blocoAntirrepeticao = extrairRestricoesAntirrepeticao(parametros.personasRecentes)
+        val casoVisivelJson = Json.encodeToString(casoParaPersona(caso))
         val prompt =
             """
             |[PAPEL E OBJETIVO]
@@ -154,18 +246,18 @@ class GeradorPersonaIa(
             |- Em estiloFala, descreva ritmo, vocabulário e uma mania de fala, e termine com uma frase curta de exemplo entre aspas, dita por essa pessoa sobre a rotina, sem número, pedido de crédito nem pista de fato oculto.
             |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
             |- Preencha os campos de personalidade: historia (resumo curto da trajetória), crencas (2 a 3), sabe (3 ou mais itens concretos do cargo), naoSabe (2 ou mais pontos fora do domínio do cargo), pessoasEmVolta (1 a 2), quandoConfia, quandoDesconfia, aberturaTipica e exemplosFala (3 a 4 pares curtos {gerente, cliente} mostrando a voz da pessoa).
-            |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona nem em exemplosFala. Nenhum fato oculto pode aparecer em naoSabe.
+            |- Mantenha coerência com o dossiê, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona nem em exemplosFala. Nenhum fato oculto pode aparecer em naoSabe.
             |- Use SOMENTE conteúdo fictício: NUNCA inclua CPF, CNPJ, agência ou conta bancária, chave Pix (e-mail, telefone ou chave aleatória) nem nomes de bancos reais brasileiros em nenhum campo da persona.
             |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.$blocoFragmentosAutomaticos$blocoPersonalizacao$blocoAntirrepeticao
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             |
-            |Caso: ${Json.encodeToString(Caso.serializer(), caso)}
+            |Caso: $casoVisivelJson
             """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
         var correcao = ""
-        var ultimoProblemaDadosReais = false
+        var ultimoErroFinal = "Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo."
         repeat(TENTATIVAS_PERSONA) {
             val bruto = provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA)
             val dados =
@@ -202,23 +294,24 @@ class GeradorPersonaIa(
             }
             val dadosReais = problemaDadosReaisPersona(dados)
             if (dadosReais != null) {
-                ultimoProblemaDadosReais = true
+                ultimoErroFinal = "Não foi possível gerar uma persona com dados somente fictícios. Tente de novo."
                 correcao =
                     "\nA TENTATIVA ANTERIOR FOI REJEITADA: $dadosReais. Gere novamente usando somente dados e bancos fictícios, sem CPF, CNPJ, conta bancária, chave Pix ou nomes de bancos reais."
                 return@repeat
             }
+            val vazamento = problemaVazamentoPersona(dados, caso, casoVisivelJson)
+            if (vazamento != null) {
+                ultimoErroFinal = "Não foi possível gerar uma persona sem antecipar fatos ocultos do caso. Tente de novo."
+                correcao =
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $vazamento. Gere novamente a persona usando somente o dossiê público, sem mencionar nem antecipar fatos ocultos em nenhum campo."
+                return@repeat
+            }
             val repeticao = problemaRepeticaoPersona(dados, parametros.personasRecentes)
             if (repeticao == null) return dados
-            ultimoProblemaDadosReais = false
+            ultimoErroFinal = "Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo."
             correcao = "\nA TENTATIVA ANTERIOR FOI REJEITADA: $repeticao. Crie outra pessoa com nome, crenças e abertura diferentes."
         }
-        val mensagemFinal =
-            if (ultimoProblemaDadosReais) {
-                "Não foi possível gerar uma persona com dados somente fictícios. Tente de novo."
-            } else {
-                "Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo."
-            }
-        throw ErroIa(mensagemFinal)
+        throw ErroIa(ultimoErroFinal)
     }
 
     companion object {
