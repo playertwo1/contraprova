@@ -392,10 +392,12 @@ fun TelaResultado(
                 criterioDestaque?.let { destaque ->
                     CitacaoComRiscoResultado(destaque)
                 }
+                var confiancaMovida by rememberSaveable(sessao.id) { mutableStateOf<Int?>(null) }
                 BlocoConfianca(
                     sessao = sessao,
                     editavel = !somenteLeitura && !carregando,
                     onSessao = onSessao,
+                    aoMover = { confiancaMovida = it },
                 )
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 8.dp),
@@ -418,7 +420,16 @@ fun TelaResultado(
                         },
                     )
                     if (!somenteLeitura) {
-                        Botao(onConcluir, Modifier.fillMaxWidth(), enabled = !carregando) {
+                        Botao(
+                            onClick = {
+                                // Concluir fecha a edição: o valor já movido e à vista vale mesmo sem o toque em registrar.
+                                val movida = confiancaMovida
+                                if (movida != null && sessao.confiancaDepois == null) onSessao(sessao.copy(confiancaDepois = movida))
+                                onConcluir()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !carregando,
+                        ) {
                             Text("Concluir")
                         }
                     }
@@ -591,6 +602,7 @@ private fun BlocoConfianca(
     sessao: SessaoAnalise,
     editavel: Boolean,
     onSessao: (SessaoAnalise) -> Unit,
+    aoMover: (Int) -> Unit,
 ) {
     val tintas = LocalTintas.current
     var valor by rememberSaveable(sessao.id) {
@@ -651,7 +663,10 @@ private fun BlocoConfianca(
                 Text("Depois da contraprova, quão confiante você está na sua decisão? ${valor.toInt()}%")
                 Deslizante(
                     valor,
-                    { valor = it },
+                    {
+                        valor = it
+                        aoMover(it.toInt())
+                    },
                     modifier =
                         Modifier.semantics {
                             contentDescription = "Confiança depois da contraprova: ${valor.toInt()} por cento"

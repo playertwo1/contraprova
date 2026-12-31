@@ -8,6 +8,11 @@ import org.junit.Test
 
 /** M14: o critério e a pergunta, hipótese ou decisão citada se encontram nos dois sentidos. */
 class CitacoesResultadoTest {
+    @Test fun aspasEPontuacaoNaoSeparamACitacaoDoTexto() {
+        assertTrue(contemCitacao("Qual a receita líquida anual?", "“Receita líquida anual.”"))
+        assertFalse(contemCitacao("Qual a receita líquida anual?", "“Receita bruta anual.”"))
+    }
+
     @Test fun criterioEEvidenciaSeEncontramNosDoisSentidos() {
         val sessao =
             SessaoAnalise(

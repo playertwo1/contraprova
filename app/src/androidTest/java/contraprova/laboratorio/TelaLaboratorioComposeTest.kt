@@ -89,6 +89,8 @@ class TelaLaboratorioComposeTest {
         esperar("Execução incompleta")
 
         compose.onNodeWithText("Média das notas", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Sem divergências.").assertDoesNotExist()
+        compose.onNodeWithText("A comparação não terminou.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

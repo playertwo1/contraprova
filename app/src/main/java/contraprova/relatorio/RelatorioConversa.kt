@@ -185,8 +185,10 @@ private fun blocosResumoConversa(
             val fala = mensagensPorId[sessao.encerramentoMensagemId]?.texto ?: sessao.encerramentoMensagemId
             add(BlocoRelatorio.Paragrafo("O cliente desistiu depois desta fala: \"$fala\""))
         }
-        if (sessao.ehEncontro) {
-            val statusMissao = if (avaliacao.missaoCumprida == true) "Missão cumprida" else "Missão em aberto"
+        // Avaliação antiga não julgou a missão: sem resultado, o PDF não afirma nenhum, como na tela.
+        val missaoCumprida = avaliacao.missaoCumprida
+        if (sessao.ehEncontro && missaoCumprida != null) {
+            val statusMissao = if (missaoCumprida) "Missão cumprida" else "Missão em aberto"
             val detalhesMissao = listOfNotNull(avaliacao.justificativaMissao?.takeIf(String::isNotBlank))
             add(
                 BlocoRelatorio.BlocoDestaque(

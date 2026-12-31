@@ -923,7 +923,7 @@ fun App(
                                         abrirDe(Rota.ANALISE, Rota.MAPA)
                                     },
                                     onSecundaria = ::irParaAjustes,
-                                    carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it.id, it.atualizadaEm) },
+                                    carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it) },
                                     marcacao = marcacao,
                                     notaAntesDaIa = configApp.notaAntesDaIa,
                                     modeloAvaliador = modeloDoPapel(configApp, Papel.AVALIADOR),

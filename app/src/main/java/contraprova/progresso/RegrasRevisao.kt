@@ -200,6 +200,13 @@ fun adiarParaAmanha(
     return item.copy(proximaEm = maxOf(item.proximaEm, amanha), atualizadoEm = agora)
 }
 
+/** Só oferece adiar quando a data muda: quem já vence depois de amanhã não tem o que adiar. */
+fun podeAdiar(
+    item: ItemRevisao,
+    agora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+): Boolean = adiarParaAmanha(item, agora, zona).proximaEm != item.proximaEm
+
 /** Marca ou desmarca um item como suspenso. Itens concluídos permanecem inalterados. */
 fun alternarSuspensao(
     item: ItemRevisao,

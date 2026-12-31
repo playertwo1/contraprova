@@ -88,6 +88,7 @@ fun TelaAnalise(
     val scope = rememberCoroutineScope()
     var pergunta by rememberSaveable { mutableStateOf("") }
     var perguntasAoEnviar by rememberSaveable(inicial.id) { mutableStateOf<Int?>(null) }
+    var perguntaEnviada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val carregando = estado.carregandoInvestigacao
     val erroInvestigacao = estado.erroInvestigacao
     var textoNota by rememberSaveable { mutableStateOf("") }
@@ -108,7 +109,8 @@ fun TelaAnalise(
     LaunchedEffect(sessao.perguntas.size, carregando, perguntasAoEnviar) {
         val esperada = perguntasAoEnviar ?: return@LaunchedEffect
         if (sessao.perguntas.size > esperada) {
-            pergunta = ""
+            // O que foi escrito durante a espera é a próxima pergunta e fica no campo.
+            if (pergunta.trim() == perguntaEnviada) pergunta = ""
             perguntasAoEnviar = null
         } else if (!carregando) {
             perguntasAoEnviar = null
@@ -267,6 +269,7 @@ fun TelaAnalise(
         val texto = pergunta.trim()
         if (texto.isNotBlank() && !carregando) {
             perguntasAoEnviar = sessao.perguntas.size
+            perguntaEnviada = texto
             modelo.investigar(caso, investigador, texto)
         }
     }
@@ -631,7 +634,7 @@ private fun ResultadoNaAnalise(
                     } else {
                         scope.launch {
                             val concluida =
-                                sessao.copy(
+                                modelo.estado.value.sessao.copy(
                                     etapa = Etapa.CONCLUIDA,
                                     atualizadaEm = System.currentTimeMillis(),
                                 )

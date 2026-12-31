@@ -209,7 +209,7 @@ private val REGEX_CORTE_ORACAO = Regex("[.!?;]+")
 private val REGEX_NAO_LETRA_DIGITO_OU_CORTE = Regex("[^\\p{L}\\p{Nd}\\s|]")
 
 /** Aspas e pontuação saem para a evidência continuar sendo o mesmo trecho. */
-private fun normalizarAvaliacao(s: String): String =
+internal fun normalizarAvaliacao(s: String): String =
     normalizarSemAcentos(s)
         .replace(REGEX_NAO_LETRA_DIGITO, " ")
         .replace(REGEX_ESPACOS, " ")

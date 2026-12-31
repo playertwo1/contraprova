@@ -36,6 +36,7 @@ import contraprova.dados.DadosBackup
 import contraprova.dados.ModoTema
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.exportarBackup
+import contraprova.dados.lerBackup
 import contraprova.dados.montarBackup
 import contraprova.progresso.EntradaDiario
 import contraprova.progresso.ItemRevisao
@@ -44,6 +45,7 @@ import contraprova.progresso.MetricasD9
 import contraprova.progresso.RetencaoRevisao
 import contraprova.progresso.ServicoProgresso
 import contraprova.ui.ContraprovaTema
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,11 +55,11 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Backup inválido ou cifrado com senha errada, pela tela de Configurações. Nada pode ser gravado nos
- * repositórios nem na configuração. O seletor de arquivos é substituído por um registro falso que devolve
+ * Backup pela tela de Configurações. Importar arquivo inválido ou cifrado com senha errada não pode gravar nada nos
+ * repositórios nem na configuração; exportar por cima de um arquivo maior precisa gerar um backup que restaura. O seletor de arquivos é substituído por um registro falso que devolve
  * um arquivo temporário do cacheDir. Dados fictícios.
  */
-class ImportacaoInvalidaComposeTest {
+class BackupComposeTest {
     @get:Rule val compose = createComposeRule()
     private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
     private val arquivosTemporarios = mutableListOf<File>()
@@ -128,6 +130,25 @@ class ImportacaoInvalidaComposeTest {
         compose.onNodeWithText("Backup protegido por senha").assertIsDisplayed()
         compose.onAllNodesWithText("Prévia da importação").assertCountEquals(0)
         assertEquals(antes, instantaneo())
+    }
+
+    @Test fun exportarPorCimaDeArquivoMaiorGeraBackupQueRestaura() {
+        val uri = arquivoTemporario("x".repeat(TAMANHO_ANTIGO))
+        val destino = arquivosTemporarios.last()
+        runBlocking { casos.salvar(casoFicticio()) }
+        exibirTela(uri)
+
+        compose.onNodeWithText("Exportar backup").performClick()
+        compose.waitUntil("diálogo de exportação", LIMITE_ESPERA_MS) {
+            compose.onAllNodesWithText("Sem senha").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Exportar").performClick()
+        compose.waitUntil("backup exportado", LIMITE_ESPERA_MS) {
+            compose.onAllNodesWithText("Backup exportado.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertTrue("Sobrou conteúdo antigo: ${destino.length()} bytes", destino.length() < TAMANHO_ANTIGO)
+        assertEquals(listOf(casoFicticio()), lerBackup(destino.readText()).casos)
     }
 
     private fun importarEsperandoRejeicao(
@@ -241,6 +262,7 @@ class ImportacaoInvalidaComposeTest {
         private const val ERRO_SENHA = "Senha incorreta ou arquivo alterado."
         private const val SENHA_CORRETA = "senha-ficticia-correta"
         private const val SENHA_ERRADA = "senha-ficticia-errada"
+        private const val TAMANHO_ANTIGO = 1_000_000
         private const val LIMITE_ESPERA_MS = 20_000L
 
         // A senha passa pelo PBKDF2 (210 mil iterações): no emulator isso pode levar bem mais que a espera padrão.

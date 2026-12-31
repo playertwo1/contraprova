@@ -1,6 +1,7 @@
 package contraprova.progresso
 
 import contraprova.analise.ArquivoSessoes
+import contraprova.analise.Avaliacao
 import contraprova.analise.SessaoAnalise
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
@@ -75,6 +76,16 @@ class ReconciliacaoMapaTest {
             arquivo.salvarMapa(mapa("ciclo_caixa"))
             servico.mapaDaSessao("s", 6)
             assertEquals(0, arquivo.itens.size)
+        }
+
+    @Test fun mapaDaSessaoConcluidaDepoisDaNotaAbreSemRefazer() =
+        runBlocking {
+            arquivo.salvarMapa(mapa("ciclo_caixa"))
+            val avaliacao = Avaliacao(emptyList(), 70, emptyList(), emptyList(), emptyList(), emptyList(), avaliadaEm = 4)
+            val concluida = SessaoAnalise("s", "c", criadaEm = 1, atualizadaEm = 9, avaliacao = avaliacao)
+
+            assertEquals(mapa("ciclo_caixa"), servico.mapaDaSessao(concluida))
+            assertEquals(null, servico.mapaDaSessao(concluida.copy(avaliacao = avaliacao.copy(avaliadaEm = 8))))
         }
 
     private class ArquivoEmMemoria : ArquivoProgresso {

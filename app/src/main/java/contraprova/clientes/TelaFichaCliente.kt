@@ -19,6 +19,7 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.ClienteElenco
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.situacaoEncontro
+import contraprova.conversa.situacaoSemNota
 import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
 import contraprova.ui.Escala
@@ -179,7 +180,7 @@ internal fun TelaFichaCliente(
                         val status =
                             when {
                                 sessao.fichaPendente && sessao.avaliacao != null -> "Falta a sua nota"
-                                avaliacao == null -> "Em andamento"
+                                avaliacao == null -> sessao.situacaoSemNota()
                                 avaliacao.missaoCumprida == true -> "Nota ${avaliacao.total}/100 · Missão cumprida"
                                 avaliacao.missaoCumprida == false -> "Nota ${avaliacao.total}/100 · Missão em aberto"
                                 else -> "Nota ${avaliacao.total}/100"

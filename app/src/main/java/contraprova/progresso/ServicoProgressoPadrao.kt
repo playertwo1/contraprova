@@ -427,16 +427,19 @@ class ServicoProgressoPadrao(
         }
     }
 
-    /** Ao devolver o mapa, agenda o que ficou faltando (mapa salvo sem a agenda por uma falha). */
     override suspend fun mapaDaSessao(
         sessaoId: String,
         sessaoAtualizadaEm: Long?,
+    ): MapaPontosCegos? = mapaComAgenda(sessaoId) { sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm }
+
+    override suspend fun mapaDaSessao(sessao: SessaoAnalise): MapaPontosCegos? = mapaComAgenda(sessao.id) { mapaCorrespondeASessao(it, sessao) }
+
+    /** Ao devolver o mapa, agenda o que ficou faltando (mapa salvo sem a agenda por uma falha). */
+    private suspend fun mapaComAgenda(
+        sessaoId: String,
+        aindaVale: (MapaPontosCegos) -> Boolean,
     ): MapaPontosCegos? {
-        val mapa =
-            arquivo.mapaPorSessao(sessaoId)?.takeIf {
-                sessaoAtualizadaEm == null || it.sessaoAtualizadaEm == sessaoAtualizadaEm
-            }
-                ?: return null
+        val mapa = arquivo.mapaPorSessao(sessaoId)?.takeIf(aindaVale) ?: return null
         if (mapa.esquecidos.isEmpty()) return mapa
         val candidatas = mapa.esquecidos.flatMap { listOf("${mapa.sessaoId}:$it", it) }.distinct()
         // Checagem barata primeiro: consulta indexada só pelas chaves candidatas, sem ler nem decodificar a tabela.

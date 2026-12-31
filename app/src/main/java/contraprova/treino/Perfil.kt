@@ -61,6 +61,8 @@ private data class Observacao(
     /** 0 = leve, 1 = grave. */
     val gravidade: Double,
     val chave: String,
+    /** Ponto esquecido numa análise; a revisão do mesmo ponto usa a mesma chave, mas não é outra análise. */
+    val esquecidoEmAnalise: Boolean = false,
 )
 
 private val PONTO_COMPETENCIA: Map<String, Competencia> =
@@ -209,12 +211,14 @@ private fun observacoes(
                         desempenho = 0.0,
                         gravidade = 0.9,
                         chave = id,
+                        esquecidoEmAnalise = true,
                     ),
                 )
             }
         }
         revisoes.forEach { item ->
-            val em = if (item.proximaEm <= agora) item.proximaEm else agora
+            // A prática foi na última resposta, não na data em que a revisão vence. Item antigo não guarda essa hora.
+            val em = minOf(agora, item.atualizadoEm.takeIf { it > 0L } ?: item.proximaEm)
             when (item.origem) {
                 OrigemRevisao.PONTO_CEGO -> {
                     val id =
@@ -300,8 +304,12 @@ private fun motivo(
     val top = base.groupingBy { it.chave }.eachCount().maxBy { it.value }
     val ponto = pontoDoCatalogo(top.key)
     if (ponto != null) {
-        val vezes = if (top.value == 1) "1 análise" else "${top.value} análises"
-        return "${ponto.texto} apareceu como ponto esquecido em $vezes."
+        val analises = base.count { it.chave == top.key && it.esquecidoEmAnalise }
+        return when {
+            analises == 0 -> "${ponto.texto} está nas suas revisões."
+            analises == 1 -> "${ponto.texto} apareceu como ponto esquecido em 1 análise."
+            else -> "${ponto.texto} apareceu como ponto esquecido em $analises análises."
+        }
     }
     val media = (todas.map { it.desempenho }.average() * 100).toInt()
     val vezes = if (todas.size == 1) "1 registro" else "${todas.size} registros"

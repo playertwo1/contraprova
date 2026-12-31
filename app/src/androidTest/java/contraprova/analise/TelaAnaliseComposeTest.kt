@@ -824,6 +824,86 @@ class TelaAnaliseComposeTest {
         compose.onNodeWithText("Há atraso com fornecedores?").assertExists()
     }
 
+    @Test fun perguntaEscritaDuranteAEsperaContinuaNoCampo() {
+        val salva = SessaoAnalise("sessao-proxima-pergunta", "caso-ficticio", criadaEm = 1, atualizadaEm = 10)
+        val resposta = CompletableDeferred<Pergunta>()
+        val investigador =
+            object : Investigador {
+                override suspend fun perguntar(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                    texto: String,
+                ) = resposta.await()
+
+                override fun sugestoes(
+                    caso: Caso,
+                    sessao: SessaoAnalise,
+                ) = emptyList<String>()
+            }
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigador,
+                arquivo = ArquivoMemoria(salva),
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Investigar").fetchSemanticsNodes().isNotEmpty() }
+        val campo = compose.onNode(hasSetTextAction() and hasText("Pergunte sobre o caso"))
+        campo.performTextInput("Como está o caixa?")
+        compose.onNodeWithContentDescription("Enviar pergunta").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Investigando…").fetchSemanticsNodes().isNotEmpty() }
+        campo.performTextReplacement("E o estoque?")
+
+        resposta.complete(Pergunta("p1", "Como está o caixa?", "O caixa ficou positivo.", emptyList(), 30L))
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("O caixa ficou positivo.").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(hasSetTextAction() and hasText("E o estoque?")).assertExists()
+    }
+
+    @Test fun concluirGuardaAConfiancaMovidaSemRegistrar() {
+        val avaliacao = Avaliacao(emptyList(), 82, listOf("Margem estável"), emptyList(), emptyList(), emptyList(), avaliadaEm = 5L)
+        val salva =
+            SessaoAnalise(
+                id = "sessao-confianca-movida",
+                casoId = "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                decisao = Decisao(OpcaoDecisao.APROVAR, "Margem operacional consistente.", confianca = 50),
+                confiancaAntes = 50,
+                avaliacao = avaliacao,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        val arquivo = ArquivoMemoria(salva)
+        val saidas = AtomicInteger()
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = salva,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = { saidas.incrementAndGet() },
+            )
+        }
+        val controle = hasContentDescription("Confiança depois da contraprova: 50 por cento")
+        compose.waitUntil(10_000) { compose.onAllNodes(controle).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(controle).performSemanticsAction(SemanticsActions.SetProgress) { it(80f) }
+        compose.onNodeWithText("Concluir").performScrollTo().performClick()
+        compose.waitUntil(10_000) { saidas.get() == 1 }
+
+        assertEquals(80, arquivo.sessao?.confiancaDepois)
+        assertEquals(Etapa.CONCLUIDA, arquivo.sessao?.etapa)
+    }
+
     @Test fun folhaDossieSobreviveRecriacaoNaAnalise() {
         val restauracao = StateRestorationTester(compose)
         val salva =

@@ -285,6 +285,9 @@ val EMOCOES_CLIENTE: List<String> =
     val ehEncontro: Boolean get() = origem == OrigemConversa.ENCONTRO
 }
 
+/** Situação na lista de um encontro que ainda não tem nota. */
+internal fun SessaoConversa.situacaoSemNota(): String = if (encerramento.isNullOrBlank()) "Em andamento" else "Encerrado · falta avaliar"
+
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */
 const val VERSAO_PROMPT_CONVERSA = "${ClienteVirtualIa.VERSAO_PROMPT}+${AvaliadorConversaIa.VERSAO_PROMPT}"
 

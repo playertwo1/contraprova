@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import contraprova.dados.RegistroFalhas
+import contraprova.dados.gravarNoDestino
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
@@ -261,23 +261,14 @@ private class EstadoExportacaoRelatorio(
         mensagemStatus = "Gerando PDF…"
         scope.launch {
             try {
-                val bytes =
+                gravarNoDestino(context.contentResolver, uri) {
                     withContext(Dispatchers.IO) {
                         RenderizadorPdfAndroid.gerarBytes(relatorio, secoesSelecionadas)
                     }
-                withContext(Dispatchers.IO) {
-                    // "wt" trunca: sem isso, substituir um PDF maior deixa sobras do antigo no fim do arquivo.
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { saida ->
-                        saida.write(bytes)
-                        saida.flush()
-                    } ?: error("Não foi possível abrir o destino escolhido.")
                 }
                 statusErro = false
                 mensagemStatus = "PDF salvo localmente."
             } catch (e: Exception) {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-                }
                 if (e is CancellationException) throw e
                 RegistroFalhas.registrar("salvar relatório pdf", e)
                 statusErro = true
