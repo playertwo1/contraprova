@@ -133,6 +133,7 @@ class ClienteVirtualIa(
             |[FIDELIDADE AO CONTEXTO E ANTI-ALUCINAÇÃO]
             |- Use SOMENTE informações sustentadas pelo DOSSIÊ, pela PERSONA, pelo HISTÓRICO e pelos fatos ocultos já revelados.
             |- NUNCA invente números, contratos, taxas, regras bancárias, saldos ou acontecimentos que não estejam no contexto fornecido.
+            |- Use SOMENTE conteúdo fictício: NUNCA mencione, invente ou repita CPF, CNPJ, agência ou conta bancária, chave Pix (e-mail, telefone ou chave aleatória) nem nomes de bancos reais brasileiros (como Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica, Nubank, Inter, BTG, Safra, Sicredi, Sicoob, C6 etc.). Quando precisar citar um banco, use apenas o banco fictício do contexto ou termos genéricos ("outro banco", "meu banco atual").
             |- Se o gerente perguntar um dado específico que não existe no dossiê nem corresponde a um fato oculto, ou que esteja em naoSabe, responda naturalmente no personagem dizendo que não tem esse número exato de cabeça ou que precisa confirmar com a contabilidade/sócio, sem fabricar dados.
             |
             |[REGRAS ESTRITAS DE REVELAÇÃO DE FATOS OCULTOS]
@@ -232,7 +233,7 @@ class ClienteVirtualIa(
             val criterioRevelacao =
                 if (regras == null) "somente se o gatilho corresponder à fala atual" else "respeitando a exigência do nível para a fala atual"
             correcao =
-                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos, sem dados pessoais ou nomes de bancos reais e usando emoção da lista permitida."
         }
         val mensagemFinal =
             when {
@@ -257,7 +258,7 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v7"
+        const val VERSAO_PROMPT = "cliente-virtual-v8"
         internal const val SCHEMA_LEGADO = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
         const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"},"tipoPergunta":{"type":"string","enum":["NENHUMA","ABERTA","DIRECIONADA","INVESTIGATIVA","TECNICA_COM_IMPACTO"]},"tipoEncerramento":{"type":"string","enum":["","ACORDO","DESISTENCIA"]}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca","tipoPergunta","tipoEncerramento"],"additionalProperties":false}"""
     }

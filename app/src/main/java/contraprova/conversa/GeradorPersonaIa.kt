@@ -10,7 +10,37 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-private const val TENTATIVAS_PERSONA_ANTIRREPETICAO = 2
+private const val TENTATIVAS_PERSONA = 3
+
+/** Confere se algum campo textual da [persona] contém identificadores pessoais ou bancários reais. */
+internal fun problemaDadosReaisPersona(persona: PersonaCliente): String? {
+    val campos =
+        buildList {
+            add(persona.nome)
+            add(persona.cargo)
+            add(persona.temperamento)
+            add(persona.estiloFala)
+            addAll(persona.prioridades)
+            addAll(persona.irritaCom)
+            addAll(persona.objecoes)
+            add(persona.naoAceita)
+            add(persona.historia)
+            addAll(persona.crencas)
+            addAll(persona.sabe)
+            addAll(persona.naoSabe)
+            addAll(persona.pessoasEmVolta)
+            add(persona.quandoConfia)
+            add(persona.quandoDesconfia)
+            add(persona.aberturaTipica)
+            persona.exemplosFala.forEach {
+                add(it.gerente)
+                add(it.cliente)
+            }
+        }
+    val categorias = campos.flatMap(::detectarDadosBancariosReais).distinct()
+    if (categorias.isEmpty()) return null
+    return "incluiu dados pessoais ou bancários reais (${categorias.joinToString { it.rotulo }})"
+}
 
 /** Confere se [candidata] repete nome, abertura típica ou todas as crenças de alguma das últimas 5 personas (C28.4). */
 internal fun problemaRepeticaoPersona(
@@ -125,6 +155,7 @@ class GeradorPersonaIa(
             |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
             |- Preencha os campos de personalidade: historia (resumo curto da trajetória), crencas (2 a 3), sabe (3 ou mais itens concretos do cargo), naoSabe (2 ou mais pontos fora do domínio do cargo), pessoasEmVolta (1 a 2), quandoConfia, quandoDesconfia, aberturaTipica e exemplosFala (3 a 4 pares curtos {gerente, cliente} mostrando a voz da pessoa).
             |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona nem em exemplosFala. Nenhum fato oculto pode aparecer em naoSabe.
+            |- Use SOMENTE conteúdo fictício: NUNCA inclua CPF, CNPJ, agência ou conta bancária, chave Pix (e-mail, telefone ou chave aleatória) nem nomes de bancos reais brasileiros em nenhum campo da persona.
             |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.$blocoFragmentosAutomaticos$blocoPersonalizacao$blocoAntirrepeticao
             |
             |[FORMATO DE SAÍDA]
@@ -134,8 +165,8 @@ class GeradorPersonaIa(
             """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
         var correcao = ""
-        val maxTentativas = if (parametros.personasRecentes.isEmpty()) 1 else TENTATIVAS_PERSONA_ANTIRREPETICAO
-        repeat(maxTentativas) {
+        var ultimoProblemaDadosReais = false
+        repeat(TENTATIVAS_PERSONA) {
             val bruto = provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA)
             val dados =
                 try {
@@ -169,11 +200,25 @@ class GeradorPersonaIa(
             ) {
                 throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
             }
+            val dadosReais = problemaDadosReaisPersona(dados)
+            if (dadosReais != null) {
+                ultimoProblemaDadosReais = true
+                correcao =
+                    "\nA TENTATIVA ANTERIOR FOI REJEITADA: $dadosReais. Gere novamente usando somente dados e bancos fictícios, sem CPF, CNPJ, conta bancária, chave Pix ou nomes de bancos reais."
+                return@repeat
+            }
             val repeticao = problemaRepeticaoPersona(dados, parametros.personasRecentes)
             if (repeticao == null) return dados
+            ultimoProblemaDadosReais = false
             correcao = "\nA TENTATIVA ANTERIOR FOI REJEITADA: $repeticao. Crie outra pessoa com nome, crenças e abertura diferentes."
         }
-        throw ErroIa("Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo.")
+        val mensagemFinal =
+            if (ultimoProblemaDadosReais) {
+                "Não foi possível gerar uma persona com dados somente fictícios. Tente de novo."
+            } else {
+                "Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo."
+            }
+        throw ErroIa(mensagemFinal)
     }
 
     companion object {

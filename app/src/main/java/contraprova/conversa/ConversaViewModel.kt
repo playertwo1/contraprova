@@ -31,6 +31,7 @@ data class EstadoTelaConversa(
     val carregandoDicaIa: Boolean = false,
     val erroDicaIa: ErroIa? = null,
     val editandoMensagemId: String? = null,
+    val avisoDadosReais: AvisoDadosReais? = null,
 )
 
 /** Dados da fala em edição; nulo quando nada está sendo editado. */
@@ -99,7 +100,14 @@ class ConversaViewModel(
     fun editar(texto: String) {
         salvo[CHAVE_RASCUNHO] = texto
         if (texto.isBlank()) ritmoAcumulado = null
-        _estado.value = _estado.value.copy(texto = texto)
+        val atual = _estado.value
+        val avisoAtualizado =
+            if (atual.avisoDadosReais != null) {
+                detectarDadosBancariosReais(texto).takeIf { it.isNotEmpty() }?.let(::criarAvisoDadosReais)
+            } else {
+                null
+            }
+        _estado.value = atual.copy(texto = texto, avisoDadosReais = avisoAtualizado)
     }
 
     /** Entra no modo de edição inline de uma fala enviada do gerente, preservando o rascunho prévio. */
@@ -122,6 +130,7 @@ class ConversaViewModel(
                 editandoMensagemId = mensagemId,
                 texto = contexto.textoOriginal,
                 erro = null,
+                avisoDadosReais = null,
                 folhaDicaAberta = false,
                 carregandoDicaIa = false,
             )
@@ -142,6 +151,7 @@ class ConversaViewModel(
                 editandoMensagemId = null,
                 texto = rascunhoPrevio,
                 erro = null,
+                avisoDadosReais = null,
             )
     }
 
@@ -268,6 +278,7 @@ class ConversaViewModel(
             atual.copy(
                 sessao = atualizada,
                 texto = limpa,
+                avisoDadosReais = null,
                 folhaDicaAberta = false,
                 carregandoDicaIa = false,
             )
@@ -296,10 +307,19 @@ class ConversaViewModel(
         val emEdicao = editandoId != null
         val limiteFalas = atual.sessao.limiteDeFalas(cliente.limiteFalas)
         if (!podeEnviar(atual.sessao, limiteFalas, atual.texto, atual.carregando, editando = emEdicao)) return
+        val fala = atual.texto.trim()
+        val dadosReais = detectarDadosBancariosReais(fala)
+        if (dadosReais.isNotEmpty()) {
+            _estado.value =
+                atual.copy(
+                    avisoDadosReais = criarAvisoDadosReais(dadosReais),
+                    erro = null,
+                )
+            return
+        }
         val sessaoBase = if (editandoId != null) retrocederAntesDe(atual.sessao, editandoId) ?: return else atual.sessao
         dicaIaPendente?.cancel()
         dicaIaPendente = null
-        val fala = atual.texto.trim()
         val idFala = UUID.randomUUID().toString()
         val ritmoEnviado = ritmoAcumulado
         salvo[CHAVE_FALA_ENVIADA] = idFala
@@ -322,6 +342,7 @@ class ConversaViewModel(
                 sessao = base,
                 texto = "",
                 erro = null,
+                avisoDadosReais = null,
                 carregando = true,
                 folhaDicaAberta = false,
                 carregandoDicaIa = false,
