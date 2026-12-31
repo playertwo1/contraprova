@@ -1,5 +1,7 @@
 package contraprova.treino
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.CreationExtras
 import contraprova.caso.ArquivoMemoria
 import contraprova.caso.Caso
 import contraprova.caso.GeradorControlado
@@ -21,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -158,7 +161,10 @@ class TreinoViewModelTest {
         }
 
     @Test fun atualizarRecomendacaoPreservaRecomendacaoNoEstado() {
-        val modelo = TreinoViewModel.Factory(GeradorControlado(casoTeste()), ArquivoMemoria()).create(TreinoViewModel::class.java)
+        val modelo =
+            TreinoViewModel
+                .Factory(GeradorControlado(casoTeste()), ArquivoMemoria())
+                .create(TreinoViewModel::class.java, CreationExtras.Empty)
         val rec =
             RecomendacaoDia(
                 competencia = Competencia.entries.first(),
@@ -168,5 +174,14 @@ class TreinoViewModelTest {
             )
         modelo.atualizarRecomendacao(rec)
         assertEquals(rec, modelo.estado.value.recomendacao)
+    }
+
+    @Test fun factoryRejeitaClasseIncompativel() {
+        class OutroViewModel : ViewModel()
+
+        val fabrica = TreinoViewModel.Factory(GeradorControlado(casoTeste()), ArquivoMemoria())
+        assertThrows(IllegalArgumentException::class.java) {
+            fabrica.create(OutroViewModel::class.java, CreationExtras.Empty)
+        }
     }
 }

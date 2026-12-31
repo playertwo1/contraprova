@@ -133,7 +133,7 @@ class ClientesEncontrosUiTest {
 
     @Test
     fun paresProibidosExplicamMotivoEFicamForaDosPermitidos() {
-        assertEquals(5, PARES_PROIBIDOS_ENCONTRO.size)
+        assertEquals(9, PARES_PROIBIDOS_ENCONTRO.size)
         PARES_PROIBIDOS_ENCONTRO.keys.forEach { (clienteId, situacaoId) ->
             assertFalse(parEncontroPermitido(clienteId, situacaoId))
             val motivo = motivoParProibido(clienteId, situacaoId)

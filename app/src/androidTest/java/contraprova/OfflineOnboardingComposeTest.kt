@@ -408,11 +408,6 @@ class OfflineOnboardingComposeTest {
 
         override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
 
-        override suspend fun concluirRevisao(
-            id: String,
-            agora: Long,
-        ) = Unit
-
         override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
 
         override suspend fun registrarDiario(
@@ -455,11 +450,6 @@ class OfflineOnboardingComposeTest {
             override suspend fun metricas(agora: Long): MetricasD9 = MetricasD9(0, 3)
 
             override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
-
-            override suspend fun concluirRevisao(
-                id: String,
-                agora: Long,
-            ) = Unit
 
             override suspend fun retencaoRevisoes(): RetencaoRevisao = RetencaoRevisao(0)
 
