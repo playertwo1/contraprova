@@ -3,12 +3,13 @@ package contraprova.treino
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.caso.ExecutorGeracaoCaso
 import contraprova.caso.GeradorCaso
 import contraprova.caso.Nivel
-import contraprova.caso.fabricaViewModel
 import contraprova.ia.ErroIa
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,5 +61,5 @@ class TreinoViewModel(
     class Factory(
         gerador: GeradorCaso,
         arquivo: ArquivoCasos,
-    ) : ViewModelProvider.Factory by fabricaViewModel({ TreinoViewModel(gerador, arquivo) })
+    ) : ViewModelProvider.Factory by viewModelFactory({ initializer { TreinoViewModel(gerador, arquivo) } })
 }
