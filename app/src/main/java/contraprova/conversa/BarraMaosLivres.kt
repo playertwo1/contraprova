@@ -164,7 +164,7 @@ internal fun TelaMaosLivres(
                 descricaoVoltar = "Sair do modo mãos livres",
             ) {
                 Text(
-                    "$falas de $limiteFalas falas",
+                    "$falas de ${sessao.limiteDeFalas(limiteFalas)} falas",
                     Modifier.padding(end = 10.dp),
                     style = Escala.apoio,
                 )

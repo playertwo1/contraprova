@@ -17,7 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +33,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.caso.Caso
 import contraprova.clientes.encurtarFala
+import contraprova.clientes.resumoNivel
+import contraprova.ui.Apoio
 import contraprova.ui.ApoioNoBloco
 import contraprova.ui.BlocoTinta
 import contraprova.ui.Botao
@@ -43,12 +48,16 @@ import contraprova.ui.Fio
 import contraprova.ui.LocalTintas
 import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
+import contraprova.ui.PainelErroLocal
 import contraprova.ui.ParDeBotoes
 import contraprova.ui.Raios
+import contraprova.ui.Secao
 import contraprova.ui.Tela
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 internal class PersonaViewModel(
     private val caso: Caso,
@@ -144,8 +153,43 @@ fun TelaPersona(
     var temperamentoEscolhido by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
     var objecaoPersonalizada by rememberSaveable(inicial.id) { mutableStateOf("") }
     val podePersonalizar = sessao.mensagens.isEmpty()
+    var nivel by rememberSaveable(inicial.id) { mutableIntStateOf(inicial.nivelDificuldade ?: nivelSugerido(caso.nivel)) }
+    val escopo = rememberCoroutineScope()
+    var salvandoNivel by remember(inicial.id) { mutableStateOf(false) }
+    var erroNivel by rememberSaveable(inicial.id) { mutableStateOf(false) }
     val persona = sessao.persona
     val tintas = LocalTintas.current
+
+    fun comecar() {
+        if (salvandoNivel || carregando) return
+        if (!podePersonalizar || sessao.nivelDificuldade == nivel) {
+            onComecar(sessao)
+            return
+        }
+        salvandoNivel = true
+        erroNivel = false
+        escopo.launch {
+            val preparada =
+                try {
+                    val atual = arquivo.buscar(sessao.id) ?: sessao
+                    if (atual.mensagens.isNotEmpty()) {
+                        atual
+                    } else {
+                        atual
+                            .copy(nivelDificuldade = nivel, atualizadaEm = maxOf(System.currentTimeMillis(), atual.atualizadaEm))
+                            .also { arquivo.salvar(it) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    erroNivel = true
+                    return@launch
+                } finally {
+                    salvandoNivel = false
+                }
+            onComecar(preparada)
+        }
+    }
 
     fun gerarPersona() {
         modelo.gerar(
@@ -180,13 +224,13 @@ fun TelaPersona(
                             BotaoContorno(
                                 onClick = ::gerarPersona,
                                 modifier = Modifier.weight(0.8f),
-                                enabled = !carregando,
+                                enabled = !carregando && !salvandoNivel,
                             ) { Text("Trocar") }
                         }
                         Botao(
-                            onClick = { onComecar(sessao) },
+                            onClick = ::comecar,
                             modifier = Modifier.weight(1f),
-                            enabled = !carregando,
+                            enabled = !carregando && !salvandoNivel,
                         ) { Text("Começar") }
                     }
                 }
@@ -258,6 +302,26 @@ fun TelaPersona(
                 }
             }
 
+            if (persona != null && podePersonalizar) {
+                Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
+                    Secao("Nível de dificuldade")
+                    Fileira(entreLinhas = Espacamento.xs) {
+                        (1..5).forEach { opcao ->
+                            ChipEscolha(
+                                "Nível $opcao",
+                                nivel == opcao,
+                                { nivel = opcao },
+                                enabled = !carregando && !salvandoNivel,
+                            )
+                        }
+                    }
+                    Apoio(resumoNivel(nivel))
+                    if (erroNivel) {
+                        PainelErroLocal("Não foi possível salvar o nível. Toque em Começar para tentar de novo.")
+                    }
+                }
+            }
+
             if (podePersonalizar) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (persona != null) Fio()
@@ -270,14 +334,14 @@ fun TelaPersona(
                             "Aleatório",
                             temperamentoEscolhido == null,
                             { temperamentoEscolhido = null },
-                            enabled = !carregando,
+                            enabled = !carregando && !salvandoNivel,
                         )
                         TEMPERAMENTOS_PERSONA.forEach { opcao ->
                             ChipEscolha(
                                 opcao,
                                 temperamentoEscolhido == opcao,
                                 { temperamentoEscolhido = opcao },
-                                enabled = !carregando,
+                                enabled = !carregando && !salvandoNivel,
                             )
                         }
                     }
@@ -287,7 +351,7 @@ fun TelaPersona(
                         label = { Text("Objeção específica (opcional)") },
                         placeholder = { Text("Ex.: resistência a oferecer garantia real") },
                         singleLine = true,
-                        enabled = !carregando,
+                        enabled = !carregando && !salvandoNivel,
                         shape = RoundedCornerShape(Raios.campo),
                         colors =
                             OutlinedTextFieldDefaults.colors(

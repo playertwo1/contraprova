@@ -107,7 +107,7 @@ fun TelaConversa(
     atrasoReaberturaMicrofoneMs: Long = ATRASO_REABERTURA_MICROFONE_MS,
 ) {
     val modelo =
-        viewModel(key = "conversa-${inicial.id}") {
+        viewModel(key = "conversa-${inicial.id}${inicial.nivelDificuldade?.let { "-$it" }.orEmpty()}") {
             ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa, salvo = createSavedStateHandle())
         }
     DisposableEffect(modelo, onSessao) {
@@ -161,7 +161,8 @@ fun TelaConversa(
                 .withIndex()
                 .associate { (indice, fala) -> fala.id to indice + 1 }
         }
-    val fechado = sessao.fechada(cliente.limiteFalas)
+    val limiteFalas = sessao.limiteDeFalas(cliente.limiteFalas)
+    val fechado = sessao.fechada(limiteFalas)
     val situacao = remember(sessao.ehEncontro, sessao.situacaoId) { if (sessao.ehEncontro) situacaoEncontro(sessao.situacaoId) else null }
     val edicao = remember(sessao, estado.editandoMensagemId) { estado.edicao() }
     val mostrarCompositor = !fechado || edicao != null
@@ -265,7 +266,7 @@ fun TelaConversa(
         LaunchedEffect(semEspaco) { rolagemEntrada.scrollTo(0) }
 
         val entradaCompositor: @Composable () -> Unit = {
-            val podeEnviarAgora = podeEnviar(sessao, cliente.limiteFalas, estado.texto, estado.carregando, editando = edicao != null)
+            val podeEnviarAgora = podeEnviar(sessao, limiteFalas, estado.texto, estado.carregando, editando = edicao != null)
             val mostrarAvaliar = podeAvaliar(sessao) && !estado.carregando && edicao == null
             val comTeclado = mostrarCompositor && !maosLivresVisivel
 
@@ -333,7 +334,14 @@ fun TelaConversa(
                     )
                 }
             }
-            sessao.encerramento?.let { Text("O cliente encerrou: $it", style = Escala.apoio) }
+            sessao.encerramento?.let { motivo ->
+                Text("O cliente encerrou: $motivo", style = Escala.apoio)
+                if (sessao.tipoEncerramento == TipoEncerramento.DESISTENCIA) {
+                    sessao.mensagens
+                        .firstOrNull { it.id == sessao.encerramentoMensagemId && it.autor == Autor.GERENTE }
+                        ?.let { Text("Encerrou depois desta fala: “${it.texto}”", style = Escala.apoio) }
+                }
+            }
             if (!semEspaco && (comTeclado || mostrarAvaliar)) {
                 Row(
                     Modifier.fillMaxWidth(),

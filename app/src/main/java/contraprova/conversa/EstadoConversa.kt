@@ -6,6 +6,14 @@ import java.util.Locale
 
 fun falasDoGerente(sessao: SessaoConversa): Int = sessao.mensagens.count { it.autor == Autor.GERENTE }
 
+/** Valida encerramentos propostos pelo cliente, reservando cansaço para o controle de falas do app. */
+internal fun RegrasNivel.validarEncerramento(tipo: TipoEncerramento?): TipoEncerramento? =
+    when (tipo) {
+        TipoEncerramento.ACORDO -> tipo
+        TipoEncerramento.DESISTENCIA -> tipo.takeIf { podeDesistir }
+        else -> null
+    }
+
 /** O cliente encerrou ou o gerente gastou todas as falas. */
 internal fun SessaoConversa.fechada(limiteFalas: Int): Boolean = encerramento != null || falasDoGerente(this) >= limiteFalas
 
@@ -80,9 +88,9 @@ fun retrocederAntesDe(
             it.mensagemGerenteId in idsMantidos && it.mensagemClienteId in idsMantidos
         }
     val estadoRestaurado =
-        if (sessao.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasMantidas.isNotEmpty()) {
+        if (sessao.regras != null || sessao.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasMantidas.isNotEmpty()) {
             EstadoMentalCliente(
-                confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
+                confianca = (ultimaCliente?.confiancaApos ?: sessao.confiancaDePartida).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
                 emocao = humorAnterior,
                 preocupacaoAberta = ultimaCliente?.preocupacaoApos,
             )
@@ -94,6 +102,8 @@ fun retrocederAntesDe(
         fatosRevelados = fatosMantidos,
         humor = humorAnterior,
         encerramento = null,
+        tipoEncerramento = null,
+        encerramentoMensagemId = null,
         estadoMental = estadoRestaurado,
         mudancasConfianca = mudancasMantidas,
     )

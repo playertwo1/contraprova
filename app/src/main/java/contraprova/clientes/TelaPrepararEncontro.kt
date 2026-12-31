@@ -22,10 +22,12 @@ import contraprova.conversa.OrigemConversa
 import contraprova.conversa.SITUACOES_ENCONTRO
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.SituacaoEncontro
+import contraprova.conversa.TipoPergunta
 import contraprova.conversa.VERSAO_CONTEUDO_ENCONTROS
 import contraprova.conversa.escolherProximaAbertura
 import contraprova.conversa.motivoParProibido
 import contraprova.conversa.parEncontroPermitido
+import contraprova.conversa.regrasNivel
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.Cartao
@@ -89,6 +91,7 @@ internal fun criarSessaoEncontro(
         clienteId = cliente.id,
         situacaoId = situacao.id,
         nivelEncontro = nivel.coerceIn(1, 5),
+        nivelDificuldade = nivel.coerceIn(1, 5),
         versaoConteudo = VERSAO_CONTEUDO_ENCONTROS,
         treinadorLigado = treinadorLigado,
         aberturaIndice = indiceAbertura,
@@ -121,14 +124,20 @@ internal fun textoQuemAbre(autor: Autor): String =
         Autor.GERENTE -> "Você abre a conversa"
     }
 
-private fun resumoNivel(nivel: Int): String =
-    when (nivel) {
-        1 -> "Nível 1 · Mais aberto e direto na conversa."
-        2 -> "Nível 2 · Pede clareza antes de se abrir."
-        3 -> "Nível 3 · Equilíbrio entre objeções e escuta."
-        4 -> "Nível 4 · Exigente com números e argumentos."
-        else -> "Nível 5 · Resistência máxima e objeções firmes."
-    }
+internal fun resumoNivel(nivel: Int): String {
+    val regras = regrasNivel(nivel)
+    val objecoes = if (regras.objecoesAtivas == 1) "1 objeção" else "${regras.objecoesAtivas} objeções"
+    val pergunta =
+        when (regras.perguntaMinima) {
+            TipoPergunta.NENHUMA -> "O cliente pode revelar um fato espontaneamente."
+            TipoPergunta.ABERTA -> "Uma pergunta aberta sobre a empresa pode revelar um fato."
+            TipoPergunta.DIRECIONADA -> "Para descobrir um fato, pergunte sobre o assunto específico."
+            TipoPergunta.INVESTIGATIVA -> "Para descobrir um fato, faça uma pergunta que use algo que o cliente já contou."
+            TipoPergunta.TECNICA_COM_IMPACTO -> "Para descobrir um fato, faça uma pergunta técnica ligada ao impacto no negócio."
+        }
+    val desistir = if (regras.podeDesistir) " O cliente pode desistir se houver pressão, jargão vazio ou desrespeito." else ""
+    return "${regras.paciencia} falas de paciência e até $objecoes. $pergunta$desistir"
+}
 
 @Composable
 internal fun TelaPrepararEncontro(

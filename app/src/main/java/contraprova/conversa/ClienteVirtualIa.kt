@@ -27,19 +27,29 @@ class ClienteVirtualIa(
         // A tela já inclui a fala atual como última mensagem; ela não conta contra o limite.
         val atualIncluida = sessao.mensagens.lastOrNull()?.let { it.autor == Autor.GERENTE && it.texto == texto } == true
         val falasAnteriores = sessao.mensagens.count { it.autor == Autor.GERENTE } - if (atualIncluida) 1 else 0
-        if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= limiteFalas) {
+        if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= sessao.limiteDeFalas(limiteFalas)) {
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
         }
+        val regras = sessao.regras
         val personaOriginal = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
         val ehEncontro = sessao.ehEncontro
         val situacao = if (ehEncontro) situacaoEncontro(sessao.situacaoId) else null
         val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
         val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
         val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(fatosOcultos, personaOriginal.naoSabe)
-        val persona = personaOriginal.copy(naoSabe = naoSabeSeguro)
+        val persona =
+            personaOriginal.copy(
+                naoSabe = naoSabeSeguro,
+                objecoes =
+                    when {
+                        regras == null -> personaOriginal.objecoes
+                        situacao != null -> emptyList()
+                        else -> personaOriginal.objecoes.take(regras.objecoesAtivas)
+                    },
+            )
         val estadoAtual =
             sessao.estadoMental ?: EstadoMentalCliente(
-                confianca = CONFIANCA_INICIAL,
+                confianca = sessao.confiancaDePartida,
                 emocao = sessao.humor.takeIf(String::isNotBlank) ?: "neutro",
                 preocupacaoAberta = null,
             )
@@ -55,7 +65,7 @@ class ClienteVirtualIa(
             }
         val blocoContextoPrincipal =
             if (ehEncontro && situacao != null) {
-                val nivel = (sessao.nivelEncontro ?: 1).coerceIn(1, 5)
+                val nivel = regras?.nivel ?: (sessao.nivelEncontro ?: 1).coerceIn(1, 5)
                 val contextoEncontro =
                     ContextoEncontroPrompt(
                         nome = situacao.nome,
@@ -64,9 +74,9 @@ class ClienteVirtualIa(
                         setor = clienteElenco?.setor ?: caso.empresa.setor,
                         porte = clienteElenco?.porte.orEmpty(),
                         bancoAtual = clienteElenco?.bancoAtual.orEmpty(),
-                        objecoes = situacao.objecoes.map { it.frase },
+                        objecoes = situacao.objecoes.take(regras?.objecoesAtivas ?: situacao.objecoes.size).map { it.frase },
                         nivel = nivel,
-                        posturaNivel = descricaoNivelEncontro(nivel),
+                        posturaNivel = if (regras == null) descricaoNivelEncontro(nivel) else "",
                         varianteAbertura = sessao.aberturaIndice?.let { it + 1 },
                     )
                 val orientacaoAbertura =
@@ -88,11 +98,19 @@ class ClienteVirtualIa(
                 val dossieVisivel = filtrarDossieParaCliente(caso, persona)
                 "DOSSIÊ: ${Json.encodeToString(dossieVisivel)}"
             }
+        val posturaNivel = regras?.let { montarPosturaNivel(it, falasAnteriores + 1) }.orEmpty()
+        val formatoEstado = if (regras == null) Json else JSON_ESTADO_NIVEL
+        val variacaoConfianca =
+            regras?.let { "subindo no máximo 1 passo e caindo no máximo ${it.quedaMaxima} por fala" }
+                ?: "variando no máximo 1 passo por fala"
+        val regraRevelacao = regras?.let(::orientacaoRevelacao) ?: REVELACAO_LEGADA
+        val exemplosRevelacao = if (regras == null) EXEMPLOS_REVELACAO_LEGADA else ""
+        val regraEncerramento = regras?.let(::orientacaoEncerramento) ?: ENCERRAMENTO_LEGADO
         val prompt =
             """
             |[PAPEL E POSTURA]
             |Você interpreta o(a) cliente fictício(a) descrito(a) em PERSONA em uma conversa de crédito PJ com um gerente de relacionamento, em português do Brasil (pt-BR).
-            |Permaneça integralmente no personagem: aja como um(a) empresário(a) ou gestor(a) real defendendo os interesses do negócio, sem agir como assistente, professor(a) ou avaliador(a) do gerente.
+            |Permaneça integralmente no personagem: aja como um(a) empresário(a) ou gestor(a) real defendendo os interesses do negócio, sem agir como assistente, professor(a) ou avaliador(a) do gerente.$posturaNivel
             |
             |[FALA DE GENTE]
             |Estas regras mudam só o jeito de falar. As regras de fidelidade e de revelação abaixo prevalecem.
@@ -110,7 +128,7 @@ class ClienteVirtualIa(
             |- Quando o gerente usar termo técnico sem explicar ou fizer proposta pouco clara, faça uma pergunta curta de esclarecimento no papel de cliente (ex.: impacto na parcela, carência, garantia ou prazo).
             |- A confiança vai de $CONFIANCA_MINIMA a $CONFIANCA_MAXIMA e muda apenas o tom (use quandoConfia com confiança alta e quandoDesconfia com confiança baixa). Confiança alta NUNCA libera fato oculto sem a pergunta certa.
             |- Escolha humor ESTRITAMENTE da lista fechada: ${EMOCOES_CLIENTE.joinToString(", ")}.
-            |- Preencha confianca (inteiro de $CONFIANCA_MINIMA a $CONFIANCA_MAXIMA, variando no máximo 1 passo por fala), preocupacaoAberta (string curta ou "") e motivoConfianca (string curta ou "").
+            |- Preencha confianca (inteiro de $CONFIANCA_MINIMA a $CONFIANCA_MAXIMA, $variacaoConfianca), preocupacaoAberta (string curta ou "") e motivoConfianca (string curta ou "").
             |
             |[FIDELIDADE AO CONTEXTO E ANTI-ALUCINAÇÃO]
             |- Use SOMENTE informações sustentadas pelo DOSSIÊ, pela PERSONA, pelo HISTÓRICO e pelos fatos ocultos já revelados.
@@ -119,22 +137,19 @@ class ClienteVirtualIa(
             |
             |[REGRAS ESTRITAS DE REVELAÇÃO DE FATOS OCULTOS]
             |- Nunca ajude o gerente dando dicas do que perguntar, nunca revele fatos por iniciativa própria e nunca aproveite a resposta para emendar outro assunto.
-            |- Revele somente o fato cujo gatilho corresponda ao assunto da FALA ATUAL do gerente; a correspondência é semântica e vale também quando o gerente chega ao assunto de forma indireta, sem exigir palavras exatas.
-            |- Uma pergunta genérica ("tem algum risco?", "conte mais", "está tudo bem?") NÃO revela nenhum fato.
+            |$regraRevelacao
             |- Nunca revele mais de um fato por fala e nunca repita fato cujo id já esteja em IDS JÁ REVELADOS.
-            |- Declare em fatosRevelados exatamente o id do fato que a resposta conta e NÃO conte nem insinue no texto nenhum fato oculto que não declarar em fatosRevelados.
-            |- Exemplo fictício (revela): gatilho "destino do lucro"; gerente pergunta onde foi aplicado o lucro -> revele esse fato e declare seu id em fatosRevelados.
-            |- Exemplo fictício (não revela): gatilho "canais de venda"; gerente pergunta sobre adiantamentos -> não revele, mesmo que pareça conveniente emendar esse assunto na resposta.
+            |- Declare em fatosRevelados exatamente o id do fato que a resposta conta e NÃO conte nem insinue no texto nenhum fato oculto que não declarar em fatosRevelados.$exemplosRevelacao
             |
             |[ENCAMINHAMENTO E ENCERRAMENTO]
             |- Quando a conversa caminhar para um desfecho construtivo, confirme ou peça clareza sobre o próximo passo prático (documentos a enviar, prazo de retorno ou condições a validar) antes de encerrar.
-            |- Preencha encerrar com um motivo curto e claro quando houver acordo/encaminhamento natural concluído, ou diante de pressão indevida, desrespeito, venda casada ou promessa suspeita.
+            |$regraEncerramento
             |- Use encerrar="" enquanto a conversa continuar aberta.
             |
             |[CONTEXTO DA SESSÃO]
             |PERSONA: ${Json.encodeToString(persona)}
             |$blocoContextoPrincipal
-            |ESTADO ATUAL: ${Json.encodeToString(estadoAtual)}
+            |ESTADO ATUAL: ${formatoEstado.encodeToString(estadoAtual)}
             |HISTÓRICO: ${Json.encodeToString(historico)}
             |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(
                 fatosOcultos.map {
@@ -152,7 +167,8 @@ class ClienteVirtualIa(
         var ultimoProblemaFormato = false
         var ultimoProblemaRevelacao = false
         repeat(TENTATIVAS_REVELACAO) {
-            val resposta = lerRespostaOuNulo(provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA))
+            val schema = if (regras == null) SCHEMA_LEGADO else SCHEMA
+            val resposta = lerRespostaOuNulo(provedor.gerarJson(Papel.PERSONA, prompt + correcao, schema))
             if (resposta == null) {
                 ultimoProblemaFormato = true
                 ultimoProblemaRevelacao = false
@@ -166,6 +182,8 @@ class ClienteVirtualIa(
                     resposta.fatosRevelados,
                     fatosOcultos,
                     revelados,
+                    regras,
+                    TipoPergunta.entries.find { it.name == resposta.tipoPergunta },
                 )
             val problemaQual =
                 if (problemaRev == null) {
@@ -182,12 +200,10 @@ class ClienteVirtualIa(
             val problema = problemaRev ?: problemaQual
             if (problema == null) {
                 val idsValidos = fatosOcultos.map { it.id }.toSet()
-                val confiancaFinal =
-                    if (resposta.confianca != null) {
-                        limitarPassoConfianca(estadoAtual.confianca, resposta.confianca)
-                    } else {
-                        estadoAtual.confianca.coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA)
-                    }
+                val confiancaFinal = limitarPassoConfianca(estadoAtual.confianca, resposta.confianca, regras?.quedaMaxima ?: 1)
+                val motivo = motivoEncerramento(resposta.encerrar)
+                val tipo = TipoEncerramento.entries.find { it.name == resposta.tipoEncerramento }
+                val tipoValidado = regras?.validarEncerramento(tipo)?.takeIf { motivo != null }
                 return TurnoCliente(
                     resposta = resposta.resposta,
                     fatosRevelados =
@@ -197,7 +213,8 @@ class ClienteVirtualIa(
                             }?.let(::listOf)
                             .orEmpty(),
                     humor = resposta.humor,
-                    encerrar = motivoEncerramento(resposta.encerrar),
+                    encerrar = motivo.takeIf { regras == null || tipoValidado != null },
+                    tipoEncerramento = tipoValidado,
                     confianca = confiancaFinal,
                     preocupacaoAberta = resposta.preocupacaoAberta?.trim()?.ifBlank { null },
                     motivoConfianca = resposta.motivoConfianca.trim().ifBlank { null },
@@ -206,8 +223,10 @@ class ClienteVirtualIa(
             }
             ultimoProblemaFormato = false
             ultimoProblemaRevelacao = problemaRev != null
+            val criterioRevelacao =
+                if (regras == null) "somente se o gatilho corresponder à fala atual" else "respeitando a exigência do nível para a fala atual"
             correcao =
-                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
+                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, $criterioRevelacao, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
         }
         val mensagemFinal =
             when {
@@ -232,8 +251,9 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v6"
-        const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
+        const val VERSAO_PROMPT = "cliente-virtual-v7"
+        private const val SCHEMA_LEGADO = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
+        const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"},"tipoPergunta":{"type":"string","enum":["NENHUMA","ABERTA","DIRECIONADA","INVESTIGATIVA","TECNICA_COM_IMPACTO"]},"tipoEncerramento":{"type":"string","enum":["","ACORDO","DESISTENCIA"]}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca","tipoPergunta","tipoEncerramento"],"additionalProperties":false}"""
     }
 }
 
@@ -264,11 +284,17 @@ internal fun problemaRevelacao(
     declarados: List<String>,
     fatosOcultos: List<FatoOculto>,
     jaRevelados: Set<String>,
+    regras: RegrasNivel? = null,
+    tipoPergunta: TipoPergunta? = null,
 ): String? {
     val idsValidos = fatosOcultos.map { it.id }.toSet()
     val novos = declarados.filter { it in idsValidos && it !in jaRevelados }.distinct()
     if (novos.size > 1) {
         return "declarou mais de um fato oculto na mesma fala (${novos.joinToString()})"
+    }
+    if (novos.isNotEmpty() && regras != null && (tipoPergunta == null || !regras.aceita(tipoPergunta))) {
+        return "tipoPergunta ausente, desconhecido ou insuficiente para revelar fato neste nível. " +
+            "Classifique a fala atual com um tipo válido e deixe fatosRevelados vazio se ela não atingir ${regras.perguntaMinima.name}"
     }
     val normalizado = normalizarAlfanumerico(texto)
     val vazados =
@@ -302,6 +328,8 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val confianca: Int? = null,
     val preocupacaoAberta: String? = null,
     val motivoConfianca: String = "",
+    val tipoPergunta: String = "",
+    val tipoEncerramento: String = "",
 )
 
 @Serializable private data class FatoGatilho(
@@ -309,6 +337,62 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val descricao: String,
     val gatilho: String,
 )
+
+private val JSON_ESTADO_NIVEL = Json { encodeDefaults = true }
+
+private const val REVELACAO_LEGADA =
+    """- Revele somente o fato cujo gatilho corresponda ao assunto da FALA ATUAL do gerente; a correspondência é semântica e vale também quando o gerente chega ao assunto de forma indireta, sem exigir palavras exatas.
+            |- Uma pergunta genérica ("tem algum risco?", "conte mais", "está tudo bem?") NÃO revela nenhum fato."""
+
+private const val EXEMPLOS_REVELACAO_LEGADA =
+    """
+            |- Exemplo fictício (revela): gatilho "destino do lucro"; gerente pergunta onde foi aplicado o lucro -> revele esse fato e declare seu id em fatosRevelados.
+            |- Exemplo fictício (não revela): gatilho "canais de venda"; gerente pergunta sobre adiantamentos -> não revele, mesmo que pareça conveniente emendar esse assunto na resposta."""
+
+private const val ENCERRAMENTO_LEGADO =
+    "- Preencha encerrar com um motivo curto e claro quando houver acordo/encaminhamento natural concluído, ou diante de pressão indevida, desrespeito, venda casada ou promessa suspeita."
+
+private fun montarPosturaNivel(
+    regras: RegrasNivel,
+    numeroFala: Int,
+): String {
+    val postura =
+        when (regras.nivel) {
+            1 -> "Reaja com receptividade e pouca resistência."
+            2 -> "Mostre interesse e levante ressalvas práticas sobre a rotina e os custos."
+            3 -> "Compare alternativas e peça explicações claras antes de avançar."
+            4 -> "Questione respostas vagas e peça dados objetivos."
+            else -> "Seja exigente com o tempo e peça explicações ligadas ao negócio."
+        }
+    return "\n            |- Nível ${regras.nivel}. $postura O nível não muda a voz, a história nem as crenças da persona." +
+        "\n            |- Use somente as objeções fornecidas para esta conversa, até ${regras.objecoesAtivas}." +
+        "\n            |- Esta é a fala $numeroFala de ${regras.paciencia} do gerente. O app controla o encerramento por cansaço."
+}
+
+private fun orientacaoRevelacao(regras: RegrasNivel): String {
+    val criterio =
+        when (regras.perguntaMinima) {
+            TipoPergunta.ABERTA ->
+                "Uma pergunta aberta sobre a empresa ou a operação permite revelar um único fato, o mais próximo do assunto, mesmo sem mencionar o gatilho."
+            TipoPergunta.TECNICA_COM_IMPACTO ->
+                "Somente uma pergunta técnica e precisa sobre o tema do fato, ligada ao impacto no negócio, permite revelá-lo."
+            else -> "Revele somente um fato cujo gatilho corresponda ao assunto da fala atual e cuja pergunta alcance a exigência dada."
+        }
+    val tipos = TipoPergunta.entries.joinToString("; ") { "${it.name} = ${it.descricao}" }
+    return "- Classifique a FALA ATUAL em tipoPergunta: $tipos." +
+        "\n            |- O mínimo deste nível é ${regras.perguntaMinima.name}. $criterio"
+}
+
+private fun orientacaoEncerramento(regras: RegrasNivel): String {
+    val acordo = "- Use tipoEncerramento=ACORDO e dê um motivo curto em encerrar quando concluir um acordo ou encaminhamento natural."
+    val desistir =
+        if (regras.podeDesistir) {
+            "Pode usar tipoEncerramento=DESISTENCIA e dar um motivo curto em encerrar diante de pressão, jargão vazio ou desrespeito."
+        } else {
+            "O cliente permanece na conversa diante de pressão, jargão vazio ou desrespeito."
+        }
+    return "$acordo $desistir Use tipoEncerramento=\"\" enquanto a conversa continuar aberta."
+}
 
 internal fun descricaoNivelEncontro(nivel: Int): String =
     when (nivel.coerceIn(1, 5)) {

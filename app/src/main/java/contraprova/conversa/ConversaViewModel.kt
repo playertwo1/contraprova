@@ -60,7 +60,18 @@ class ConversaViewModel(
     private val _estado =
         MutableStateFlow(
             EstadoTelaConversa(
-                sessao = inicial,
+                sessao =
+                    if (inicial.regras != null && inicial.estadoMental == null) {
+                        inicial.copy(
+                            estadoMental =
+                                EstadoMentalCliente(
+                                    confianca = inicial.confiancaDePartida,
+                                    emocao = inicial.humor.takeIf(String::isNotBlank) ?: "neutro",
+                                ),
+                        )
+                    } else {
+                        inicial
+                    },
                 texto = salvo.get<String>(CHAVE_RASCUNHO) ?: "",
                 editandoMensagemId = salvo.get<String>(CHAVE_EDITANDO_ID),
             ),
@@ -152,7 +163,7 @@ class ConversaViewModel(
     fun abrirDica() {
         val atual = _estado.value
         if (!atual.sessao.treinadorLigado ||
-            atual.sessao.fechada(cliente.limiteFalas) ||
+            atual.sessao.fechada(atual.sessao.limiteDeFalas(cliente.limiteFalas)) ||
             atual.carregando ||
             atual.editandoMensagemId != null
         ) {
@@ -283,7 +294,8 @@ class ConversaViewModel(
         if (respostaPendente?.isActive == true) return
         val editandoId = atual.editandoMensagemId
         val emEdicao = editandoId != null
-        if (!podeEnviar(atual.sessao, cliente.limiteFalas, atual.texto, atual.carregando, editando = emEdicao)) return
+        val limiteFalas = atual.sessao.limiteDeFalas(cliente.limiteFalas)
+        if (!podeEnviar(atual.sessao, limiteFalas, atual.texto, atual.carregando, editando = emEdicao)) return
         val sessaoBase = if (editandoId != null) retrocederAntesDe(atual.sessao, editandoId) ?: return else atual.sessao
         dicaIaPendente?.cancel()
         dicaIaPendente = null
@@ -319,12 +331,13 @@ class ConversaViewModel(
                 try {
                     val turno = cliente.responder(caso, base, fala)
                     val agoraResposta = System.currentTimeMillis()
+                    val regras = base.regras
                     val estadoAnterior =
                         base.estadoMental ?: EstadoMentalCliente(
-                            confianca = CONFIANCA_INICIAL,
+                            confianca = base.confiancaDePartida,
                             emocao = base.humor.takeIf(String::isNotBlank) ?: "neutro",
                         )
-                    val novaConfianca = limitarPassoConfianca(estadoAnterior.confianca, turno.confianca)
+                    val novaConfianca = limitarPassoConfianca(estadoAnterior.confianca, turno.confianca, regras?.quedaMaxima ?: 1)
                     val novaPreocupacao =
                         if (turno.preocupacaoAtualizada) {
                             turno.preocupacaoAberta?.takeIf(String::isNotBlank)
@@ -351,6 +364,15 @@ class ConversaViewModel(
                         } else {
                             base.mudancasConfianca
                         }
+                    val tipoDoTurno =
+                        regras?.validarEncerramento(turno.tipoEncerramento)?.takeIf { !turno.encerrar.isNullOrBlank() }
+                    val cansou = regras != null && tipoDoTurno == null && falasDoGerente(base) >= limiteFalas
+                    val encerramento =
+                        when {
+                            regras == null || tipoDoTurno != null -> turno.encerrar
+                            cansou -> "O cliente se cansou e encerrou a conversa."
+                            else -> null
+                        }
                     val final =
                         base.copy(
                             mensagens =
@@ -367,7 +389,9 @@ class ConversaViewModel(
                                     ),
                             fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
                             humor = turno.humor,
-                            encerramento = turno.encerrar,
+                            encerramento = encerramento,
+                            tipoEncerramento = if (cansou) TipoEncerramento.CANSACO else tipoDoTurno,
+                            encerramentoMensagemId = idFala.takeIf { tipoDoTurno == TipoEncerramento.DESISTENCIA },
                             atualizadaEm = agoraResposta,
                             estadoMental = novoEstadoMental,
                             mudancasConfianca = mudancasAtualizadas,

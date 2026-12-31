@@ -154,9 +154,9 @@ private fun repetirCom(
     val ultimaCliente = copiadas.lastOrNull { it.autor == Autor.CLIENTE }
     val humorCopiado = ultimaCliente?.humor?.takeIf(String::isNotBlank) ?: "neutro"
     val estadoCopiado =
-        if (original.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasCopiadas.isNotEmpty()) {
+        if (original.regras != null || original.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasCopiadas.isNotEmpty()) {
             EstadoMentalCliente(
-                confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
+                confianca = (ultimaCliente?.confiancaApos ?: original.confiancaDePartida).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
                 emocao = humorCopiado,
                 preocupacaoAberta = ultimaCliente?.preocupacaoApos,
             )
