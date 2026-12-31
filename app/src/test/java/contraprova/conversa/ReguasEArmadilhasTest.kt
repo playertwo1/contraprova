@@ -123,7 +123,7 @@ class ReguasEArmadilhasTest {
 
     @Test
     fun versaoPromptESchemasEstaoCorretos() {
-        assertEquals("avaliador-conversa-v7", AvaliadorConversaIa.VERSAO_PROMPT)
+        assertEquals("avaliador-conversa-v8", AvaliadorConversaIa.VERSAO_PROMPT)
         assertFalse(AvaliadorConversaIa.SCHEMA.contains("armadilhas"))
         assertTrue(AvaliadorConversaIa.SCHEMA_ENCONTRO.contains("\"armadilhas\""))
         validarSchemaEstritoCompartilhado(Json.parseToJsonElement(AvaliadorConversaIa.SCHEMA))

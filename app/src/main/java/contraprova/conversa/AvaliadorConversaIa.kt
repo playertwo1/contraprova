@@ -1,8 +1,15 @@
 package contraprova.conversa
 
 import contraprova.REGEX_NAO_ALFANUMERICO_ASCII
+import contraprova.caso.Balanco
 import contraprova.caso.Caso
+import contraprova.caso.Divida
+import contraprova.caso.Dre
+import contraprova.caso.Empresa
 import contraprova.caso.FatoOculto
+import contraprova.caso.FluxoCaixa
+import contraprova.caso.Garantia
+import contraprova.caso.Pedido
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
@@ -95,7 +102,19 @@ class AvaliadorConversaIa(
                     )
                 "Situação do encontro: ${Json.encodeToString(contextoEncontro)}"
             } else {
-                "Caso: ${Json.encodeToString(caso)}"
+                val casoParaAvaliador =
+                    CasoParaAvaliador(
+                        empresa = caso.empresa,
+                        pedido = caso.pedido,
+                        dre = caso.dre,
+                        balanco = caso.balanco,
+                        fluxo = caso.fluxo,
+                        dividas = caso.dividas,
+                        garantias = caso.garantias,
+                        documentosFaltantes = caso.documentosFaltantes,
+                        fatosRevelados = fatosOcultos.filter { it.id in reveladosValidosIds },
+                    )
+                "Caso: ${Json.encodeToString(casoParaAvaliador)}"
             }
         val prompt =
             """
@@ -212,7 +231,14 @@ class AvaliadorConversaIa(
             justificativaMissao = null
             armadilhasCaidas = emptyList()
         }
-        if (problemasAvaliacaoConversa(dados, criteriosRubrica, sessao.mensagens).isNotEmpty()) {
+        if (problemasAvaliacaoConversa(
+                dados,
+                criteriosRubrica,
+                sessao.mensagens,
+                fatosOcultos,
+                reveladosValidosIds,
+            ).isNotEmpty()
+        ) {
             throw ErroIa(
                 "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
                 TipoErroIa.AVALIACAO_INVALIDA,
@@ -277,7 +303,7 @@ class AvaliadorConversaIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v7"
+        const val VERSAO_PROMPT = "avaliador-conversa-v8"
         private val DESCRICAO_CRITERIOS_CONSULTIVA =
             """
             - descoberta: mede sobretudo se o gerente fez perguntas pertinentes e bem conduzidas que trouxeram à tona os fatos ocultos e o contexto operacional/financeiro do pedido; considere a proporção de fatos revelados na nota.
@@ -374,7 +400,21 @@ internal fun reduzirDescoberta(
     val fatosRevelados: List<FatoOculto>,
 )
 
-/** Recusa textos de avaliação de encontro que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
+/** Projeção allowlist do dossiê enviada ao avaliador em conversas de caso: omite fatos não revelados e metadados internos. */
+@Serializable
+internal data class CasoParaAvaliador(
+    val empresa: Empresa,
+    val pedido: Pedido,
+    val dre: Dre,
+    val balanco: Balanco,
+    val fluxo: FluxoCaixa,
+    val dividas: List<Divida>,
+    val garantias: List<Garantia>,
+    val documentosFaltantes: List<String>,
+    val fatosRevelados: List<FatoOculto>,
+)
+
+/** Recusa textos de avaliação que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
 internal fun vazaFatoNaoRevelado(
     texto: String,
     fatosOcultos: List<FatoOculto>,
@@ -392,6 +432,8 @@ fun problemasAvaliacaoConversa(
     dados: DadosAvaliacaoConversa,
     criterios: List<CriterioConversa>,
     mensagens: List<Mensagem>,
+    fatosOcultos: List<FatoOculto> = emptyList(),
+    fatosRevelados: Set<String> = emptySet(),
 ): List<String> {
     val problemas = mutableListOf<String>()
     val ids = mensagens.filter { it.autor == Autor.GERENTE }.map { it.id }.toSet()
@@ -423,6 +465,14 @@ fun problemasAvaliacaoConversa(
         ).any(::declaraRespostaCerta)
     ) {
         problemas += "A avaliação não pode declarar resposta certa."
+    }
+    val textosFeedback =
+        listOf(dados.resumo) +
+            dados.criterios.map { it.justificativa } +
+            dados.comentarios.map { it.texto } +
+            dados.comentarios.mapNotNull { it.reescrita }
+    if (fatosOcultos.isNotEmpty() && textosFeedback.any { vazaFatoNaoRevelado(it, fatosOcultos, fatosRevelados) }) {
+        problemas += "A avaliação não pode mencionar fato oculto não revelado."
     }
     return problemas
 }

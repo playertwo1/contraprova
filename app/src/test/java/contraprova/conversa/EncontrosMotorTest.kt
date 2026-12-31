@@ -303,7 +303,7 @@ class EncontrosMotorTest {
             assertTrue(prompt.contains("Situação do encontro:"))
             assertFalse(prompt.contains("Caso: "))
             assertFalse(prompt.contains("\"estadoMental\""))
-            assertTrue(prompt.contains("\"humor\":\"\""))
+            assertFalse(prompt.contains("\"humor\""))
             assertFalse(prompt.contains("\"confiancaApos\""))
         }
 
