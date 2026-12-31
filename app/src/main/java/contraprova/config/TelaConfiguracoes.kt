@@ -62,9 +62,11 @@ import contraprova.dados.VELOCIDADES_LEITURA
 import contraprova.dados.abrirBanco
 import contraprova.dados.aplicarProvedorEmTodos
 import contraprova.dados.decifrarBackup
+import contraprova.dados.descartarDestinoVazio
 import contraprova.dados.ehBackupCifrado
 import contraprova.dados.exportarBackup
 import contraprova.dados.formatarVelocidadeLeitura
+import contraprova.dados.gravarNoDestino
 import contraprova.dados.lerBackup
 import contraprova.dados.lerTextoLimitado
 import contraprova.dados.normalizarVelocidadeLeitura
@@ -278,6 +280,7 @@ internal fun TelaConfiguracoesInterna(
             senhaExportacao = null
             if (uri != null && exportacaoComSenha && senha.isNullOrEmpty()) {
                 exportacaoComSenha = false
+                scope.launch(Dispatchers.IO) { descartarDestinoVazio(appContext.contentResolver, uri) }
                 viewModel.registrarErroBackup(
                     "A senha foi perdida. O backup não foi gravado; exporte novamente.",
                 )
@@ -289,16 +292,10 @@ internal fun TelaConfiguracoesInterna(
                     controle = controle,
                     comSenha = senha != null,
                 ) {
-                    val texto =
+                    gravarNoDestino(appContext.contentResolver, uri) {
                         withContext(Dispatchers.IO) {
-                            exportarBackup(capturarDadosAtuais(), senha)
+                            exportarBackup(capturarDadosAtuais(), senha).encodeToByteArray()
                         }
-                    withContext(Dispatchers.IO) {
-                        // "wt" trunca: sem isso, substituir um backup maior deixa sobras e o arquivo não restaura.
-                        appContext.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use {
-                            it.write(texto)
-                        }
-                            ?: error("Não foi possível gravar o arquivo.")
                     }
                 }
             }
