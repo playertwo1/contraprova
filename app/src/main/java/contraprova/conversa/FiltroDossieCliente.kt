@@ -60,31 +60,6 @@ private val PALAVRAS_CARGO_FINANCEIRO =
         "financeiro",
     )
 
-private val STOPWORDS_CONFLITO =
-    setOf(
-        "sobre",
-        "entre",
-        "muito",
-        "pouco",
-        "empresa",
-        "cliente",
-        "banco",
-        "valor",
-        "valores",
-        "quanto",
-        "passado",
-        "atual",
-        "meses",
-        "reais",
-        "dados",
-        "numero",
-        "numeros",
-        "exato",
-        "exatos",
-        "exata",
-        "exatas",
-    )
-
 private val REGEX_SEPARADOR_FRASES_HISTORIA = Regex("(?<=[.!?])\\s+")
 
 /** Identifica se o cargo da persona exige leitura técnica completa dos demonstrativos. */
@@ -92,12 +67,6 @@ internal fun ehCargoFinanceiroTecnico(cargo: String): Boolean {
     val normalizado = normalizarSemAcentos(cargo).trim()
     return PALAVRAS_CARGO_FINANCEIRO.any { it in normalizado }
 }
-
-private fun tokensSignificativos(texto: String): Set<String> =
-    normalizarAlfanumerico(texto)
-        .split(' ')
-        .filter { it.length >= 5 && it !in STOPWORDS_CONFLITO }
-        .toSet()
 
 /**
  * Garante que nenhum item em [naoSabe] conflite com [fatosOcultos] do caso (C28.2).
@@ -132,7 +101,7 @@ fun verificarFatosOcultosForaDeNaoSabe(
 }
 
 /** Remove da história da empresa eventuais frases que repitam literalmente um fato oculto do caso. */
-private fun sanitizarHistoriaEmpresa(
+internal fun sanitizarHistoriaEmpresa(
     historia: String,
     fatosOcultos: List<FatoOculto>,
 ): String {

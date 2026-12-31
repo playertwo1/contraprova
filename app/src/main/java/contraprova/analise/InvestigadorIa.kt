@@ -2,6 +2,8 @@ package contraprova.analise
 
 import contraprova.caso.Caso
 import contraprova.conversa.TENTATIVAS_REVELACAO
+import contraprova.conversa.casoParaPersona
+import contraprova.conversa.extrairPermitidosDeContexto
 import contraprova.conversa.problemaRevelacao
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
@@ -84,6 +86,8 @@ class InvestigadorIa(
                 appendLine("Pergunta atual: $texto")
             }
         // Resposta que libera mais de um fato, ou que conta no texto um fato não declarado, é rejeitada e regenerada.
+        val (numerosPermitidos, tokensPermitidos) =
+            extrairPermitidosDeContexto(Json.encodeToString(casoParaPersona(caso)))
         var correcao = ""
         repeat(TENTATIVAS_REVELACAO) {
             val resposta = provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA)
@@ -101,6 +105,8 @@ class InvestigadorIa(
                     dados.fatosLiberados,
                     caso.fatosOcultos,
                     liberados,
+                    numerosPermitidos = numerosPermitidos,
+                    tokensPermitidos = tokensPermitidos,
                 )
             if (problema == null) {
                 val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
