@@ -18,6 +18,7 @@
 - [x] **C24.7** Contar encontro para a meta semanal (D9), como conversa com duração medida, e deixá-lo fora do indicador de pontos cegos. Decidido pelo autor em 29/12/2026.
 - [x] **C24.8** Incluir encontros no histórico, no replay, no PDF e no backup.
 - [x] **C24.9** Três aberturas por cliente. A situação diz quem fala primeiro, e a abertura do encontro anterior não se repete. Nenhuma abertura entrega fato escondido.
+- [ ] **C24.10** Fala de chegada na transcrição e no pedido ao avaliador quando o gerente abre o encontro. Só depois das 10 notas da C6.1. (D19)
 
 ## Aceite (CP24)
 - Um encontro completo com cada um dos 6 clientes, em pelo menos 4 situações, feito pelo autor.

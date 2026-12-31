@@ -30,6 +30,8 @@ Fora das leituras, na gravação de arquivos (C6A e C20):
 
 ## Decisão do autor
 
+Respondidas em 31/12/2026: confirmação (D17) e caso pronto (D18) entraram no app; a fala de chegada (D19) espera as 10 notas.
+
 - **Confirmar antes de fechar a decisão (C2).** O roteiro da fase pede confirmação; hoje "Concluir decisão" segue direto para a contraprova.
 - **Fala de chegada nos encontros (C24).** Quando o gerente abre a conversa, o cartão cita uma frase do cliente que não entra na transcrição nem chega ao avaliador.
 - **Caso de referência após três tentativas inválidas (C1).** O erro oferece só "Gerar outro"; os casos prontos ficam no Início.
