@@ -57,6 +57,7 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.registro.ConteudoRegistroUso
 import contraprova.ui.ContraprovaTema
 import contraprova.ui.LocalAbrirConta
 import kotlinx.coroutines.CompletableDeferred
@@ -115,6 +116,50 @@ class TelaConfiguracoesETesteIaComposeTest {
         compose.onNode(isHeading() and hasText("Testar a IA")).assertIsDisplayed()
         compose.onNode(hasClickAction() and hasText("Testar a IA")).assertIsDisplayed()
         compose.onNodeWithText("Ajustes").assertDoesNotExist()
+    }
+
+    @Test
+    fun respostaForaDoFormatoNaoContaComoSucesso() {
+        val provedor =
+            object : ProvedorIa {
+                override suspend fun gerarJson(
+                    papel: Papel,
+                    prompt: String,
+                    schema: String,
+                    timeoutSegundos: Long,
+                ): String = """{"setor":"Comércio"}"""
+            }
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) { TelaTesteIa(provedor, RepoConfigFalso(), onVoltar = {}) }
+        }
+
+        compose.onNode(hasClickAction() and hasText("Testar a IA")).performClick()
+
+        compose.onNodeWithText("A IA respondeu, mas fora do formato pedido.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Está respondendo.").assertDoesNotExist()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Não foi possível concluir")).assertExists()
+    }
+
+    @Test
+    fun anotacaoSoSomeDoCampoDepoisDeGuardada() {
+        var guardar: (() -> Unit)? = null
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                ConteudoRegistroUso(
+                    aoAnotar = { _, aoGuardar -> guardar = aoGuardar },
+                    aoEnviar = {},
+                    aoApagar = {},
+                    enviando = false,
+                    aviso = null,
+                )
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("o botão ficou escondido")
+        compose.onNodeWithText("Guardar anotação").performScrollTo().performClick()
+
+        compose.onNodeWithText("o botão ficou escondido").assertExists()
+        compose.runOnIdle { guardar!!() }
+        compose.onNodeWithText("o botão ficou escondido").assertDoesNotExist()
     }
 
     @Test

@@ -27,7 +27,7 @@ private val jsonEvento = Json { ignoreUnknownKeys = true }
 /**
  * Registro interno de uso, guardado só no aparelho até o usuário enviar.
  * Uma linha JSON por evento: uma queda no meio da escrita perde no máximo a última linha.
- * Falha ao gravar nunca chega à tela.
+ * Falha ao gravar um evento automático nunca chega à tela; a de [anotar] volta para quem chamou.
  */
 class RegistroUso(
     private val pasta: File,
@@ -48,14 +48,16 @@ class RegistroUso(
         runCatching { executor.execute { trava.withLock { gravar(evento) } } }
     }
 
+    /** Diz se a anotação foi gravada. Espera a fila de gravação: chame fora da thread principal. */
     fun anotar(
         texto: String,
         onde: String,
         sessaoId: String? = null,
-    ) {
+    ): Boolean {
         val limpo = ocultarSegredos(texto.trim()).take(LIMITE_ANOTACAO)
-        if (limpo.isEmpty()) return
-        registrar(TipoEventoUso.ANOTACAO, listOfNotNull("texto" to limpo, "onde" to onde, sessaoId?.let { "sessao" to it }).toMap())
+        if (limpo.isEmpty()) return false
+        val detalhes = listOfNotNull("texto" to limpo, "onde" to onde, sessaoId?.let { "sessao" to it }).toMap()
+        return naFila { gravar(EventoUso(agora(), TipoEventoUso.ANOTACAO, detalhes)) }
     }
 
     /**
@@ -96,7 +98,7 @@ class RegistroUso(
 
     private fun <T> naFila(bloco: () -> T): T = FutureTask { trava.withLock(bloco) }.also(executor::execute).get()
 
-    private fun gravar(evento: EventoUso) {
+    private fun gravar(evento: EventoUso): Boolean =
         runCatching {
             pasta.mkdirs()
             val linha = (jsonEvento.encodeToString(EventoUso.serializer(), evento) + "\n").encodeToByteArray()
@@ -105,6 +107,5 @@ class RegistroUso(
                 atual.renameTo(anterior)
             }
             atual.appendBytes(linha)
-        }
-    }
+        }.isSuccess
 }

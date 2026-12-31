@@ -111,7 +111,11 @@ fun TelaTesteIa(
                         "Invente uma empresa fictícia e indique seu setor econômico. Responda apenas no formato solicitado.",
                         SCHEMA_EMPRESA,
                     )
-                tempoMs = (System.nanoTime() - inicio) / 1_000_000
+                val duracao = (System.nanoTime() - inicio) / 1_000_000
+                if (extrairEmpresa(resposta) == null) {
+                    throw ErroIa("A IA respondeu, mas fora do formato pedido. Teste de novo ou troque o modelo em Ajustes.", TipoErroIa.OUTRO)
+                }
+                tempoMs = duracao
                 json = resposta
             } catch (e: CancellationException) {
                 throw e
@@ -180,9 +184,6 @@ fun TelaTesteIa(
                         style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp),
                     )
                     modelo?.let { TabelaModeloTeste(it, tempoMs, empresa) }
-                    if (empresa == null) {
-                        Text(respostaJson, color = tintas.tinta2, style = Escala.apoio)
-                    }
                 }
                 else -> {
                     Simbolo(Modifier.size(160.dp, 120.dp), fora = { 0f })

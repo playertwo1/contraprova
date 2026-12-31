@@ -44,6 +44,14 @@ class RegistroUsoTest {
     }
 
     @Test
+    fun anotacaoDizSeFoiGravada() {
+        assertTrue(registro().anotar("ficou boa", "Ajustes"))
+        // Um arquivo no lugar da pasta impede qualquer gravação.
+        val ocupado = File(pasta.root, "ocupado").apply { writeText("x") }
+        assertFalse(RegistroUso(ocupado, { it.run() }).anotar("não cabe", "Ajustes"))
+    }
+
+    @Test
     fun anotacaoVaziaNaoEntra() {
         registro().anotar("   ", "Ajustes")
         assertTrue(registro().listar().isEmpty())

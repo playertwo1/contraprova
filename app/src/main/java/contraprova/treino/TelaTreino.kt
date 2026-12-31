@@ -388,7 +388,7 @@ fun TelaExerciciosRapidos(
                                 )
                             }
                             BlocoTinta(tintas.bandeja) {
-                                Text("Uma leitura possível", style = Escala.titulo3)
+                                Titulo("Uma leitura possível", estilo = Escala.titulo3)
                                 Text(atual.devolutiva, style = Escala.corpo)
                             }
                             if (estado.erroRegistro) {

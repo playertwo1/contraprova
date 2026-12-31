@@ -722,7 +722,15 @@ fun App(
                                     navegacao.definirVeioDeAjustesTeste(false)
                                     rota = navegacao.desempilharRetorno(padrao = padrao)
                                 },
-                                onSecundaria = ::irParaAjustes,
+                                // Quem veio de Ajustes volta para lá, sem empilhar o teste de novo.
+                                onSecundaria = {
+                                    if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.AJUSTES.name) {
+                                        navegacao.definirVeioDeAjustesTeste(false)
+                                        rota = navegacao.desempilharRetorno()
+                                    } else {
+                                        irParaAjustes()
+                                    }
+                                },
                             )
                         Rota.CASOS ->
                             TelaHistorico(
