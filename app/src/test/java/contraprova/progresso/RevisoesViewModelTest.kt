@@ -305,11 +305,6 @@ class RevisoesViewModelTest {
 
         override suspend fun revisoesSuspensas(): List<ItemRevisao> = suspensas(itens.values.toList())
 
-        override suspend fun concluirRevisao(
-            id: String,
-            agora: Long,
-        ) = Unit
-
         override suspend fun responderRevisao(
             id: String,
             resposta: RespostaRevisao,

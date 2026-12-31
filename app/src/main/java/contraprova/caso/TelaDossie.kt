@@ -658,10 +658,9 @@ private fun ResumoDossie(
     }
 
     caso.fraco?.let {
-        BlocoTinta(tintas.vermelhoClaro, Modifier.padding(top = 12.dp)) {
+        BlocoTinta(tintas.bandeja, Modifier.padding(top = 12.dp)) {
             Text(
                 "Caso marcado como fraco: ${it.motivo}",
-                color = tintas.vermelhoTexto,
                 style = Escala.corpo,
             )
         }

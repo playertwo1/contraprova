@@ -143,6 +143,24 @@ class AnaliseViewModelTest {
             assertEquals("Não foi possível salvar a análise.", modelo.estado.value.erro)
         }
 
+    @Test fun salvarConfirmadoNaoPublicaAlteracaoQuandoDiscoFalha() =
+        runTest(dispatcher) {
+            val arquivo = ArquivoFake()
+            arquivo.aoSalvar = { throw IllegalStateException("sem espaço") }
+            val inicial = sessao(1, "base").copy(fichaPendente = true)
+            val modelo = AnaliseViewModel(arquivo, inicial, dispatcher)
+            var falhou = false
+
+            modelo.salvarConfirmado({ falhou = true }) {
+                it.copy(calibracao = contraprova.calibracao.NotaAutor(mapOf("RISCO" to 5), "", 10L), fichaPendente = false)
+            }
+            advanceUntilIdle()
+
+            assertTrue(falhou)
+            assertNull(modelo.estado.value.sessao.calibracao)
+            assertTrue(modelo.estado.value.sessao.fichaPendente)
+        }
+
     @Test fun atualizarFalhaAoSalvarMostraMensagemPadraoSemTextoDaExcecao() =
         runTest(dispatcher) {
             val arquivo = ArquivoFake()

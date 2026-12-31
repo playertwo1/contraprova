@@ -1,5 +1,7 @@
 package contraprova.caso
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.CreationExtras
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
@@ -15,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -175,4 +178,15 @@ class NovoCasoViewModelTest {
                 gerador.parametrosRecebidos,
             )
         }
+
+    @Test fun factoryCriaInstanciaERejeitaClasseIncompativel() {
+        class OutroViewModel : ViewModel()
+
+        val fabrica = NovoCasoViewModel.Factory(GeradorControlado(casoTeste()), ArquivoMemoria())
+        val modelo = fabrica.create(NovoCasoViewModel::class.java, CreationExtras.Empty)
+        assertEquals(Nivel.INICIANTE, modelo.estado.value.nivel)
+        assertThrows(IllegalArgumentException::class.java) {
+            fabrica.create(OutroViewModel::class.java, CreationExtras.Empty)
+        }
+    }
 }

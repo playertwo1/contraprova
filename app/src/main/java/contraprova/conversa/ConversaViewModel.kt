@@ -364,8 +364,17 @@ class ConversaViewModel(
                         } else {
                             base.mudancasConfianca
                         }
+                    val naoAceitaViolado =
+                        limiteNaoAceitaAtivo(
+                            naoAceita = base.persona?.naoAceita,
+                            preocupacaoAberta = novaPreocupacao,
+                            motivoConfianca = turno.motivoConfianca,
+                            falaGerente = fala,
+                        )
                     val tipoDoTurno =
-                        regras?.validarEncerramento(turno.tipoEncerramento)?.takeIf { !turno.encerrar.isNullOrBlank() }
+                        regras
+                            ?.validarEncerramento(turno.tipoEncerramento, novaConfianca, naoAceitaViolado)
+                            ?.takeIf { !turno.encerrar.isNullOrBlank() }
                     val cansou = regras != null && tipoDoTurno == null && falasDoGerente(base) >= limiteFalas
                     val encerramento =
                         when {

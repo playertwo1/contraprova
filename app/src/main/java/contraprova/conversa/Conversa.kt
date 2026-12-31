@@ -306,27 +306,69 @@ internal fun SessaoConversa.semRitmo(): SessaoConversa =
         resumoEntrega = null,
     )
 
+/** Perfil público da persona enviado ao avaliador: omite gatilhos internos de simulação. */
+@Serializable
+internal data class PersonaParaAvaliador(
+    val nome: String,
+    val idade: Int,
+    val cargo: String,
+    val temperamento: String,
+    val estiloFala: String,
+    val prioridades: List<String>,
+    val objecoes: List<String>,
+)
+
+/** Fala da conversa enviada ao avaliador: mantém apenas conteúdo, autoria, timestamp e fatos revelados. */
+@Serializable
+internal data class MensagemParaAvaliador(
+    val id: String,
+    val autor: Autor,
+    val texto: String,
+    val enviadaEm: Long,
+    val fatosRevelados: List<String> = emptyList(),
+)
+
+/** Projeção allowlist da sessão enviada ao avaliador, sem metadados enviesantes, estado interno ou notas do gerente. */
+@Serializable
+internal data class SessaoParaAvaliador(
+    val id: String,
+    val persona: PersonaParaAvaliador? = null,
+    val mensagens: List<MensagemParaAvaliador> = emptyList(),
+    val fatosRevelados: List<String> = emptyList(),
+    val encerramento: String? = null,
+)
+
+internal fun PersonaCliente.paraAvaliador(): PersonaParaAvaliador =
+    PersonaParaAvaliador(
+        nome = nome,
+        idade = idade,
+        cargo = cargo,
+        temperamento = temperamento,
+        estiloFala = estiloFala,
+        prioridades = prioridades,
+        objecoes = objecoes,
+    )
+
+internal fun Mensagem.paraAvaliador(): MensagemParaAvaliador =
+    MensagemParaAvaliador(
+        id = id,
+        autor = autor,
+        texto = texto,
+        enviadaEm = enviadaEm,
+        fatosRevelados = fatosRevelados,
+    )
+
 /**
- * Cópia para o avaliador (C28.5): além de remover ritmo e entrega, remove humor, estado mental e mudanças de confiança
- * e as notas do próprio gerente (C6.1), para que a nota avalie exclusivamente a atuação do gerente, nunca se o cliente ficou mais ou menos simpático.
+ * Projeção allowlist para o avaliador (C28.5/C6.1): inclui apenas identidade pública da persona, falas da conversa,
+ * fatos revelados e texto de encerramento, excluindo metadados de treino, estado interno e notas do gerente.
  */
-internal fun SessaoConversa.paraAvaliador(): SessaoConversa =
-    semRitmo().copy(
-        mensagens =
-            mensagens.map {
-                it.copy(
-                    ritmo = null,
-                    humor = null,
-                    confiancaApos = null,
-                    preocupacaoApos = null,
-                )
-            },
-        humor = "",
-        estadoMental = null,
-        mudancasConfianca = emptyList(),
-        calibracao = null,
-        fichaPendente = false,
-        opiniaoIa = null,
+internal fun SessaoConversa.paraAvaliador(): SessaoParaAvaliador =
+    SessaoParaAvaliador(
+        id = id,
+        persona = persona?.paraAvaliador(),
+        mensagens = mensagens.map { it.paraAvaliador() },
+        fatosRevelados = fatosRevelados,
+        encerramento = encerramento,
     )
 
 /**

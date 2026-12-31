@@ -27,13 +27,19 @@ internal val ROTAS_QUE_EXIGEM_IA: Set<Rota> =
         Rota.REPLAY,
     )
 
+/** Telas que só leem um resultado já salvo quando a sessão tem avaliação (D16). */
+private val ROTAS_DE_RESULTADO: Set<Rota> = setOf(Rota.ANALISE, Rota.MAPA, Rota.RESULTADO_CONVERSA, Rota.REPLAY)
+
+/** [resultadoSalvo]: a sessão aberta já foi avaliada, então a tela funciona sem conta. */
 internal fun resolverRotaParaEstadoConta(
     rota: Rota,
     conectada: Boolean,
     laboratorioDisponivel: Boolean = BuildConfig.DEBUG,
+    resultadoSalvo: Boolean = false,
 ): Rota =
     when {
         rota == Rota.LABORATORIO && !laboratorioDisponivel -> Rota.AJUSTES
+        resultadoSalvo && rota in ROTAS_DE_RESULTADO -> rota
         !conectada && rota in ROTAS_QUE_EXIGEM_IA -> Rota.INICIO
         else -> rota
     }
@@ -173,7 +179,8 @@ internal fun resolverAposConclusaoConta(
 internal fun resolverAoVoltarDaConta(
     rotaAnterior: Rota,
     conectada: Boolean,
-): Rota = resolverRotaParaEstadoConta(rotaAnterior, conectada)
+    resultadoSalvo: Boolean = false,
+): Rota = resolverRotaParaEstadoConta(rotaAnterior, conectada, resultadoSalvo = resultadoSalvo)
 
 @Composable
 internal fun DialogoContaNecessaria(
