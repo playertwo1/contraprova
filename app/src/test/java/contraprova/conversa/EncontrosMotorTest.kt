@@ -370,6 +370,72 @@ class EncontrosMotorTest {
         assertEquals("orig", repetida.tentativaDe)
     }
 
+    @Test fun auditoriaC24NivelNoPromptEAvaliadorNaoVazaFatoNaoRevelado() =
+        runBlocking {
+            val cliente = clienteElenco("carlos_padaria")!!
+            val situacao = situacaoEncontro("relacionamento_inicial")!!
+            val casoSintetico = casoSinteticoParaEncontro(cliente, situacao, nivelEncontro = 1)
+
+            // Nível 1 vs Nível 5 mudam o contexto enviado ao cliente virtual e varianteAbertura varia por aberturaIndice.
+            val prov1 =
+                ProvedorCaptor(
+                    """{"resposta":"Pode falar rápido.","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"","motivoConfianca":""}""",
+                )
+            val prov5 =
+                ProvedorCaptor(
+                    """{"resposta":"Não tenho tempo pra conversa solta.","fatosRevelados":[],"humor":"desconfiado","encerrar":"","confianca":2,"preocupacaoAberta":"","motivoConfianca":""}""",
+                )
+            val sessaoN1 =
+                SessaoConversa(
+                    id = "enc-n1",
+                    casoId = "",
+                    persona = cliente.persona,
+                    criadaEm = 1L,
+                    atualizadaEm = 1L,
+                    origem = OrigemConversa.ENCONTRO,
+                    clienteId = cliente.id,
+                    situacaoId = situacao.id,
+                    nivelEncontro = 1,
+                    aberturaIndice = 0,
+                )
+            val sessaoN5 = sessaoN1.copy(id = "enc-n5", nivelEncontro = 5, aberturaIndice = 1)
+            ClienteVirtualIa(prov1).responder(casoSintetico, sessaoN1, "Bom dia, Carlos!")
+            ClienteVirtualIa(prov5).responder(casoSintetico, sessaoN5, "Bom dia, Carlos!")
+            assertTrue(prov1.prompts.single().contains("Nível 1 (aberto)"))
+            assertTrue(prov5.prompts.single().contains("Nível 5 (alta resistência)"))
+            assertTrue(prov1.prompts.single().contains("\"varianteAbertura\":1"))
+            assertTrue(prov5.prompts.single().contains("\"varianteAbertura\":2"))
+
+            // Avaliador não recebe descrição de fato não revelado e rejeita justificativaMissao que vaze fato oculto.
+            val sessaoSemFatos =
+                sessaoN1.copy(
+                    mensagens =
+                        listOf(
+                            Mensagem("g1", Autor.GERENTE, "Podemos marcar uma conversa?", 1L),
+                            Mensagem("c1", Autor.CLIENTE, "Depende do que você trouxer.", 2L),
+                        ),
+                    fatosRevelados = emptyList(),
+                )
+            val fatoNaoRevelado = situacao.fatosOcultos.last()
+            val criteriosJson =
+                AvaliadorConversaIa(ProvedorCaptor("{}"), { 1L }).criterios.joinToString(",") {
+                    """{"criterioId":"${it.id}","nota":8,"justificativa":"Faltou aprofundar.","mensagens":["g1"]}"""
+                }
+            val provVazamento =
+                ProvedorCaptor(
+                    """{"criterios":[$criteriosJson],"resumo":"Conversa curta.","resumoMensagens":["g1"],"comentarios":[],"missaoCumprida":false,"justificativaMissao":"Não descobriu que ${fatoNaoRevelado.descricao}"}""",
+                )
+            val rejeitou =
+                try {
+                    AvaliadorConversaIa(provVazamento, { 1L }).avaliar(casoSintetico, sessaoSemFatos)
+                    false
+                } catch (_: contraprova.ia.ErroIa) {
+                    true
+                }
+            assertTrue(rejeitou)
+            assertFalse(provVazamento.prompts.single().contains(fatoNaoRevelado.descricao))
+        }
+
     private fun casoDeCreditoTeste(): Caso =
         Caso(
             id = "caso-credito-1",

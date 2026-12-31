@@ -55,6 +55,7 @@ class ClienteVirtualIa(
             }
         val blocoContextoPrincipal =
             if (ehEncontro && situacao != null) {
+                val nivel = (sessao.nivelEncontro ?: 1).coerceIn(1, 5)
                 val contextoEncontro =
                     ContextoEncontroPrompt(
                         nome = situacao.nome,
@@ -64,6 +65,9 @@ class ClienteVirtualIa(
                         porte = clienteElenco?.porte.orEmpty(),
                         bancoAtual = clienteElenco?.bancoAtual.orEmpty(),
                         objecoes = situacao.objecoes.map { it.frase },
+                        nivel = nivel,
+                        posturaNivel = descricaoNivelEncontro(nivel),
+                        varianteAbertura = sessao.aberturaIndice?.let { it + 1 },
                     )
                 val orientacaoAbertura =
                     if (situacao.quemFalaPrimeiro == Autor.GERENTE &&
@@ -74,7 +78,7 @@ class ClienteVirtualIa(
                             ?.aberturas
                             ?.getOrNull(sessao.aberturaIndice)
                             ?.takeIf(String::isNotBlank)
-                            ?.let { "\n            |TOM INICIAL (referência de abertura, não copie literalmente): $it" }
+                            ?.let { "\n            |TOM INICIAL (variante ${sessao.aberturaIndice + 1}; use este clima/momento sem copiar literalmente): $it" }
                             .orEmpty()
                     } else {
                         ""
@@ -306,6 +310,15 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val gatilho: String,
 )
 
+internal fun descricaoNivelEncontro(nivel: Int): String =
+    when (nivel.coerceIn(1, 5)) {
+        1 -> "Nível 1 (aberto): receptivo, responde com clareza a perguntas simples e traz pouca resistência."
+        2 -> "Nível 2 (curioso): interessado mas faz ressalvas práticas sobre rotina e custos."
+        3 -> "Nível 3 (cauteloso): compara alternativas e cobra explicações claras antes de avançar."
+        4 -> "Nível 4 (exigente): cético, interrompe respostas vagas e exige dados objetivos."
+        else -> "Nível 5 (alta resistência): rígido com tempo, pressiona por transparência total e encerra diante de jargão vazio ou pressão."
+    }
+
 @Serializable private data class ContextoEncontroPrompt(
     val nome: String,
     val contexto: String,
@@ -314,4 +327,7 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val porte: String,
     val bancoAtual: String,
     val objecoes: List<String>,
+    val nivel: Int = 1,
+    val posturaNivel: String = "",
+    val varianteAbertura: Int? = null,
 )

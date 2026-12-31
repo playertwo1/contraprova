@@ -75,7 +75,7 @@ Aprovada pelo autor em 29/12/2026: telas e direção, ordem, Clientes na barra n
 | C22 | Cor, letra, componentes e movimento próprios, sem mudar o que cada tela faz. | CP22 | Em código (medição no aparelho e aceite pendentes) | [Linguagem visual](app/C22-LINGUAGEM.md) |
 | C23 | Todas as telas redesenhadas, da abertura aos erros. | CP23 | Em código (aceite visual e rodada completa em aparelho pendentes) | [Telas redesenhadas](app/C23-TELAS.md) |
 | C28 | Cada cliente tem história, limites e jeito próprios, e reage ao que o gerente fez. | CP28 | Em código (aceite com IA real e teste cego pendentes) | [Clientes com personalidade](app/C28-PERSONALIDADE.md) |
-| C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Não iniciada | [Clientes e encontros](app/C24-CLIENTES.md) |
+| C24 | Conversar com possíveis clientes fixos, em situações com missão, sem gerar caso. | CP24 | Em código (aceite manual com IA real pendente) | [Clientes e encontros](app/C24-CLIENTES.md) |
 | C25 | O nível muda o cliente, e cada tipo de conversa tem sua régua. | CP25 | Não iniciada | [Dificuldade e rubricas](app/C25-DIFICULDADE.md) |
 | C26 | O cliente lembra de você e dá para comparar encontros. | CP26 | Condicional a CP8 | [Caderno do cliente](app/C26-CADERNO.md) |
 | C27 | Dois decisores na mesa e clientes criados pelo autor. | CP27 | Condicional a CP8 | [Mesa e autoria](app/C27-MESA-AUTORIA.md) |

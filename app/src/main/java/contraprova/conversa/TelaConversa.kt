@@ -417,7 +417,12 @@ fun TelaConversa(
                     if (sessao.mensagens.isEmpty()) {
                         item(key = "abertura-conversa") {
                             if (situacao != null) {
-                                CartaoAberturaEncontro(situacao, sessao.persona?.nome)
+                                val sinalChegada =
+                                    sessao.clienteId
+                                        ?.let(::clienteElenco)
+                                        ?.aberturas
+                                        ?.getOrNull(sessao.aberturaIndice ?: -1)
+                                CartaoAberturaEncontro(situacao, sessao.persona?.nome, sinalChegada)
                             } else {
                                 CartaoAberturaConversa(caso, sessao.persona?.nome)
                             }
@@ -568,11 +573,15 @@ private fun AvisoVoz(
 private fun CartaoAberturaEncontro(
     situacao: SituacaoEncontro,
     nomePersona: String?,
+    sinalChegada: String? = null,
 ) = Cartao {
     Text("Abertura do encontro", style = MaterialTheme.typography.labelLarge)
     Text(situacao.nome, style = MaterialTheme.typography.titleLarge)
     Apoio(situacao.contexto)
     Text("Missão: ${situacao.missao}", style = Escala.corpo)
+    sinalChegada?.takeIf(String::isNotBlank)?.let {
+        Apoio("Ao chegar: “$it”", estilo = MaterialTheme.typography.bodySmall)
+    }
     Apoio(
         "Cumprimente ${nomePersona ?: "o cliente"} e abra a conversa. Abra Mais opções acima para rever a situação sem perder seu rascunho.",
         estilo = MaterialTheme.typography.bodySmall,

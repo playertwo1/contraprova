@@ -131,9 +131,36 @@ fun App(
                 sessaoSelecionada = analise.takeIf { mesmaRota }
                 conversaSelecionada = conversa.takeIf { mesmaRota }
                 scope.launch {
-                    if (oferecerPrimeiraDecisao && deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, false, false)) {
-                        try {
-                            val config = Dependencias.repositorioConfig.carregar()
+                    try {
+                        val config = Dependencias.repositorioConfig.carregar()
+                        val encontroAtivo =
+                            if (rota == Rota.INICIO && conversaSelecionada == null && notificacaoAtual == null && conectada) {
+                                config.encontroAtivoId
+                                    ?.takeIf(String::isNotBlank)
+                                    ?.let { id -> Dependencias.arquivoConversas.buscar(id) }
+                                    ?.takeIf { it.ehEncontro && it.avaliacao == null && it.encerramento == null }
+                            } else {
+                                null
+                            }
+                        if (encontroAtivo != null) {
+                            val casoSintetico = casoSinteticoDaSessao(encontroAtivo)
+                            if (casoSintetico != null) {
+                                clienteSelecionadoId = encontroAtivo.clienteId
+                                navegacao.definirClienteSelecionado(encontroAtivo.clienteId)
+                                casoSelecionado = casoSintetico
+                                conversaSelecionada = encontroAtivo
+                                rota = Rota.CONVERSA
+                                navegacao.atualizarContexto(Rota.CONVERSA.name, null, null, encontroAtivo.id)
+                            } else {
+                                Dependencias.repositorioConfig.atualizar { it.copy(encontroAtivoId = null) }
+                            }
+                        } else if (config.encontroAtivoId != null && rota == Rota.INICIO && conversaSelecionada == null) {
+                            Dependencias.repositorioConfig.atualizar { it.copy(encontroAtivoId = null) }
+                        }
+                        if (rota == Rota.INICIO &&
+                            oferecerPrimeiraDecisao &&
+                            deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, false, false)
+                        ) {
                             val temCaso = !config.primeiraDecisaoVista && Dependencias.arquivoCasos.listar().isNotEmpty()
                             if (deveMostrarPrimeiraDecisao(rotaInicial, notificacaoAtual, conectada, temCaso, config.primeiraDecisaoVista)) {
                                 Dependencias.repositorioConfig.atualizar { it.copy(primeiraDecisaoVista = true) }
@@ -142,11 +169,11 @@ fun App(
                                     navegacao.atualizarContexto(rota.name, null, null, null)
                                 }
                             }
-                        } catch (cancelamento: CancellationException) {
-                            throw cancelamento
-                        } catch (erro: Exception) {
-                            RegistroFalhas.registrar("preparar primeira decisão", erro)
                         }
+                    } catch (cancelamento: CancellationException) {
+                        throw cancelamento
+                    } catch (erro: Exception) {
+                        RegistroFalhas.registrar("preparar retomada inicial", erro)
                     }
                     restaurado = true
                 }
@@ -160,6 +187,30 @@ fun App(
                 sessaoSelecionada = null
                 conversaSelecionada = null
                 aoConsumirDestinoNotificacao()
+            }
+        }
+        LaunchedEffect(
+            rota,
+            conversaSelecionada?.id,
+            conversaSelecionada?.ehEncontro,
+            conversaSelecionada?.avaliacao,
+            conversaSelecionada?.encerramento,
+            restaurado,
+        ) {
+            if (!restaurado) return@LaunchedEffect
+            val ativoId =
+                conversaSelecionada
+                    ?.takeIf {
+                        rota == Rota.CONVERSA && it.ehEncontro && it.avaliacao == null && it.encerramento == null
+                    }?.id
+            try {
+                Dependencias.repositorioConfig.atualizar { atual ->
+                    if (atual.encontroAtivoId == ativoId) atual else atual.copy(encontroAtivoId = ativoId)
+                }
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (erro: Exception) {
+                RegistroFalhas.registrar("atualizar encontro ativo", erro)
             }
         }
         LaunchedEffect(
@@ -364,30 +415,32 @@ fun App(
             }
         }
 
-        fun abrirEncontro(sessaoId: String) =
-            comConta(AcaoIaPendente.AbrirEncontro(sessaoId)) {
-                val origem = rota
-                executarAcaoDossie(
-                    "abrir encontro",
-                    "Não foi possível abrir o encontro. Tente novamente.",
-                    preparar = {},
-                ) {
-                    val existente =
-                        Dependencias.arquivoConversas.buscar(sessaoId)?.takeIf { it.ehEncontro }
-                            ?: error("Encontro não encontrado")
-                    val casoSintetico =
-                        casoSinteticoDaSessao(existente)
-                            ?: error("Cliente ou situação do encontro não encontrados")
-                    clienteSelecionadoId = existente.clienteId
-                    navegacao.definirClienteSelecionado(existente.clienteId)
-                    casoSelecionado = casoSintetico
-                    conversaSelecionada = existente
-                    if (origem != Rota.CONVERSA && origem != Rota.RESULTADO_CONVERSA) {
-                        navegacao.empilharRetorno(origem)
-                    }
-                    rota = if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA
+        fun abrirEncontro(
+            sessaoId: String,
+            origemExplicita: Rota? = null,
+        ) = comConta(AcaoIaPendente.AbrirEncontro(sessaoId)) {
+            val origem = origemExplicita ?: rota
+            executarAcaoDossie(
+                "abrir encontro",
+                "Não foi possível abrir o encontro. Tente novamente.",
+                preparar = {},
+            ) {
+                val existente =
+                    Dependencias.arquivoConversas.buscar(sessaoId)?.takeIf { it.ehEncontro }
+                        ?: error("Encontro não encontrado")
+                val casoSintetico =
+                    casoSinteticoDaSessao(existente)
+                        ?: error("Cliente ou situação do encontro não encontrados")
+                clienteSelecionadoId = existente.clienteId
+                navegacao.definirClienteSelecionado(existente.clienteId)
+                casoSelecionado = casoSintetico
+                conversaSelecionada = existente
+                if (origem != Rota.CONVERSA && origem != Rota.RESULTADO_CONVERSA && origem != Rota.CONTA) {
+                    navegacao.empilharRetorno(origem)
                 }
+                rota = if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA
             }
+        }
 
         fun iniciarEncontro(
             cliente: ClienteElenco,
@@ -395,6 +448,7 @@ fun App(
             nivel: Int,
             treinadorLigado: Boolean,
         ) = comConta(AcaoIaPendente.IniciarEncontro(cliente.id, situacao.id, nivel, treinadorLigado)) {
+            val veioDoPreparo = rota == Rota.PREPARAR_ENCONTRO
             executarAcaoDossie(
                 "iniciar encontro",
                 "Não foi possível iniciar o encontro. Tente novamente.",
@@ -424,7 +478,9 @@ fun App(
                 Dependencias.arquivoConversas.salvar(sessao)
                 casoSelecionado = casoSintetico
                 conversaSelecionada = sessao
-                navegacao.empilharRetorno(Rota.FICHA_CLIENTE)
+                if (!veioDoPreparo) {
+                    navegacao.empilharRetorno(Rota.FICHA_CLIENTE)
+                }
                 rota = Rota.CONVERSA
             }
         }
@@ -460,7 +516,7 @@ fun App(
                     }
                 }
                 is AcaoIaPendente.AbrirEncontro -> {
-                    abrirEncontro(pendente.sessaoId)
+                    abrirEncontro(pendente.sessaoId, origemExplicita = origem)
                 }
             }
         }

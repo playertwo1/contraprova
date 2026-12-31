@@ -7,6 +7,7 @@ import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
 import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -100,7 +101,7 @@ class AvaliadorConversaIa(
                         missao = situacao.missao,
                         sucesso = situacao.sucesso,
                         empresa = clienteElenco?.empresa ?: caso.empresa.nomeFantasia,
-                        fatosOcultos = fatosOcultos,
+                        fatosRevelados = fatosOcultos.filter { it.id in reveladosValidosIds },
                     )
                 "Situação do encontro: ${Json.encodeToString(contextoEncontro)}"
             } else {
@@ -176,7 +177,9 @@ class AvaliadorConversaIa(
                         TipoErroIa.AVALIACAO_INVALIDA,
                     )
                 }
-            if (dadosEncontro.justificativaMissao.isBlank()) {
+            if (dadosEncontro.justificativaMissao.isBlank() ||
+                vazaFatoNaoRevelado(dadosEncontro.justificativaMissao, fatosOcultos, reveladosValidosIds)
+            ) {
                 throw ErroIa(
                     "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
                     TipoErroIa.AVALIACAO_INVALIDA,
@@ -335,8 +338,22 @@ internal fun reduzirDescoberta(
     val missao: String,
     val sucesso: String,
     val empresa: String,
-    val fatosOcultos: List<FatoOculto>,
+    val fatosRevelados: List<FatoOculto>,
 )
+
+/** Recusa textos de avaliação de encontro que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
+internal fun vazaFatoNaoRevelado(
+    texto: String,
+    fatosOcultos: List<FatoOculto>,
+    revelados: Set<String>,
+): Boolean {
+    val norm = normalizarAlfanumerico(texto)
+    return fatosOcultos.any { fato ->
+        if (fato.id in revelados) return@any false
+        val desc = normalizarAlfanumerico(fato.descricao)
+        desc.length >= 12 && desc in norm
+    }
+}
 
 fun problemasAvaliacaoConversa(
     dados: DadosAvaliacaoConversa,
