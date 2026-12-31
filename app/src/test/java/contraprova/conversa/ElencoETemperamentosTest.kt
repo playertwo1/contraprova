@@ -298,6 +298,38 @@ class ElencoETemperamentosTest {
             }
         }
 
+    @Test fun geradorAutomaticoIncluiFragmentosERejeitaPersonaRepetida() =
+        runBlocking {
+            val prompts = mutableListOf<String>()
+            var chamada = 0
+            val provedor =
+                object : ProvedorIa {
+                    override suspend fun gerarJson(
+                        papel: Papel,
+                        prompt: String,
+                        schema: String,
+                        timeoutSegundos: Long,
+                    ): String {
+                        prompts += prompt
+                        chamada++
+                        return if (chamada == 1) {
+                            """{"nome":"Repetida 1","idade":45,"cargo":"Sócia","temperamento":"Cético","estiloFala":"Direto.","prioridades":["Caixa"],"irritaCom":["Pressa"],"objecoes":["Taxa"],"naoAceita":"Pacote"}"""
+                        } else {
+                            """{"nome":"Inédita Nova","idade":39,"cargo":"Sócia","temperamento":"Cauteloso","estiloFala":"Calma.","prioridades":["Prazo"],"irritaCom":["Rodeio"],"objecoes":["Garantia"],"naoAceita":"Promessa vaga"}"""
+                        }
+                    }
+                }
+            val gerada =
+                GeradorPersonaIa(provedor).gerar(
+                    caso(),
+                    ParametrosPersona(personasRecentes = listOf(personaBase("Repetida 1", "Crença X", "Oi"))),
+                )
+            assertEquals("Inédita Nova", gerada.nome)
+            assertEquals(2, prompts.size)
+            assertTrue(prompts[0].contains("JEITOS-BASE DISPONÍVEIS"))
+            assertTrue(prompts[1].contains("A TENTATIVA ANTERIOR FOI REJEITADA"))
+        }
+
     private class ArquivoEmMemoria(
         sessoes: List<SessaoConversa>,
     ) : ArquivoConversas {

@@ -109,23 +109,39 @@ class ClienteVirtualIa(
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             """.trimMargin()
-        // Fala que viola revelação de fatos ou regras locais de qualidade é rejeitada e regenerada dentro do limite de tentativas.
+        // Fala que viola formato, revelação de fatos ou regras locais de qualidade é rejeitada e regenerada dentro do limite de tentativas.
         var correcao = ""
+        var ultimoProblemaFormato = false
+        var ultimoProblemaRevelacao = false
         repeat(TENTATIVAS_REVELACAO) {
-            val resposta = lerResposta(provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA))
-            val problema =
+            val resposta = lerRespostaOuNulo(provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA))
+            if (resposta == null) {
+                ultimoProblemaFormato = true
+                ultimoProblemaRevelacao = false
+                correcao =
+                    "\nA TENTATIVA ANTERIOR VEIO EM FORMATO INVÁLIDO: responda somente JSON estrito conforme o schema, com resposta não vazia."
+                return@repeat
+            }
+            val problemaRev =
                 problemaRevelacao(
                     resposta.resposta,
                     resposta.fatosRevelados,
                     caso.fatosOcultos,
                     revelados,
-                ) ?: problemaQualidadeFalaCliente(
-                    resposta = resposta.resposta,
-                    humor = resposta.humor,
-                    historico = historico,
-                    persona = persona,
-                    validarEmocaoListaFechada = true,
                 )
+            val problemaQual =
+                if (problemaRev == null) {
+                    problemaQualidadeFalaCliente(
+                        resposta = resposta.resposta,
+                        humor = resposta.humor,
+                        historico = historico,
+                        persona = persona,
+                        validarEmocaoListaFechada = true,
+                    )
+                } else {
+                    null
+                }
+            val problema = problemaRev ?: problemaQual
             if (problema == null) {
                 val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
                 val confiancaFinal =
@@ -145,34 +161,35 @@ class ClienteVirtualIa(
                     humor = resposta.humor,
                     encerrar = motivoEncerramento(resposta.encerrar),
                     confianca = confiancaFinal,
-                    preocupacaoAberta = resposta.preocupacaoAberta.trim().ifBlank { null },
+                    preocupacaoAberta = resposta.preocupacaoAberta?.trim()?.ifBlank { null },
                     motivoConfianca = resposta.motivoConfianca.trim().ifBlank { null },
+                    preocupacaoAtualizada = resposta.preocupacaoAberta != null,
                 )
             }
+            ultimoProblemaFormato = false
+            ultimoProblemaRevelacao = problemaRev != null
             correcao =
                 "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
         }
-        throw ErroIa(
-            "O cliente virtual não conseguiu responder sem revelar fatos em excesso. Tente enviar a fala de novo.",
-            TipoErroIa.OUTRO,
-        )
+        val mensagemFinal =
+            when {
+                ultimoProblemaFormato -> "A resposta do cliente virtual veio em formato inválido."
+                ultimoProblemaRevelacao ->
+                    "O cliente virtual não conseguiu responder sem revelar fatos em excesso. Tente enviar a fala de novo."
+                else ->
+                    "O cliente virtual não conseguiu formular uma resposta válida dentro do personagem. Tente enviar a fala de novo."
+            }
+        throw ErroIa(mensagemFinal, TipoErroIa.OUTRO)
     }
 
-    private fun lerResposta(bruto: String): RespostaTurno {
+    private fun lerRespostaOuNulo(bruto: String): RespostaTurno? {
         val resposta =
             try {
                 Json.decodeFromString<RespostaTurno>(bruto)
-            } catch (
-                _: Exception,
-            ) {
-                throw ErroIa("A resposta do cliente virtual veio em formato inválido.")
+            } catch (_: Exception) {
+                return null
             }
-        if (resposta.resposta.isBlank()) {
-            throw ErroIa(
-                "A resposta do cliente virtual veio em formato inválido.",
-            )
-        }
-        return resposta
+        return resposta.takeIf { it.resposta.isNotBlank() }
     }
 
     companion object {
@@ -245,7 +262,7 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val humor: String,
     val encerrar: String,
     val confianca: Int? = null,
-    val preocupacaoAberta: String = "",
+    val preocupacaoAberta: String? = null,
     val motivoConfianca: String = "",
 )
 

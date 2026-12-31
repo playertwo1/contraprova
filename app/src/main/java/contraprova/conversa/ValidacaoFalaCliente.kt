@@ -4,8 +4,9 @@ import contraprova.normalizarAlfanumerico
 import contraprova.normalizarSemAcentos
 
 private val REGEX_FIM_FRASE = Regex("[.!?\\n]+")
+private val REGEX_CITACAO_ESTILO = Regex("[\"'“]([^\"'”]{12,})[\"'”]")
 private const val TAMANHO_MINIMO_FRASE_REPETIDA = 18
-private const val TAMANHO_MINIMO_PALAVRA_INICIAL_REPETIDA = 5
+private const val TAMANHO_MINIMO_ABERTURA_DUAS_PALAVRAS = 8
 
 /**
  * Limita a transição de confiança a no máximo ±1 passo por turno dentro de [CONFIANCA_MINIMA]..[CONFIANCA_MAXIMA].
@@ -44,15 +45,21 @@ fun problemaQualidadeFalaCliente(
     val respNorm = normalizarAlfanumerico(resposta)
     val palavrasAtual = respNorm.split(' ').filter(String::isNotBlank)
 
+    if (respNorm.isNotEmpty() && falasCliente.any { normalizarAlfanumerico(it.texto) == respNorm }) {
+        return "fala repetida integralmente de turno anterior do cliente"
+    }
+
     val ultimaCliente = falasCliente.lastOrNull()?.texto
     if (ultimaCliente != null && palavrasAtual.isNotEmpty()) {
         val palavrasAnterior = normalizarAlfanumerico(ultimaCliente).split(' ').filter(String::isNotBlank)
         if (palavrasAtual.size >= 3 && palavrasAnterior.size >= 3 && palavrasAtual.take(3) == palavrasAnterior.take(3)) {
             return "começo repetido igual ao da fala anterior (${palavrasAtual.take(3).joinToString(" ")})"
         }
-        val primeira = palavrasAtual.first()
-        if (primeira.length >= TAMANHO_MINIMO_PALAVRA_INICIAL_REPETIDA && palavrasAnterior.firstOrNull() == primeira) {
-            return "começo repetido com a mesma primeira palavra da fala anterior ($primeira)"
+        if (palavrasAtual.size >= 2 && palavrasAnterior.size >= 2 && palavrasAtual.take(2) == palavrasAnterior.take(2)) {
+            val duas = palavrasAtual.take(2).joinToString(" ")
+            if (duas.length >= TAMANHO_MINIMO_ABERTURA_DUAS_PALAVRAS) {
+                return "começo repetido igual ao da fala anterior ($duas)"
+            }
         }
     }
 
@@ -65,7 +72,9 @@ fun problemaQualidadeFalaCliente(
         return "frase repetida de fala anterior do cliente"
     }
 
-    for (exemplo in persona.exemplosFala.map { it.cliente }) {
+    val exemplosParaConferir =
+        persona.exemplosFala.map { it.cliente } + extrairFrasesCitadasEstilo(persona.estiloFala)
+    for (exemplo in exemplosParaConferir) {
         val exNorm = normalizarAlfanumerico(exemplo)
         if (exNorm.isNotEmpty() && exNorm == respNorm) {
             return "copiou literalmente um exemplo de fala da persona"
@@ -128,6 +137,13 @@ private fun extrairFrasesLongas(texto: String): List<String> =
         .split(REGEX_FIM_FRASE)
         .map(::normalizarAlfanumerico)
         .filter { it.length >= TAMANHO_MINIMO_FRASE_REPETIDA }
+
+private fun extrairFrasesCitadasEstilo(estiloFala: String): List<String> =
+    REGEX_CITACAO_ESTILO
+        .findAll(estiloFala)
+        .map { it.groupValues[1].trim() }
+        .filter(String::isNotEmpty)
+        .toList()
 
 private fun String.limparLinha(): String =
     replace('\r', ' ')

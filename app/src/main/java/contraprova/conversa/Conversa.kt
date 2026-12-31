@@ -140,6 +140,8 @@ val EMOCOES_CLIENTE: List<String> =
     val humor: String? = null,
     /** Confiança (0..4) do cliente após esta fala; nulo em falas do gerente e em conversas antigas (C28.5). */
     val confiancaApos: Int? = null,
+    /** Preocupação aberta do cliente após esta fala; nulo se não há preocupação ou em sessões antigas (C28.5). */
+    val preocupacaoApos: String? = null,
 )
 
 /** Resposta do cliente a cada turno; [fatosRevelados] são ids de [contraprova.caso.FatoOculto]. */
@@ -151,6 +153,8 @@ val EMOCOES_CLIENTE: List<String> =
     val confianca: Int? = null,
     val preocupacaoAberta: String? = null,
     val motivoConfianca: String? = null,
+    /** True quando a resposta informou explicitamente o campo preocupacaoAberta (inclusive vazio para limpar). */
+    val preocupacaoAtualizada: Boolean = false,
 )
 
 /** Critério da rubrica de conversa (6 critérios, D3). */
@@ -249,12 +253,21 @@ internal fun SessaoConversa.semRitmo(): SessaoConversa =
     )
 
 /**
- * Cópia para o avaliador (C28.5): além de remover ritmo e entrega, remove estado mental e mudanças de confiança
+ * Cópia para o avaliador (C28.5): além de remover ritmo e entrega, remove humor, estado mental e mudanças de confiança
  * para que a nota avalie exclusivamente a atuação do gerente, nunca se o cliente ficou mais ou menos simpático.
  */
 internal fun SessaoConversa.paraAvaliador(): SessaoConversa =
     semRitmo().copy(
-        mensagens = mensagens.map { it.copy(ritmo = null, confiancaApos = null) },
+        mensagens =
+            mensagens.map {
+                it.copy(
+                    ritmo = null,
+                    humor = null,
+                    confiancaApos = null,
+                    preocupacaoApos = null,
+                )
+            },
+        humor = "",
         estadoMental = null,
         mudancasConfianca = emptyList(),
     )

@@ -84,8 +84,10 @@ internal class PersonaViewModel(
                     if (parametros.personasRecentes.isEmpty()) {
                         arquivo
                             .listar()
-                            .sortedByDescending { it.atualizadaEm }
+                            .filter { it.tentativaDe == null }
+                            .sortedByDescending { it.criadaEm }
                             .mapNotNull { it.persona }
+                            .distinctBy { contraprova.normalizarAlfanumerico(it.nome) }
                             .take(5)
                     } else {
                         parametros.personasRecentes

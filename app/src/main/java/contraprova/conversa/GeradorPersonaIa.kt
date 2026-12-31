@@ -4,10 +4,36 @@ import contraprova.caso.Caso
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
+import contraprova.normalizarAlfanumerico
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+
+private const val TENTATIVAS_PERSONA_ANTIRREPETICAO = 2
+
+/** Confere se [candidata] repete nome, abertura típica ou todas as crenças de alguma das últimas 5 personas (C28.4). */
+internal fun problemaRepeticaoPersona(
+    candidata: PersonaCliente,
+    recentes: List<PersonaCliente>,
+): String? {
+    val ultimas = recentes.takeLast(5)
+    if (ultimas.isEmpty()) return null
+    val nomeCand = normalizarAlfanumerico(candidata.nome)
+    if (nomeCand.isNotEmpty() && ultimas.any { normalizarAlfanumerico(it.nome) == nomeCand }) {
+        return "repetiu o nome '${candidata.nome}' de uma persona recente"
+    }
+    val aberturaCand = normalizarAlfanumerico(candidata.aberturaTipica)
+    if (aberturaCand.isNotEmpty() && ultimas.any { normalizarAlfanumerico(it.aberturaTipica) == aberturaCand }) {
+        return "repetiu a abertura típica de uma persona recente"
+    }
+    val crencasRecentes = ultimas.flatMap { it.crencas }.map(::normalizarAlfanumerico).filter(String::isNotEmpty).toSet()
+    val crencasCand = candidata.crencas.map(::normalizarAlfanumerico).filter(String::isNotEmpty)
+    if (crencasCand.isNotEmpty() && crencasCand.all { it in crencasRecentes }) {
+        return "repetiu apenas crenças já usadas em personas recentes"
+    }
+    return null
+}
 
 /**
  * Monta instruções de antirrepetição a partir de até as 5 últimas personas da lista (C28.4),
@@ -51,6 +77,17 @@ class GeradorPersonaIa(
         val temperamento = parametros.temperamento?.trim()?.takeIf(String::isNotEmpty)
         val fragmento = temperamento?.let(::fragmentoTemperamento)
         val objecao = parametros.objecaoPersonalizada?.trim()?.takeIf(String::isNotEmpty)
+        val blocoFragmentosAutomaticos =
+            if (temperamento == null) {
+                buildString {
+                    append("\n\n[JEITOS-BASE DISPONÍVEIS — ESCOLHA UM COERENTE COM O CASO]")
+                    FRAGMENTOS_TEMPERAMENTO.forEach { frag ->
+                        append("\n- ${frag.nome}: ${frag.resumo} Crenças: ${frag.crencas.joinToString("; ")}. Comportamento: ${frag.comportamento}")
+                    }
+                }
+            } else {
+                ""
+            }
         val blocoPersonalizacao =
             buildString {
                 if (temperamento != null || objecao != null) {
@@ -83,7 +120,7 @@ class GeradorPersonaIa(
             |- Ancore prioridades, irritaCom, objecoes e naoAceita na realidade concreta do pedido (prazo, carência, valor, garantias, fluxo de caixa, documentação faltante ou urgência operacional).
             |- Preencha os campos de personalidade: historia (resumo curto da trajetória), crencas (2 a 3), sabe (3 ou mais itens concretos do cargo), naoSabe (2 ou mais pontos fora do domínio do cargo), pessoasEmVolta (1 a 2), quandoConfia, quandoDesconfia, aberturaTipica e exemplosFala (3 a 4 pares curtos {gerente, cliente} mostrando a voz da pessoa).
             |- Mantenha coerência com os fatos ocultos do caso, mas NUNCA revele nem antecipe o conteúdo dos fatos ocultos em nenhum campo da persona nem em exemplosFala. Nenhum fato oculto pode aparecer em naoSabe.
-            |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.$blocoPersonalizacao$blocoAntirrepeticao
+            |- Preencha todos os campos com texto específico e não vazio, incluindo ao menos 2 objeções realistas em objecoes.$blocoFragmentosAutomaticos$blocoPersonalizacao$blocoAntirrepeticao
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
@@ -91,40 +128,47 @@ class GeradorPersonaIa(
             |Caso: ${Json.encodeToString(Caso.serializer(), caso)}
             """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só o parse vira erro de formato.
-        val bruto = provedor.gerarJson(Papel.PERSONA, prompt, SCHEMA)
-        val dados =
-            try {
-                Json.decodeFromString<PersonaCliente>(bruto)
-            } catch (erro: ErroIa) {
-                throw erro
-            } catch (cancelamento: CancellationException) {
-                throw cancelamento
-            } catch (_: SerializationException) {
-                throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
-            } catch (_: IllegalArgumentException) {
+        var correcao = ""
+        val maxTentativas = if (parametros.personasRecentes.isEmpty()) 1 else TENTATIVAS_PERSONA_ANTIRREPETICAO
+        repeat(maxTentativas) {
+            val bruto = provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA)
+            val dados =
+                try {
+                    Json.decodeFromString<PersonaCliente>(bruto)
+                } catch (erro: ErroIa) {
+                    throw erro
+                } catch (cancelamento: CancellationException) {
+                    throw cancelamento
+                } catch (_: SerializationException) {
+                    throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+                } catch (_: IllegalArgumentException) {
+                    throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+                }
+            val camposExtrasInvalidos =
+                dados.crencas.any(String::isBlank) ||
+                    dados.sabe.any(String::isBlank) ||
+                    dados.naoSabe.any(String::isBlank) ||
+                    dados.pessoasEmVolta.any(String::isBlank) ||
+                    dados.exemplosFala.any { it.gerente.isBlank() || it.cliente.isBlank() }
+            if (dados.nome.isBlank() ||
+                dados.cargo.isBlank() ||
+                dados.temperamento.isBlank() ||
+                dados.estiloFala.isBlank() ||
+                dados.naoAceita.isBlank() ||
+                dados.prioridades.any(String::isBlank) ||
+                dados.irritaCom.any(String::isBlank) ||
+                dados.objecoes.isEmpty() ||
+                dados.objecoes.any(String::isBlank) ||
+                dados.idade !in 18..90 ||
+                camposExtrasInvalidos
+            ) {
                 throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
             }
-        val camposExtrasInvalidos =
-            dados.crencas.any(String::isBlank) ||
-                dados.sabe.any(String::isBlank) ||
-                dados.naoSabe.any(String::isBlank) ||
-                dados.pessoasEmVolta.any(String::isBlank) ||
-                dados.exemplosFala.any { it.gerente.isBlank() || it.cliente.isBlank() }
-        if (dados.nome.isBlank() ||
-            dados.cargo.isBlank() ||
-            dados.temperamento.isBlank() ||
-            dados.estiloFala.isBlank() ||
-            dados.naoAceita.isBlank() ||
-            dados.prioridades.any(String::isBlank) ||
-            dados.irritaCom.any(String::isBlank) ||
-            dados.objecoes.isEmpty() ||
-            dados.objecoes.any(String::isBlank) ||
-            dados.idade !in 18..90 ||
-            camposExtrasInvalidos
-        ) {
-            throw ErroIa("Não foi possível gerar uma persona válida para este caso.")
+            val repeticao = problemaRepeticaoPersona(dados, parametros.personasRecentes)
+            if (repeticao == null) return dados
+            correcao = "\nA TENTATIVA ANTERIOR FOI REJEITADA: $repeticao. Crie outra pessoa com nome, crenças e abertura diferentes."
         }
-        return dados
+        throw ErroIa("Não foi possível gerar uma persona diferente das últimas sessões. Tente de novo.")
     }
 
     companion object {

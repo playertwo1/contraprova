@@ -84,7 +84,7 @@ fun retrocederAntesDe(
             EstadoMentalCliente(
                 confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
                 emocao = humorAnterior,
-                preocupacaoAberta = null,
+                preocupacaoAberta = ultimaCliente?.preocupacaoApos,
             )
         } else {
             null

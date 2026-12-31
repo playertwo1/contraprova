@@ -319,7 +319,12 @@ class ConversaViewModel(
                             emocao = base.humor.takeIf(String::isNotBlank) ?: "neutro",
                         )
                     val novaConfianca = limitarPassoConfianca(estadoAnterior.confianca, turno.confianca)
-                    val novaPreocupacao = turno.preocupacaoAberta?.takeIf(String::isNotBlank) ?: estadoAnterior.preocupacaoAberta
+                    val novaPreocupacao =
+                        if (turno.preocupacaoAtualizada) {
+                            turno.preocupacaoAberta?.takeIf(String::isNotBlank)
+                        } else {
+                            turno.preocupacaoAberta?.takeIf(String::isNotBlank) ?: estadoAnterior.preocupacaoAberta
+                        }
                     val novoEstadoMental =
                         EstadoMentalCliente(
                             confianca = novaConfianca,
@@ -352,6 +357,7 @@ class ConversaViewModel(
                                         fatosRevelados = turno.fatosRevelados.distinct(),
                                         humor = turno.humor,
                                         confiancaApos = novaConfianca,
+                                        preocupacaoApos = novaPreocupacao,
                                     ),
                             fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
                             humor = turno.humor,

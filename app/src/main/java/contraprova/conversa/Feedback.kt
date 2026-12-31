@@ -151,7 +151,7 @@ private fun repetirCom(
             EstadoMentalCliente(
                 confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
                 emocao = humorCopiado,
-                preocupacaoAberta = null,
+                preocupacaoAberta = ultimaCliente?.preocupacaoApos,
             )
         } else {
             null

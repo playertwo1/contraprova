@@ -57,7 +57,19 @@ class PersonalidadeMotorTest {
             assertNull(dossieDono.balanco)
             assertNull(dossieDono.fluxo)
             assertNotNull(dossieDono.resumoOperacional)
-            assertEquals(caso.dre.receitaBruta, dossieDono.resumoOperacional!!.receitaBrutaAproximada)
+            assertEquals(aproximarValorOperacional(caso.dre.receitaBruta), dossieDono.resumoOperacional!!.receitaBrutaAproximada)
+
+            // Receita operacional aproximada e respeito a naoSabe para dívidas e história com fato oculto.
+            val casoComHistoriaVazada =
+                caso.copy(
+                    empresa = caso.empresa.copy(historia = "Negócio familiar. A empresa vendeu o galpão da matriz no ano passado."),
+                    dre = caso.dre.copy(receitaBruta = 512_345),
+                )
+            val donoSemDividas = personaTeste(cargo = "Dono de padaria", naoSabe = listOf("Saldo exato das dívidas"))
+            val dossieFiltrado = filtrarDossieParaCliente(casoComHistoriaVazada, donoSemDividas)
+            assertEquals(510_000L, dossieFiltrado.resumoOperacional!!.receitaBrutaAproximada)
+            assertTrue(dossieFiltrado.dividas.isEmpty())
+            assertFalse(dossieFiltrado.empresa.historia.contains("vendeu o galpão"))
 
             val dossieDiretor = filtrarDossieParaCliente(caso, diretor)
             assertTrue(dossieDiretor.perfilFinanceiroTecnico)
@@ -92,7 +104,13 @@ class PersonalidadeMotorTest {
         val filtrados =
             verificarFatosOcultosForaDeNaoSabe(
                 fatos,
-                listOf("EBITDA", "CET", "destinação do lucro", "vendeu o galpão"),
+                listOf(
+                    "EBITDA",
+                    "CET",
+                    "destinação do lucro",
+                    "vendeu o galpão",
+                    "Não sei por quanto a empresa vendeu o galpão da matriz.",
+                ),
             )
         assertEquals(listOf("EBITDA", "CET"), filtrados)
     }
@@ -147,6 +165,40 @@ class PersonalidadeMotorTest {
             assertNull(
                 problemaQualidadeFalaCliente("Depende da parcela caber no nosso caixa.", "cauteloso", historico, persona),
             )
+
+            // Auditoria C28.7: não bloqueia primeira palavra isolada com contextos distintos,
+            // mas rejeita repetição curta integral e cópia de frase citada em estiloFala.
+            val histSobre =
+                listOf(
+                    Mensagem("c1", Autor.CLIENTE, "Sobre a garantia, preciso falar com meu sócio.", 1),
+                    Mensagem("c2", Autor.CLIENTE, "Não sei.", 2),
+                )
+            assertNull(
+                problemaQualidadeFalaCliente("Sobre o prazo, doze meses funciona bem.", "neutro", histSobre, persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Não sei.", "neutro", histSobre, persona),
+            )
+            val personaComCitacao =
+                persona.copy(estiloFala = "Direto, usa exemplos como \"aqui no balcão ninguém assina sem ler tudo\".")
+            assertNotNull(
+                problemaQualidadeFalaCliente("Aqui no balcão ninguém assina sem ler tudo.", "cauteloso", emptyList(), personaComCitacao),
+            )
+
+            // Auditoria C28.7: JSON malformado consome uma tentativa do orçamento de 3 e recupera.
+            val provedorFormato =
+                ProvedorSequencia(
+                    """{"resposta":"Oi","humor":null}""",
+                    """{"resposta":"Vamos direto ao ponto.","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"","motivoConfianca":""}""",
+                )
+            val turnoRecuperado =
+                ClienteVirtualIa(provedorFormato).responder(
+                    casoTeste(),
+                    sessaoTeste(persona),
+                    "Bom dia!",
+                )
+            assertEquals(2, provedorFormato.prompts.size)
+            assertEquals("Vamos direto ao ponto.", turnoRecuperado.resposta)
 
             // Regeneração dentro das 3 tentativas ao copiar exemplo.
             val provedor =
@@ -244,16 +296,18 @@ class PersonalidadeMotorTest {
                                     confianca = 4,
                                     preocupacaoAberta = "prazo",
                                     motivoConfianca = "explicou sem rodeios",
+                                    preocupacaoAtualizada = true,
                                 )
                             } else {
-                                // Tenta cair de 3 para 0; ViewModel deve limitar a 2.
+                                // Tenta cair de 3 para 0 e limpa a preocupação aberta (preocupacaoAtualizada = true, null).
                                 TurnoCliente(
                                     resposta = "Assim não consigo decidir.",
                                     fatosRevelados = emptyList(),
                                     humor = "desconfiado",
                                     confianca = 0,
-                                    preocupacaoAberta = "pressão",
+                                    preocupacaoAberta = null,
                                     motivoConfianca = "pressionou pelo fechamento",
+                                    preocupacaoAtualizada = true,
                                 )
                             }
                         }
@@ -297,17 +351,20 @@ class PersonalidadeMotorTest {
                 val apos2 = vm.estado.value.sessao
                 val g2 = apos2.mensagens.filter { it.autor == Autor.GERENTE }.last()
                 assertEquals(2, apos2.estadoMental!!.confianca)
+                assertNull(apos2.estadoMental.preocupacaoAberta)
                 assertEquals(2, apos2.mudancasConfianca.size)
 
-                // Retroceder antes de g2 mantém só a primeira mudança e volta confiança para 3.
+                // Retroceder antes de g2 mantém só a primeira mudança e restaura confiança 3 e preocupação "prazo".
                 val retrocedida = retrocederAntesDe(apos2, g2.id)!!
                 assertEquals(3, retrocedida.estadoMental!!.confianca)
                 assertEquals("aberto", retrocedida.estadoMental.emocao)
+                assertEquals("prazo", retrocedida.estadoMental.preocupacaoAberta)
                 assertEquals(1, retrocedida.mudancasConfianca.size)
 
-                // Repetir a partir de c1 remapeia os IDs das mudanças de confiança.
+                // Repetir a partir de c1 remapeia os IDs das mudanças de confiança e restaura a preocupação.
                 val repetida = repetirAPartirDe(apos2, c1.id, "rep", 99L)!!
                 assertEquals(3, repetida.estadoMental!!.confianca)
+                assertEquals("prazo", repetida.estadoMental.preocupacaoAberta)
                 assertEquals(1, repetida.mudancasConfianca.size)
                 assertEquals("rep-0", repetida.mudancasConfianca.single().mensagemGerenteId)
                 assertEquals("rep-1", repetida.mudancasConfianca.single().mensagemClienteId)
@@ -328,10 +385,11 @@ class PersonalidadeMotorTest {
                     personaTeste(),
                     listOf(
                         Mensagem("g1", Autor.GERENTE, "Como está o caixa?", 1),
-                        Mensagem("c1", Autor.CLIENTE, "Está apertado.", 2, humor = "cauteloso", confiancaApos = 3),
+                        Mensagem("c1", Autor.CLIENTE, "Está apertado.", 2, humor = "irritado", confiancaApos = 3, preocupacaoApos = "prazo"),
                     ),
                 ).copy(
-                    estadoMental = EstadoMentalCliente(confianca = 3, emocao = "aberto", preocupacaoAberta = "prazo"),
+                    humor = "irritado",
+                    estadoMental = EstadoMentalCliente(confianca = 3, emocao = "irritado", preocupacaoAberta = "prazo"),
                     mudancasConfianca = listOf(MudancaConfianca("g1", "c1", 2, 3, "ouviu com calma")),
                 )
             AvaliadorConversaIa(provedor, { 1 }).avaliar(casoTeste(), sessao)
@@ -339,6 +397,8 @@ class PersonalidadeMotorTest {
             assertFalse(prompt.contains("estadoMental"))
             assertFalse(prompt.contains("mudancasConfianca"))
             assertFalse(prompt.contains("confiancaApos"))
+            assertFalse(prompt.contains("preocupacaoApos"))
+            assertFalse(prompt.contains("irritado"))
             assertFalse(prompt.contains("ouviu com calma"))
         }
 
