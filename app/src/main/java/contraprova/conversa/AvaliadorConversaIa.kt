@@ -332,7 +332,8 @@ internal fun reduzirDescoberta(
     revelados: Int,
     total: Int,
 ): NotaCriterioConversa {
-    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e a descoberta fica limitada a $teto pontos"
+    val criterio = if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a descoberta" else "este critério"
+    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e $criterio fica limitad${if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a" else "o"} a $teto pontos"
     return nota.copy(
         nota = teto,
         notaOriginal = nota.nota,

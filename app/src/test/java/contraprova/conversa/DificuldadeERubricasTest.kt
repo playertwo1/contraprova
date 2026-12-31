@@ -53,11 +53,16 @@ class DificuldadeERubricasTest {
 
     @Test
     fun rubricaVemDaSituacaoEAvaliacaoAntigaFicaNaConsultiva() {
-        fun encontro(situacao: String) = sessao.copy(origem = OrigemConversa.ENCONTRO, situacaoId = situacao)
+        fun encontro(situacao: String) = sessao.copy(origem = OrigemConversa.ENCONTRO, situacaoId = situacao, nivelDificuldade = 3)
         assertEquals(RUBRICA_CONSULTIVA, sessao.rubrica())
         assertEquals(RUBRICA_COBRANCA, encontro("cobranca_atraso").rubrica())
         assertEquals(RUBRICA_PROSPECCAO, encontro("falta_interesse").rubrica())
         assertEquals(RUBRICA_CONSULTIVA, encontro("renovacao").rubrica())
+        assertEquals(
+            "encontro começado antes da C25 segue na régua com que foi jogado",
+            RUBRICA_CONSULTIVA,
+            encontro("cobranca_atraso").copy(nivelDificuldade = null).rubrica(),
+        )
         val antiga = AvaliacaoConversa(emptyList(), 70, "r", emptyList(), 1)
         assertEquals(RUBRICA_CONSULTIVA, encontro("falta_interesse").copy(avaliacao = antiga).rubrica())
     }

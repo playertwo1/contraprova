@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -156,9 +157,9 @@ internal fun TelaPrepararEncontro(
         remember(cliente.id) {
             SITUACOES_ENCONTRO.filterNot { parEncontroPermitido(cliente.id, it.id) }
         }
-    var situacaoSelecionadaId by remember(cliente.id) { mutableStateOf(permitidas.firstOrNull()?.id) }
-    var nivel by remember(cliente.id) { mutableIntStateOf(2) }
-    var treinadorLigado by remember(cliente.id) { mutableStateOf(true) }
+    var situacaoSelecionadaId by rememberSaveable(cliente.id) { mutableStateOf(permitidas.firstOrNull()?.id) }
+    var nivel by rememberSaveable(cliente.id) { mutableIntStateOf(2) }
+    var treinadorLigado by rememberSaveable(cliente.id) { mutableStateOf(true) }
     val situacaoSelecionada = permitidas.firstOrNull { it.id == situacaoSelecionadaId }
 
     BackHandler(onBack = onVoltar)

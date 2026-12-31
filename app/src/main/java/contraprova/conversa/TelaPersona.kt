@@ -298,7 +298,9 @@ fun TelaPersona(
                     LinhaCampoPersona("Fala", persona.estiloFala)
                     LinhaCampoPersona("Quer", persona.prioridades.joinToString("\n").ifBlank { "—" })
                     LinhaCampoPersona("Irrita", persona.irritaCom.joinToString("\n").ifBlank { "—" })
-                    LinhaCampoPersona("Vai contestar", persona.objecoes.joinToString("\n").ifBlank { "—" })
+                    val regras = if (podePersonalizar) regrasNivel(nivel) else sessao.regras
+                    val objecoes = regras?.let { persona.objecoes.take(it.objecoesAtivas) } ?: persona.objecoes
+                    LinhaCampoPersona("Vai contestar", objecoes.joinToString("\n").ifBlank { "—" })
                 }
             }
 

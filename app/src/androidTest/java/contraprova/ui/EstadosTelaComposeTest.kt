@@ -119,7 +119,7 @@ class EstadosTelaComposeTest {
         }
         compose
             .onNodeWithText(
-                "Metalúrgica Norte · Indústria",
+                "Metalúrgica Norte",
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("Abrir caso").performScrollTo().assertIsDisplayed()
@@ -384,8 +384,11 @@ class EstadosTelaComposeTest {
         compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
         compose.onNodeWithContentDescription("Buscar caso").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("clinica")
+        // A busca espera a digitação parar antes de filtrar.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Distribuidora Horizonte").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithText("Clínica Vida Plena").assertIsDisplayed()
-        compose.onNodeWithText("Distribuidora Horizonte").assertDoesNotExist()
 
         // Limpar busca restaura a lista completa.
         compose.onNodeWithContentDescription("Limpar busca").performClick()
@@ -481,7 +484,7 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Mostrar resposta").performScrollTo().performClick()
+        compose.onNodeWithText("Mostrar resposta").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Acertei").fetchSemanticsNodes().isNotEmpty()
         }
@@ -550,10 +553,10 @@ class EstadosTelaComposeTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }
-        // Cada resposta recarrega pendentes e retenção uma única vez.
+        // Cada resposta relê a retenção uma única vez; a fila é atualizada em memória, sem reler as pendentes.
         compose.waitForIdle()
         assertEquals(2, chamadasRetencao.get())
-        assertEquals(2, chamadasPendentes.get())
+        assertEquals(1, chamadasPendentes.get())
         compose.onNodeWithText("1 de 1").assertIsDisplayed()
         compose.onNodeWithText("Mostrar resposta").assertIsDisplayed()
     }

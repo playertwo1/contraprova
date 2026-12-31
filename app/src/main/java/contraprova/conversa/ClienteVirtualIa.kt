@@ -205,8 +205,10 @@ class ClienteVirtualIa(
             if (problema == null) {
                 val idsValidos = fatosOcultos.map { it.id }.toSet()
                 val confiancaFinal = limitarPassoConfianca(estadoAtual.confianca, resposta.confianca, regras?.quedaMaxima ?: 1)
-                val motivo = motivoEncerramento(resposta.encerrar)
                 val tipo = TipoEncerramento.entries.find { it.name == resposta.tipoEncerramento }
+                val motivo =
+                    motivoEncerramento(resposta.encerrar)
+                        ?: "Desistiu da conversa.".takeIf { tipo == TipoEncerramento.DESISTENCIA }
                 val tipoValidado = regras?.validarEncerramento(tipo)?.takeIf { motivo != null }
                 return TurnoCliente(
                     resposta = resposta.resposta,
@@ -377,7 +379,7 @@ private fun orientacaoRevelacao(regras: RegrasNivel): String {
     val criterio =
         when (regras.perguntaMinima) {
             TipoPergunta.ABERTA ->
-                "Uma pergunta aberta sobre a empresa ou a operação permite revelar um único fato, o mais próximo do assunto, mesmo sem mencionar o gatilho."
+                "Uma pergunta aberta sobre a empresa ou a operação permite revelar um único fato, o mais próximo do assunto, mesmo sem mencionar o gatilho; responder assim não conta como iniciativa própria nem como conversa fiada."
             TipoPergunta.TECNICA_COM_IMPACTO ->
                 "Somente uma pergunta técnica e precisa sobre o tema do fato, ligada ao impacto no negócio, permite revelá-lo."
             else -> "Revele somente um fato cujo gatilho corresponda ao assunto da fala atual e cuja pergunta alcance a exigência dada."

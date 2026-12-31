@@ -170,11 +170,11 @@ private val RUBRICA_POR_SITUACAO =
 
 /**
  * Régua da conversa. Já avaliada: a que está gravada na avaliação (sem régua gravada, a consultiva, única antes da C25).
- * Ainda não avaliada: a do tipo de situação; conversas de caso usam a consultiva.
+ * Ainda não avaliada: a do tipo de situação; conversas de caso e as iniciadas antes da C25 usam a consultiva.
  */
 fun SessaoConversa.rubrica(): RubricaConversa =
     if (avaliacao != null) {
         RUBRICAS_CONVERSA.firstOrNull { it.id == avaliacao.rubricaId } ?: RUBRICA_CONSULTIVA
     } else {
-        RUBRICA_POR_SITUACAO[situacaoId.takeIf { ehEncontro }] ?: RUBRICA_CONSULTIVA
+        RUBRICA_POR_SITUACAO[situacaoId.takeIf { ehEncontro && nivelDificuldade != null }] ?: RUBRICA_CONSULTIVA
     }

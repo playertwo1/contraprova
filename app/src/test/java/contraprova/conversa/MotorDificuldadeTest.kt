@@ -161,6 +161,20 @@ class MotorDificuldadeTest {
         }
 
     @Test
+    fun desistenciaSemMotivoTambemEncerraNoCinco() =
+        runTest {
+            val arquivo = ArquivoFalso()
+            val provedor = ProvedorFalso(resposta("\"tipoEncerramento\":\"DESISTENCIA\"", motivo = "não"))
+            val modelo = ConversaViewModel(caso, sessao(5), ClienteVirtualIa(provedor), arquivo)
+            modelo.editar("Assine agora, sem fazer perguntas.")
+            modelo.enviar()
+            advanceUntilIdle()
+            val gravada = requireNotNull(arquivo.gravada)
+            assertEquals(TipoEncerramento.DESISTENCIA, gravada.tipoEncerramento)
+            assertEquals("Desistiu da conversa.", gravada.encerramento)
+        }
+
+    @Test
     fun acordoNaUltimaFalaPrevaleceSobreCansaco() =
         runTest {
             val inicial =

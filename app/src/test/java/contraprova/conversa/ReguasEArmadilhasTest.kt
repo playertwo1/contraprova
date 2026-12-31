@@ -116,6 +116,7 @@ class ReguasEArmadilhasTest {
             clienteId = clienteId,
             situacaoId = situacaoId,
             nivelEncontro = 2,
+            nivelDificuldade = 2,
             versaoConteudo = VERSAO_CONTEUDO_ENCONTROS,
         )
     }

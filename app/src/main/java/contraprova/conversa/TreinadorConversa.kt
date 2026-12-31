@@ -51,8 +51,10 @@ class TreinadorConversaLocal {
         val turnos = falasDoGerente(sessao)
         val revelados = resolverFatosRevelados(caso, sessao.fatosRevelados)
         val humorNorm = normalizarTextoDica(sessao.humor)
-        val foco = escolherFoco(caso, sessao.persona, revelados, humorNorm, turnos)
-        val candidatas = montarCandidatas(caso, sessao.persona, revelados, turnos)
+        // Em conversas curtas (C25) o fechamento chega antes: a dica conta as falas na proporção da paciência do nível.
+        val turnosNaEscala = (turnos * FALAS_REFERENCIA + sessao.limiteDeFalas(FALAS_REFERENCIA) - 1) / sessao.limiteDeFalas(FALAS_REFERENCIA)
+        val foco = escolherFoco(caso, sessao.persona, revelados, humorNorm, turnosNaEscala)
+        val candidatas = montarCandidatas(caso, sessao.persona, revelados, turnosNaEscala)
         val feitas =
             sessao.mensagens
                 .filter { it.autor == Autor.GERENTE }
@@ -171,6 +173,9 @@ class TreinadorConversaLocal {
             }
         }
 }
+
+/** Conversa para a qual os momentos das dicas foram pensados. */
+private const val FALAS_REFERENCIA = 12
 
 /** Encaixa um rótulo do caso no meio da frase, preservando siglas ("DRE", "BNDES"). */
 internal fun emMeioDeFrase(rotulo: String): String = if (rotulo.getOrNull(1)?.isLowerCase() == true) rotulo.replaceFirstChar { it.lowercase() } else rotulo
