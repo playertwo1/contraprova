@@ -40,6 +40,7 @@ import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
 import contraprova.progresso.ItemRevisao
 import contraprova.progresso.OrigemRevisao
+import contraprova.progresso.RespostaRevisao
 import contraprova.progresso.ServicoProgresso
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -183,7 +184,7 @@ class RetomadaDoisCasosTest {
             // Conclui a sequência inteira pelo serviço: cada chamada usa o horário em que a revisão venceu.
             var item = reaberta.single()
             repeat(3) {
-                runBlocking { Dependencias.progresso.concluirRevisao(item.id, item.proximaEm) }
+                runBlocking { Dependencias.progresso.responderRevisao(item.id, RespostaRevisao.ACERTEI, item.proximaEm) }
                 item = revisoesDaConversa(setOf(idPontoFraco)).single { it.id == item.id }
             }
             assertTrue("A sequência deveria ter sido concluída", item.concluido)

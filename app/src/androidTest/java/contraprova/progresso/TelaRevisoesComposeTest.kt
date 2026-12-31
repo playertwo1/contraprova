@@ -56,13 +56,6 @@ class TelaRevisoesComposeTest {
 
         override suspend fun revisoesSuspensas(): List<ItemRevisao> = suspensas(itens.values.toList())
 
-        override suspend fun concluirRevisao(
-            id: String,
-            agora: Long,
-        ) {
-            itens[id]?.let { itens[id] = concluir(it, this.agora) }
-        }
-
         override suspend fun responderRevisao(
             id: String,
             resposta: RespostaRevisao,
