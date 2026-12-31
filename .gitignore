@@ -7,3 +7,4 @@ local.properties
 *.apk
 .impeccable/hook.cache.json
 .kotlin/
+__pycache__/

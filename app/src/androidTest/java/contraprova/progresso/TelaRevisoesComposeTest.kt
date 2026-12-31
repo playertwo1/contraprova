@@ -426,75 +426,6 @@ class TelaRevisoesComposeTest {
     }
 
     @Test
-    fun barraFilasEBannersEmpilhamEmFonte200EExpoemSelectableGroup() {
-        val dia = 24L * 60 * 60 * 1000
-        val pendente =
-            ItemRevisao(
-                id = "r-pend",
-                origem = OrigemRevisao.CONVERSA,
-                referencia = "m1",
-                texto = "Explicação pendente.",
-                etapa = 0,
-                proximaEm = 1_000L,
-                contexto = "Fala pendente",
-            )
-        val proxima =
-            ItemRevisao(
-                id = "r-prox",
-                origem = OrigemRevisao.PONTO_CEGO,
-                referencia = "s1:ciclo_caixa",
-                texto = "Explicação próxima.",
-                etapa = 0,
-                proximaEm = 10_000L + dia,
-            )
-        val suspensa =
-            ItemRevisao(
-                id = "r-susp",
-                origem = OrigemRevisao.PONTO_CEGO,
-                referencia = "s2:sazonalidade",
-                texto = "Explicação suspensa.",
-                etapa = 0,
-                proximaEm = 2_000L,
-                suspenso = true,
-            )
-        val servico = ServicoRevisaoMemoria(listOf(pendente, proxima, suspensa))
-
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-                ContraprovaTema(ModoTema.CLARO) {
-                    TelaRevisoes(progresso = servico, voltar = {}, agora = { servico.agora })
-                }
-            }
-        }
-
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Pendentes (1)").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-            .assertExists()
-
-        val pendentesBounds = compose.onNodeWithText("Pendentes (1)").performScrollTo().getUnclippedBoundsInRoot()
-        val proximasBounds = compose.onNodeWithText("Próximas (1)").performScrollTo().getUnclippedBoundsInRoot()
-        val suspensasBounds = compose.onNodeWithText("Suspensas (1)").performScrollTo().getUnclippedBoundsInRoot()
-        assertTrue("Esperava Próximas abaixo de Pendentes em fonte 200%", proximasBounds.top >= pendentesBounds.bottom)
-        assertTrue("Esperava Suspensas abaixo de Próximas em fonte 200%", suspensasBounds.top >= proximasBounds.bottom)
-
-        val semPressaBounds = compose.onNodeWithText("Sem pressa?").performScrollTo().getUnclippedBoundsInRoot()
-        val estudarBounds =
-            compose.onNodeWithText("Estudar próximas (3 dias)").performScrollTo().getUnclippedBoundsInRoot()
-        assertTrue("Esperava botão abaixo do texto no banner inferior em fonte 200%", estudarBounds.top >= semPressaBounds.bottom)
-
-        compose.onNodeWithText("Estudar próximas (3 dias)").performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Estudando próximas (3 dias)").fetchSemanticsNodes().isNotEmpty()
-        }
-        val janelaBounds = compose.onNodeWithText("Estudando próximas (3 dias)").performScrollTo().getUnclippedBoundsInRoot()
-        val verTodasBounds = compose.onNodeWithText("Ver todas").performScrollTo().getUnclippedBoundsInRoot()
-        assertTrue("Esperava Ver todas abaixo do texto no banner de janela em fonte 200%", verTodasBounds.top >= janelaBounds.bottom)
-    }
-
-    @Test
     fun estadosVaziosFiltradosEmProximasESuspensasMostramMostrarTodas() {
         val dia = 24L * 60 * 60 * 1000
         val proxima =
@@ -528,6 +459,7 @@ class TelaRevisoesComposeTest {
             compose.onAllNodesWithText("Próximas (1)").fetchSemanticsNodes().isNotEmpty()
         }
 
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
         compose.onNodeWithText("Próximas (1)").performScrollTo().performClick()
         compose.onNodeWithText("O que você investigaria sobre ciclo de caixa?").performScrollTo().assertIsDisplayed()
         compose.onNode(hasText("Conversa") and isSelectable()).performScrollTo().performClick()

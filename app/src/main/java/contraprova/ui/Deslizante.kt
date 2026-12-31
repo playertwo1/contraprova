@@ -23,7 +23,8 @@ fun Deslizante(
     maximo: Int = 100,
 ) {
     val tintas = LocalTintas.current
-    val cores = SliderDefaults.colors(thumbColor = tintas.azul, activeTrackColor = tintas.azul, inactiveTrackColor = tintas.fio)
+    // No escuro o azul cheio fica abaixo de 3:1 sobre o papel; o azul de texto passa nos dois temas.
+    val cores = SliderDefaults.colors(activeTrackColor = tintas.azulTexto, inactiveTrackColor = tintas.tinta2.copy(alpha = 0.7f))
     Slider(
         value = valor,
         onValueChange = onValor,
@@ -31,7 +32,7 @@ fun Deslizante(
         onValueChangeFinished = onFim,
         valueRange = 0f..maximo.toFloat(),
         steps = if (maximo == 100) 0 else maximo - 1,
-        thumb = { Box(Modifier.size(28.dp).background(tintas.azul, CircleShape)) },
+        thumb = { Box(Modifier.size(28.dp).background(tintas.azulTexto, CircleShape)) },
         track = {
             SliderDefaults.Track(
                 sliderState = it,

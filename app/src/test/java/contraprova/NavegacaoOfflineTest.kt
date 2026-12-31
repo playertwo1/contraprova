@@ -127,6 +127,16 @@ class NavegacaoOfflineTest {
         }
 
     @Test
+    fun resultadoSalvoAbreSemContaMasAcaoDeIaNao() {
+        listOf(Rota.ANALISE, Rota.MAPA, Rota.RESULTADO_CONVERSA, Rota.REPLAY).forEach { rota ->
+            assertEquals(rota, resolverRotaParaEstadoConta(rota, conectada = false, resultadoSalvo = true))
+        }
+        listOf(Rota.NOVO_CASO, Rota.TESTE_IA, Rota.PERSONA, Rota.CONVERSA).forEach { rota ->
+            assertEquals(Rota.INICIO, resolverRotaParaEstadoConta(rota, conectada = false, resultadoSalvo = true))
+        }
+    }
+
+    @Test
     fun rotasQueExigemIaVoltamParaInicioQuandoDesconectada() {
         val rotasIa =
             listOf(

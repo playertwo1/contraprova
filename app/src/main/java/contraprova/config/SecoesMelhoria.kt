@@ -102,9 +102,12 @@ internal fun SecaoRegistroUso(
         }
     }
     ConteudoRegistroUso(
-        aoAnotar = {
-            registro.anotar(it, onde = "Ajustes")
-            aviso = "Anotação guardada."
+        aoAnotar = { texto, aoGuardar ->
+            executar("guardar anotação", "Não foi possível guardar a anotação. O texto continua aqui; tente de novo.") {
+                check(withContext(Dispatchers.IO) { registro.anotar(texto, onde = "Ajustes") }) { "A anotação não foi gravada" }
+                aviso = "Anotação guardada."
+                aoGuardar()
+            }
         },
         aoEnviar = {
             executar("enviar registro de uso", "Não foi possível preparar o arquivo. Tente de novo.") {
