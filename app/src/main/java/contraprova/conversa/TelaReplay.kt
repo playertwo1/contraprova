@@ -130,9 +130,11 @@ fun TelaReplay(
     val entregaPorMensagem = remember(resumoEntrega) { resumoEntrega.entregasPorTurno.associateBy { it.mensagemId } }
     val pesos = remember(mensagens) { pesosBlocosReplay(mensagens) }
     val subtituloTopo =
-        remember(sessao.persona?.nome, sessao.avaliacao?.total) {
+        remember(sessao.persona?.nome, sessao.avaliacao?.total, sessao.ehEncontro, sessao.situacaoId) {
             val nome = sessao.persona?.nome ?: "Cliente"
-            sessao.avaliacao?.total?.let { "$nome, $it de 100" } ?: nome
+            val situacaoNome = if (sessao.ehEncontro) situacaoEncontro(sessao.situacaoId)?.nome else null
+            val base = if (situacaoNome != null) "$nome · $situacaoNome" else nome
+            sessao.avaliacao?.total?.let { "$base, $it de 100" } ?: base
         }
 
     Tela(

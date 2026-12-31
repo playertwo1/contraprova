@@ -151,7 +151,13 @@ class ConversaViewModel(
 
     fun abrirDica() {
         val atual = _estado.value
-        if (atual.sessao.fechada(cliente.limiteFalas) || atual.carregando || atual.editandoMensagemId != null) return
+        if (!atual.sessao.treinadorLigado ||
+            atual.sessao.fechada(cliente.limiteFalas) ||
+            atual.carregando ||
+            atual.editandoMensagemId != null
+        ) {
+            return
+        }
         val local = treinadorLocal.gerar(caso, atual.sessao)
         _estado.value =
             atual.copy(

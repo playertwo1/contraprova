@@ -25,9 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -64,12 +66,15 @@ import contraprova.caso.Caso
 import contraprova.dados.VELOCIDADE_LEITURA_PADRAO
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.progresso.RegistrarTempoAtivo
+import contraprova.ui.Apoio
 import contraprova.ui.BotaoIcone
 import contraprova.ui.BotaoTexto
+import contraprova.ui.Cartao
 import contraprova.ui.DialogoConfirmacao
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.EsperaCancelavel
+import contraprova.ui.Fio
 import contraprova.ui.IconesContraprova
 import contraprova.ui.LocalTintas
 import contraprova.ui.MARGEM_TELA
@@ -77,6 +82,7 @@ import contraprova.ui.Molas
 import contraprova.ui.PainelErroIa
 import contraprova.ui.Raios
 import contraprova.ui.RotuloComIcone
+import contraprova.ui.Secao
 import contraprova.ui.Tela
 import contraprova.ui.ouDireto
 
@@ -156,6 +162,7 @@ fun TelaConversa(
                 .associate { (indice, fala) -> fala.id to indice + 1 }
         }
     val fechado = sessao.fechada(cliente.limiteFalas)
+    val situacao = remember(sessao.ehEncontro, sessao.situacaoId) { if (sessao.ehEncontro) situacaoEncontro(sessao.situacaoId) else null }
     val edicao = remember(sessao, estado.editandoMensagemId) { estado.edicao() }
     val mostrarCompositor = !fechado || edicao != null
 
@@ -374,7 +381,7 @@ fun TelaConversa(
                             sessao = sessao,
                             limiteFalas = cliente.limiteFalas,
                             voz = voz,
-                            mostrarDica = !fechado && !estado.carregando && edicao == null,
+                            mostrarDica = sessao.treinadorLigado && !fechado && !estado.carregando && edicao == null,
                             mostrarMaosLivres = !fechado && edicao == null && voz.ditadoDisponivel,
                             onVoltar = ::voltar,
                             onAbrirDica = modelo::abrirDica,
@@ -408,7 +415,13 @@ fun TelaConversa(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (sessao.mensagens.isEmpty()) {
-                        item(key = "abertura-conversa") { CartaoAberturaConversa(caso, sessao.persona?.nome) }
+                        item(key = "abertura-conversa") {
+                            if (situacao != null) {
+                                CartaoAberturaEncontro(situacao, sessao.persona?.nome)
+                            } else {
+                                CartaoAberturaConversa(caso, sessao.persona?.nome)
+                            }
+                        }
                     }
                     val podeEditar = sessao.avaliacao == null && !estado.carregando
                     itemsIndexed(sessao.mensagens, key = { _, it -> it.id }) { indice, mensagem ->
@@ -483,7 +496,11 @@ fun TelaConversa(
         ) { Text(textoConsentimentoDitado(voz.reconhecimentoLocal)) }
     }
     if (mostrarContexto) {
-        FolhaContextoConversa(caso, sessao.persona, abaContexto, { abaContexto = it }, onDispensar = { mostrarContexto = false })
+        if (sessao.ehEncontro && situacao != null) {
+            FolhaContextoEncontro(situacao, onDispensar = { mostrarContexto = false })
+        } else {
+            FolhaContextoConversa(caso, sessao.persona, abaContexto, { abaContexto = it }, onDispensar = { mostrarContexto = false })
+        }
     }
     if (estado.folhaDicaAberta) {
         FolhaDicaTreinador(
@@ -544,6 +561,46 @@ private fun AvisoVoz(
     ) {
         Text(aviso, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         IconButton(onFechar) { Icon(IconesContraprova.Fechar, "Fechar aviso de voz") }
+    }
+}
+
+@Composable
+private fun CartaoAberturaEncontro(
+    situacao: SituacaoEncontro,
+    nomePersona: String?,
+) = Cartao {
+    Text("Abertura do encontro", style = MaterialTheme.typography.labelLarge)
+    Text(situacao.nome, style = MaterialTheme.typography.titleLarge)
+    Apoio(situacao.contexto)
+    Text("Missão: ${situacao.missao}", style = Escala.corpo)
+    Apoio(
+        "Cumprimente ${nomePersona ?: "o cliente"} e abra a conversa. Abra Mais opções acima para rever a situação sem perder seu rascunho.",
+        estilo = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolhaContextoEncontro(
+    situacao: SituacaoEncontro,
+    onDispensar: () -> Unit,
+) {
+    val tintas = LocalTintas.current
+    ModalBottomSheet(onDispensar, containerColor = tintas.papel, contentColor = tintas.tinta) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = Espacamento.lg, top = Espacamento.md, end = Espacamento.lg, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(Espacamento.md),
+        ) {
+            Secao("Situação do encontro")
+            Text(situacao.nome, style = Escala.titulo2)
+            Apoio(situacao.contexto)
+            Fio()
+            Secao("Missão")
+            Text(situacao.missao, style = Escala.corpo)
+        }
     }
 }
 

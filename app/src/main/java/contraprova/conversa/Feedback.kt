@@ -174,5 +174,12 @@ private fun repetirCom(
         dicasUsadas = 0,
         estadoMental = estadoCopiado,
         mudancasConfianca = mudancasCopiadas,
+        origem = original.origem,
+        clienteId = original.clienteId,
+        situacaoId = original.situacaoId,
+        nivelEncontro = original.nivelEncontro,
+        versaoConteudo = original.versaoConteudo,
+        treinadorLigado = original.treinadorLigado,
+        aberturaIndice = original.aberturaIndice,
     )
 }

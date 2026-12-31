@@ -125,12 +125,22 @@ fun TelaResultadoConversa(
     }
     LaunchedEffect(s.tentativaDe) { original = s.tentativaDe?.let { arquivo.buscar(it) } }
 
+    val situacaoEncontroSessao = remember(s.ehEncontro, s.situacaoId) { if (s.ehEncontro) situacaoEncontro(s.situacaoId) else null }
     Tela(
         cor = tintas.papel,
         topo = {
             TopoTela(
                 titulo = if (s.avaliacao != null) (s.persona?.nome ?: caso.empresa.nomeFantasia) else "Resultado da conversa",
-                subtitulo = if (s.avaliacao != null) "${caso.pedido.linha}, ${caso.nivel.rotuloNivel()}" else null,
+                subtitulo =
+                    if (s.avaliacao != null) {
+                        if (situacaoEncontroSessao != null) {
+                            "${situacaoEncontroSessao.nome}, nível ${s.nivelEncontro ?: 1}"
+                        } else {
+                            "${caso.pedido.linha}, ${caso.nivel.rotuloNivel()}"
+                        }
+                    } else {
+                        null
+                    },
                 onVoltar = ::voltarOuCancelar,
             ) {
                 if (s.avaliacao != null) {
@@ -218,6 +228,14 @@ fun TelaResultadoConversa(
             }
 
             BlocoProporcaoFala(resumoEntrega, primeiroNomeCliente)
+
+            a.missaoCumprida?.let { cumprida ->
+                BlocoMissaoResultado(
+                    cumprida = cumprida,
+                    missao = situacaoEncontroSessao?.missao,
+                    justificativa = a.justificativaMissao,
+                )
+            }
 
             Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA)) {
                 a.criterios.forEach { n ->
@@ -495,3 +513,30 @@ internal fun textoAjusteConversa(n: NotaCriterioConversa): String? =
         teto = n.teto,
         razaoAjuste = n.razaoAjuste,
     )
+
+@Composable
+private fun BlocoMissaoResultado(
+    cumprida: Boolean,
+    missao: String?,
+    justificativa: String?,
+) {
+    val tintas = LocalTintas.current
+    val corFundo = if (cumprida) tintas.azulClaro else tintas.bandeja
+    val titulo = if (cumprida) "Missão cumprida" else "Missão em aberto"
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = MARGEM_TELA, vertical = Espacamento.sm),
+    ) {
+        Cartao(cor = corFundo, espaco = 6.dp) {
+            if (!cumprida) Fio()
+            Secao(titulo)
+            missao?.takeIf(String::isNotBlank)?.let {
+                Apoio(it)
+            }
+            justificativa?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = Escala.corpo)
+            }
+        }
+    }
+}
