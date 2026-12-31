@@ -29,17 +29,51 @@ data class RegrasNivel(
     val confiancaInicial: Int,
     /** Quantos passos a confiança pode cair em uma fala; subir é sempre no máximo 1. */
     val quedaMaxima: Int,
+    /** Confiança mínima necessária para o cliente aceitar encerrar em acordo. */
+    val confiancaMinimaAcordo: Int,
+    /** Confiança máxima na qual o cliente pode desistir quando [podeDesistir] está ativo. */
+    val confiancaMaximaDesistencia: Int = CONFIANCA_MINIMA,
 ) {
     fun aceita(tipo: TipoPergunta): Boolean = tipo >= perguntaMinima
 }
 
 val REGRAS_NIVEL: List<RegrasNivel> =
     listOf(
-        RegrasNivel(1, 12, 1, TipoPergunta.ABERTA, false, 3, 1),
-        RegrasNivel(2, 10, 2, TipoPergunta.ABERTA, false, 2, 1),
-        RegrasNivel(3, 8, 2, TipoPergunta.DIRECIONADA, false, 2, 1),
-        RegrasNivel(4, 6, 3, TipoPergunta.INVESTIGATIVA, false, 1, 2),
-        RegrasNivel(5, 5, 3, TipoPergunta.TECNICA_COM_IMPACTO, true, 1, 2),
+        RegrasNivel(1, 12, 1, TipoPergunta.ABERTA, false, 3, 1, confiancaMinimaAcordo = 2),
+        RegrasNivel(2, 10, 2, TipoPergunta.ABERTA, false, 2, 1, confiancaMinimaAcordo = 2),
+        RegrasNivel(
+            3,
+            8,
+            2,
+            TipoPergunta.DIRECIONADA,
+            true,
+            2,
+            1,
+            confiancaMinimaAcordo = 3,
+            confiancaMaximaDesistencia = CONFIANCA_MINIMA,
+        ),
+        RegrasNivel(
+            4,
+            6,
+            3,
+            TipoPergunta.INVESTIGATIVA,
+            true,
+            1,
+            2,
+            confiancaMinimaAcordo = 3,
+            confiancaMaximaDesistencia = CONFIANCA_MINIMA,
+        ),
+        RegrasNivel(
+            5,
+            5,
+            3,
+            TipoPergunta.TECNICA_COM_IMPACTO,
+            true,
+            1,
+            2,
+            confiancaMinimaAcordo = 3,
+            confiancaMaximaDesistencia = 1,
+        ),
     )
 
 fun regrasNivel(nivel: Int): RegrasNivel = REGRAS_NIVEL[nivel.coerceIn(1, 5) - 1]

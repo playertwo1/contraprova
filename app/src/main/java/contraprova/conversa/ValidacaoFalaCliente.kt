@@ -5,8 +5,66 @@ import contraprova.normalizarSemAcentos
 
 private val REGEX_FIM_FRASE = Regex("[.!?\\n]+")
 private val REGEX_CITACAO_ESTILO = Regex("[\"'“]([^\"'”]{12,})[\"'”]")
+private val REGEX_NEGRITO_MARKDOWN = Regex("\\*\\*[^\\n*]+\\*\\*|__[^\\n_]+__")
+private val REGEX_LISTA_MARKDOWN = Regex("(?m)^\\s*(?:[-*•]|\\d+[.)])\\s+\\S")
 private const val TAMANHO_MINIMO_FRASE_REPETIDA = 18
 private const val TAMANHO_MINIMO_ABERTURA_DUAS_PALAVRAS = 8
+
+private val FECHOS_ASSISTENTE =
+    listOf(
+        "fico a disposicao",
+        "estou a disposicao",
+        "estamos a disposicao",
+        "espero ter ajudado",
+        "como posso ajudar",
+        "em que posso ajudar",
+        "posso ajudar em mais alguma coisa",
+        "posso te ajudar com mais alguma coisa",
+        "precisar de mais alguma coisa",
+        "qualquer duvida estou por aqui",
+        "qualquer duvida e so chamar",
+        "se precisar de ajuda",
+        "nao hesite em",
+        "caso precise de mais informacoes",
+        "estou aqui para ajudar",
+    )
+
+private val ELOGIOS_PROFESSOR =
+    listOf(
+        "otima pergunta",
+        "excelente pergunta",
+        "boa pergunta",
+        "pergunta muito boa",
+        "muito bem observado",
+        "excelente ponto",
+        "otimo ponto",
+        "voce levantou um ponto",
+        "parabens pela",
+        "muito bem colocado",
+        "excelente colocacao",
+        "otima observacao",
+        "excelente observacao",
+    )
+
+private val ABERTURAS_BAJULADORAS =
+    listOf(
+        "absolutamente",
+        "certamente",
+        "com certeza absoluta",
+        "claro com certeza",
+        "entendo perfeitamente",
+        "compreendo perfeitamente",
+        "faz total sentido",
+        "com todo prazer",
+        "sera um prazer",
+        "a verdade e que",
+        "vou ser sincero",
+        "para ser sincero",
+        "sendo bem sincero",
+        "que otima",
+        "que excelente",
+        "excelente",
+    )
 
 /**
  * Limita a transição de confiança a no máximo um passo de subida e [quedaMaxima] de queda por turno dentro de [CONFIANCA_MINIMA]..[CONFIANCA_MAXIMA].
@@ -40,6 +98,11 @@ fun problemaQualidadeFalaCliente(
 ): String? {
     if (validarEmocaoListaFechada && !validarEmocaoCliente(humor)) {
         return "emoção '$humor' fora da lista permitida (${EMOCOES_CLIENTE.joinToString()})"
+    }
+
+    val problemaEstilo = problemaFalaAssistenteOuFormato(resposta)
+    if (problemaEstilo != null) {
+        return problemaEstilo
     }
 
     val falasCliente = historico.filter { it.autor == Autor.CLIENTE }
@@ -132,6 +195,63 @@ fun montarLembretePosHistorico(
 
     return listOf(linha1, linha2, linha3).joinToString("\n")
 }
+
+private fun problemaFalaAssistenteOuFormato(resposta: String): String? {
+    if (REGEX_NEGRITO_MARKDOWN.containsMatchIn(resposta)) {
+        return "usou negrito em markdown — escreva apenas texto corrido falado"
+    }
+    if (REGEX_LISTA_MARKDOWN.containsMatchIn(resposta)) {
+        return "usou lista em markdown — escreva apenas texto corrido falado"
+    }
+    if (resposta.contains('\u2014') || resposta.contains('\u2013')) {
+        return "usou travessão — escreva apenas fala natural sem travessão"
+    }
+    if (contemEmoji(resposta)) {
+        return "usou emoji — escreva apenas texto falado sem emojis"
+    }
+
+    val respNorm = normalizarAlfanumerico(resposta)
+    if (respNorm.isEmpty()) return null
+    val cercada = " $respNorm "
+
+    val fecho = FECHOS_ASSISTENTE.firstOrNull { " $it " in cercada }
+    if (fecho != null) {
+        return "usou fecho de assistente/atendente ('$fecho') — fale como cliente, nunca como assistente"
+    }
+
+    val elogio = ELOGIOS_PROFESSOR.firstOrNull { " $it " in cercada }
+    if (elogio != null) {
+        return "usou elogio de professor/avaliador ('$elogio') — reaja como cliente, sem elogiar a pergunta"
+    }
+
+    val abertura = ABERTURAS_BAJULADORAS.firstOrNull { respNorm == it || respNorm.startsWith("$it ") }
+    if (abertura != null) {
+        return "começou com abertura artificial/bajuladora ('$abertura') — comece direto pela resposta ou reação do cliente"
+    }
+
+    return null
+}
+
+private fun contemEmoji(texto: String): Boolean {
+    var i = 0
+    while (i < texto.length) {
+        val cp = texto.codePointAt(i)
+        if (ehCodigoEmoji(cp)) return true
+        i += Character.charCount(cp)
+    }
+    return false
+}
+
+private fun ehCodigoEmoji(cp: Int): Boolean =
+    cp in 0x1F300..0x1FAFF ||
+        cp in 0x1F1E6..0x1F1FF ||
+        cp in 0x2600..0x27BF ||
+        cp in 0x231A..0x231B ||
+        cp in 0x23E9..0x23F3 ||
+        cp in 0x23F8..0x23FA ||
+        cp == 0x2B50 ||
+        cp == 0x2B55 ||
+        cp == 0xFE0F
 
 private fun extrairFrasesLongas(texto: String): List<String> =
     texto
