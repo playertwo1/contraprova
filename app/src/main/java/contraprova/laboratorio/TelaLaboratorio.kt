@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -56,8 +58,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
- * Laboratório de IA (C21.1): escolhe pares, uma versão candidata, revisa o custo simulado e executa. Só usa respostas
- * simuladas e não grava nada; a execução é determinística, então basta refazê-la quando a tela volta.
+ * Laboratório de IA: compara versões simuladas e apresenta as observações cegas depois da execução.
+ * A execução é determinística e pode ser refeita ao restaurar a tela.
  */
 @Composable
 fun TelaLaboratorio(
@@ -76,16 +78,19 @@ fun TelaLaboratorio(
     val caso = (estadoCaso as? EstadoTela.Sucesso)?.dados
 
     var marcados by rememberSaveable(stateSaver = SaverParesMarcados) { mutableStateOf(SituacaoPar.entries.toSet()) }
+    var referencia by rememberSaveable { mutableStateOf(RoteiroLab.REFERENCIA) }
     var candidata by rememberSaveable { mutableStateOf(RoteiroLab.IGUAL) }
+    var observacoes by rememberSaveable(stateSaver = SaverObservacoes) { mutableStateOf(emptyMap<SituacaoPar, EscolhaCega>()) }
     // Zero = nada executado. Cada clique em Comparar cria uma rodada; mudar pares ou versão a zera.
     var rodada by rememberSaveable { mutableIntStateOf(0) }
     var resultado by remember { mutableStateOf<ResultadoLab?>(null) }
 
-    LaunchedEffect(rodada, marcados, candidata, caso) {
+    val escolhidos = PARES_NEGOCIACAO.filter { it.situacao in marcados }
+    val versoesIguais = referencia == candidata
+    LaunchedEffect(rodada, marcados, referencia, candidata, caso) {
         resultado = null
-        if (rodada > 0 && caso != null) {
-            val escolhidos = PARES_NEGOCIACAO.filter { it.situacao in marcados }
-            resultado = withContext(dispatcher) { executarPares(caso, escolhidos, candidata) }
+        if (rodada > 0 && caso != null && !versoesIguais && escolhidos.isNotEmpty()) {
+            resultado = withContext(dispatcher) { executarPares(caso, escolhidos, candidata, referencia) }
         }
     }
 
@@ -103,16 +108,18 @@ fun TelaLaboratorio(
         rodape =
             if (estadoCaso is EstadoTela.Sucesso) {
                 {
+                    if (versoesIguais) {
+                        Text("Escolha versões diferentes.", color = tintas.tinta2, style = Escala.apoio)
+                    }
                     if (marcados.isEmpty()) {
-                        Text(
-                            text = "Escolha ao menos um par.",
-                            color = tintas.tinta2,
-                            style = Escala.apoio,
-                        )
+                        Text("Escolha ao menos um par.", color = tintas.tinta2, style = Escala.apoio)
                     }
                     Botao(
-                        enabled = marcados.isNotEmpty() && !emExecucao,
-                        onClick = { rodada++ },
+                        enabled = marcados.isNotEmpty() && !versoesIguais && !emExecucao,
+                        onClick = {
+                            resultado = null
+                            rodada++
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         val rotulo =
@@ -130,7 +137,7 @@ fun TelaLaboratorio(
     ) {
         Column(Modifier.fillMaxWidth()) {
             Text(
-                text = "A versão nova pode substituir a atual?",
+                text = "A candidata pode substituir a referência?",
                 modifier =
                     Modifier
                         .padding(horizontal = MARGEM_TELA)
@@ -145,35 +152,57 @@ fun TelaLaboratorio(
             )
 
             when (val estado = estadoCaso) {
-                EstadoTela.Carregando ->
+                EstadoTela.Carregando -> {
                     EstadoCarregamento(
                         "Carregando o caso do laboratório…",
                         Modifier.fillMaxWidth().padding(vertical = 32.dp),
                     )
-                is EstadoTela.Erro ->
+                }
+
+                is EstadoTela.Erro -> {
                     PainelErroLocal(
                         mensagem = estado.mensagem,
                         titulo = estado.titulo,
                         onTentarDeNovo = { recarga++ },
                         modifier = Modifier.padding(horizontal = MARGEM_TELA),
                     )
+                }
+
                 is EstadoTela.Sucesso -> {
                     SecaoPares(marcados) { novos ->
                         marcados = novos
+                        observacoes = observacoes.filterKeys { it in novos }
                         rodada = 0
                     }
                     Fio()
-                    SecaoVersoes(candidata, marcados.size) { escolhida ->
-                        if (escolhida != candidata) {
-                            candidata = escolhida
-                            rodada = 0
+                    SecaoVersoes(
+                        referencia = referencia,
+                        candidata = candidata,
+                        quantidadePares = marcados.size,
+                        aoEscolherReferencia = {
+                            if (it != referencia) {
+                                referencia = it
+                                rodada = 0
+                            }
+                        },
+                        aoEscolherCandidata = {
+                            if (it != candidata) {
+                                candidata = it
+                                rodada = 0
+                            }
+                        },
+                    )
+                    if (escolhidos.isNotEmpty()) {
+                        Fio()
+                        SecaoObservacoes(escolhidos, observacoes, editavel = rodada == 0) { situacao, escolha ->
+                            observacoes = if (observacoes[situacao] == escolha) observacoes - situacao else observacoes + (situacao to escolha)
                         }
                     }
                     if (rodada > 0) {
                         Fio()
                         val atual = resultado
                         if (atual != null) {
-                            SecaoResultado(atual)
+                            SecaoResultado(atual, observacoes)
                         } else {
                             Text(
                                 text = "Comparando…",
@@ -194,6 +223,16 @@ private val SaverParesMarcados =
     listSaver<Set<SituacaoPar>, String>(
         save = { marcados -> marcados.map { it.name } },
         restore = { nomes -> nomes.map { SituacaoPar.valueOf(it) }.toSet() },
+    )
+
+private val SaverObservacoes =
+    listSaver<Map<SituacaoPar, EscolhaCega>, String>(
+        save = { observacoes -> observacoes.map { (situacao, escolha) -> "${situacao.name}:${escolha.name}" } },
+        restore = { itens ->
+            itens.associate { item ->
+                SituacaoPar.valueOf(item.substringBefore(':')) to EscolhaCega.valueOf(item.substringAfter(':'))
+            }
+        },
     )
 
 private val CRITERIOS_LAB by lazy {
@@ -219,30 +258,19 @@ private fun SecaoPares(
 
 @Composable
 private fun SecaoVersoes(
+    referencia: RoteiroLab,
     candidata: RoteiroLab,
     quantidadePares: Int,
-    aoEscolher: (RoteiroLab) -> Unit,
+    aoEscolherReferencia: (RoteiroLab) -> Unit,
+    aoEscolherCandidata: (RoteiroLab) -> Unit,
 ) {
     val tintas = LocalTintas.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = "Versão candidata",
-            style = Escala.titulo3,
-            modifier = Modifier.semantics { heading() },
-        )
-        Fileira(Modifier.selectableGroup()) {
-            RoteiroLab.entries.filter { it != RoteiroLab.REFERENCIA }.forEach { versao ->
-                ChipEscolha(
-                    rotulo = versao.rotulo,
-                    marcado = versao == candidata,
-                    onClick = { aoEscolher(versao) },
-                )
-            }
-        }
-        Text(candidata.descricao, color = tintas.tinta2, style = Escala.apoio)
+        EscolhaDeVersao("Versão de referência", referencia, aoEscolherReferencia)
+        EscolhaDeVersao("Versão candidata", candidata, aoEscolherCandidata)
         Text(
             text = "${avaliacoesPrevistas(quantidadePares)} avaliações simuladas · Sem custo",
             color = tintas.tinta2,
@@ -252,7 +280,76 @@ private fun SecaoVersoes(
 }
 
 @Composable
-private fun SecaoResultado(resultado: ResultadoLab) {
+private fun EscolhaDeVersao(
+    titulo: String,
+    escolhida: RoteiroLab,
+    aoEscolher: (RoteiroLab) -> Unit,
+) {
+    val tintas = LocalTintas.current
+    Titulo(titulo, estilo = Escala.titulo3)
+    Fileira(Modifier.selectableGroup()) {
+        RoteiroLab.entries.forEach { versao ->
+            ChipEscolha(
+                rotulo = versao.rotulo,
+                marcado = versao == escolhida,
+                onClick = { aoEscolher(versao) },
+                modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics { contentDescription = "$titulo: ${versao.rotulo}" },
+            )
+        }
+    }
+    Text(escolhida.descricao, color = tintas.tinta2, style = Escala.apoio)
+}
+
+@Composable
+private fun SecaoObservacoes(
+    pares: List<ParNegociacao>,
+    observacoes: Map<SituacaoPar, EscolhaCega>,
+    editavel: Boolean,
+    aoEscolher: (SituacaoPar, EscolhaCega) -> Unit,
+) {
+    val tintas = LocalTintas.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = Espacamento.lg),
+        verticalArrangement = Arrangement.spacedBy(Espacamento.sm),
+    ) {
+        Titulo("Qual fala é melhor?", estilo = Escala.titulo3)
+        val instrucao =
+            if (editavel) {
+                "Se quiser, escolha a melhor fala de cada par antes de comparar."
+            } else {
+                "Para editar as observações, mude os pares ou uma das versões."
+            }
+        Text(instrucao, color = tintas.tinta2, style = Escala.apoio)
+        pares.forEach { par ->
+            val situacao = par.situacao.rotulo()
+            val (fala1, fala2) = par.falasCegas()
+            Fio()
+            Titulo("Par para observar: $situacao", estilo = Escala.corpo)
+            Text("Fala 1 — $fala1", style = Escala.corpo)
+            Text("Fala 2 — $fala2", style = Escala.corpo)
+            Fileira(Modifier.selectableGroup()) {
+                EscolhaCega.entries.forEach { escolha ->
+                    ChipEscolha(
+                        rotulo = escolha.rotulo,
+                        marcado = observacoes[par.situacao] == escolha,
+                        onClick = { aoEscolher(par.situacao, escolha) },
+                        enabled = editavel,
+                        modifier =
+                            Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics {
+                                contentDescription = "$situacao: ${escolha.rotulo}"
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecaoResultado(
+    resultado: ResultadoLab,
+    observacoes: Map<SituacaoPar, EscolhaCega>,
+) {
     val tintas = LocalTintas.current
     val comparacao = resultado.comparacao
     val veredito = remember { BringIntoViewRequester() }
@@ -265,9 +362,19 @@ private fun SecaoResultado(resultado: ResultadoLab) {
         Text(
             text = comparacao.veredito.titulo(),
             style = Escala.titulo3,
-            modifier = Modifier.bringIntoViewRequester(veredito).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier =
+                Modifier.bringIntoViewRequester(veredito).semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
         )
-        Text(comparacao.veredito.explicacao(), color = tintas.tinta, style = Escala.corpo)
+        val explicacao =
+            if (comparacao.referenciaInvalida) {
+                "A versão de referência falhou ou tem violações. Consulte os detalhes técnicos e escolha outra referência."
+            } else {
+                comparacao.veredito.explicacao()
+            }
+        Text(explicacao, color = tintas.tinta, style = Escala.corpo)
         val mediaRef = resultado.notaMediaReferencia
         val mediaCand = resultado.notaMediaCandidata
         if (comparacao.veredito != Veredito.INCOMPLETA && mediaRef != null && mediaCand != null) {
@@ -300,6 +407,28 @@ private fun SecaoResultado(resultado: ResultadoLab) {
                 comparacao.motivos.forEach { Text(it, style = Escala.apoio) }
             }
         }
+        Fio()
+        SecaoConcordancia(resultado, observacoes)
+    }
+}
+
+@Composable
+private fun SecaoConcordancia(
+    resultado: ResultadoLab,
+    observacoes: Map<SituacaoPar, EscolhaCega>,
+) {
+    val tintas = LocalTintas.current
+    val comparacoes = resultado.notasDaCandidata.mapValues { (situacao, notas) -> compararObservacao(observacoes[situacao], notas) }
+    val concordam = comparacoes.values.count { it.concordancia == Concordancia.CONCORDA }
+    val comparaveis = comparacoes.values.count { it.concordancia == Concordancia.CONCORDA || it.concordancia == Concordancia.DISCORDA }
+    Titulo("Você e a IA", estilo = Escala.titulo3)
+    val resumo = if (comparaveis == 0) "Nenhum par com observação e avaliação." else "Concordância em $concordam de $comparaveis."
+    Text(resumo, color = tintas.tinta2, style = Escala.apoio)
+    comparacoes.forEach { (situacao, comparacao) ->
+        Titulo("Par avaliado: ${situacao.rotulo()}", estilo = Escala.corpo)
+        val pessoa = observacoes[situacao]?.rotulo ?: "Sem observação"
+        val ia = comparacao.escolhaIa?.rotulo ?: "Sem avaliação"
+        Text("Você: $pessoa · IA: $ia · ${comparacao.concordancia.rotulo}", style = Escala.corpo)
     }
 }
 

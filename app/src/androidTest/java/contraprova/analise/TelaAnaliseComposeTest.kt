@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import contraprova.caso.*
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -236,6 +237,7 @@ class TelaAnaliseComposeTest {
             .onNode(
                 hasSetTextAction() and hasText("Texto original"),
             ).performTextReplacement("Texto descartado")
+        recolherTeclado()
         compose.onNodeWithText("Cancelar edição").performClick()
 
         compose.onNodeWithText("Adicionar anotação").assertIsDisplayed()
@@ -249,6 +251,7 @@ class TelaAnaliseComposeTest {
             .onNode(
                 hasSetTextAction() and hasText("Texto original"),
             ).performTextReplacement("Texto alterado")
+        recolherTeclado()
         compose.onNodeWithText("Salvar alteração").performClick()
         compose.waitUntil(10_000) {
             arquivo.sessao
@@ -426,12 +429,14 @@ class TelaAnaliseComposeTest {
             compose.onAllNodesWithText("Hipóteses e contradições").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasSetTextAction() and hasText("Anotação")).performTextInput("Margem comprimida")
+        recolherTeclado()
         compose.onNodeWithText("Ir para a decisão").performClick()
 
         compose.onNode(hasText("Anotação ainda não salva") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText("Continuar editando").performClick()
         compose.onNodeWithText("Hipóteses e contradições").assertIsDisplayed()
 
+        recolherTeclado()
         compose.onNodeWithText("Ir para a decisão").performClick()
         compose.onNodeWithText("Salvar e continuar").performClick()
 
@@ -489,6 +494,7 @@ class TelaAnaliseComposeTest {
             compose.onAllNodesWithText("Decisão").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasSetTextAction() and hasText("Condição")).performScrollTo().performTextInput("Trava bancária")
+        recolherTeclado()
         compose.onNode(hasText("Condição ainda não salva", substring = true)).assertIsDisplayed()
         compose.onNodeWithText("Concluir decisão").performClick()
 
@@ -1150,6 +1156,70 @@ class TelaAnaliseComposeTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         compose.onNodeWithText("Cancelar").assertIsDisplayed()
         bloqueio.cancel()
+    }
+
+    @Test fun fichaDaAnaliseSoFechaDepoisDeGravarANota() {
+        val inicial =
+            SessaoAnalise(
+                "sessao-ficha",
+                "caso-ficticio",
+                etapa = Etapa.RESULTADO,
+                avaliacao = Avaliacao(emptyList(), 76, emptyList(), emptyList(), emptyList(), emptyList(), 20),
+                fichaPendente = true,
+                criadaEm = 1,
+                atualizadaEm = 10,
+            )
+        var falhar = true
+        val memoria = ArquivoMemoria(inicial)
+        val arquivo =
+            object : ArquivoSessoes by memoria {
+                override suspend fun salvar(sessao: SessaoAnalise) {
+                    if (falhar) error("sem espaço")
+                    memoria.salvar(sessao)
+                }
+            }
+        compose.setContent {
+            TelaAnalise(
+                caso = casoFicticio(),
+                inicial = inicial,
+                investigador = investigadorNaoEsperado(),
+                arquivo = arquivo,
+                arquivoCasos = CasosVazios,
+                contraditor = contraditorNaoEsperado(),
+                avaliador = avaliadorNaoEsperado(),
+                onDossie = {},
+                onInicio = {},
+            )
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sua nota primeiro").fetchSemanticsNodes().isNotEmpty() }
+        Criterio.entries.forEach { criterio ->
+            compose
+                .onNodeWithContentDescription("Sua nota em ${criterio.rotulo}")
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.SetProgress) { mudar -> mudar(5f) }
+        }
+        compose.onNodeWithText("Ver a nota da IA").performClick()
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Não foi possível guardar a sua nota.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sua nota primeiro").assertIsDisplayed()
+
+        falhar = false
+        compose.onNodeWithText("Ver a nota da IA").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sua nota primeiro").fetchSemanticsNodes().isEmpty() }
+        assertEquals(
+            5,
+            memoria.sessao
+                ?.calibracao
+                ?.notas
+                ?.get(Criterio.RISCO.name),
+        )
+        assertEquals(false, memoria.sessao?.fichaPendente)
+    }
+
+    /** O teclado move os botões; sem recolhê-lo, o toque pode cair fora do alvo. */
+    private fun recolherTeclado() {
+        Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
     }
 
     private class ArquivoMemoria(

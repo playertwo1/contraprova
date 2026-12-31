@@ -22,6 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import contraprova.calibracao.AVISO_NOTA_NAO_GUARDADA
 import contraprova.calibracao.BlocoComparacaoAutor
 import contraprova.calibracao.BlocoOpiniaoIa
 import contraprova.calibracao.FICHA_ANALISE
@@ -129,8 +130,12 @@ fun TelaResultado(
     val sessaoAtualizada = estadoAnalise.sessao
     val abreFicha = rememberSaveable(sessao.id) { notaAntesDaIa && !somenteLeitura && avaliacao == null && sessao.calibracao == null }
     var fichaPulada by rememberSaveable(sessao.id) { mutableStateOf(false) }
-    val fichaAberta =
-        !somenteLeitura && !fichaPulada && sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
+    // Enquanto a gravação da nota não se confirma, a ficha continua aberta com o que foi preenchido.
+    var gravandoNota by rememberSaveable(sessao.id) { mutableStateOf(false) }
+    val notaConfirmada = gravandoNota && sessaoAtualizada.calibracao != null && !estadoAnalise.salvando && estadoAnalise.erro == null
+    LaunchedEffect(notaConfirmada) { if (notaConfirmada) gravandoNota = false }
+    val faltaNota = sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
+    val fichaAberta = !somenteLeitura && !fichaPulada && (faltaNota || (gravandoNota && !notaConfirmada))
     LaunchedEffect(sessao.id) {
         if (fichaAberta && !sessaoAtualizada.fichaPendente) {
             modelo.atualizar(
@@ -147,6 +152,7 @@ fun TelaResultado(
             releitura = trechosParaReler(sessao),
             onSalvar = { notas, comentario ->
                 val nota = NotaAutor(notas, comentario, System.currentTimeMillis(), AvaliadorIa.VERSAO_PROMPT, modeloAvaliador)
+                gravandoNota = true
                 // A avaliação pode ter chegado enquanto a ficha estava aberta: parte do estado atual, não do parâmetro.
                 modelo.atualizar(
                     modelo.estado.value.sessao
@@ -161,6 +167,7 @@ fun TelaResultado(
                 )
             },
             onVoltar = onDossie,
+            aviso = AVISO_NOTA_NAO_GUARDADA.takeIf { gravandoNota && estadoAnalise.erro != null },
         )
         return
     }
