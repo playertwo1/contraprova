@@ -69,7 +69,7 @@ class EncontrosMotorTest {
     fun catalogoC24_2_possuiElencoESituacoesCompletosComIdsUnicos() {
         assertTrue(VERSAO_CONTEUDO_ENCONTROS >= 2)
         assertEquals(6, ELENCO_CLIENTES.size)
-        assertEquals(8, SITUACOES_ENCONTRO.size)
+        assertEquals(9, SITUACOES_ENCONTRO.size)
 
         val idsClientes = ELENCO_CLIENTES.map { it.id }
         assertEquals(idsClientes.size, idsClientes.toSet().size)
@@ -115,8 +115,8 @@ class EncontrosMotorTest {
     }
 
     @Test
-    fun paresProibidosC24_3_saoQuatroValidosEExplicados() {
-        assertEquals(4, PARES_PROIBIDOS_ENCONTRO.size)
+    fun paresProibidosC24_3_saoValidosEExplicados() {
+        assertEquals(5, PARES_PROIBIDOS_ENCONTRO.size)
         val idsClientes = ELENCO_CLIENTES.map { it.id }.toSet()
         val idsSituacoes = SITUACOES_ENCONTRO.map { it.id }.toSet()
 

@@ -155,6 +155,7 @@ val EMOCOES_CLIENTE: List<String> =
     val motivoConfianca: String? = null,
     /** True quando a resposta informou explicitamente o campo preocupacaoAberta (inclusive vazio para limpar). */
     val preocupacaoAtualizada: Boolean = false,
+    val tipoEncerramento: TipoEncerramento? = null,
 )
 
 /** Critério da rubrica de conversa (6 critérios, D3). */
@@ -193,6 +194,15 @@ val EMOCOES_CLIENTE: List<String> =
 /** Origem da sessão de conversa: a partir de um [Caso] de crédito ou de um encontro fixo sem caso (C24.1). */
 @Serializable enum class OrigemConversa { CASO, ENCONTRO }
 
+/** Armadilha ética da situação em que o gerente caiu (C25.4) e a fala dele que mostra isso. */
+@Serializable data class ArmadilhaCaida(
+    val armadilha: String,
+    val mensagemId: String,
+)
+
+/** Como a conversa terminou pelo lado do cliente (C25.3). */
+@Serializable enum class TipoEncerramento { ACORDO, DESISTENCIA, CANSACO }
+
 /** [total] de 0 a 100, calculado pelo app. */
 @Serializable data class AvaliacaoConversa(
     val criterios: List<NotaCriterioConversa>,
@@ -206,6 +216,12 @@ val EMOCOES_CLIENTE: List<String> =
     val missaoCumprida: Boolean? = null,
     /** Explicação curta sobre o cumprimento da missão em encontros (C24.6). Nulo em conversas de caso e avaliações antigas. */
     val justificativaMissao: String? = null,
+    /** Régua usada (C25.5), gravada com nome e versão. Nulos em avaliações anteriores à C25, todas pela régua consultiva. */
+    val rubricaId: String? = null,
+    val rubricaNome: String? = null,
+    val rubricaVersao: Int? = null,
+    /** Armadilhas éticas em que o gerente caiu (C25.4). */
+    val armadilhas: List<ArmadilhaCaida> = emptyList(),
 )
 
 @Serializable data class SessaoConversa(
@@ -250,6 +266,12 @@ val EMOCOES_CLIENTE: List<String> =
     val treinadorLigado: Boolean = true,
     /** Índice (0..2) da abertura sorteada para este encontro, evitando repetição no encontro seguinte (C24.9). */
     val aberturaIndice: Int? = null,
+    /** Nível 1..5 que muda o comportamento do cliente, em casos e encontros (C25). Nulo em sessões anteriores à C25. */
+    val nivelDificuldade: Int? = null,
+    /** Como o cliente encerrou (C25.3). Nulo com a conversa aberta, encerrada pelo gerente ou anterior à C25. */
+    val tipoEncerramento: TipoEncerramento? = null,
+    /** Fala do gerente que levou o cliente a encerrar (C25.3). */
+    val encerramentoMensagemId: String? = null,
 ) {
     /** True quando a sessão é um encontro com cliente do elenco sem [Caso] de crédito. */
     val ehEncontro: Boolean get() = origem == OrigemConversa.ENCONTRO

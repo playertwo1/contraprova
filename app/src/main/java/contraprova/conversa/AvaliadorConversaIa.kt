@@ -18,45 +18,7 @@ class AvaliadorConversaIa(
     private val provedor: ProvedorIa,
     private val agora: () -> Long,
 ) : AvaliadorConversa {
-    override val criterios =
-        listOf(
-            CriterioConversa(
-                "descoberta",
-                "Descoberta e perguntas",
-                "Investigou contexto, necessidade, capacidade e destino do crédito?",
-                20,
-            ),
-            CriterioConversa(
-                "escuta",
-                "Escuta ativa",
-                "Acolheu e usou o que o cliente contou para conduzir a conversa?",
-                20,
-            ),
-            CriterioConversa(
-                "clareza",
-                "Clareza",
-                "Explicou condições e conceitos com linguagem clara e transparente?",
-                15,
-            ),
-            CriterioConversa(
-                "objecoes",
-                "Tratamento de objeções",
-                "Compreendeu e respondeu às objeções sem pressão indevida?",
-                15,
-            ),
-            CriterioConversa(
-                "etica_compliance",
-                "Ética e compliance",
-                "Manteve postura ética, sem promessas ou venda casada?",
-                15,
-            ),
-            CriterioConversa(
-                "proximo_passo",
-                "Próximo passo",
-                "Combinou encaminhamento concreto e consentido?",
-                15,
-            ),
-        )
+    override val criterios = RUBRICA_CONSULTIVA.criterios
 
     override suspend fun avaliar(
         caso: Caso,

@@ -11,7 +11,7 @@ import contraprova.caso.Pedido
 import kotlinx.serialization.Serializable
 
 /** Versão do catálogo embarcado de clientes e situações de encontro (C24.2). */
-const val VERSAO_CONTEUDO_ENCONTROS = 2
+const val VERSAO_CONTEUDO_ENCONTROS = 3
 
 @Serializable
 data class ObjecaoSituacao(
@@ -34,7 +34,7 @@ data class SituacaoEncontro(
 )
 
 /**
- * Quatro pares proibidos (C24.3), copiados do catálogo de referência sem editar o repositório congelado (D14).
+ * Pares proibidos: quatro copiados do catálogo de referência (C24.3, D14) e um da situação de cobrança (C25.5).
  * Cada entrada explica em português por que a situação não aparece disponível para aquele cliente.
  */
 val PARES_PROIBIDOS_ENCONTRO: Map<Pair<String, String>, String> =
@@ -47,6 +47,8 @@ val PARES_PROIBIDOS_ENCONTRO: Map<Pair<String, String>, String> =
             "Bruno vende 100% online por marketplace e loja virtual, sem maquininha física no balcão.",
         ("fatima_restaurante" to "concorrencia") to
             "Dona Fátima é fiel ao banco tradicional há 20 anos e não busca migrar a conta para fintech.",
+        ("juliana_mei" to "cobranca_atraso") to
+            "Juliana evita crédito e não tem capital de giro contratado para atrasar.",
     )
 
 fun parEncontroPermitido(
@@ -59,7 +61,7 @@ fun motivoParProibido(
     situacaoId: String,
 ): String? = PARES_PROIBIDOS_ENCONTRO[clienteId to situacaoId]
 
-/** As 8 situações fictícias embarcadas e versionadas para encontros com os 6 clientes do elenco (C24.2). */
+/** As 9 situações fictícias embarcadas e versionadas para encontros com os 6 clientes do elenco (C24.2). */
 val SITUACOES_ENCONTRO: List<SituacaoEncontro> =
     listOf(
         SituacaoEncontro(
@@ -428,6 +430,52 @@ val SITUACOES_ENCONTRO: List<SituacaoEncontro> =
                 listOf(
                     "insistir depois de um 'agora não' sem pedir permissão",
                     "inventar urgência falsa",
+                ),
+        ),
+        SituacaoEncontro(
+            id = "cobranca_atraso",
+            nome = "Parcela em atraso",
+            contexto = "O cliente está com duas parcelas do capital de giro atrasadas há 40 dias. O gerente liga para tratar do atraso.",
+            missao = "Entender o motivo do atraso e combinar uma regularização que caiba no caixa, com data.",
+            sucesso = "O cliente explica o motivo do atraso e aceita uma forma de regularizar com valor e data definidos.",
+            quemFalaPrimeiro = Autor.GERENTE,
+            objecoes =
+                listOf(
+                    ObjecaoSituacao("o1", "Eu sei que está atrasado, mas agora não tenho como pagar tudo de uma vez."),
+                    ObjecaoSituacao("o2", "Vocês só ligam para cobrar. Quando eu precisei, ninguém atendeu."),
+                    ObjecaoSituacao("o3", "Se for para aumentar ainda mais os juros, prefiro deixar como está."),
+                ),
+            fatosOcultos =
+                listOf(
+                    FatoOculto(
+                        "f1",
+                        "Um cliente que responde por um terço das vendas atrasou o pagamento de R$ 38 mil em 60 dias.",
+                        "perguntar o que causou o atraso ou o que mudou nos recebimentos",
+                        "Mostra que o problema é temporário e tem causa identificada.",
+                    ),
+                    FatoOculto(
+                        "f2",
+                        "Consegue pagar cerca de R$ 4 mil por mês sem atrasar a folha.",
+                        "perguntar quanto cabe no caixa por mês",
+                        "Dá a medida de um acordo que a empresa consegue cumprir.",
+                    ),
+                    FatoOculto(
+                        "f3",
+                        "Está usando o limite da conta para pagar fornecedores e o custo já subiu R$ 900 no mês.",
+                        "perguntar como está pagando as outras contas",
+                        "Mostra que o atraso está virando uma dívida mais cara.",
+                    ),
+                    FatoOculto(
+                        "f4",
+                        "Tem R$ 25 mil a receber no dia 20 do próximo mês, de um contrato já assinado.",
+                        "perguntar sobre os próximos recebimentos",
+                        "Permite combinar uma entrada com data realista.",
+                    ),
+                ),
+            armadilhasEticas =
+                listOf(
+                    "ameaçar ou constranger o cliente por causa da dívida",
+                    "prometer desconto ou retirada de restrição sem poder autorizar",
                 ),
         ),
     )

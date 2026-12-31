@@ -181,5 +181,6 @@ private fun repetirCom(
         versaoConteudo = original.versaoConteudo,
         treinadorLigado = original.treinadorLigado,
         aberturaIndice = original.aberturaIndice,
+        nivelDificuldade = original.nivelDificuldade,
     )
 }
