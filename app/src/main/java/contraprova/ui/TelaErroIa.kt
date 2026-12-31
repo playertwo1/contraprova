@@ -37,6 +37,7 @@ fun textoErro(tipo: TipoErroIa): TextoErro =
 /**
  * Falha de uma ação de IA: o que houve, o que ficou guardado e o que fazer agora. [guardado] diz o que não se perdeu.
  * [compacto] serve para quando a falha divide a tela com uma conversa ou um formulário.
+ * [onCasosProntos] é a saída quando a IA não conseguiu gerar um caso coerente.
  */
 @Composable
 fun PainelErroIa(
@@ -45,6 +46,7 @@ fun PainelErroIa(
     onSecundaria: (() -> Unit)? = null,
     guardado: String? = null,
     compacto: Boolean = false,
+    onCasosProntos: (() -> Unit)? = null,
 ) {
     val tintas = LocalTintas.current
     val texto = textoErro(erro.tipo)
@@ -52,7 +54,8 @@ fun PainelErroIa(
     val semAcesso = erro.tipo == TipoErroIa.AUTENTICACAO
     val abrirConta = LocalAbrirConta.current.takeIf { semAcesso }
     val abrirAjustes = onSecundaria.takeIf { semAcesso || erro.tipo == TipoErroIa.COTA }
-    val descricao = descricaoErro(erro)
+    val abrirProntos = onCasosProntos.takeIf { erro.tipo == TipoErroIa.CASO_INVALIDO }
+    val descricao = descricaoErro(erro, temCasosProntos = abrirProntos != null)
 
     if (compacto) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).anunciaAoAparecer(texto.titulo), Arrangement.spacedBy(8.dp)) {
@@ -65,6 +68,7 @@ fun PainelErroIa(
                 Botao(onTentarDeNovo) { Text(texto.acao) }
                 abrirConta?.let { BotaoContorno(it) { Text("Abrir Conta") } }
                 abrirAjustes?.let { BotaoContorno(it) { Text("Ajustes") } }
+                abrirProntos?.let { BotaoContorno(it) { Text("Escolher um caso pronto") } }
             }
         }
         return
@@ -83,18 +87,27 @@ fun PainelErroIa(
             Botao(onTentarDeNovo, Modifier.fillMaxWidth()) { Text(texto.acao) }
             abrirConta?.let { BotaoContorno(it, Modifier.fillMaxWidth()) { Text("Abrir Conta") } }
             abrirAjustes?.let { BotaoTexto(it, Modifier.fillMaxWidth()) { Text("Ajustes") } }
+            abrirProntos?.let { BotaoContorno(it, Modifier.fillMaxWidth()) { Text("Escolher um caso pronto") } }
         }
     }
 }
 
-private fun descricaoErro(erro: ErroIa): String =
+private fun descricaoErro(
+    erro: ErroIa,
+    temCasosProntos: Boolean = false,
+): String =
     when (erro.tipo) {
         TipoErroIa.SEM_INTERNET -> "O que você já concluiu continua salvo neste aparelho." + (erro.message?.let { "\n$it" } ?: "")
         TipoErroIa.COTA -> "A ação parou antes de concluir. Espere um pouco ou troque o modelo em Ajustes."
         TipoErroIa.AUTENTICACAO ->
             "A IA recusou o acesso ou falta uma credencial conectada. Confira a chave em Conta ou troque o provedor em Ajustes."
         TipoErroIa.AVALIACAO_INVALIDA -> "A resposta da IA não passou na conferência do app, então foi descartada."
-        TipoErroIa.CASO_INVALIDO -> "Tentamos três vezes e o balanço continuou sem bater. Melhor começar outro."
+
+        TipoErroIa.CASO_INVALIDO -> {
+            "Tentamos três vezes e o balanço continuou sem bater. " +
+                if (temCasosProntos) "Gere outro ou treine com um caso pronto, já conferido." else "Melhor começar outro."
+        }
+
         TipoErroIa.OUTRO -> erro.message ?: "Tente novamente."
     }
 

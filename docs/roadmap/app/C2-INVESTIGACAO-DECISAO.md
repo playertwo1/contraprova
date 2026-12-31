@@ -12,6 +12,7 @@
 - [x] **C2.3** Decisão: 4 opções, justificativa obrigatória, condições (quando "com condições") e confiança 0–100%. — `e585aa6`, `5561d72`
 - [x] **C2.4** Rascunho salvo a cada etapa; Back do Android volta uma etapa sem perder dados. — `e585aa6`, `5561d72`
 - [x] **C2.5** Aviso antes de começar se a cota ou o saldo estiverem baixos. (Riscos) — `e585aa6`, `5561d72`
+- [x] **C2.6** Confirmação antes de fechar a decisão, com a opção e a confiança escolhidas. (D17)
 
 ## Aceite (CP2)
 - Matar o app no meio da investigação e reabrir: estado igual.

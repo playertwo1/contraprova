@@ -6,7 +6,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import contraprova.dados.ModoTema
+import contraprova.ia.ErroIa
+import contraprova.ia.TipoErroIa
 import contraprova.ui.ContraprovaTema
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -96,6 +99,54 @@ class TelaNovoCasoComposeTest {
         assertEquals(1, analisou)
         assertEquals(1, conversou)
     }
+
+    @Test fun casoQueNaoFechouOfereceUmCasoPronto() {
+        var abriu = 0
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaNovoCaso(
+                    gerador = geradorQueFalha(TipoErroIa.CASO_INVALIDO),
+                    arquivo = ArquivoVazio,
+                    onCasoGerado = {},
+                    onVoltar = {},
+                    onCasosProntos = { abriu++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Gerar caso").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Escolher um caso pronto").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Gerar outro").assertExists()
+        compose.onNodeWithText("Escolher um caso pronto").performScrollTo().performClick()
+        assertEquals(1, abriu)
+    }
+
+    @Test fun outrasFalhasNaoOferecemCasoPronto() {
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaNovoCaso(
+                    gerador = geradorQueFalha(TipoErroIa.COTA),
+                    arquivo = ArquivoVazio,
+                    onCasoGerado = {},
+                    onVoltar = {},
+                    onCasosProntos = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Gerar caso").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Tentar de novo").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Escolher um caso pronto").assertDoesNotExist()
+    }
+
+    private fun geradorQueFalha(tipo: TipoErroIa) =
+        object : GeradorCaso {
+            override suspend fun gerar(nivel: Nivel): Caso = throw ErroIa("Falha simulada", tipo)
+        }
 
     private fun casoExemplo() =
         Caso(

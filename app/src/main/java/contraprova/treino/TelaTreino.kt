@@ -108,6 +108,7 @@ fun TelaTreino(
     onExercicios: (TipoExercicioRapido) -> Unit,
     onVoltar: () -> Unit,
     onAbrirAjustes: (() -> Unit)? = null,
+    onCasosProntos: (() -> Unit)? = null,
     onAntesDeGerar: (Nivel) -> Boolean = { true },
     nivelGeracaoAutomatica: Nivel? = null,
     onGeracaoAutomaticaIniciada: () -> Unit = {},
@@ -184,6 +185,7 @@ fun TelaTreino(
                     it,
                     onTentarDeNovo = { solicitarGeracao() },
                     onSecundaria = onAbrirAjustes,
+                    onCasosProntos = onCasosProntos,
                 )
             }
         }

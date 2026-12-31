@@ -12,6 +12,7 @@
 - [x] **C1.3** Validação determinística: margem EBITDA, cobertura com fluxo e serviço do mesmo período, ativo = passivo + PL, prazos; tolerância 1%; falhou → regera (até 3 tentativas, depois erro). (D12)
 - [x] **C1.4** Telas Novo caso (gerando + escolha de modo) e Dossiê, com unidade e período em todo número (referência: `design/stitch/` 04–06). — `7f4cef2`
 - [x] **C1.5** Botão "caso fraco" com motivo, gravado no caso. (pré-mortem) — `7f4cef2`
+- [x] **C1.6** Após três tentativas inválidas, em Novo caso e no treino do dia, oferecer também um caso pronto. (D18)
 
 ## Aceite (CP1)
 - 20 casos gerados: 100% passam na validação antes de aparecer; setores incomuns entre 20% e 40%.

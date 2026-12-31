@@ -88,6 +88,7 @@ fun TelaNovoCaso(
     onCasoGerado: (Caso) -> Unit,
     onVoltar: () -> Unit,
     onSecundaria: (() -> Unit)? = null,
+    onCasosProntos: (() -> Unit)? = null,
     modelo: NovoCasoViewModel? = null,
 ) {
     val vm = modelo ?: viewModel(key = "novo-caso") { NovoCasoViewModel(gerador, arquivo) }
@@ -203,6 +204,7 @@ fun TelaNovoCaso(
                     falha,
                     onTentarDeNovo = { vm.gerar("Não foi possível gerar o caso.") },
                     onSecundaria = onSecundaria,
+                    onCasosProntos = onCasosProntos,
                 )
             }
         }

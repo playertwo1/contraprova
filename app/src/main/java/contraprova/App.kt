@@ -827,6 +827,7 @@ fun App(
                                     },
                                     onVoltar = ::voltarInicio,
                                     onAbrirAjustes = ::irParaAjustes,
+                                    onCasosProntos = { abrirDe(Rota.TREINO, Rota.CASOS_REFERENCIA) },
                                     onAntesDeGerar = { nivel ->
                                         if (contaPronta()) {
                                             true
@@ -868,6 +869,7 @@ fun App(
                                 },
                                 onVoltar = ::voltarInicio,
                                 onSecundaria = ::irParaAjustes,
+                                onCasosProntos = { abrirDe(Rota.NOVO_CASO, Rota.CASOS_REFERENCIA) },
                             )
                         Rota.CASO_GERADO ->
                             casoSelecionado?.let { caso ->

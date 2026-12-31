@@ -36,6 +36,7 @@ import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
 import contraprova.ui.ChipEscolha
+import contraprova.ui.DialogoConfirmacao
 import contraprova.ui.DialogoRascunhoPendente
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
@@ -97,6 +98,7 @@ fun TelaAnalise(
     var notaEmEdicaoId by rememberSaveable { mutableStateOf("") }
     var rascunhoCondicao by rememberSaveable(inicial.id) { mutableStateOf("") }
     var destinoPendente by rememberSaveable(inicial.id) { mutableStateOf<String?>(null) }
+    var confirmandoDecisao by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var folhaDossie by rememberSaveable(inicial.id) { mutableStateOf(false) }
     var dossieCompleto by rememberSaveable(inicial.id) { mutableStateOf(false) }
     val tipoNota = remember(tipoNotaNome) { TipoNota.entries.find { it.name == tipoNotaNome } ?: TipoNota.HIPOTESE }
@@ -291,7 +293,7 @@ fun TelaAnalise(
         if (temRascunhoCondicao) {
             destinoPendente = DestinoPendenteAnalise.CONCLUIR_DECISAO.name
         } else {
-            atualizar(sessao.avancarComDecisao(Etapa.CONTRAPROVA))
+            confirmandoDecisao = true
         }
     }
 
@@ -533,6 +535,11 @@ fun TelaAnalise(
                 }
 
                 ehNota -> "Você escreveu uma anotação que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
+
+                destino == DestinoPendenteAnalise.CONCLUIR_DECISAO -> {
+                    "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la? Ao continuar, a decisão é fechada."
+                }
+
                 else -> "Você digitou uma condição que ainda não foi adicionada à lista. Deseja salvá-la antes de continuar?"
             }
         val etapaDestino =
@@ -574,6 +581,24 @@ fun TelaAnalise(
             onContinuarEditando = { destinoPendente = null },
             rotuloDescartar = if (etapaDestino == null) "Descartar e sair" else "Descartar e continuar",
         )
+    }
+    if (confirmandoDecisao && sessao.etapa == Etapa.DECISAO) {
+        DialogoConfirmacao(
+            titulo = "Fechar a decisão?",
+            confirmar = "Fechar decisão",
+            dispensar = "Continuar editando",
+            onConfirmar = {
+                confirmandoDecisao = false
+                atualizar(sessao.avancarComDecisao(Etapa.CONTRAPROVA))
+            },
+            onDispensar = { confirmandoDecisao = false },
+        ) {
+            Text("${rotuloDecisao(sessao.decisao)}. Confiança de ${sessao.decisao.confianca}%.", style = Escala.corpo)
+            Text(
+                "Ela fica registrada como está. Em seguida, a IA defende o lado oposto e você diz se mantém ou muda.",
+                style = Escala.corpo,
+            )
+        }
     }
     if (folhaDossie) {
         FolhaDossieAnalise(

@@ -129,6 +129,21 @@ Combinado: sem limite de perguntas · ritmo normal · saída obrigatória: AGENT
 - Por quê: os dados já estão no aparelho e a leitura não chama a IA.
 - Risco: quem pega o celular desbloqueado lê os resultados mesmo sem conta conectada.
 
+### D17 - Confirmar antes de fechar a decisão
+- Pergunta: "Concluir decisão" pede confirmação antes da contraprova?
+- Decisão: sim, com a opção e a confiança à vista. Se houver uma condição digitada e não adicionada, o aviso que já existia vale como confirmação. O autor decidiu em 31/12/2026.
+- Por quê: a decisão original fica registrada e não é mais editada; o roteiro da C2 já pedia.
+
+### D18 - Caso pronto quando a geração falha três vezes
+- Pergunta: depois de três tentativas inválidas, o app oferece um caso de referência?
+- Decisão: sim, como segunda opção, ao lado de "Gerar outro". O gerente escolhe na lista de casos prontos. O autor decidiu em 31/12/2026.
+- Por quê: ninguém fica sem treino porque a IA errou os números.
+
+### D19 - Fala de chegada nos encontros
+- Pergunta: quando o gerente abre o encontro, a frase do cliente mostrada no cartão entra na transcrição e chega ao avaliador?
+- Decisão: sim, mas só depois das 10 notas da C6 (C24.10). O autor decidiu em 31/12/2026.
+- Por quê: muda o que a IA lê; fazer agora deixaria as notas sem comparação entre si.
+
 ## Decidir vendo
 - Visual e UX do app unificado (Conversa + Análise) — aprovado quando: o usuário aprovar as telas em `C:\Users\notefael\projetos\contraprova\design\telas\`.
 
