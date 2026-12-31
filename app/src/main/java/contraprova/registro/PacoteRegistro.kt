@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 const val FORMATO_REGISTRO = "contraprova-registro"
+private const val VERSAO_REGISTRO = 1
 
 /** Quantas sessões de cada modo entram no arquivo, das mais recentes para trás. */
 const val SESSOES_NO_PACOTE = 20
@@ -35,8 +36,9 @@ private const val EVENTOS_NO_PACOTE = 3000
  * que o app promete manter no aparelho.
  */
 @Serializable data class PacoteRegistro(
-    val formato: String = FORMATO_REGISTRO,
-    val versao: Int = 1,
+    // Sem valor padrão: o JSON omite campos iguais ao padrão, e estes identificam o arquivo.
+    val formato: String,
+    val versao: Int,
     val geradoEm: Long,
     val aparelho: AparelhoRegistro,
     val provedores: Map<Papel, TipoProvedorIa>,
@@ -63,6 +65,8 @@ fun montarPacoteRegistro(
     val analisesRecentes = analises.sortedByDescending { it.atualizadaEm }.take(SESSOES_NO_PACOTE)
     val idsCasos = (conversasRecentes.map { it.casoId } + analisesRecentes.map { it.casoId }).toSet()
     return PacoteRegistro(
+        formato = FORMATO_REGISTRO,
+        versao = VERSAO_REGISTRO,
         geradoEm = agora,
         aparelho = aparelho,
         provedores = config.provedores,

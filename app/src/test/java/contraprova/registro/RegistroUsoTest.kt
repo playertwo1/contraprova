@@ -173,6 +173,7 @@ class RegistroUsoTest {
             )
         val texto = codificarPacote(pacote(listOf(conversa), emptyList()))
 
+        assertTrue("\"formato\": \"contraprova-registro\"" in texto && "\"versao\": 1" in texto)
         assertTrue("Faltou ouvir" in texto && "Falou como gente" in texto)
         assertFalse("ritmoMedioPpm" in texto)
         assertFalse("sk-abc" in texto || "joao@" in texto)
