@@ -198,6 +198,19 @@ class TelaResultadoConversaComposeTest {
     }
 
     @Test
+    fun voltarComFichaPreenchidaPedeConfirmacao() {
+        val pendente = sessaoComComentarios(encerramento = null).copy(fichaPendente = true)
+        exibirComFicha(pendente, ArquivoPorId(pendente))
+        compose.onNodeWithContentDescription("Sua nota em Clareza").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Sair sem guardar suas notas?").assertIsDisplayed()
+        compose.onNodeWithText("Continuar").performClick()
+
+        compose.onNodeWithText("Faltam 5 critérios").assertIsDisplayed()
+    }
+
+    @Test
     fun conversaJaAvaliadaNaoPedeFicha() {
         exibirComFicha(sessaoComComentarios(encerramento = null), ArquivoPorId())
         compose.onNodeWithText("Sua nota primeiro").assertDoesNotExist()

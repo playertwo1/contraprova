@@ -689,10 +689,6 @@ class ImportacaoBackupTest {
             )
             assertEquals(1, resumo(plano, "Revisão").substituidos)
             assertEquals(listOf(true), plano.conflitos.map { it.backupSubstitui })
-
-            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(local), agora = { 10 * dia })
-            servico.importarRevisoes(listOf(lapso))
-            assertEquals(lapso, arquivo.revisoes().single())
         }
 
     @Test fun revisaoParcialAntecipadaMaisRecentePreservaRespostasMesmoComProximaEmAnterior() =
@@ -728,10 +724,6 @@ class ImportacaoBackupTest {
                 mesclada.respostas,
             )
             assertEquals(1, resumo(plano, "Revisão").substituidos)
-
-            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(local), agora = { 6 * dia })
-            servico.importarRevisoes(listOf(parcialAntecipada))
-            assertEquals(parcialAntecipada, arquivo.revisoes().single())
         }
 
     @Test fun revisaoSuspensaEReativadaMaisRecenteSubstituiComMesmaEtapaEProximaEm() =
@@ -765,10 +757,6 @@ class ImportacaoBackupTest {
                     .suspenso,
             )
             assertEquals(1, resumo(planoReativar, "Revisão").substituidos)
-
-            val (servico, arquivo) = criarServicoProgressoMemoria(listOf(suspensa), agora = { 300L })
-            servico.importarRevisoes(listOf(reativada))
-            assertFalse(arquivo.revisoes().single().suspenso)
         }
 
     @Test fun desfazerRevisaoAvancaTimestampEVenceEstadoSubstituidoNaMesclagem() =

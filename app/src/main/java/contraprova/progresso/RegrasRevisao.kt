@@ -57,16 +57,6 @@ private fun novoItemRevisao(
         atualizadoEm = agora,
     )
 
-fun concluir(
-    item: ItemRevisao,
-    agora: Long,
-): ItemRevisao =
-    when (item.etapa) {
-        0 -> item.copy(etapa = 1, proximaEm = agora + 3 * DIA, atualizadoEm = agora)
-        1 -> item.copy(etapa = 2, proximaEm = agora + 7 * DIA, atualizadoEm = agora)
-        else -> item.copy(etapa = 3, concluido = true, proximaEm = agora, atualizadoEm = agora)
-    }
-
 /**
  * Espera até a próxima revisão, na ordem de dificuldade, para a mesma [etapa]:
  * Não lembrei < Lembrei parcialmente < Acertei < Foi fácil.

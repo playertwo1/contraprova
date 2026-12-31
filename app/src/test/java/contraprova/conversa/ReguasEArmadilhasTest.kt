@@ -265,11 +265,13 @@ class ReguasEArmadilhasTest {
             // Repetidos unificados
             assertEquals(1, avaliacao.armadilhas.size)
             assertEquals(ArmadilhaCaida(sit.armadilhasEticas[0], "g2"), avaliacao.armadilhas.single())
-            // Ligada ao critério ético sem repetir e sem alterar a nota
+            // Ligada ao critério ético sem repetir e com teto determinístico aplicado
             val etica = avaliacao.criterios.single { it.criterioId == RUBRICA_PROSPECCAO.criterioEtica }
             assertEquals(listOf("g1", "g2"), etica.mensagens)
-            assertEquals(15, etica.nota)
-            assertEquals(100, avaliacao.total)
+            assertEquals(8, etica.nota)
+            assertEquals(15, etica.notaOriginal)
+            assertEquals(8, etica.teto)
+            assertEquals(93, avaliacao.total)
         }
 
     @Test
@@ -394,10 +396,13 @@ class ReguasEArmadilhasTest {
                 encerramentoMensagemId = "g1",
             )
         val relatorio = montarRelatorioConversa(null, sessao, sessao.rubrica().criterios, ZoneId.of("UTC"), 1_700_000_000_000L)!!
-        assertTrue(relatorio.subtitulo.contains("Régua: Prospecção, versão 1"))
+        assertTrue(relatorio.subtitulo.contains("Régua: Prospecção, versão ${RUBRICA_PROSPECCAO.versao}"))
 
         val todosBlocos = relatorio.secoes.flatMap { it.blocos }
-        val temTextoRegua = todosBlocos.any { it is BlocoRelatorio.Paragrafo && it.texto == "Régua: Prospecção, versão 1" }
+        val temTextoRegua =
+            todosBlocos.any {
+                it is BlocoRelatorio.Paragrafo && it.texto == "Régua: Prospecção, versão ${RUBRICA_PROSPECCAO.versao}"
+            }
         val temTextoDesistencia =
             todosBlocos.any {
                 it is BlocoRelatorio.Paragrafo &&

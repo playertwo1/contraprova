@@ -39,7 +39,6 @@ import contraprova.ui.TopoTela
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
@@ -62,14 +61,21 @@ private fun formatarTempoTeste(tempoMs: Long): String =
         "$tempoMs ms"
     }
 
-private fun extrairEmpresa(json: String): String? =
+internal fun extrairEmpresaValida(json: String): String? =
     runCatching {
-        Json
-            .parseToJsonElement(json)
-            .jsonObject["empresa"]
+        val objeto = Json.parseToJsonElement(json).jsonObject
+        val empresa =
+            objeto["empresa"]
+                ?.jsonPrimitive
+                ?.takeIf { it.isString }
+                ?.content
+                ?.takeIf { it.isNotBlank() } ?: return null
+        objeto["setor"]
             ?.jsonPrimitive
-            ?.contentOrNull
-            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isString }
+            ?.content
+            ?.takeIf { it.isNotBlank() } ?: return null
+        empresa
     }.getOrNull()
 
 @Composable
@@ -111,7 +117,11 @@ fun TelaTesteIa(
                         "Invente uma empresa fictícia e indique seu setor econômico. Responda apenas no formato solicitado.",
                         SCHEMA_EMPRESA,
                     )
-                tempoMs = (System.nanoTime() - inicio) / 1_000_000
+                val duracao = (System.nanoTime() - inicio) / 1_000_000
+                if (extrairEmpresaValida(resposta) == null) {
+                    throw ErroIa("A IA respondeu, mas fora do formato pedido. Teste de novo ou troque o modelo em Ajustes.", TipoErroIa.OUTRO)
+                }
+                tempoMs = duracao
                 json = resposta
             } catch (e: CancellationException) {
                 throw e
@@ -170,7 +180,7 @@ fun TelaTesteIa(
                 }
                 json != null -> {
                     val respostaJson = json!!
-                    val empresa = remember(respostaJson) { extrairEmpresa(respostaJson) }
+                    val empresa = remember(respostaJson) { extrairEmpresaValida(respostaJson) }
                     Simbolo(Modifier.size(160.dp, 120.dp), fora = { 0f })
                     Spacer(Modifier.height(4.dp))
                     TituloGrande("Está respondendo.")
@@ -180,9 +190,6 @@ fun TelaTesteIa(
                         style = Escala.corpo.copy(fontSize = 18.sp, lineHeight = 24.5.sp),
                     )
                     modelo?.let { TabelaModeloTeste(it, tempoMs, empresa) }
-                    if (empresa == null) {
-                        Text(respostaJson, color = tintas.tinta2, style = Escala.apoio)
-                    }
                 }
                 else -> {
                     Simbolo(Modifier.size(160.dp, 120.dp), fora = { 0f })

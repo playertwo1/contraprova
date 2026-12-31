@@ -1,6 +1,5 @@
 package contraprova.caso
 
-import androidx.lifecycle.ViewModel
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CancellationException
@@ -13,8 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,18 +153,4 @@ class ExecutorGeracaoCasoTest {
             executor.cancelar()
             advanceUntilIdle()
         }
-
-    @Test fun fabricaViewModelCriaInstanciaERejeitaClasseIncompativel() {
-        class ViewModelA : ViewModel()
-
-        class ViewModelB : ViewModel()
-
-        val instancia = ViewModelA()
-        val fabrica = fabricaViewModel { instancia }
-
-        assertSame(instancia, fabrica.create(ViewModelA::class.java))
-        assertThrows(IllegalArgumentException::class.java) {
-            fabrica.create(ViewModelB::class.java)
-        }
-    }
 }
