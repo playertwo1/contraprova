@@ -451,7 +451,7 @@ class ConversaIaTest {
             assertTrue(clienteFalso.prompt.contains("[FALA DE GENTE]"))
             assertTrue(clienteFalso.prompt.contains("Nunca revele mais de um fato por fala"))
             assertTrue(clienteFalso.prompt.contains("Use SOMENTE conteúdo fictício"))
-            assertEquals("cliente-virtual-v8", ClienteVirtualIa.VERSAO_PROMPT)
+            assertEquals("cliente-virtual-v9", ClienteVirtualIa.VERSAO_PROMPT)
 
             val treinadorFalso =
                 Falso("""{"justificativa":"Entender o prazo.","sugestaoFala":"Quando vence?"}""")

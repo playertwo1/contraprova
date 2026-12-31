@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -250,6 +251,19 @@ fun TelaConversa(
     }
     LaunchedEffect(sessao.mensagens.size, estado.carregando) {
         ultimoIndiceRolagemConversa(sessao.mensagens.size)?.let { estadoLista.animateScrollToItem(it) }
+    }
+
+    // Sem leitura em voz alta, o leitor de tela anuncia a resposta nova sem tirar o foco do campo.
+    val vista = LocalView.current
+    val ultimaMensagem = sessao.mensagens.lastOrNull()
+    var ultimoIdAnunciado by rememberSaveable(inicial.id) { mutableStateOf(inicial.mensagens.lastOrNull()?.id) }
+    LaunchedEffect(ultimaMensagem?.id) {
+        val ultima = ultimaMensagem ?: return@LaunchedEffect
+        if (ultima.id != ultimoIdAnunciado && ultima.autor == Autor.CLIENTE && !leituraAutomatica.value) {
+            @Suppress("DEPRECATION")
+            vista.announceForAccessibility("${sessao.persona?.nome ?: "Cliente"}: ${ultima.texto}")
+        }
+        ultimoIdAnunciado = ultima.id
     }
 
     // A última fala permitida já fecha a sessão; a tela dividida fica até a resposta do cliente chegar.

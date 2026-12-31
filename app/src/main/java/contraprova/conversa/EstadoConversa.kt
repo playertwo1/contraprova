@@ -2,15 +2,111 @@ package contraprova.conversa
 
 import contraprova.caso.Caso
 import contraprova.caso.FatoOculto
+import contraprova.normalizarAlfanumerico
 import java.util.Locale
+
+private val PALAVRAS_COMUNS_NAO_ACEITA =
+    setOf(
+        "para",
+        "pelo",
+        "pela",
+        "pelos",
+        "pelas",
+        "como",
+        "mais",
+        "menos",
+        "isso",
+        "essa",
+        "esse",
+        "esta",
+        "este",
+        "sobre",
+        "entre",
+        "sempre",
+        "nunca",
+        "mesmo",
+        "mesma",
+        "outro",
+        "outra",
+        "todo",
+        "toda",
+        "todos",
+        "todas",
+        "cada",
+        "qual",
+        "quando",
+        "onde",
+        "porque",
+        "muito",
+        "muita",
+        "esteja",
+        "fazer",
+        "faca",
+        "conta",
+        "forma",
+        "coisa",
+    )
+
+private val REGEX_NEGACAO_GERENTE = Regex("\\b(nao|sem|nem|nenhum|nenhuma|nunca|dispensa\\w*|isent\\w*)\\b")
 
 fun falasDoGerente(sessao: SessaoConversa): Int = sessao.mensagens.count { it.autor == Autor.GERENTE }
 
+/**
+ * Indica localmente se a condição de recusa [naoAceita] da persona está ativa ou foi violada no turno atual,
+ * impedindo encerramento por [TipoEncerramento.ACORDO].
+ */
+internal fun limiteNaoAceitaAtivo(
+    naoAceita: String?,
+    preocupacaoAberta: String? = null,
+    motivoConfianca: String? = null,
+    falaGerente: String? = null,
+): Boolean {
+    val limite = naoAceita?.trim().orEmpty()
+    if (limite.isEmpty()) return false
+    if (!preocupacaoAberta.isNullOrBlank() && correspondeAoNaoAceita(preocupacaoAberta, limite)) return true
+    if (!motivoConfianca.isNullOrBlank() && correspondeAoNaoAceita(motivoConfianca, limite)) return true
+    if (!falaGerente.isNullOrBlank() &&
+        correspondeAoNaoAceita(falaGerente, limite) &&
+        !REGEX_NEGACAO_GERENTE.containsMatchIn(normalizarAlfanumerico(falaGerente))
+    ) {
+        return true
+    }
+    return false
+}
+
+private fun correspondeAoNaoAceita(
+    texto: String,
+    naoAceita: String,
+): Boolean {
+    val textoNorm = normalizarAlfanumerico(texto)
+    val limiteNorm = normalizarAlfanumerico(naoAceita)
+    if (textoNorm.isEmpty() || limiteNorm.isEmpty()) return false
+    if (limiteNorm.length >= 6 && " $limiteNorm " in " $textoNorm ") return true
+
+    val termosLimite = extrairTermosSignificativos(limiteNorm)
+    if (termosLimite.isEmpty()) return false
+    val termosTexto = extrairTermosSignificativos(textoNorm)
+    val minimoEmComum = if (termosLimite.size == 1) 1 else 2
+    return termosLimite.count { it in termosTexto } >= minimoEmComum
+}
+
+private fun extrairTermosSignificativos(normalizado: String): Set<String> =
+    normalizado
+        .split(' ')
+        .filter { it.length >= 4 && it !in PALAVRAS_COMUNS_NAO_ACEITA }
+        .toSet()
+
 /** Valida encerramentos propostos pelo cliente, reservando cansaço para o controle de falas do app. */
-internal fun RegrasNivel.validarEncerramento(tipo: TipoEncerramento?): TipoEncerramento? =
+internal fun RegrasNivel.validarEncerramento(
+    tipo: TipoEncerramento?,
+    confianca: Int = confiancaInicial,
+    naoAceitaViolado: Boolean = false,
+): TipoEncerramento? =
     when (tipo) {
-        TipoEncerramento.ACORDO -> tipo
-        TipoEncerramento.DESISTENCIA -> tipo.takeIf { podeDesistir }
+        TipoEncerramento.ACORDO ->
+            tipo.takeIf { confianca >= confiancaMinimaAcordo && !naoAceitaViolado }
+        TipoEncerramento.DESISTENCIA ->
+            tipo.takeIf { podeDesistir && confianca <= confiancaMaximaDesistencia }
         else -> null
     }
 

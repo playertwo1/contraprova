@@ -217,6 +217,98 @@ class PersonalidadeMotorTest {
             assertTrue(provedor.prompts[1].contains("A TENTATIVA ANTERIOR FOI REJEITADA"))
         }
 
+    @Test fun problemaQualidadeFalaClienteRejeitaAssistenteMarkdownTravessaoEmojiERegenera() =
+        runBlocking {
+            val persona = personaTeste()
+
+            // Fechos de assistente / atendente
+            assertNotNull(
+                problemaQualidadeFalaCliente("Qualquer coisa, fico à disposição.", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("É isso, espero ter ajudado!", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Como posso ajudar você hoje?", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Não hesite em me procurar se surgir dúvida.", "neutro", emptyList(), persona),
+            )
+
+            // Elogios de professor / avaliador
+            assertNotNull(
+                problemaQualidadeFalaCliente("Ótima pergunta, vou te explicar o prazo.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Excelente ponto que você levantou.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Boa pergunta, o caixa anda apertado.", "cauteloso", emptyList(), persona),
+            )
+
+            // Aberturas bajuladoras / artificiais
+            assertNotNull(
+                problemaQualidadeFalaCliente("Absolutamente, podemos olhar a taxa.", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Entendo perfeitamente o que você colocou.", "neutro", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("A verdade é que estou sem tempo hoje.", "apressado", emptyList(), persona),
+            )
+
+            // Markdown (negrito e lista), travessão e emoji
+            assertNotNull(
+                problemaQualidadeFalaCliente("A **taxa** está alta demais.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Preciso ver __esse prazo__ no papel.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Meus pontos:\n- Taxa alta\n- Prazo curto", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("1. Primeiro quero ver o CET.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Olha — não sei se cabe no caixa.", "cauteloso", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Beleza, vamos ver isso 👍", "aberto", emptyList(), persona),
+            )
+            assertNotNull(
+                problemaQualidadeFalaCliente("Combinado então ✅", "aberto", emptyList(), persona),
+            )
+
+            // Fala natural em pt-BR não deve ser rejeitada falsamente
+            assertNull(
+                problemaQualidadeFalaCliente("Olha, 30 dias fica apertado pro nosso caixa.", "cauteloso", emptyList(), persona),
+            )
+            assertNull(
+                problemaQualidadeFalaCliente("1° de março vence a duplicata do fornecedor.", "neutro", emptyList(), persona),
+            )
+            assertNull(
+                problemaQualidadeFalaCliente("Me manda os números por e-mail que eu olho com calma.", "aberto", emptyList(), persona),
+            )
+
+            // Retentativa envia o motivo exato da rejeição local e aceita quando a IA reescreve limpo.
+            val provedor =
+                ProvedorSequencia(
+                    """{"resposta":"Ótima pergunta! A **taxa** precisa caber no caixa, fico à disposição 😊","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"taxa","motivoConfianca":""}""",
+                    """{"resposta":"Essa taxa só funciona se a parcela couber no caixa do mês.","fatosRevelados":[],"humor":"cauteloso","encerrar":"","confianca":2,"preocupacaoAberta":"taxa","motivoConfianca":""}""",
+                )
+            val turno =
+                ClienteVirtualIa(provedor).responder(
+                    casoTeste(),
+                    sessaoTeste(persona),
+                    "Qual parcela fica confortável?",
+                )
+            assertEquals(2, provedor.prompts.size)
+            assertEquals("Essa taxa só funciona se a parcela couber no caixa do mês.", turno.resposta)
+            assertTrue(provedor.prompts[1].contains("A TENTATIVA ANTERIOR FOI REJEITADA"))
+            assertTrue(provedor.prompts[1].contains("negrito em markdown"))
+        }
+
     @Test fun lembretePosHistoricoTemAteTresLinhasEOpcional() =
         runBlocking {
             val persona = personaTeste(naoSabe = listOf("EBITDA", "CET"))

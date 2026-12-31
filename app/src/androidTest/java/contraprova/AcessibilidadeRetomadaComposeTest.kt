@@ -459,11 +459,6 @@ class AcessibilidadeRetomadaComposeTest {
 
         override suspend fun revisoesPendentes(agora: Long): List<ItemRevisao> = emptyList()
 
-        override suspend fun concluirRevisao(
-            id: String,
-            agora: Long,
-        ) = Unit
-
         override suspend fun retencaoRevisoes() = RetencaoRevisao(0)
 
         override suspend fun registrarDiario(
