@@ -47,9 +47,11 @@ import contraprova.dados.RegistroFalhas
 import contraprova.dados.normalizarVelocidadeLeitura
 import contraprova.diagnostico.TelaTesteIa
 import contraprova.ia.EstadoConta
+import contraprova.ia.Papel
 import contraprova.laboratorio.CASO_PARES
 import contraprova.laboratorio.TelaLaboratorio
 import contraprova.progresso.*
+import contraprova.registro.TipoEventoUso
 import contraprova.treino.ExerciciosRapidosViewModel
 import contraprova.treino.RecomendacaoDia
 import contraprova.treino.TelaExerciciosRapidos
@@ -59,6 +61,7 @@ import contraprova.treino.TreinoViewModel
 import contraprova.treino.abrirRegistroTreino
 import contraprova.treino.calcularPerfil
 import contraprova.treino.carregarCasosReferenciaAssets
+import contraprova.treino.modeloDoPapel
 import contraprova.treino.novaSessaoAnalise
 import contraprova.treino.novaSessaoConversa
 import contraprova.treino.recomendarOuPadrao
@@ -560,6 +563,7 @@ fun App(
         LaunchedEffect(rota) {
             contaPronta()
             erroAcaoCaso = null
+            Dependencias.registroUso.registrar(TipoEventoUso.TELA, mapOf("rota" to rota.name))
         }
         LaunchedEffect(casoSelecionado?.id, rota) {
             temAnaliseDoCaso = casoSelecionado?.let { Dependencias.arquivoSessoes.doCaso(it.id) } != null
@@ -685,6 +689,7 @@ fun App(
                                 conversas = Dependencias.arquivoConversas,
                                 progresso = Dependencias.progresso,
                                 marcas = Dependencias.arquivoMarcas,
+                                registro = Dependencias.registroUso,
                                 testarIa = { comConta(AcaoIaPendente.TestarIa, ::irParaTesteIa) },
                                 abrirLaboratorio = { if (BuildConfig.DEBUG) abrirDe(Rota.AJUSTES, Rota.LABORATORIO) },
                                 exibirLaboratorio = BuildConfig.DEBUG,
@@ -886,6 +891,8 @@ fun App(
                                     onSecundaria = ::irParaAjustes,
                                     carregarMapaPontosCegos = { Dependencias.progresso.mapaDaSessao(it.id, it.atualizadaEm) },
                                     marcacao = marcacao,
+                                    notaAntesDaIa = configApp.notaAntesDaIa,
+                                    modeloAvaliador = modeloDoPapel(configApp, Papel.AVALIADOR),
                                 )
                             } else {
                                 rota = Rota.INICIO
@@ -990,6 +997,8 @@ fun App(
                                         conversaSelecionada = atual
                                         rota = Rota.REPLAY
                                     },
+                                    notaAntesDaIa = configApp.notaAntesDaIa,
+                                    modeloAvaliador = modeloDoPapel(configApp, Papel.AVALIADOR),
                                 )
                             } else {
                                 rota = Rota.INICIO

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.analise.ArquivoSessoes
+import contraprova.calibracao.avaliacaoVisivel
 import contraprova.caso.*
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
@@ -406,9 +407,10 @@ private fun CartaoEncontroHistorico(
 ) {
     val cliente = encontro.clienteId?.let(::clienteElenco)
     val situacao = situacaoEncontro(encontro.situacaoId)
-    val avaliacao = encontro.avaliacao
+    val avaliacao = encontro.avaliacaoVisivel
     val destaque =
         when {
+            encontro.fichaPendente && encontro.avaliacao != null -> "Falta a sua nota"
             avaliacao == null -> "Em andamento"
             avaliacao.missaoCumprida == true -> "Missão cumprida"
             avaliacao.missaoCumprida == false -> "Missão em aberto"

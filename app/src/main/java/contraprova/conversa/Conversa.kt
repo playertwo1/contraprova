@@ -1,5 +1,7 @@
 package contraprova.conversa
 
+import contraprova.calibracao.NotaAutor
+import contraprova.calibracao.OpiniaoIa
 import contraprova.caso.Caso
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
@@ -272,6 +274,12 @@ val EMOCOES_CLIENTE: List<String> =
     val tipoEncerramento: TipoEncerramento? = null,
     /** Fala do gerente que levou o cliente a encerrar (C25.3). */
     val encerramentoMensagemId: String? = null,
+    /** Nota do gerente por critério, dada antes de ver a da IA (C6.1). Nunca vai para o avaliador. */
+    val calibracao: NotaAutor? = null,
+    /** A ficha cega foi aberta e ainda não foi respondida nem pulada: a nota da IA segue escondida (C6.1). */
+    val fichaPendente: Boolean = false,
+    /** Nota e comentário do gerente sobre a IA. Nunca vai para o avaliador. */
+    val opiniaoIa: OpiniaoIa? = null,
 ) {
     /** True quando a sessão é um encontro com cliente do elenco sem [Caso] de crédito. */
     val ehEncontro: Boolean get() = origem == OrigemConversa.ENCONTRO
@@ -300,7 +308,7 @@ internal fun SessaoConversa.semRitmo(): SessaoConversa =
 
 /**
  * Cópia para o avaliador (C28.5): além de remover ritmo e entrega, remove humor, estado mental e mudanças de confiança
- * para que a nota avalie exclusivamente a atuação do gerente, nunca se o cliente ficou mais ou menos simpático.
+ * e as notas do próprio gerente (C6.1), para que a nota avalie exclusivamente a atuação do gerente, nunca se o cliente ficou mais ou menos simpático.
  */
 internal fun SessaoConversa.paraAvaliador(): SessaoConversa =
     semRitmo().copy(
@@ -316,6 +324,9 @@ internal fun SessaoConversa.paraAvaliador(): SessaoConversa =
         humor = "",
         estadoMental = null,
         mudancasConfianca = emptyList(),
+        calibracao = null,
+        fichaPendente = false,
+        opiniaoIa = null,
     )
 
 /** Parâmetros opcionais para ajustar temperamento, objeção inicial e evitar repetição das últimas personas (C28.4). */

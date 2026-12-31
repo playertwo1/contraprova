@@ -198,6 +198,7 @@ class AnaliseViewModel(
                     }
                     throw e
                 } catch (e: ErroIa) {
+                    RegistroFalhas.registrar("operação de IA na análise", e)
                     if (minha == slot.geracao) {
                         _estado.value = definirErro(_estado.value, e)
                     }

@@ -22,6 +22,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import contraprova.calibracao.BlocoComparacaoAutor
+import contraprova.calibracao.BlocoOpiniaoIa
+import contraprova.calibracao.FICHA_ANALISE
+import contraprova.calibracao.FichaCega
+import contraprova.calibracao.NotaAutor
+import contraprova.calibracao.OpiniaoIa
+import contraprova.calibracao.PERGUNTAS_IA_ANALISE
+import contraprova.calibracao.TrechoReleitura
+import contraprova.calibracao.comparacaoComAutor
 import contraprova.caso.Caso
 import contraprova.progresso.MapaPontosCegos
 import contraprova.relatorio.FolhaExportarRelatorio
@@ -73,6 +82,8 @@ fun TelaResultado(
     onMapaPontosCegos: () -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
     carregarMapaPontosCegos: (suspend (SessaoAnalise) -> MapaPontosCegos?)? = null,
+    notaAntesDaIa: Boolean = false,
+    modeloAvaliador: String? = null,
     modelo: AnaliseViewModel,
 ) {
     val tintas = LocalTintas.current
@@ -112,6 +123,47 @@ fun TelaResultado(
         }
     }
     BackHandler(onBack = ::voltarOuCancelar)
+
+    // Só entra na ficha quem ainda não viu a nota: ao reabrir uma análise já avaliada, ela não aparece.
+    // A pendência fica na sessão para que sair e voltar não revele a nota.
+    val sessaoAtualizada = estadoAnalise.sessao
+    val abreFicha = rememberSaveable(sessao.id) { notaAntesDaIa && !somenteLeitura && avaliacao == null && sessao.calibracao == null }
+    var fichaPulada by rememberSaveable(sessao.id) { mutableStateOf(false) }
+    val fichaAberta =
+        !somenteLeitura && !fichaPulada && sessaoAtualizada.calibracao == null && (abreFicha || sessaoAtualizada.fichaPendente)
+    LaunchedEffect(sessao.id) {
+        if (fichaAberta && !sessaoAtualizada.fichaPendente) {
+            modelo.atualizar(
+                modelo.estado.value.sessao
+                    .copy(fichaPendente = true),
+            )
+        }
+    }
+    if (fichaAberta) {
+        FichaCega(
+            chave = sessao.id,
+            subtitulo = caso.empresa.nomeFantasia,
+            criterios = FICHA_ANALISE,
+            releitura = trechosParaReler(sessao),
+            onSalvar = { notas, comentario ->
+                val nota = NotaAutor(notas, comentario, System.currentTimeMillis(), AvaliadorIa.VERSAO_PROMPT, modeloAvaliador)
+                // A avaliação pode ter chegado enquanto a ficha estava aberta: parte do estado atual, não do parâmetro.
+                modelo.atualizar(
+                    modelo.estado.value.sessao
+                        .copy(calibracao = nota, fichaPendente = false),
+                )
+            },
+            onPular = {
+                fichaPulada = true
+                modelo.atualizar(
+                    modelo.estado.value.sessao
+                        .copy(fichaPendente = false),
+                )
+            },
+            onVoltar = onDossie,
+        )
+        return
+    }
 
     val a = avaliacao
     if (exibindoDetalhes && a != null) {
@@ -346,6 +398,22 @@ fun TelaResultado(
                     Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    BlocoComparacaoAutor(
+                        remember(estadoAnalise.sessao.calibracao, avaliacaoAtual) {
+                            estadoAnalise.sessao.copy(avaliacao = avaliacaoAtual).comparacaoComAutor()
+                        },
+                    )
+                    BlocoOpiniaoIa(
+                        chave = sessao.id,
+                        perguntas = PERGUNTAS_IA_ANALISE,
+                        salva = estadoAnalise.sessao.opiniaoIa,
+                        onSalvar = { notas, comentario ->
+                            modelo.atualizar(
+                                modelo.estado.value.sessao
+                                    .copy(opiniaoIa = OpiniaoIa(notas, comentario, System.currentTimeMillis())),
+                            )
+                        },
+                    )
                     if (!somenteLeitura) {
                         Botao(onConcluir, Modifier.fillMaxWidth(), enabled = !carregando) {
                             Text("Concluir")
@@ -371,6 +439,15 @@ fun TelaResultado(
         }
     }
 }
+
+private fun trechosParaReler(sessao: SessaoAnalise): List<TrechoReleitura> =
+    buildList {
+        sessao.notas.forEach { add(TrechoReleitura("Sua anotação", it.texto)) }
+        add(TrechoReleitura("Sua justificativa, com ${sessao.decisao.confianca}% de confiança", sessao.decisao.justificativa))
+        sessao.decisao.condicoes.forEach { add(TrechoReleitura("Condição", it)) }
+        sessao.contraprova?.let { add(TrechoReleitura("Contraprova", it.teseOposta)) }
+        sessao.resposta?.let { add(TrechoReleitura("Sua resposta", it.argumento)) }
+    }.filter { it.texto.isNotBlank() }
 
 @Composable
 private fun ReguaResultado(criterios: List<NotaCriterio>) {
