@@ -54,7 +54,7 @@ internal class PersonaViewModel(
     private val caso: Caso,
     inicial: SessaoConversa,
     private val gerador: GeradorPersona,
-    arquivo: ArquivoConversas,
+    private val arquivo: ArquivoConversas,
 ) : ViewModel() {
     private val executor =
         ExecutorOperacaoSessao(
@@ -80,10 +80,26 @@ internal class PersonaViewModel(
     fun gerar(parametros: ParametrosPersona = ParametrosPersona()) {
         executor.executar(
             operacao = {
-                if (parametros == ParametrosPersona()) {
+                val recentes =
+                    if (parametros.personasRecentes.isEmpty()) {
+                        arquivo
+                            .listar()
+                            .sortedByDescending { it.atualizadaEm }
+                            .mapNotNull { it.persona }
+                            .take(5)
+                    } else {
+                        parametros.personasRecentes
+                    }
+                val efetivos =
+                    if (recentes.isEmpty()) {
+                        parametros
+                    } else {
+                        parametros.copy(personasRecentes = recentes)
+                    }
+                if (efetivos == ParametrosPersona()) {
                     gerador.gerar(caso)
                 } else {
-                    gerador.gerar(caso, parametros)
+                    gerador.gerar(caso, efetivos)
                 }
             },
             mesclar = { base, persona -> base.copy(persona = persona) },
