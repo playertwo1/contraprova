@@ -130,6 +130,38 @@ class AnaliseViewModel(
         }
     }
 
+    fun salvarConfirmado(
+        aoFalhar: () -> Unit,
+        transformar: (SessaoAnalise) -> SessaoAnalise,
+    ) {
+        viewModelScope.launch {
+            try {
+                travaSalvamento.withLock {
+                    val base = _estado.value.sessao
+                    val atualizada =
+                        transformar(base).copy(
+                            atualizadaEm = System.currentTimeMillis(),
+                        )
+                    withContext(io) { arquivo.salvar(atualizada) }
+                    val atual = _estado.value.sessao
+                    if (atual == base) {
+                        _estado.value = _estado.value.copy(sessao = atualizada, salvando = false, erro = null)
+                    } else {
+                        // Uma atualização concorrente (ex.: avaliação chegando) entrou durante a escrita: preserva ambos.
+                        val mesclada = transformar(atual).copy(atualizadaEm = System.currentTimeMillis())
+                        withContext(io) { arquivo.salvar(mesclada) }
+                        _estado.value = _estado.value.copy(sessao = mesclada, salvando = false, erro = null)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RegistroFalhas.registrar("salvar análise", e)
+                aoFalhar()
+            }
+        }
+    }
+
     suspend fun salvarAntesDeSair(): SessaoAnalise? {
         val atual = _estado.value.sessao
         return try {
@@ -198,6 +230,7 @@ class AnaliseViewModel(
                     }
                     throw e
                 } catch (e: ErroIa) {
+                    RegistroFalhas.registrar("operação de IA na análise", e)
                     if (minha == slot.geracao) {
                         _estado.value = definirErro(_estado.value, e)
                     }

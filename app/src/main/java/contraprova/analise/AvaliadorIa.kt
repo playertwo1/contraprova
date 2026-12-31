@@ -60,7 +60,7 @@ class AvaliadorIa(
                 appendLine()
                 appendLine("[CONTEXTO]")
                 appendLine("Dossiê: ${Json.encodeToString(caso)}")
-                appendLine("Sessão: ${Json.encodeToString(sessao)}")
+                appendLine("Sessão: ${Json.encodeToString(sessao.copy(calibracao = null, fichaPendente = false, opiniaoIa = null))}")
                 appendLine(
                     "Textos elegíveis do autor para evidência literal: ${Json.encodeToString(textos)}",
                 )

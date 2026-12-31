@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import contraprova.calibracao.avaliacaoVisivel
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.ClienteElenco
 import contraprova.conversa.SessaoConversa
@@ -174,9 +175,10 @@ internal fun TelaFichaCliente(
                 } else {
                     atual.dados.forEach { sessao ->
                         val situacao = situacaoEncontro(sessao.situacaoId)
-                        val avaliacao = sessao.avaliacao
+                        val avaliacao = sessao.avaliacaoVisivel
                         val status =
                             when {
+                                sessao.fichaPendente && sessao.avaliacao != null -> "Falta a sua nota"
                                 avaliacao == null -> "Em andamento"
                                 avaliacao.missaoCumprida == true -> "Nota ${avaliacao.total}/100 · Missão cumprida"
                                 avaliacao.missaoCumprida == false -> "Nota ${avaliacao.total}/100 · Missão em aberto"

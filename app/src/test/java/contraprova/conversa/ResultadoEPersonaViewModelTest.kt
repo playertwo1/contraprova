@@ -1,5 +1,6 @@
 package contraprova.conversa
 
+import contraprova.calibracao.NotaAutor
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
 import contraprova.caso.Dre
@@ -112,6 +113,43 @@ class ResultadoEPersonaViewModelTest {
             assertNotNull(salva.resumoEntrega)
             assertEquals(4, salva.resumoEntrega!!.palavrasGerente)
             assertEquals(salva, modelo.estado.value.sessao)
+        }
+
+    @Test
+    fun notaDoGerenteDuranteAAvaliacaoFicaJuntoDoResultado() =
+        runTest(dispatcher) {
+            val portao = CompletableDeferred<AvaliacaoConversa>()
+            var chamadas = 0
+            val avaliador =
+                object : AvaliadorConversa {
+                    override val criterios = emptyList<CriterioConversa>()
+
+                    override suspend fun avaliar(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                    ): AvaliacaoConversa {
+                        chamadas++
+                        return portao.await()
+                    }
+                }
+            val inicial = sessaoBase()
+            val arquivo = ArquivoEmMemoria(inicial)
+            val modelo = ResultadoConversaViewModel(caso(), inicial, avaliador, arquivo)
+            val nota = NotaAutor(mapOf("escuta" to 7), "Faltou ouvir", 1)
+
+            modelo.avaliar()
+            advanceUntilIdle()
+            modelo.alterar({}) { it.copy(calibracao = nota) }
+            advanceUntilIdle()
+            modelo.avaliarInicialSeNecessario()
+            assertTrue(modelo.estado.value.carregando)
+            portao.complete(avaliacao(70))
+            advanceUntilIdle()
+
+            val salva = arquivo.buscar(inicial.id)!!
+            assertEquals(nota, salva.calibracao)
+            assertEquals(70, salva.avaliacao?.total)
+            assertEquals(1, chamadas)
         }
 
     @Test

@@ -1,7 +1,11 @@
 package contraprova.laboratorio
 
 import contraprova.caso.Caso
-import contraprova.conversa.*
+import contraprova.conversa.AvaliacaoConversa
+import contraprova.conversa.AvaliadorConversaIa
+import contraprova.conversa.CriterioConversa
+import contraprova.conversa.DadosAvaliacaoConversa
+import contraprova.conversa.SessaoConversa
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
 import kotlinx.serialization.encodeToString
@@ -13,24 +17,25 @@ import kotlinx.serialization.json.Json
  * com essas respostas e a regra de comparação, não a qualidade de um modelo real.
  */
 
-/** Versões do laboratório. A referência é o roteiro aprovado; só as demais podem ser escolhidas como candidata. */
+/** Roteiros simulados disponíveis para as duas versões da comparação. */
 enum class RoteiroLab(
     val rotulo: String,
     val descricao: String,
 ) {
-    REFERENCIA("Referência", "Roteiro aprovado, usado como base da comparação."),
-    IGUAL("Sem mudança", "As mesmas respostas da referência."),
+    REFERENCIA("Aprovada", "Roteiro aprovado."),
+    IGUAL("Sem mudança", "As mesmas respostas do roteiro aprovado."),
     NOTA_REGREDIDA("Piora na nota", "A fala fraca recebe, nos critérios declarados, a mesma nota da fala boa."),
     CITACAO_INVENTADA("Citação inventada", "A avaliação cita, além das falas reais, uma fala que não existe."),
     FALHA_PROVEDOR("Falha do provedor", "O provedor simulado falha em um dos pares."),
 }
 
-/** Resultado de uma execução: veredito da comparação, divergências da candidata e médias quando há notas. */
+/** Resultado da execução, com as somas da candidata para comparar as observações depois da rodada. */
 class ResultadoLab(
     val comparacao: ResultadoComparacao,
     val divergencias: List<DivergenciaPar>,
     val notaMediaReferencia: Double?,
     val notaMediaCandidata: Double?,
+    val notasDaCandidata: Map<SituacaoPar, NotasDoPar>,
 )
 
 /** Cada par tem uma fala boa e uma fraca, e cada uma das duas versões avalia as duas. */
@@ -39,6 +44,7 @@ fun avaliacoesPrevistas(pares: Int): Int = pares * 2 * 2
 private class VersaoExecutada(
     val execucao: ExecucaoLab,
     val divergencias: List<DivergenciaPar>,
+    val notasPorPar: Map<SituacaoPar, NotasDoPar>,
 )
 
 /**
@@ -49,22 +55,24 @@ suspend fun executarPares(
     caso: Caso,
     pares: List<ParNegociacao>,
     candidata: RoteiroLab,
+    referencia: RoteiroLab = RoteiroLab.REFERENCIA,
 ): ResultadoLab {
-    require(candidata != RoteiroLab.REFERENCIA) { "a referência não é candidata" }
+    require(candidata != referencia) { "Escolha versões diferentes." }
     val criterios = AvaliadorConversaIa(ProvedorRoteirizado(emptyList())) { 0L }.criterios
-    val referencia = executarVersao(caso, pares, RoteiroLab.REFERENCIA, criterios)
-    val versao = executarVersao(caso, pares, candidata, criterios)
+    val base = executarVersao(caso, pares, referencia, criterios, "referência (${referencia.rotulo})")
+    val versao = executarVersao(caso, pares, candidata, criterios, "candidata (${candidata.rotulo})")
     return ResultadoLab(
-        comparacao = compararVersoes(referencia.execucao, versao.execucao),
+        comparacao = compararVersoes(base.execucao, versao.execucao),
         divergencias = versao.divergencias,
         notaMediaReferencia =
-            referencia.execucao.notas
+            base.execucao.notas
                 .takeIf { it.isNotEmpty() }
                 ?.average(),
         notaMediaCandidata =
             versao.execucao.notas
                 .takeIf { it.isNotEmpty() }
                 ?.average(),
+        notasDaCandidata = versao.notasPorPar,
     )
 }
 
@@ -73,12 +81,14 @@ private suspend fun executarVersao(
     pares: List<ParNegociacao>,
     versao: RoteiroLab,
     criterios: List<CriterioConversa>,
+    nomeVersao: String,
 ): VersaoExecutada {
     val cenarios = mutableListOf<Cenario>()
     val notas = mutableListOf<Int>()
     val impressoes = mutableMapOf<String, String>()
     val falhas = mutableListOf<String>()
     val divergenciasVersao = mutableListOf<DivergenciaPar>()
+    val notasPorPar = mutableMapOf<SituacaoPar, NotasDoPar>()
     pares.forEachIndexed { indice, par ->
         val cenario = Cenario("par_${par.situacao.name.lowercase()}", "AvaliadorConversa", CASO_PARES)
         val falhaNaBoa = if (versao == RoteiroLab.FALHA_PROVEDOR && indice == 0) falhaSimulada() else null
@@ -94,6 +104,8 @@ private suspend fun executarVersao(
 
         val valorBoa = boa.valor
         val valorFraca = fraca.valor
+        notasPorPar[par.situacao] =
+            par.situacao.notasEmOrdemCega(valorBoa?.criterios?.sumOf { it.nota }, valorFraca?.criterios?.sumOf { it.nota })
         if (valorBoa != null && valorFraca != null) {
             divergencias(par, valorBoa, valorFraca).forEach { d ->
                 cenario.verdadeiro("divergência em ${d.criterio}: esperado ${d.esperado}, obtido ${d.obtido}", false, d.explicacao)
@@ -107,7 +119,7 @@ private suspend fun executarVersao(
     return VersaoExecutada(
         execucao =
             ExecucaoLab(
-                versao = versao.name.lowercase(),
+                versao = nomeVersao,
                 cenarios = cenarios,
                 notas = notas,
                 simulada = true,
@@ -116,6 +128,7 @@ private suspend fun executarVersao(
                 falhaProvedor = falhas.takeIf { it.isNotEmpty() }?.joinToString("; "),
             ),
         divergencias = divergenciasVersao,
+        notasPorPar = notasPorPar,
     )
 }
 

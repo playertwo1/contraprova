@@ -88,6 +88,8 @@ data class ConfigApp(
     val primeiraDecisaoVista: Boolean = false,
     /** Id do encontro aberto em andamento para retomada automática ao reabrir o app (C24.9). */
     val encontroAtivoId: String? = null,
+    /** Pede a nota do gerente antes de mostrar a da IA (C6.1). */
+    val notaAntesDaIa: Boolean = false,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }

@@ -76,6 +76,7 @@ import contraprova.lembretes.marcarPermissaoNotificacaoSolicitada
 import contraprova.lembretes.sincronizarLembretes
 import contraprova.lembretes.verificarStatusNotificacao
 import contraprova.progresso.ServicoProgresso
+import contraprova.registro.RegistroUso
 import contraprova.treino.abrirRegistroTreino
 import contraprova.ui.BotaoContorno
 import contraprova.ui.BotaoTexto
@@ -101,6 +102,8 @@ private enum class SubtelaAjustes {
     NENHUMA,
     MODELOS,
     BACKUP,
+    CALIBRACAO,
+    REGISTRO,
 }
 
 internal fun rotuloPapel(papel: Papel): String = tituloPapelModelo(papel)
@@ -145,6 +148,7 @@ fun TelaConfiguracoes(
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
     marcas: ArquivoMarcas? = null,
+    registro: RegistroUso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
     exibirLaboratorio: Boolean = BuildConfig.DEBUG,
@@ -163,6 +167,7 @@ fun TelaConfiguracoes(
         conversas = conversas,
         progresso = progresso,
         marcas = marcas,
+        registro = registro,
         testarIa = testarIa,
         abrirLaboratorio = abrirLaboratorio,
         exibirLaboratorio = exibirLaboratorio,
@@ -184,6 +189,7 @@ internal fun TelaConfiguracoesInterna(
     conversas: ArquivoConversas? = null,
     progresso: ServicoProgresso? = null,
     marcas: ArquivoMarcas? = null,
+    registro: RegistroUso? = null,
     testarIa: () -> Unit = {},
     abrirLaboratorio: () -> Unit = {},
     exibirLaboratorio: Boolean = BuildConfig.DEBUG,
@@ -478,6 +484,30 @@ internal fun TelaConfiguracoesInterna(
                 )
             }
         }
+        SubtelaAjustes.CALIBRACAO -> {
+            Tela(
+                cor = tintas.papel,
+                topo = { TopoTela("Calibração", onVoltar = { subtela = SubtelaAjustes.NENHUMA }) },
+            ) {
+                LinhaLigaDesliga(
+                    titulo = "Dar minha nota antes da IA",
+                    ligado = configVisivel.notaAntesDaIa,
+                    onMudar = { ligada -> persistirConfig { it.copy(notaAntesDaIa = ligada) } },
+                    apoio = "Ao terminar uma análise ou conversa, você nota cada critério e só depois vê a nota da IA.",
+                    recuo = PaddingValues(horizontal = MARGEM_TELA, vertical = 12.dp),
+                )
+                Fio()
+                SecaoCalibracao(sessoes, conversas)
+            }
+        }
+        SubtelaAjustes.REGISTRO -> {
+            Tela(
+                cor = tintas.papel,
+                topo = { TopoTela("Registro de uso", onVoltar = { subtela = SubtelaAjustes.NENHUMA }) },
+            ) {
+                registro?.let { SecaoRegistroUso(it, repo, sessoes, conversas, casos) }
+            }
+        }
         SubtelaAjustes.NENHUMA -> {
             Tela(
                 cor = tintas.papel,
@@ -625,6 +655,20 @@ internal fun TelaConfiguracoesInterna(
                     fio = false,
                     onClick = { subtela = SubtelaAjustes.BACKUP },
                 )
+                if (sessoes != null && conversas != null) {
+                    LinhaIr(
+                        titulo = "Calibração",
+                        apoio = if (configVisivel.notaAntesDaIa) "Sua nota antes da nota da IA" else "Comparar a sua nota com a da IA",
+                        onClick = { subtela = SubtelaAjustes.CALIBRACAO },
+                    )
+                }
+                if (registro != null) {
+                    LinhaIr(
+                        titulo = "Registro de uso",
+                        apoio = "Anotar e enviar para melhorar o app",
+                        onClick = { subtela = SubtelaAjustes.REGISTRO },
+                    )
+                }
                 if (exibirLaboratorio) {
                     LinhaIr(
                         titulo = "Laboratório",

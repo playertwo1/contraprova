@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import contraprova.calibracao.AVISO_NOTA_NAO_GUARDADA
+import contraprova.calibracao.BlocoComparacaoAutor
+import contraprova.calibracao.BlocoOpiniaoIa
+import contraprova.calibracao.FichaCega
+import contraprova.calibracao.NotaAutor
+import contraprova.calibracao.OpiniaoIa
+import contraprova.calibracao.PERGUNTAS_IA_CONVERSA
+import contraprova.calibracao.TrechoReleitura
+import contraprova.calibracao.comparacaoComAutor
+import contraprova.calibracao.fichaDaRubrica
 import contraprova.caso.Caso
 import contraprova.caso.Nivel
 import contraprova.ia.ErroIa
@@ -84,6 +95,8 @@ fun TelaResultadoConversa(
     aposAvaliar: suspend (SessaoConversa) -> Unit = {},
     onSecundaria: (() -> Unit)? = null,
     onReplayEmMensagem: ((SessaoConversa, String) -> Unit)? = null,
+    notaAntesDaIa: Boolean = false,
+    modeloAvaliador: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val modelo = viewModel(key = "resultado-conversa-${inicial.id}") { ResultadoConversaViewModel(caso, inicial, avaliador, arquivo) }
@@ -128,6 +141,38 @@ fun TelaResultadoConversa(
     val situacaoEncontroSessao = remember(s.ehEncontro, s.situacaoId) { if (s.ehEncontro) situacaoEncontro(s.situacaoId) else null }
     val rubrica = remember(s.avaliacao?.rubricaId, s.ehEncontro, s.situacaoId) { s.rubrica() }
     val criteriosRubrica = rubrica.criterios
+    // Só entra na ficha quem ainda não viu a nota: ao reabrir uma conversa já avaliada, ela não aparece.
+    // A pendência fica na sessão para que sair e voltar não revele a nota.
+    val abreFicha = rememberSaveable(inicial.id) { notaAntesDaIa && s.avaliacao == null && s.calibracao == null }
+    var fichaPulada by rememberSaveable(inicial.id) { mutableStateOf(false) }
+    val fichaAberta = !fichaPulada && s.calibracao == null && (abreFicha || s.fichaPendente)
+    LaunchedEffect(inicial.id) {
+        if (fichaAberta && !s.fichaPendente) modelo.alterar({}) { it.copy(fichaPendente = it.calibracao == null) }
+    }
+    var avisoNota by remember(inicial.id) { mutableStateOf<String?>(null) }
+    var avisoOpiniao by remember(inicial.id) { mutableStateOf<String?>(null) }
+    if (fichaAberta) {
+        FichaCega(
+            chave = s.id,
+            subtitulo = "${s.persona?.nome ?: caso.empresa.nomeFantasia} · ${rubrica.nome}",
+            criterios = s.fichaDaRubrica(),
+            releitura = s.mensagens.map { TrechoReleitura(if (it.autor == Autor.GERENTE) "Você" else "Cliente", it.texto) },
+            onSalvar = { notas, comentario ->
+                val nota =
+                    NotaAutor(notas, comentario, System.currentTimeMillis(), AvaliadorConversaIa.VERSAO_PROMPT, modeloAvaliador)
+                // A ficha fecha quando a nota estiver gravada; se falhar, o preenchimento continua na tela.
+                avisoNota = null
+                modelo.alterar({ avisoNota = AVISO_NOTA_NAO_GUARDADA }) { it.copy(calibracao = nota, fichaPendente = false) }
+            },
+            onPular = {
+                fichaPulada = true
+                modelo.alterar({}) { it.copy(fichaPendente = false) }
+            },
+            aviso = avisoNota,
+            onVoltar = onVoltar,
+        )
+        return
+    }
     Tela(
         cor = tintas.papel,
         topo = {
@@ -287,6 +332,7 @@ fun TelaResultadoConversa(
                     .padding(horizontal = MARGEM_TELA, vertical = Espacamento.lg),
                 verticalArrangement = Arrangement.spacedBy(Espacamento.lg),
             ) {
+                BlocoComparacaoAutor(remember(s.calibracao, a) { s.comparacaoComAutor() })
                 textoTentativaAssistida(s.dicasUsadas)?.let { rotulo ->
                     Etiqueta(rotulo)
                 }
@@ -344,6 +390,18 @@ fun TelaResultadoConversa(
                         }
                     }
                 }
+
+                BlocoOpiniaoIa(
+                    chave = s.id,
+                    perguntas = PERGUNTAS_IA_CONVERSA,
+                    salva = s.opiniaoIa,
+                    onSalvar = { notas, comentario ->
+                        avisoOpiniao = null
+                        val opiniao = OpiniaoIa(notas, comentario, System.currentTimeMillis())
+                        modelo.alterar({ avisoOpiniao = AVISO_NOTA_NAO_GUARDADA }) { it.copy(opiniaoIa = opiniao) }
+                    },
+                )
+                avisoOpiniao?.let { Text(it, style = Escala.corpo) }
 
                 val citadas = vinculos.map { it.mensagemId }.distinct().mapNotNull(mensagens::get)
                 if (citadas.isNotEmpty()) {
