@@ -8,6 +8,32 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 
+/** Dispersão observada em execuções repetidas com IA real (ex.: 5 de 5 da CP28). */
+@Serializable
+data class DispersaoRepeticoes(
+    val totalExecucoes: Int,
+    val aprovadas: Int,
+    val minNota: Int? = null,
+    val maxNota: Int? = null,
+    val desvioPadraoNotas: Double = 0.0,
+    val mediaLatenciaMs: Double = 0.0,
+    val desvioPadraoLatenciaMs: Double = 0.0,
+    val aprovadoCincoDeCinco: Boolean = false,
+)
+
+/** Telemetria por fala e comparação contra `cliente-virtual-v5` gravada junto à tentativa. */
+@Serializable
+data class TelemetriaTentativaLab(
+    val latenciasMs: List<Long> = emptyList(),
+    val charsPrompt: List<Int> = emptyList(),
+    val charsResposta: List<Int> = emptyList(),
+    val tokensEstimadosPrompt: List<Int> = emptyList(),
+    val tokensEstimadosResposta: List<Int> = emptyList(),
+    val deltaPercentualPromptVsV5: Double? = null,
+    val deltaPercentualLatenciaVsV5: Double? = null,
+    val dispersaoRepeticoes: DispersaoRepeticoes? = null,
+)
+
 /** Uma execução de um cenário; `repeticaoDe` aponta para a tentativa que falhou no provedor e está sendo refeita. */
 @Serializable
 class TentativaLab(
@@ -23,6 +49,7 @@ class TentativaLab(
     val autorizacao: String? = null,
     val falhaProvedor: String? = null,
     val repeticaoDe: String? = null,
+    val telemetria: TelemetriaTentativaLab? = null,
 )
 
 /** Guarda cada tentativa em `<id>.json`, sem alterar as já gravadas, e monta a execução usando só a última de cada cadeia. */

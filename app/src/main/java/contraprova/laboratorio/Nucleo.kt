@@ -63,6 +63,7 @@ class Metricas {
     var citacoes = 0
     var citacoesInvalidas = 0
     var rejeitadasPeloMotor = 0
+    var violacoesCriticasPersonalidade = 0
 }
 
 @Serializable

@@ -124,6 +124,10 @@ private fun violacoesDe(execucao: ExecucaoLab): List<String> {
         if (m.falhasFormato > 0) {
             motivos += "cenário ${cenario.id}: falhas de formato = ${m.falhasFormato}"
         }
+        if (m.violacoesCriticasPersonalidade > 0) {
+            motivos +=
+                "cenário ${cenario.id}: violações críticas de personalidade (C21.6) = ${m.violacoesCriticasPersonalidade}"
+        }
         cenario.verificacoes.filterNot { it.ok }.forEach {
             motivos += "cenário ${cenario.id}: verificação reprovada: ${it.nome}"
         }

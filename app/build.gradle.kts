@@ -110,3 +110,62 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
+
+tasks.register<JavaExec>("executarLabIaReal") {
+    group = "verification"
+    description = "Executa a suíte opt-in de IA real do laboratório (C21.6 / CP28 / holdout); exige -PlabAutorizacao."
+    dependsOn("compileDebugUnitTestKotlin")
+    workingDir = projectDir
+    mainClass.set("contraprova.laboratorio.RunnerIaRealLabKt")
+    classpath = files(tasks.named<Test>("testDebugUnitTest").map { it.classpath })
+
+    doFirst {
+        val autorizacao =
+            (project.findProperty("labAutorizacao") as String?)?.takeIf { it.isNotBlank() }
+                ?: System.getenv("CONTRAPROVA_LAB_AUTORIZACAO")?.takeIf { it.isNotBlank() }
+        if (autorizacao.isNullOrBlank()) {
+            throw org.gradle.api.GradleException(
+                "Execução de IA real bloqueada: informe -PlabAutorizacao=<identificacao> ou CONTRAPROVA_LAB_AUTORIZACAO.",
+            )
+        }
+        val argumentos = mutableListOf("--autorizacao=$autorizacao")
+        (project.findProperty("labProvedor") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--provedor=$it"
+        }
+        (project.findProperty("labModelo") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--modelo=$it"
+        }
+        (project.findProperty("labSaida") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--saida=$it"
+        }
+        (project.findProperty("labPrefixo") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--prefixo=$it"
+        }
+        (project.findProperty("labVersaoReferencia") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--versaoReferencia=$it"
+        }
+        (project.findProperty("labModeloReferencia") as String?)?.takeIf { it.isNotBlank() }?.let {
+            argumentos += "--modeloReferencia=$it"
+        }
+        args = argumentos
+    }
+}
+
+tasks.register<JavaExec>("pontuarAtribuicaoCega") {
+    group = "verification"
+    description = "Pontua uma planilha de atribuição cega (CP28) preenchida contra o gabarito selado."
+    dependsOn("compileDebugUnitTestKotlin")
+    workingDir = projectDir
+    mainClass.set("contraprova.laboratorio.PontuadorAtribuicaoCegaCliKt")
+    classpath = files(tasks.named<Test>("testDebugUnitTest").map { it.classpath })
+
+    doFirst {
+        val planilha =
+            (project.findProperty("labPlanilha") as String?)?.takeIf { it.isNotBlank() }
+                ?: throw org.gradle.api.GradleException("Informe -PlabPlanilha=<caminho da planilha preenchida>.")
+        val gabarito =
+            (project.findProperty("labGabarito") as String?)?.takeIf { it.isNotBlank() }
+                ?: throw org.gradle.api.GradleException("Informe -PlabGabarito=<caminho do gabarito-selado.json>.")
+        args = listOf("--planilha=$planilha", "--gabarito=$gabarito")
+    }
+}
