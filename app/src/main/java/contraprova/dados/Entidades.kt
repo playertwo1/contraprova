@@ -16,16 +16,25 @@ data class CasoEntidade(
 )
 
 /**
- * Sessão de um caso. `modo` é "ANALISE" ou "CONVERSA"; `dados` é o JSON da sessão.
- * O índice (casoId, modo) atende a busca da sessão mais recente de um caso.
+ * Sessão de um caso ou encontro sem caso (C24.1). `modo` é "analise" ou "conversa"; `dados` é o JSON da sessão.
+ * `origem` é "CASO" ou "ENCONTRO"; em encontros, `casoId` é nulo e `clienteId`/`situacaoId` identificam o encontro.
  */
-@Entity(tableName = "sessao", indices = [Index(value = ["casoId", "modo"])])
+@Entity(
+    tableName = "sessao",
+    indices = [
+        Index(value = ["casoId", "modo"]),
+        Index(value = ["clienteId", "modo"]),
+    ],
+)
 data class SessaoEntidade(
     @PrimaryKey val id: String,
-    val casoId: String,
+    val casoId: String?,
     val modo: String,
     val criadaEm: Long,
     val dados: String,
+    @ColumnInfo(defaultValue = "'CASO'") val origem: String = "CASO",
+    val clienteId: String? = null,
+    val situacaoId: String? = null,
 )
 
 /** Documento chave/valor, usado para a configuração do app. */

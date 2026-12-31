@@ -177,7 +177,13 @@ fun planejarImportacao(
     val conversas =
         mesclarMaisRecente("Conversa", atual.conversas, recebido.conversas, {
             it.id
-        }, ordemConversa, { "Conversa de ${trecho(it.casoId)}" })
+        }, ordemConversa, {
+            if (it.ehEncontro) {
+                "Encontro (${trecho(it.clienteId ?: it.persona?.nome ?: it.id)})"
+            } else {
+                "Conversa de ${trecho(it.casoId)}"
+            }
+        })
     val mapas =
         mesclarMaisRecente("Mapa", atual.mapas, recebido.mapas, {
             it.sessaoId
@@ -219,7 +225,7 @@ fun planejarImportacao(
     )
     exigir(
         recebido.conversas.count {
-            it.casoId !in idsCasos
+            !it.ehEncontro && it.casoId !in idsCasos
         },
         "conversa(s) apontam para casos que não existem",
     )
@@ -317,20 +323,26 @@ class ImportadorBackup(
             sessoes =
                 p.analises.map {
                     SessaoEntidade(
-                        it.id,
-                        it.casoId,
-                        MODO_SESSAO_ANALISE,
-                        it.criadaEm,
-                        jsonImportacao.encodeToString(SessaoAnalise.serializer(), it),
+                        id = it.id,
+                        casoId = it.casoId.takeIf(String::isNotBlank),
+                        modo = MODO_SESSAO_ANALISE,
+                        criadaEm = it.criadaEm,
+                        dados = jsonImportacao.encodeToString(SessaoAnalise.serializer(), it),
+                        origem = "CASO",
+                        clienteId = null,
+                        situacaoId = null,
                     )
                 } +
                     p.conversas.map {
                         SessaoEntidade(
-                            it.id,
-                            it.casoId,
-                            MODO_SESSAO_CONVERSA,
-                            it.criadaEm,
-                            jsonImportacao.encodeToString(SessaoConversa.serializer(), it),
+                            id = it.id,
+                            casoId = it.casoId.takeIf(String::isNotBlank),
+                            modo = MODO_SESSAO_CONVERSA,
+                            criadaEm = it.criadaEm,
+                            dados = jsonImportacao.encodeToString(SessaoConversa.serializer(), it),
+                            origem = it.origem.name,
+                            clienteId = it.clienteId,
+                            situacaoId = it.situacaoId,
                         )
                     },
             mapas =

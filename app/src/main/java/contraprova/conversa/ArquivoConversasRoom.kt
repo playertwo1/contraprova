@@ -20,6 +20,9 @@ class ArquivoConversasRoom(
             criadaEm = SessaoConversa::criadaEm,
             atualizadaEm = SessaoConversa::atualizadaEm,
             filtrarModoNaBusca = true,
+            origem = { it.origem.name },
+            clienteId = SessaoConversa::clienteId,
+            situacaoId = SessaoConversa::situacaoId,
             dispatcher = dispatcher,
         )
 

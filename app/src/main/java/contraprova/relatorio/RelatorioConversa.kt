@@ -8,24 +8,26 @@ import contraprova.conversa.CriterioConversa
 import contraprova.conversa.Mensagem
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
+import contraprova.conversa.clienteElenco
 import contraprova.conversa.formatarDetalheMonologo
 import contraprova.conversa.formatarPalavras
 import contraprova.conversa.formatarPausasLongas
 import contraprova.conversa.lacunaDoCriterio
 import contraprova.conversa.mensagensDoCriterio
 import contraprova.conversa.resumoEntregaEfetivo
+import contraprova.conversa.situacaoEncontro
 import contraprova.conversa.textoAjusteConversa
 import contraprova.conversa.textoTentativaAssistida
 import contraprova.conversa.vinculosConversa
 import java.time.ZoneId
 
 /**
- * Monta o relatório local de uma sessão de conversa avaliada.
+ * Monta o relatório local de uma sessão de conversa avaliada ou encontro sem caso.
  * Devolve nulo quando a sessão ainda não foi avaliada.
  * Nunca inclui a transcrição completa, ritmo/áudio, diário, credenciais ou identificadores de conta.
  */
 fun montarRelatorioConversa(
-    caso: Caso,
+    caso: Caso?,
     sessao: SessaoConversa,
     criterios: List<CriterioConversa>,
     zona: ZoneId = ZoneId.systemDefault(),
@@ -34,8 +36,26 @@ fun montarRelatorioConversa(
     val avaliacao = sessao.avaliacao ?: return null
     val dataSessao = formatarDataRelatorio(avaliacao.avaliadaEm, zona)
     val assistida = textoTentativaAssistida(sessao.dicasUsadas)
+    val clienteNome =
+        sessao.clienteId
+            ?.let(::clienteElenco)
+            ?.persona
+            ?.nome
+            ?: sessao.persona?.nome?.takeIf(String::isNotBlank)
+            ?: caso?.empresa?.nomeFantasia?.takeIf(String::isNotBlank)
+            ?: "Cliente"
+    val situacaoNome = situacaoEncontro(sessao.situacaoId)?.nome
+    val tituloPrincipal =
+        if (sessao.ehEncontro) {
+            clienteNome
+        } else {
+            caso?.empresa?.nomeFantasia?.takeIf(String::isNotBlank) ?: clienteNome
+        }
     val subtituloPartes =
         buildList {
+            if (sessao.ehEncontro) {
+                add(if (situacaoNome != null) "Encontro · $situacaoNome" else "Encontro")
+            }
             add("Data: $dataSessao")
             add("Rubrica de conversa (${criterios.size.coerceAtLeast(avaliacao.criterios.size)} critérios · 100 pontos)")
             assistida?.let { add(it) }
@@ -61,6 +81,10 @@ fun montarRelatorioConversa(
             extra =
                 buildList {
                     add("Rubrica: conversa (6 critérios, máximo 100 pontos).")
+                    if (sessao.ehEncontro) {
+                        add("Origem: encontro com cliente do elenco.")
+                        situacaoNome?.let { add("Situação: $it.") }
+                    }
                     if (sessao.tentativaDe != null) {
                         add("Tipo de execução: repetição a partir de replay comentado.")
                     }
@@ -83,12 +107,18 @@ fun montarRelatorioConversa(
     return RelatorioCoaching(
         tipo = TipoRelatorio.SESSAO_CONVERSA,
         tituloDocumento = "Contraprova · Relatório de Sessão",
-        tituloPrincipal = caso.empresa.nomeFantasia,
+        tituloPrincipal = tituloPrincipal,
         subtitulo = subtituloPartes.joinToString(" · "),
         pontuacaoDestaque = "${avaliacao.total}/100",
         resumoCurto = avaliacao.resumo,
         recomendacaoCurta = recomendacao,
-        nomeArquivoSugerido = sanitizarNomeArquivo("conversa", caso.empresa.nomeFantasia, avaliacao.avaliadaEm, zona),
+        nomeArquivoSugerido =
+            sanitizarNomeArquivo(
+                if (sessao.ehEncontro) "encontro" else "conversa",
+                tituloPrincipal,
+                avaliacao.avaliadaEm,
+                zona,
+            ),
         secoes =
             listOf(
                 SecaoRelatorio(
@@ -144,6 +174,17 @@ private fun blocosResumoConversa(
     return buildList {
         add(BlocoRelatorio.CabecalhoSecao("Resumo e pontuação"))
         add(BlocoRelatorio.Paragrafo("Pontuação total: ${avaliacao.total}/100", destaque = true))
+        if (sessao.ehEncontro) {
+            val statusMissao = if (avaliacao.missaoCumprida == true) "Missão cumprida" else "Missão em aberto"
+            val detalhesMissao = listOfNotNull(avaliacao.justificativaMissao?.takeIf(String::isNotBlank))
+            add(
+                BlocoRelatorio.BlocoDestaque(
+                    titulo = "Missão",
+                    subtitulo = statusMissao,
+                    itens = detalhesMissao,
+                ),
+            )
+        }
         assistida?.let {
             add(BlocoRelatorio.Paragrafo("Indicador de prática: $it.", secundario = true))
         }

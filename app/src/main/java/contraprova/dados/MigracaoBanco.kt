@@ -224,3 +224,38 @@ val MIGRACAO_5_6: Migration =
             )
         }
     }
+
+/**
+ * Versão 6 → 7 (C24.1): permite encontros sem `Caso` (`casoId` anulável) e adiciona
+ * `origem`, `clienteId` e `situacaoId` em `sessao`, preservando todas as sessões antigas com `origem = 'CASO'`.
+ * Como o SQLite não suporta `ALTER COLUMN DROP NOT NULL`, a tabela é recriada e os dois índices são restaurados.
+ */
+val MIGRACAO_6_7: Migration =
+    object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sessao_nova` (" +
+                    "`id` TEXT NOT NULL, " +
+                    "`casoId` TEXT, " +
+                    "`modo` TEXT NOT NULL, " +
+                    "`criadaEm` INTEGER NOT NULL, " +
+                    "`dados` TEXT NOT NULL, " +
+                    "`origem` TEXT NOT NULL DEFAULT 'CASO', " +
+                    "`clienteId` TEXT, " +
+                    "`situacaoId` TEXT, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "INSERT INTO `sessao_nova` (`id`, `casoId`, `modo`, `criadaEm`, `dados`, `origem`, `clienteId`, `situacaoId`) " +
+                    "SELECT `id`, `casoId`, `modo`, `criadaEm`, `dados`, 'CASO', NULL, NULL FROM `sessao`",
+            )
+            db.execSQL("DROP TABLE `sessao`")
+            db.execSQL("ALTER TABLE `sessao_nova` RENAME TO `sessao`")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sessao_casoId_modo` ON `sessao` (`casoId`, `modo`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sessao_clienteId_modo` ON `sessao` (`clienteId`, `modo`)",
+            )
+        }
+    }
