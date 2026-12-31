@@ -126,6 +126,8 @@ fun TelaResultadoConversa(
     LaunchedEffect(s.tentativaDe) { original = s.tentativaDe?.let { arquivo.buscar(it) } }
 
     val situacaoEncontroSessao = remember(s.ehEncontro, s.situacaoId) { if (s.ehEncontro) situacaoEncontro(s.situacaoId) else null }
+    val rubrica = remember(s.avaliacao?.rubricaId, s.ehEncontro, s.situacaoId) { s.rubrica() }
+    val criteriosRubrica = rubrica.criterios
     Tela(
         cor = tintas.papel,
         topo = {
@@ -147,7 +149,7 @@ fun TelaResultadoConversa(
                     BotaoIcone(
                         IconesContraprova.Exportar,
                         "Exportar em PDF",
-                        onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
+                        onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, criteriosRubrica) },
                     )
                 }
             }
@@ -157,7 +159,7 @@ fun TelaResultadoConversa(
                 {
                     ParDeBotoes {
                         BotaoContorno(
-                            onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, avaliador.criterios) },
+                            onClick = { relatorioExportacao = montarRelatorioConversa(caso, s, criteriosRubrica) },
                             modifier = Modifier.weight(1f),
                         ) { Text("Exportar PDF") }
                         Botao(
@@ -190,7 +192,7 @@ fun TelaResultadoConversa(
 
         s.avaliacao?.let { a ->
             val vinculos = remember(a) { vinculosConversa(a) }
-            val criterios = avaliador.criterios.associateBy { it.id }
+            val criterios = criteriosRubrica.associateBy { it.id }
             val mensagens = remember(s.mensagens) { s.mensagens.associateBy { it.id } }
             val resumoEntrega = remember(s) { s.resumoEntregaEfetivo() }
             val primeiroNomeCliente =
@@ -224,7 +226,17 @@ fun TelaResultadoConversa(
                         s.encerramento ?: "Encerrada por você",
                         style = Escala.corpo.copy(fontFamily = archivo(520), fontSize = 17.sp, lineHeight = 22.sp),
                     )
+                    Apoio(rotuloRegua(a))
                 }
+            }
+
+            if (s.tipoEncerramento == TipoEncerramento.DESISTENCIA && !s.encerramentoMensagemId.isNullOrBlank()) {
+                val falaDesistencia = mensagens[s.encerramentoMensagemId]?.texto ?: s.encerramentoMensagemId
+                Text(
+                    "O cliente desistiu depois desta fala: \"$falaDesistencia\"",
+                    Modifier.padding(horizontal = MARGEM_TELA, vertical = Espacamento.xs),
+                    style = Escala.corpo,
+                )
             }
 
             BlocoProporcaoFala(resumoEntrega, primeiroNomeCliente)
@@ -298,8 +310,8 @@ fun TelaResultadoConversa(
 
                 if (s.tentativaDe != null) {
                     ComparacaoCard(
-                        comparacao = remember(original, a) { compararNotas(original?.avaliacao, a, avaliador.criterios.map { it.id }) },
-                        criterios = avaliador.criterios,
+                        comparacao = remember(original, a, criteriosRubrica) { compararNotas(original?.avaliacao, a, criteriosRubrica.map { it.id }) },
+                        criterios = criteriosRubrica,
                         entrega = remember(original, resumoEntrega) { compararEntrega(original?.resumoEntregaEfetivo(), resumoEntrega) },
                     )
                 }
@@ -308,11 +320,20 @@ fun TelaResultadoConversa(
                 Titulo("Critérios", estilo = MaterialTheme.typography.titleLarge)
                 a.criterios.forEach { n ->
                     val c = criterios[n.criterioId]
-                    val lacuna = lacunaDoCriterio(n, avaliador.criterios)
+                    val lacuna = lacunaDoCriterio(n, criteriosRubrica)
                     CartaoAncoradoResultado("criterio:${n.criterioId}", estadoAncoras) {
                         Text(c?.nome ?: n.criterioId, style = MaterialTheme.typography.titleMedium)
                         Text(n.justificativa, style = Escala.corpo)
                         textoAjusteConversa(n)?.let { Apoio(it) }
+                        if (n.criterioId == rubrica.criterioEtica) {
+                            a.armadilhas.forEach { armadilha ->
+                                val fala = mensagens[armadilha.mensagemId]?.texto ?: armadilha.mensagemId
+                                Text(
+                                    "Você caiu nesta armadilha: ${armadilha.armadilha}. \"$fala\"",
+                                    style = Escala.corpo,
+                                )
+                            }
+                        }
                         BlocoLacunaResultado(lacuna.incerto, lacuna.porqueImporta, lacuna.perguntaAlternativa)
                         mensagensDoCriterio(vinculos, n.criterioId).forEach { id ->
                             val mensagem = mensagens[id]
@@ -472,10 +493,14 @@ private fun ComparacaoCard(
     entrega: ComparacaoEntrega?,
 ) = Cartao(cor = LocalTintas.current.bandeja, espaco = 6.dp) {
     Secao("Comparação com a tentativa original")
-    Text("Original: ${notaOuSem(comparacao.originalTotal)} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}")
-    comparacao.criterios.forEach { linha ->
-        val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
-        Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
+    if (!comparacao.mesmaRegua) {
+        Apoio("As duas tentativas usaram réguas diferentes e não são comparadas.")
+    } else {
+        Text("Original: ${notaOuSem(comparacao.originalTotal)} · esta tentativa: ${notaOuSem(comparacao.tentativaTotal)}")
+        comparacao.criterios.forEach { linha ->
+            val nome = criterios.firstOrNull { it.id == linha.criterioId }?.nome ?: linha.criterioId
+            Text("$nome · original ${linha.original ?: "—"} · esta ${linha.tentativa ?: "—"}")
+        }
     }
     if (entrega != null) {
         HorizontalDivider(Modifier.padding(vertical = Espacamento.xs))

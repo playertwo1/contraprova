@@ -116,7 +116,7 @@ class AvaliadorConversaComentariosTest {
 
     @Test fun promptV4TemRegrasDeEvidenciaReescritaEEncerramento() =
         runBlocking {
-            assertEquals("avaliador-conversa-v6", AvaliadorConversaIa.VERSAO_PROMPT)
+            assertEquals("avaliador-conversa-v7", AvaliadorConversaIa.VERSAO_PROMPT)
             val falso = Falso(brutoComentarios(""))
             AvaliadorConversaIa(falso, { 1 }).avaliar(caso(), sessao())
 

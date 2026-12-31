@@ -418,7 +418,7 @@ class EncontrosMotorTest {
                 )
             val fatoNaoRevelado = situacao.fatosOcultos.last()
             val criteriosJson =
-                AvaliadorConversaIa(ProvedorCaptor("{}"), { 1L }).criterios.joinToString(",") {
+                sessaoSemFatos.rubrica().criterios.joinToString(",") {
                     """{"criterioId":"${it.id}","nota":8,"justificativa":"Faltou aprofundar.","mensagens":["g1"]}"""
                 }
             val provVazamento =
