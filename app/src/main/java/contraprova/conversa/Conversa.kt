@@ -371,6 +371,26 @@ internal fun SessaoConversa.paraAvaliador(): SessaoParaAvaliador =
         encerramento = encerramento,
     )
 
+/**
+ * Cópia para o treinador: remove ritmo, entrega, humor, estado mental e mudanças de confiança,
+ * para que a orientação da IA se baseie apenas no diálogo visível sem vazar o estado interno do cliente.
+ */
+internal fun SessaoConversa.paraTreinador(): SessaoConversa =
+    semRitmo().copy(
+        mensagens =
+            mensagens.map {
+                it.copy(
+                    ritmo = null,
+                    humor = null,
+                    confiancaApos = null,
+                    preocupacaoApos = null,
+                )
+            },
+        humor = "",
+        estadoMental = null,
+        mudancasConfianca = emptyList(),
+    )
+
 /** Parâmetros opcionais para ajustar temperamento, objeção inicial e evitar repetição das últimas personas (C28.4). */
 data class ParametrosPersona(
     val temperamento: String? = null,

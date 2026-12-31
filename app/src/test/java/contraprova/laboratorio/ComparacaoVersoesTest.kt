@@ -45,6 +45,20 @@ class ComparacaoVersoesTest {
         assertEquals(listOf("cenário c1: falhas de formato = 1"), resultado.motivos)
     }
 
+    @Test fun violacaoCriticaPersonalidadeC216RecusaMesmoComMediaMaior() {
+        val resultado =
+            compararVersoes(
+                referenciaLimpa(),
+                candidataCom(listOf(5, 5)) { violacoesCriticasPersonalidade = 1 },
+            )
+
+        assertEquals(Veredito.RECUSAR, resultado.veredito)
+        assertEquals(
+            listOf("cenário c1: violações críticas de personalidade (C21.6) = 1"),
+            resultado.motivos,
+        )
+    }
+
     @Test fun verificacaoReprovadaRecusa() {
         val candidata =
             execucaoFicticia(

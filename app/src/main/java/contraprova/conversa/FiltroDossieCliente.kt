@@ -11,7 +11,6 @@ import contraprova.caso.Garantia
 import contraprova.caso.Nivel
 import contraprova.caso.Pedido
 import contraprova.normalizarAlfanumerico
-import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToLong
 
@@ -85,12 +84,15 @@ private val STOPWORDS_CONFLITO =
         "exatas",
     )
 
+private val REGEX_CARGOS_FINANCEIROS =
+    PALAVRAS_CARGO_FINANCEIRO.map { Regex("\\b${Regex.escape(it)}\\b") }
+
 private val REGEX_SEPARADOR_FRASES_HISTORIA = Regex("(?<=[.!?])\\s+")
 
 /** Identifica se o cargo da persona exige leitura técnica completa dos demonstrativos. */
 internal fun ehCargoFinanceiroTecnico(cargo: String): Boolean {
-    val normalizado = normalizarSemAcentos(cargo).trim()
-    return PALAVRAS_CARGO_FINANCEIRO.any { it in normalizado }
+    val normalizado = normalizarAlfanumerico(cargo)
+    return REGEX_CARGOS_FINANCEIROS.any { it.containsMatchIn(normalizado) }
 }
 
 private fun tokensSignificativos(texto: String): Set<String> =
@@ -174,11 +176,13 @@ fun filtrarDossieParaCliente(
 
     fun naoSabeMenciona(vararg termos: String): Boolean =
         naoSabeNorm.any { item ->
-            termos.any { termo -> termo in item }
+            termos.any { termo ->
+                Regex("\\b${Regex.escape(termo)}s?\\b").containsMatchIn(item)
+            }
         }
 
     val ocultarDividas = naoSabeMenciona("divida", "saldo", "parcela", "emprestimo", "endividamento")
-    val ocultarGarantias = naoSabeMenciona("garantia", "avaliacao", "imovel", "alienacao")
+    val ocultarGarantias = naoSabeMenciona("garantia", "avaliacao", "avaliacoes", "imovel", "imoveis", "alienacao", "alienacoes")
     val dividasVisiveis = if (ocultarDividas) emptyList() else caso.dividas
     val garantiasVisiveis = if (ocultarGarantias) emptyList() else caso.garantias
 
@@ -210,11 +214,11 @@ fun filtrarDossieParaCliente(
                     periodo = caso.dre.periodo,
                     receitaBrutaAproximada =
                         if (naoSabeMenciona("receita", "faturamento")) 0L else aproximarValorOperacional(caso.dre.receitaBruta),
-                    temDividasCadastradas = caso.dividas.isNotEmpty(),
-                    temGarantiasCadastradas = caso.garantias.isNotEmpty(),
+                    temDividasCadastradas = dividasVisiveis.isNotEmpty(),
+                    temGarantiasCadastradas = garantiasVisiveis.isNotEmpty(),
                 ),
-            dividas = dividasVisiveis,
-            garantias = garantiasVisiveis,
+            dividas = emptyList(),
+            garantias = emptyList(),
             documentosFaltantes = caso.documentosFaltantes,
         )
     }
