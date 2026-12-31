@@ -170,6 +170,7 @@ fun TelaRevisoes(
                             itemId = itemAtual.id,
                             suspenso = itemAtual.suspenso,
                             gravando = itemAtual.id in estado.gravando,
+                            podeAdiar = podeAdiar(itemAtual, System.currentTimeMillis(), zona),
                             onAdiar = { viewModel.adiar(itemAtual, filaAtual) },
                             onAlternarSuspensao = { viewModel.alternarSuspensao(itemAtual, filaAtual, it) },
                             onExcluir = { viewModel.excluir(itemAtual, filaAtual) },

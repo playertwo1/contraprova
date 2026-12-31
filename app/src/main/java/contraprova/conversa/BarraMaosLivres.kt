@@ -401,6 +401,7 @@ private fun BotaoPrincipalVoz(
 @Composable
 internal fun BarraModoMaosLivres(
     voz: ControleVoz,
+    transcricao: String,
 ) {
     val estado = voz.estado
     val tintas = LocalTintas.current
@@ -426,9 +427,24 @@ internal fun BarraModoMaosLivres(
                 when (estado) {
                     EstadoMaosLivres.CLIENTE_FALANDO -> Pilula("Interromper e falar", voz::interromperEFalar)
                     EstadoMaosLivres.PAUSADO -> Pilula("Retomar", voz::retomar)
+                    EstadoMaosLivres.CONTAGEM_ENVIO -> Pilula("Cancelar", voz::cancelarContagem)
                     else -> Pilula("Pausar", { voz.pausar() })
                 }
-                Pilula("Teclado", voz::sairParaTeclado, icone = IconesContraprova.Teclado)
+                if (estado == EstadoMaosLivres.CONTAGEM_ENVIO) {
+                    Pilula("Editar", voz::editarContagem)
+                } else {
+                    Pilula("Teclado", voz::sairParaTeclado, icone = IconesContraprova.Teclado)
+                }
+            }
+            // A fala sai sozinha ao fim da contagem: o texto precisa estar à vista antes disso.
+            if (transcricao.isNotBlank() && estado != EstadoMaosLivres.CLIENTE_FALANDO && estado != EstadoMaosLivres.CLIENTE_PENSANDO) {
+                Text(
+                    transcricao,
+                    Modifier.padding(start = Espacamento.md, end = Espacamento.md, bottom = 8.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = Escala.corpo,
+                )
             }
             AndamentoVez(voz)
         }

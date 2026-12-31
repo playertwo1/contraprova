@@ -27,6 +27,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -240,6 +242,61 @@ class TelaConversaTest {
         compose.onNodeWithText("Esta conversa passa a contar como assistida").assertIsDisplayed()
         compose.onNodeWithText("Sugestão da IA").assertIsDisplayed()
         compose.onNodeWithText("Segredo trabalhista oculto").assertDoesNotExist()
+    }
+
+    @Test fun sugestaoOfflineEscolhidaSobreviveARecriacao() {
+        val restauracao = StateRestorationTester(compose)
+        val segunda = TreinadorConversaLocal().gerar(caso(), sessao()).sugestoes[1]
+        restauracao.setContent {
+            TelaConversa(caso(), sessao(), ClienteSimulado(), ArquivoEmMemoria(), {}, {}, {})
+        }
+        compose.onNodeWithContentDescription("Dica").performClick()
+        compose.onNodeWithText(segunda, substring = true).performScrollTo().performClick()
+
+        restauracao.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Usar e editar").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText(segunda)).assertExists()
+    }
+
+    @Test fun maosLivresComTelaDeitadaMostraAFalaAntesDeEnviar() {
+        val reconhecedor = ReconhecedorFalso()
+        val arquivo = ArquivoEmMemoria()
+        compose.setContent {
+            val deitada =
+                Configuration(LocalConfiguration.current).apply {
+                    screenWidthDp = 800
+                    screenHeightDp = 411
+                }
+            CompositionLocalProvider(LocalConfiguration provides deitada) {
+                TelaConversa(
+                    caso = caso(),
+                    inicial = sessao(),
+                    cliente = ClienteSimulado(),
+                    arquivo = arquivo,
+                    onSessao = {},
+                    onAvaliar = {},
+                    onVoltar = {},
+                    reconhecedorVoz = reconhecedor,
+                    leitorVoz = LeitorFalso(),
+                    consentimentoVozInicial = true,
+                    permissaoAudioInicial = true,
+                    duracaoContagemEnvioMs = 2_000L,
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Modo mãos livres").performClick()
+        compose.runOnIdle {
+            reconhecedor.emitirFinal("Desconto de dez por cento")
+            reconhecedor.encerrar()
+        }
+
+        compose.onNodeWithText("Desconto de dez por cento").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").assertIsDisplayed()
+        compose.onNodeWithText("Editar").performClick()
+
+        compose.onNode(hasSetTextAction() and hasText("Desconto de dez por cento")).assertExists()
+        compose.runOnIdle { assertNull(arquivo.sessao) }
     }
 
     @Test fun cabecalhoEmTelaEstreitaPreservaIdentidadeEBotoesDe48dp() {

@@ -175,6 +175,7 @@ internal fun MenuCartaoRevisao(
     itemId: String,
     suspenso: Boolean,
     gravando: Boolean,
+    podeAdiar: Boolean,
     onAdiar: () -> Unit,
     onAlternarSuspensao: (Boolean) -> Unit,
     onExcluir: () -> Unit,
@@ -191,13 +192,15 @@ internal fun MenuCartaoRevisao(
         }
         DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
             if (!suspenso) {
-                DropdownMenuItem(
-                    text = { Text("Adiar para amanhã") },
-                    onClick = {
-                        menuAberto = false
-                        onAdiar()
-                    },
-                )
+                if (podeAdiar) {
+                    DropdownMenuItem(
+                        text = { Text("Adiar para amanhã") },
+                        onClick = {
+                            menuAberto = false
+                            onAdiar()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Suspender") },
                     onClick = {

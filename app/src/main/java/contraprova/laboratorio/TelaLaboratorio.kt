@@ -405,7 +405,8 @@ private fun SecaoResultado(
         }
         Titulo("Divergências (${resultado.divergencias.size})", estilo = Escala.titulo3)
         if (resultado.divergencias.isEmpty()) {
-            Text("Sem divergências.", color = tintas.tinta2, style = Escala.corpo)
+            val vazio = if (comparacao.veredito == Veredito.INCOMPLETA) "A comparação não terminou." else "Sem divergências."
+            Text(vazio, color = tintas.tinta2, style = Escala.corpo)
         }
         resultado.divergencias.forEach { d ->
             Recolhivel("${d.situacao.rotulo()}: ${CRITERIOS_LAB[d.criterio] ?: "Critério"}") {

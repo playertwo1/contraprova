@@ -7,11 +7,13 @@ import contraprova.ia.TipoErroIa
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -329,6 +331,54 @@ class ConversaViewModelTest {
             assertEquals("Meu rascunho atual", modelo.estado.value.texto)
             assertTrue(modelo.estado.value.folhaDicaAberta)
         }
+
+    @Test fun sugestaoCanceladaQueTerminaDepoisNaoApagaAEsperaDaNova() =
+        runTest(dispatcher) {
+            val fimDaPrimeira = CompletableDeferred<Unit>()
+            val segunda = CompletableDeferred<DicaIaConversa>()
+            var chamadas = 0
+            val treinador =
+                object : TreinadorConversa {
+                    override suspend fun sugerir(
+                        caso: Caso,
+                        sessao: SessaoConversa,
+                    ): DicaIaConversa {
+                        if (++chamadas == 1) withContext(NonCancellable) { fimDaPrimeira.await() }
+                        return segunda.await()
+                    }
+                }
+            val modelo = ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), ArquivoFalso(), treinadorIa = treinador)
+            modelo.abrirDica()
+            modelo.solicitarDicaIa()
+            advanceUntilIdle()
+            modelo.cancelarDicaIa()
+            modelo.solicitarDicaIa()
+            advanceUntilIdle()
+
+            fimDaPrimeira.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(modelo.estado.value.carregandoDicaIa)
+            modelo.cancelarDicaIa()
+            advanceUntilIdle()
+            assertFalse(modelo.estado.value.carregandoDicaIa)
+        }
+
+    @Test fun doisToquesEmUsarContamUmaDicaSo() =
+        runTest(dispatcher) {
+            val modelo = ConversaViewModel(caso(), sessao(), ClienteFalso(CompletableDeferred()), ArquivoFalso())
+            repeat(2) { rodada ->
+                modelo.abrirDica()
+                repeat(2) { modelo.aplicarDica("Quando vence a parcela?") }
+                advanceUntilIdle()
+                assertEquals(rodada + 1, modelo.estado.value.sessao.dicasUsadas)
+            }
+        }
+
+    @Test fun encontroEncerradoSemNotaNaoApareceEmAndamento() {
+        assertEquals("Em andamento", sessao().situacaoSemNota())
+        assertEquals("Encerrado · falta avaliar", sessao().copy(encerramento = "O cliente se cansou.").situacaoSemNota())
+    }
 
     @Test fun dicaIaComSucessoRetornaJustificativaESugestaoEditavel() =
         runTest(dispatcher) {

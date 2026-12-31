@@ -520,6 +520,9 @@ interface ServicoProgresso {
         sessaoAtualizadaEm: Long? = null,
     ): MapaPontosCegos?
 
+    /** Mapa salvo que ainda vale para [sessao], segundo [mapaCorrespondeASessao]. */
+    suspend fun mapaDaSessao(sessao: SessaoAnalise): MapaPontosCegos? = mapaDaSessao(sessao.id, sessao.atualizadaEm)
+
     /** Guarda um trecho de tempo ativo de uma sessão (B07). Não começa ciclo. */
     suspend fun registrarTrecho(
         sessaoId: String,

@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
                 erro = null
                 try {
                     val resultado =
-                        progresso.mapaDaSessao(sessaoId, sessao.atualizadaEm)
+                        progresso.mapaDaSessao(sessao)
                             ?: progresso.aposAnalise(caso, sessao)
                     if (carga == token) mapa = resultado
                 } catch (e: CancellationException) {

@@ -23,6 +23,7 @@ import contraprova.conversa.ComentarioReplay
 import contraprova.conversa.CriterioConversa
 import contraprova.conversa.Mensagem
 import contraprova.conversa.NotaCriterioConversa
+import contraprova.conversa.OrigemConversa
 import contraprova.conversa.RitmoFala
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
@@ -208,6 +209,21 @@ class MontadorRelatorioTest {
         assertFalse(SecoesRelatorio.PROCEDENCIA_MODELO in padrao)
         val textoPadrao = formatarTextoResumo(relatorio, padrao)
         assertFalse(textoPadrao.contains("gpt-5-mini"))
+    }
+
+    @Test
+    fun encontroSemResultadoDaMissaoNaoAfirmaMissaoEmAberto() {
+        fun texto(missaoCumprida: Boolean?): String {
+            val avaliacao = AvaliacaoConversa(emptyList(), 70, "Resumo.", emptyList(), dataBaseMs, missaoCumprida = missaoCumprida)
+            val sessao =
+                SessaoConversa("enc-1", "caso-1", origem = OrigemConversa.ENCONTRO, avaliacao = avaliacao, criadaEm = dataBaseMs, atualizadaEm = dataBaseMs)
+            val relatorio = montarRelatorioConversa(casoFicticio(), sessao, criteriosConversa, zonaUtc, dataBaseMs)!!
+            return formatarTextoResumo(relatorio, relatorio.secoes.map { it.id }.toSet())
+        }
+
+        assertFalse(texto(null).contains("Missão"))
+        assertTrue(texto(false).contains("Missão em aberto"))
+        assertTrue(texto(true).contains("Missão cumprida"))
     }
 
     @Test

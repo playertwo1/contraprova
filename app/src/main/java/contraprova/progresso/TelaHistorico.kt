@@ -23,6 +23,7 @@ import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.clienteElenco
 import contraprova.conversa.situacaoEncontro
+import contraprova.conversa.situacaoSemNota
 import contraprova.normalizarEspacos
 import contraprova.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -411,7 +412,7 @@ private fun CartaoEncontroHistorico(
     val destaque =
         when {
             encontro.fichaPendente && encontro.avaliacao != null -> "Falta a sua nota"
-            avaliacao == null -> "Em andamento"
+            avaliacao == null -> encontro.situacaoSemNota()
             avaliacao.missaoCumprida == true -> "Missão cumprida"
             avaliacao.missaoCumprida == false -> "Missão em aberto"
             else -> "Concluído"

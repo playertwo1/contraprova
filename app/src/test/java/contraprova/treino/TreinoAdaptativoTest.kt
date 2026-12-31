@@ -292,6 +292,24 @@ class TreinoAdaptativoTest {
         assertNull(padrao.casoReferenciaId)
     }
 
+    @Test fun revisaoAgendadaParaOFuturoContaNaDataDaResposta() {
+        val respondida =
+            revisao("r1", "sessao-1:concentracao_clientes", "Concentração")
+                .copy(proximaEm = agora + 5 * dia, atualizadoEm = agora - 3 * dia)
+
+        val risco = calcularPerfil(emptyList(), emptyList(), emptyList(), listOf(respondida), agora).leituras.single { it.competencia == Competencia.RISCO }
+
+        assertEquals(3, risco.diasDesdePratica)
+    }
+
+    @Test fun motivoContaAnalisesSemSomarAsRevisoesDoMesmoPonto() {
+        val revisoes = (1..3).map { revisao("r$it", "sessao-$it:concentracao_clientes", "Concentração") }
+
+        val risco = calcularPerfil(emptyList(), emptyList(), (1..3).map(::mapaConcentracao), revisoes, agora).leituras.single { it.competencia == Competencia.RISCO }
+
+        assertTrue(risco.motivo, risco.motivo.endsWith("apareceu como ponto esquecido em 3 análises."))
+    }
+
     private fun mapaConcentracao(i: Int) =
         MapaPontosCegos(
             "caso-$i",

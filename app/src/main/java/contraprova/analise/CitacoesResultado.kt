@@ -5,7 +5,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import contraprova.conversa.LacunaFeedback
 import contraprova.conversa.derivarLacuna
-import contraprova.normalizarEspacos
 
 /** Trecho do autor que uma nota pode citar: pergunta, hipótese, contradição, decisão ou resposta. */
 internal data class AlvoAnalise(
@@ -74,10 +73,11 @@ internal fun criteriosDoAlvo(
 
 internal fun lacunaDaNota(nota: NotaCriterio): LacunaFeedback = derivarLacuna(nota.comentario, nota.criterio.rotulo)
 
+/** Mesma comparação que aceitou a evidência na avaliação: aspas e pontuação não separam a citação do texto. */
 internal fun contemCitacao(
     texto: String,
     evidencia: String,
 ): Boolean {
-    val trecho = normalizarEspacos(evidencia)
-    return trecho.length >= 8 && normalizarEspacos(texto).contains(trecho)
+    val trecho = normalizarAvaliacao(evidencia)
+    return trecho.length >= 8 && normalizarAvaliacao(texto).contains(trecho)
 }

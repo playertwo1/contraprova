@@ -44,10 +44,18 @@ data class ResumoHistoricoCaso(
         get() = notaAnalise != null || notaConversa != null || analiseEmAndamento || conversaEmAndamento
 }
 
+/**
+ * O mapa vale enquanto a análise que ele leu for a mesma. Depois da nota, só mudam confiança, opinião e conclusão:
+ * o mapa feito a partir da avaliação atual continua valendo, mesmo com a sessão gravada de novo.
+ */
 fun mapaCorrespondeASessao(
     mapa: MapaPontosCegos,
     sessao: SessaoAnalise,
-): Boolean = mapa.sessaoId == sessao.id && mapa.sessaoAtualizadaEm != 0L && mapa.sessaoAtualizadaEm == sessao.atualizadaEm
+): Boolean {
+    if (mapa.sessaoId != sessao.id || mapa.sessaoAtualizadaEm == 0L) return false
+    val desde = sessao.avaliacao?.avaliadaEm ?: sessao.atualizadaEm
+    return mapa.sessaoAtualizadaEm == sessao.atualizadaEm || mapa.sessaoAtualizadaEm in desde..sessao.atualizadaEm
+}
 
 fun escolherCasoDoDia(
     casos: List<Caso>,

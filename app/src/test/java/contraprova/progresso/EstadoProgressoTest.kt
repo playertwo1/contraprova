@@ -130,6 +130,27 @@ class EstadoProgressoTest {
         assertFalse(mapaCorrespondeASessao(legado, sessao))
     }
 
+    @Test fun `mapa continua valendo depois de concluir ou opinar e cai com nova avaliação`() {
+        val avaliada = contraprova.analise.Avaliacao(emptyList(), 70, emptyList(), emptyList(), emptyList(), emptyList(), avaliadaEm = 20)
+        val gravadaDepois = contraprova.analise.SessaoAnalise("s", "c", criadaEm = 1, atualizadaEm = 40, avaliacao = avaliada)
+        val mapa = MapaPontosCegos("c", "s", emptyList(), emptyList(), emptyList(), 30, sessaoAtualizadaEm = 25)
+
+        assertTrue(mapaCorrespondeASessao(mapa, gravadaDepois))
+        assertFalse(mapaCorrespondeASessao(mapa.copy(sessaoAtualizadaEm = 41), gravadaDepois))
+        assertFalse(mapaCorrespondeASessao(mapa, gravadaDepois.copy(avaliacao = avaliada.copy(avaliadaEm = 30))))
+        assertFalse(mapaCorrespondeASessao(mapa, gravadaDepois.copy(avaliacao = null)))
+    }
+
+    @Test fun `adiar so aparece quando a data muda`() {
+        val dia = 24L * 60 * 60 * 1000
+        val agora = 1_700_000_000_000L
+        val item = ItemRevisao("r", OrigemRevisao.PONTO_CEGO, "s:p", "texto", proximaEm = agora - dia)
+
+        assertTrue(podeAdiar(item, agora, java.time.ZoneOffset.UTC))
+        assertFalse(podeAdiar(item.copy(proximaEm = agora + 3 * dia), agora, java.time.ZoneOffset.UTC))
+        assertFalse(podeAdiar(item.copy(concluido = true), agora, java.time.ZoneOffset.UTC))
+    }
+
     @Test fun `replay mais recente sem avaliacao mantem caso elegivel para caso do dia`() {
         val avaliacao = AvaliacaoConversa(emptyList(), 70, "", emptyList(), 15)
         val sessoes = listOf(SessaoAnalise("s3", "c3", criadaEm = 1, atualizadaEm = 10))

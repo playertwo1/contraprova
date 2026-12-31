@@ -17,7 +17,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -120,7 +120,7 @@ internal fun FolhaDicaTreinador(
 ) {
     val dicaLocal = estado.dicaLocal ?: return
     val tintas = LocalTintas.current
-    var indiceSugestao by remember(dicaLocal) { mutableIntStateOf(0) }
+    var indiceSugestao by rememberSaveable(dicaLocal.sugestoes) { mutableIntStateOf(0) }
     val dicaIa = estado.dicaIa
     val explicacao = dicaIa?.justificativa ?: dicaLocal.foco
     val fraseAtiva =

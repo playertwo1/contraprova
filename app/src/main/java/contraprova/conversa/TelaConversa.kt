@@ -313,7 +313,7 @@ fun TelaConversa(
             }
             if (edicao != null && !estado.carregando) BannerEdicaoFala(edicao, ::cancelarEdicao)
             if (maosLivresVisivel) {
-                BarraModoMaosLivres(voz)
+                BarraModoMaosLivres(voz, transcricao = estado.texto)
             } else if (comTeclado) {
                 Row(
                     Modifier.fillMaxWidth(),

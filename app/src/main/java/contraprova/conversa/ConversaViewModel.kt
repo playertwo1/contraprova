@@ -246,8 +246,11 @@ class ConversaViewModel(
                                 ),
                         )
                 } finally {
-                    _estado.value = _estado.value.copy(carregandoDicaIa = false)
-                    dicaIaPendente = null
+                    // Uma sugestão cancelada pode terminar depois de outra já pedida: só o pedido atual encerra a espera.
+                    if (dicaIaPendente == null || dicaIaPendente === currentCoroutineContext()[Job]) {
+                        _estado.value = _estado.value.copy(carregandoDicaIa = false)
+                        dicaIaPendente = null
+                    }
                 }
             }
     }
@@ -264,6 +267,8 @@ class ConversaViewModel(
         if (atual.editandoMensagemId != null) return
         val limpa = sugestao.trim()
         if (limpa.isEmpty()) return
+        // Segundo toque enquanto a folha se fecha: a mesma dica não conta duas vezes.
+        if (!atual.folhaDicaAberta && atual.sessao.dicasUsadas > 0 && limpa == atual.texto) return
         ritmoAcumulado = null
         salvo[CHAVE_RASCUNHO] = limpa
         dicaIaPendente?.cancel()
