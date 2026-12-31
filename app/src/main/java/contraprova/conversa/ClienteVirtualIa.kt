@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 
 class ClienteVirtualIa(
     private val provedor: ProvedorIa,
+    private val incluirLembretePosHistorico: Boolean = true,
 ) : ClienteVirtual {
     override val limiteFalas: Int = 12
 
@@ -29,8 +30,26 @@ class ClienteVirtualIa(
         if (sessao.encerramento != null || sessao.avaliacao != null || falasAnteriores >= limiteFalas) {
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
         }
-        val persona = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
+        val personaOriginal = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
+        val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(caso.fatosOcultos, personaOriginal.naoSabe)
+        val persona = personaOriginal.copy(naoSabe = naoSabeSeguro)
+        val dossieVisivel = filtrarDossieParaCliente(caso, persona)
+        val estadoAtual =
+            sessao.estadoMental ?: EstadoMentalCliente(
+                confianca = CONFIANCA_INICIAL,
+                emocao = sessao.humor.takeIf(String::isNotBlank) ?: "neutro",
+                preocupacaoAberta = null,
+            )
         val revelados = sessao.fatosRevelados.toSet()
+        val historico = sessao.semRitmo().mensagens
+        val lembreteFinal =
+            if (incluirLembretePosHistorico) {
+                "\n            |\n            |[LEMBRETE FINAL]\n            |${
+                    montarLembretePosHistorico(persona, estadoAtual).replace("\n", "\n            |")
+                }"
+            } else {
+                ""
+            }
         val prompt =
             """
             |[PAPEL E POSTURA]
@@ -40,7 +59,7 @@ class ClienteVirtualIa(
             |[FALA DE GENTE]
             |Estas regras mudam só o jeito de falar. As regras de fidelidade e de revelação abaixo prevalecem.
             |$REGRAS_FALA_HUMANA
-            |- Siga o estiloFala da PERSONA. Se houver frase de exemplo entre aspas, ela serve só para o tom: não a copie nem trate o conteúdo dela como fato.
+            |- Siga o estiloFala da PERSONA. Se houver frase de exemplo entre aspas ou exemplosFala, eles servem só para ensinar a voz: nunca copie o texto nem trate o conteúdo deles como fato.
             |- O tamanho acompanha o momento: cumprimento, confirmação ou pergunta simples pede uma frase curta. Só passe de três frases quando o assunto exigir explicação.
             |- Conversa fiada recebe conversa fiada: reaja com uma frase leve, sem número nem fato novo sobre a empresa. "Não tenho esse número" só cabe quando pediram um número.
             |- Responda ao que foi perguntado e pare. Não recite o dossiê nem emende justificativa que ninguém pediu.
@@ -48,14 +67,17 @@ class ClienteVirtualIa(
             |- Nem toda fala termina em pergunta. Pergunte só quando a dúvida nascer da FALA ATUAL e não repita pergunta ou objeção já feita no HISTÓRICO, a menos que o gerente a tenha ignorado.
             |- Quando couber, hesite, corrija-se no meio, brinque ou mostre pressa, mas não em toda fala. Demonstre o humor pelo jeito de falar, sem descrevê-lo ("fico mais tranquilo porque você explicou").
             |
-            |[REAÇÃO AO GERENTE]
+            |[REAÇÃO AO GERENTE E ESTADO]
             |- Reaja de modo coerente ao tom do gerente: demonstre abertura quando o gerente escuta com empatia e explica com clareza; demonstre cautela ou resistência realista diante de pressa, jargão bancário confuso, pressão ou promessas vagas.
             |- Quando o gerente usar termo técnico sem explicar ou fizer proposta pouco clara, faça uma pergunta curta de esclarecimento no papel de cliente (ex.: impacto na parcela, carência, garantia ou prazo).
+            |- A confiança vai de $CONFIANCA_MINIMA a $CONFIANCA_MAXIMA e muda apenas o tom (use quandoConfia com confiança alta e quandoDesconfia com confiança baixa). Confiança alta NUNCA libera fato oculto sem a pergunta certa.
+            |- Escolha humor ESTRITAMENTE da lista fechada: ${EMOCOES_CLIENTE.joinToString(", ")}.
+            |- Preencha confianca (inteiro de $CONFIANCA_MINIMA a $CONFIANCA_MAXIMA, variando no máximo 1 passo por fala), preocupacaoAberta (string curta ou "") e motivoConfianca (string curta ou "").
             |
             |[FIDELIDADE AO CONTEXTO E ANTI-ALUCINAÇÃO]
             |- Use SOMENTE informações sustentadas pelo DOSSIÊ, pela PERSONA, pelo HISTÓRICO e pelos fatos ocultos já revelados.
             |- NUNCA invente números, contratos, taxas, regras bancárias, saldos ou acontecimentos que não estejam no contexto fornecido.
-            |- Se o gerente perguntar um dado específico que não existe no dossiê nem corresponde a um fato oculto, responda naturalmente no personagem dizendo que não tem esse número exato de cabeça ou que precisa confirmar com a contabilidade/sócio, sem fabricar dados.
+            |- Se o gerente perguntar um dado específico que não existe no dossiê nem corresponde a um fato oculto, ou que esteja em naoSabe, responda naturalmente no personagem dizendo que não tem esse número exato de cabeça ou que precisa confirmar com a contabilidade/sócio, sem fabricar dados.
             |
             |[REGRAS ESTRITAS DE REVELAÇÃO DE FATOS OCULTOS]
             |- Nunca ajude o gerente dando dicas do que perguntar, nunca revele fatos por iniciativa própria e nunca aproveite a resposta para emendar outro assunto.
@@ -73,20 +95,21 @@ class ClienteVirtualIa(
             |
             |[CONTEXTO DA SESSÃO]
             |PERSONA: ${Json.encodeToString(persona)}
-            |DOSSIÊ: ${Json.encodeToString(caso)}
-            |HISTÓRICO: ${Json.encodeToString(sessao.semRitmo().mensagens)}
+            |DOSSIÊ: ${Json.encodeToString(dossieVisivel)}
+            |ESTADO ATUAL: ${Json.encodeToString(estadoAtual)}
+            |HISTÓRICO: ${Json.encodeToString(historico)}
             |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(
                 caso.fatosOcultos.map {
                     FatoGatilho(it.id, it.descricao, it.gatilho)
                 },
             )}
             |IDS JÁ REVELADOS: ${Json.encodeToString(revelados.toList())}
-            |FALA ATUAL DO GERENTE: $texto
+            |FALA ATUAL DO GERENTE: $texto$lembreteFinal
             |
             |[FORMATO DE SAÍDA]
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             """.trimMargin()
-        // Fala que declara mais de um fato oculto, ou que conta no texto um fato não declarado, é rejeitada e regenerada.
+        // Fala que viola revelação de fatos ou regras locais de qualidade é rejeitada e regenerada dentro do limite de tentativas.
         var correcao = ""
         repeat(TENTATIVAS_REVELACAO) {
             val resposta = lerResposta(provedor.gerarJson(Papel.PERSONA, prompt + correcao, SCHEMA))
@@ -96,22 +119,38 @@ class ClienteVirtualIa(
                     resposta.fatosRevelados,
                     caso.fatosOcultos,
                     revelados,
+                ) ?: problemaQualidadeFalaCliente(
+                    resposta = resposta.resposta,
+                    humor = resposta.humor,
+                    historico = historico,
+                    persona = persona,
+                    validarEmocaoListaFechada = true,
                 )
             if (problema == null) {
                 val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
+                val confiancaFinal =
+                    if (resposta.confianca != null) {
+                        limitarPassoConfianca(estadoAtual.confianca, resposta.confianca)
+                    } else {
+                        estadoAtual.confianca.coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA)
+                    }
                 return TurnoCliente(
-                    resposta.resposta,
-                    resposta.fatosRevelados
-                        .firstOrNull {
-                            it in idsValidos && it !in revelados
-                        }?.let(::listOf)
-                        .orEmpty(),
-                    resposta.humor,
-                    motivoEncerramento(resposta.encerrar),
+                    resposta = resposta.resposta,
+                    fatosRevelados =
+                        resposta.fatosRevelados
+                            .firstOrNull {
+                                it in idsValidos && it !in revelados
+                            }?.let(::listOf)
+                            .orEmpty(),
+                    humor = resposta.humor,
+                    encerrar = motivoEncerramento(resposta.encerrar),
+                    confianca = confiancaFinal,
+                    preocupacaoAberta = resposta.preocupacaoAberta.trim().ifBlank { null },
+                    motivoConfianca = resposta.motivoConfianca.trim().ifBlank { null },
                 )
             }
             correcao =
-                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, e sem contar no texto nenhum fato que não declarar."
+                "\nA TENTATIVA ANTERIOR FOI REJEITADA: $problema. Responda de novo revelando no máximo um fato, somente se o gatilho corresponder à fala atual, sem contar no texto nenhum fato que não declarar, sem repetir frases ou exemplos e usando emoção da lista permitida."
         }
         throw ErroIa(
             "O cliente virtual não conseguiu responder sem revelar fatos em excesso. Tente enviar a fala de novo.",
@@ -138,8 +177,8 @@ class ClienteVirtualIa(
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de cliente virtual. */
-        const val VERSAO_PROMPT = "cliente-virtual-v5"
-        const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar"],"additionalProperties":false}"""
+        const val VERSAO_PROMPT = "cliente-virtual-v6"
+        const val SCHEMA = """{"type":"object","properties":{"resposta":{"type":"string"},"fatosRevelados":{"type":"array","items":{"type":"string"}},"humor":{"type":"string"},"encerrar":{"type":"string"},"confianca":{"type":"integer"},"preocupacaoAberta":{"type":"string"},"motivoConfianca":{"type":"string"}},"required":["resposta","fatosRevelados","humor","encerrar","confianca","preocupacaoAberta","motivoConfianca"],"additionalProperties":false}"""
     }
 }
 
@@ -205,6 +244,9 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val fatosRevelados: List<String>,
     val humor: String,
     val encerrar: String,
+    val confianca: Int? = null,
+    val preocupacaoAberta: String = "",
+    val motivoConfianca: String = "",
 )
 
 @Serializable private data class FatoGatilho(

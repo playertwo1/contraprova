@@ -313,22 +313,52 @@ class ConversaViewModel(
                 try {
                     val turno = cliente.responder(caso, base, fala)
                     val agoraResposta = System.currentTimeMillis()
+                    val estadoAnterior =
+                        base.estadoMental ?: EstadoMentalCliente(
+                            confianca = CONFIANCA_INICIAL,
+                            emocao = base.humor.takeIf(String::isNotBlank) ?: "neutro",
+                        )
+                    val novaConfianca = limitarPassoConfianca(estadoAnterior.confianca, turno.confianca)
+                    val novaPreocupacao = turno.preocupacaoAberta?.takeIf(String::isNotBlank) ?: estadoAnterior.preocupacaoAberta
+                    val novoEstadoMental =
+                        EstadoMentalCliente(
+                            confianca = novaConfianca,
+                            emocao = turno.humor,
+                            preocupacaoAberta = novaPreocupacao,
+                        )
+                    val idResposta = UUID.randomUUID().toString()
+                    val mudancasAtualizadas =
+                        if (novaConfianca != estadoAnterior.confianca) {
+                            base.mudancasConfianca +
+                                MudancaConfianca(
+                                    mensagemGerenteId = idFala,
+                                    mensagemClienteId = idResposta,
+                                    de = estadoAnterior.confianca,
+                                    para = novaConfianca,
+                                    motivo = turno.motivoConfianca.orEmpty(),
+                                )
+                        } else {
+                            base.mudancasConfianca
+                        }
                     val final =
                         base.copy(
                             mensagens =
                                 base.mensagens +
                                     Mensagem(
-                                        UUID.randomUUID().toString(),
+                                        idResposta,
                                         Autor.CLIENTE,
                                         turno.resposta,
                                         agoraResposta,
                                         fatosRevelados = turno.fatosRevelados.distinct(),
                                         humor = turno.humor,
+                                        confiancaApos = novaConfianca,
                                     ),
                             fatosRevelados = (base.fatosRevelados + turno.fatosRevelados).distinct(),
                             humor = turno.humor,
                             encerramento = turno.encerrar,
                             atualizadaEm = agoraResposta,
+                            estadoMental = novoEstadoMental,
+                            mudancasConfianca = mudancasAtualizadas,
                         )
                     // Cancelamento antes deste ponto não grava nada.
                     currentCoroutineContext().ensureActive()

@@ -63,22 +63,39 @@ fun retrocederAntesDe(
     val indice = sessao.mensagens.indexOfFirst { it.id == mensagemId && it.autor == Autor.GERENTE }
     if (indice < 0) return null
     val mantidas = sessao.mensagens.take(indice)
+    val idsMantidos = mantidas.map { it.id }.toSet()
     val fatosMantidos =
         mantidas
             .filter { it.autor == Autor.CLIENTE }
             .flatMap { it.fatosRevelados }
             .distinct()
+    val ultimaCliente = mantidas.lastOrNull { it.autor == Autor.CLIENTE }
     val humorAnterior =
-        mantidas
-            .lastOrNull { it.autor == Autor.CLIENTE }
+        ultimaCliente
             ?.humor
             ?.takeIf(String::isNotBlank)
             ?: "neutro"
+    val mudancasMantidas =
+        sessao.mudancasConfianca.filter {
+            it.mensagemGerenteId in idsMantidos && it.mensagemClienteId in idsMantidos
+        }
+    val estadoRestaurado =
+        if (sessao.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasMantidas.isNotEmpty()) {
+            EstadoMentalCliente(
+                confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
+                emocao = humorAnterior,
+                preocupacaoAberta = null,
+            )
+        } else {
+            null
+        }
     return sessao.copy(
         mensagens = mantidas,
         fatosRevelados = fatosMantidos,
         humor = humorAnterior,
         encerramento = null,
+        estadoMental = estadoRestaurado,
+        mudancasConfianca = mudancasMantidas,
     )
 }
 

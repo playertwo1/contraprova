@@ -60,8 +60,8 @@ class AvaliadorConversaIa(
         caso: Caso,
         sessao: SessaoConversa,
     ): AvaliacaoConversa {
-        // Sem o ritmo do ditado: a IA avalia o conteúdo, nunca duração ou pausas.
-        val sessaoSemRitmo = sessao.semRitmo()
+        // Sem ritmo, entrega, estado mental nem mudanças de confiança: a IA avalia só a atuação do gerente.
+        val sessaoSemRitmo = sessao.paraAvaliador()
         val gerente = sessaoSemRitmo.mensagens.filter { it.autor == Autor.GERENTE }
         if (gerente.isEmpty()) {
             throw ErroIa(
