@@ -3,6 +3,8 @@ package contraprova.caso
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import contraprova.ia.ErroIa
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,5 +94,5 @@ class NovoCasoViewModel(
     class Factory(
         gerador: GeradorCaso,
         arquivo: ArquivoCasos,
-    ) : ViewModelProvider.Factory by fabricaViewModel({ NovoCasoViewModel(gerador, arquivo) })
+    ) : ViewModelProvider.Factory by viewModelFactory({ initializer { NovoCasoViewModel(gerador, arquivo) } })
 }
