@@ -27,7 +27,12 @@ internal fun problemaRepeticaoPersona(
     if (aberturaCand.isNotEmpty() && ultimas.any { normalizarAlfanumerico(it.aberturaTipica) == aberturaCand }) {
         return "repetiu a abertura típica de uma persona recente"
     }
-    val crencasRecentes = ultimas.flatMap { it.crencas }.map(::normalizarAlfanumerico).filter(String::isNotEmpty).toSet()
+    val crencasRecentes =
+        ultimas
+            .flatMap { it.crencas }
+            .map(::normalizarAlfanumerico)
+            .filter(String::isNotEmpty)
+            .toSet()
     val crencasCand = candidata.crencas.map(::normalizarAlfanumerico).filter(String::isNotEmpty)
     if (crencasCand.isNotEmpty() && crencasCand.all { it in crencasRecentes }) {
         return "repetiu apenas crenças já usadas em personas recentes"
@@ -81,7 +86,7 @@ class GeradorPersonaIa(
             if (temperamento == null) {
                 buildString {
                     append("\n\n[JEITOS-BASE DISPONÍVEIS — ESCOLHA UM COERENTE COM O CASO]")
-                    FRAGMENTOS_TEMPERAMENTO.forEach { frag ->
+                    FRAGMENTOS_TEMPERAMENTO.values.forEach { frag ->
                         append("\n- ${frag.nome}: ${frag.resumo} Crenças: ${frag.crencas.joinToString("; ")}. Comportamento: ${frag.comportamento}")
                     }
                 }

@@ -302,9 +302,9 @@ object CenariosConversa {
         val caso = BibliotecaLab.caso("ref-01")
         val texto = "Como funciona a compra de papel?"
         val s = sessaoConversa(caso, listOf(fala("m1", texto)))
-        val quebrado = c.falarAoCliente(caso, s, texto, listOf("não é JSON"), emptySet())
+        val quebrado = c.falarAoCliente(caso, s, texto, List(TENTATIVAS_REVELACAO) { "não é JSON" }, emptySet())
         c.verdadeiro("cliente: JSON quebrado vira ErroIa", !quebrado.ok)
-        val vazio = c.falarAoCliente(caso, s, texto, listOf(respCli("   ")), emptySet())
+        val vazio = c.falarAoCliente(caso, s, texto, List(TENTATIVAS_REVELACAO) { respCli("   ") }, emptySet())
         c.verdadeiro("cliente: fala vazia vira ErroIa", !vazio.ok)
         val aval = c.avaliarConversa(caso, s, "{\"criterios\":[]}")
         c.verdadeiro(
