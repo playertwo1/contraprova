@@ -36,6 +36,9 @@ import contraprova.caso.carregarDossiesReferenciaAssets
 import contraprova.caso.garantirCasoReferenciaSalvo
 import contraprova.caso.rememberMarcacaoCaso
 import contraprova.clientes.TelaClientes
+import contraprova.clientes.TelaFichaCliente
+import contraprova.clientes.TelaPrepararEncontro
+import contraprova.clientes.criarSessaoEncontro
 import contraprova.config.TelaConfiguracoes
 import contraprova.conta.TelaConta
 import contraprova.conversa.*
@@ -91,6 +94,7 @@ fun App(
         var casoSelecionado by remember { mutableStateOf<Caso?>(null) }
         var sessaoSelecionada by remember { mutableStateOf<SessaoAnalise?>(null) }
         var conversaSelecionada by remember { mutableStateOf<SessaoConversa?>(null) }
+        var clienteSelecionadoId by remember { mutableStateOf(estadoNavegacao.clienteSelecionadoId) }
         var mensagemFocoReplay by remember { mutableStateOf<String?>(null) }
         var avisoRestauracao by remember { mutableStateOf<String?>(null) }
         var erroAcaoCaso by remember { mutableStateOf<String?>(null) }
@@ -163,13 +167,14 @@ fun App(
             casoSelecionado?.id,
             sessaoSelecionada?.id,
             conversaSelecionada?.id,
+            conversaSelecionada?.ehEncontro,
             estadoNavegacao.carregando,
             restaurado,
         ) {
             if (restaurado && !estadoNavegacao.carregando) {
                 navegacao.atualizarContexto(
                     rota.name,
-                    casoSelecionado?.id,
+                    casoSelecionado?.id?.takeUnless { conversaSelecionada?.ehEncontro == true },
                     sessaoSelecionada?.id,
                     conversaSelecionada?.id,
                 )
@@ -186,7 +191,8 @@ fun App(
         }
 
         fun voltarDaConversa() {
-            if (estadoNavegacao.pilhaRetorno.lastOrNull() == Rota.CLIENTES.name) {
+            val topo = estadoNavegacao.pilhaRetorno.lastOrNull()
+            if (topo == Rota.CLIENTES.name || topo == Rota.FICHA_CLIENTE.name || topo == Rota.CASOS.name) {
                 rota = navegacao.desempilharRetorno()
             } else {
                 navegacao.limparPilhaRetorno()
@@ -233,6 +239,18 @@ fun App(
         }
 
         fun abrirNovoCaso() = comConta(AcaoIaPendente.NovoCaso) { rota = Rota.NOVO_CASO }
+
+        fun abrirCliente(clienteId: String) {
+            clienteSelecionadoId = clienteId
+            navegacao.definirClienteSelecionado(clienteId)
+            abrirDe(rota, Rota.FICHA_CLIENTE)
+        }
+
+        fun abrirPrepararEncontro(clienteId: String) {
+            clienteSelecionadoId = clienteId
+            navegacao.definirClienteSelecionado(clienteId)
+            abrirDe(Rota.FICHA_CLIENTE, Rota.PREPARAR_ENCONTRO)
+        }
 
         suspend fun iniciarSessao(
             caso: Caso,
@@ -346,6 +364,71 @@ fun App(
             }
         }
 
+        fun abrirEncontro(sessaoId: String) =
+            comConta(AcaoIaPendente.AbrirEncontro(sessaoId)) {
+                val origem = rota
+                executarAcaoDossie(
+                    "abrir encontro",
+                    "Não foi possível abrir o encontro. Tente novamente.",
+                    preparar = {},
+                ) {
+                    val existente =
+                        Dependencias.arquivoConversas.buscar(sessaoId)?.takeIf { it.ehEncontro }
+                            ?: error("Encontro não encontrado")
+                    val casoSintetico =
+                        casoSinteticoDaSessao(existente)
+                            ?: error("Cliente ou situação do encontro não encontrados")
+                    clienteSelecionadoId = existente.clienteId
+                    navegacao.definirClienteSelecionado(existente.clienteId)
+                    casoSelecionado = casoSintetico
+                    conversaSelecionada = existente
+                    if (origem != Rota.CONVERSA && origem != Rota.RESULTADO_CONVERSA) {
+                        navegacao.empilharRetorno(origem)
+                    }
+                    rota = if (existente.avaliacao != null) Rota.RESULTADO_CONVERSA else Rota.CONVERSA
+                }
+            }
+
+        fun iniciarEncontro(
+            cliente: ClienteElenco,
+            situacao: SituacaoEncontro,
+            nivel: Int,
+            treinadorLigado: Boolean,
+        ) = comConta(AcaoIaPendente.IniciarEncontro(cliente.id, situacao.id, nivel, treinadorLigado)) {
+            executarAcaoDossie(
+                "iniciar encontro",
+                "Não foi possível iniciar o encontro. Tente novamente.",
+                preparar = {
+                    clienteSelecionadoId = cliente.id
+                    navegacao.definirClienteSelecionado(cliente.id)
+                },
+            ) {
+                val anteriores =
+                    Dependencias.arquivoConversas
+                        .listar()
+                        .filter { it.ehEncontro && it.clienteId == cliente.id }
+                val sessao =
+                    criarSessaoEncontro(
+                        cliente = cliente,
+                        situacao = situacao,
+                        nivel = nivel,
+                        treinadorLigado = treinadorLigado,
+                        encontrosAnterioresDoCliente = anteriores,
+                        idSessao = UUID.randomUUID().toString(),
+                        idMensagemInicial = UUID.randomUUID().toString(),
+                        agora = System.currentTimeMillis(),
+                    )
+                val casoSintetico =
+                    casoSinteticoDaSessao(sessao)
+                        ?: error("Cliente ou situação do encontro não encontrados")
+                Dependencias.arquivoConversas.salvar(sessao)
+                casoSelecionado = casoSintetico
+                conversaSelecionada = sessao
+                navegacao.empilharRetorno(Rota.FICHA_CLIENTE)
+                rota = Rota.CONVERSA
+            }
+        }
+
         fun retomarAcaoIaPendente(
             pendente: AcaoIaPendente,
             origem: Rota,
@@ -366,6 +449,18 @@ fun App(
                     casoSelecionado = pendente.caso
                     rota = origem
                     abrirConversa(pendente.caso, pendente.sessaoId)
+                }
+                is AcaoIaPendente.IniciarEncontro -> {
+                    val cliente = clienteElenco(pendente.clienteId)
+                    val situacao = situacaoEncontro(pendente.situacaoId)
+                    if (cliente != null && situacao != null) {
+                        iniciarEncontro(cliente, situacao, pendente.nivel, pendente.treinadorLigado)
+                    } else {
+                        rota = Rota.CLIENTES
+                    }
+                }
+                is AcaoIaPendente.AbrirEncontro -> {
+                    abrirEncontro(pendente.sessaoId)
                 }
             }
         }
@@ -470,7 +565,40 @@ fun App(
                                 abrirConversa = ::abrirConversa,
                                 erroAoAbrir = erroAcaoCaso,
                                 onDispensarErro = { erroAcaoCaso = null },
+                                abrirCliente = ::abrirCliente,
                             )
+                        Rota.FICHA_CLIENTE -> {
+                            val cliente = clienteSelecionadoId?.let(::clienteElenco)
+                            if (cliente != null) {
+                                TelaFichaCliente(
+                                    cliente = cliente,
+                                    arquivoConversas = Dependencias.arquivoConversas,
+                                    onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.CLIENTES) },
+                                    onNovoEncontro = { abrirPrepararEncontro(cliente.id) },
+                                    onAbrirEncontro = { abrirEncontro(it.id) },
+                                    erroAoAbrir = erroAcaoCaso,
+                                    onDispensarErro = { erroAcaoCaso = null },
+                                )
+                            } else {
+                                rota = Rota.CLIENTES
+                            }
+                        }
+                        Rota.PREPARAR_ENCONTRO -> {
+                            val cliente = clienteSelecionadoId?.let(::clienteElenco)
+                            if (cliente != null) {
+                                TelaPrepararEncontro(
+                                    cliente = cliente,
+                                    onVoltar = { rota = navegacao.desempilharRetorno(padrao = Rota.FICHA_CLIENTE) },
+                                    onComecar = { situacao, nivel, treinadorLigado ->
+                                        iniciarEncontro(cliente, situacao, nivel, treinadorLigado)
+                                    },
+                                    erroAoIniciar = erroAcaoCaso,
+                                    onDispensarErro = { erroAcaoCaso = null },
+                                )
+                            } else {
+                                rota = Rota.CLIENTES
+                            }
+                        }
                         Rota.CONTA ->
                             TelaConta(
                                 conta = Dependencias.conta,
@@ -544,6 +672,7 @@ fun App(
                                 onBuscaAlterada = navegacao::definirBuscaCasos,
                                 onOrdenacaoSelecionada = navegacao::definirOrdenacaoCasos,
                                 abrirCasosProntos = { abrirDe(Rota.CASOS, Rota.CASOS_REFERENCIA) },
+                                abrirEncontro = { abrirEncontro(it.id) },
                             ) {
                                 casoSelecionado = it
                                 abrirDe(Rota.CASOS, Rota.DOSSIÊ)
@@ -741,7 +870,7 @@ fun App(
                         Rota.CONVERSA -> {
                             val caso = casoSelecionado
                             val conversa = conversaSelecionada
-                            if (caso != null && conversa != null && sessaoConversaPertenceAoCaso(caso.id, conversa)) {
+                            if (caso != null && conversa != null && sessaoConversaCompativel(caso, conversa)) {
                                 TelaConversa(
                                     caso = caso,
                                     inicial = conversa,
@@ -778,7 +907,7 @@ fun App(
                         Rota.RESULTADO_CONVERSA -> {
                             val caso = casoSelecionado
                             val conversa = conversaSelecionada
-                            if (caso != null && conversa != null && sessaoConversaPertenceAoCaso(caso.id, conversa)) {
+                            if (caso != null && conversa != null && sessaoConversaCompativel(caso, conversa)) {
                                 TelaResultadoConversa(
                                     caso = caso,
                                     inicial = conversa,
@@ -890,3 +1019,13 @@ internal fun sessaoConversaPertenceAoCaso(
     casoId: String,
     sessao: SessaoConversa,
 ): Boolean = sessao.casoId == casoId
+
+internal fun sessaoConversaCompativel(
+    caso: Caso,
+    sessao: SessaoConversa,
+): Boolean =
+    if (sessao.ehEncontro) {
+        casoSinteticoDaSessao(sessao)?.id == caso.id
+    } else {
+        sessaoConversaPertenceAoCaso(caso.id, sessao)
+    }
