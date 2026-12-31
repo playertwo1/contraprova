@@ -281,12 +281,18 @@ fun App(
             abrirDe(Rota.AJUSTES, Rota.TESTE_IA)
         }
 
+        /** Relê as credenciais: a conta pode mudar sem passar por [concluirConta]. */
+        fun contaPronta(): Boolean {
+            conectada = algumaContaConectada()
+            return conectada
+        }
+
         /** Só segue com uma conta de IA; sem ela, pergunta antes. */
         fun comConta(
             acao: AcaoIaPendente,
             seguir: () -> Unit,
         ) {
-            if (conectada) seguir() else dialogoContaPendente = acao
+            if (contaPronta()) seguir() else dialogoContaPendente = acao
         }
 
         fun abrirNovoCaso() = comConta(AcaoIaPendente.NovoCaso) { rota = Rota.NOVO_CASO }
@@ -552,6 +558,7 @@ fun App(
         }
 
         LaunchedEffect(rota) {
+            contaPronta()
             erroAcaoCaso = null
         }
         LaunchedEffect(casoSelecionado?.id, rota) {
@@ -664,7 +671,7 @@ fun App(
                                 onVoltar = {
                                     navegacao.limparAcaoIaPendente()
                                     val origem = navegacao.desempilharRetorno(padrao = rotaDe(estadoNavegacao.rotaAnteriorConta))
-                                    rota = resolverAoVoltarDaConta(origem, conectada)
+                                    rota = resolverAoVoltarDaConta(origem, contaPronta())
                                 },
                             )
                         Rota.AJUSTES ->
@@ -782,7 +789,7 @@ fun App(
                                     onVoltar = ::voltarInicio,
                                     onAbrirAjustes = ::irParaAjustes,
                                     onAntesDeGerar = { nivel ->
-                                        if (conectada) {
+                                        if (contaPronta()) {
                                             true
                                         } else {
                                             dialogoContaPendente = AcaoIaPendente.GerarCasoTreino(nivel)
