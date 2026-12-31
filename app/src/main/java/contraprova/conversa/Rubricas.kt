@@ -19,7 +19,7 @@ val RUBRICA_CONSULTIVA =
     RubricaConversa(
         id = "consultiva",
         nome = "Conversa consultiva",
-        versao = 1,
+        versao = 2,
         criterios =
             listOf(
                 CriterioConversa(
@@ -67,7 +67,7 @@ val RUBRICA_COBRANCA =
     RubricaConversa(
         id = "cobranca",
         nome = "Cobrança e renegociação",
-        versao = 1,
+        versao = 2,
         criterios =
             listOf(
                 CriterioConversa(
@@ -115,7 +115,7 @@ val RUBRICA_PROSPECCAO =
     RubricaConversa(
         id = "prospeccao",
         nome = "Prospecção",
-        versao = 1,
+        versao = 2,
         criterios =
             listOf(
                 CriterioConversa(
