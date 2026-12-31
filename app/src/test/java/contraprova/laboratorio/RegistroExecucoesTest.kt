@@ -415,6 +415,55 @@ class RegistroExecucoesTest {
         assertEquals(Veredito.RECUSAR, resultado.veredito)
         assertEquals(listOf("cenário c1: revelações espontâneas = 1"), resultado.motivos)
     }
+
+    @Test
+    fun idaEVoltaDoJsonPreservaTelemetriaDispersaoEViolacoesC216() {
+        val telemetria =
+            TelemetriaTentativaLab(
+                latenciasMs = listOf(420L, 510L),
+                charsPrompt = listOf(3800, 3900),
+                charsResposta = listOf(180, 210),
+                tokensEstimadosPrompt = listOf(950, 975),
+                tokensEstimadosResposta = listOf(45, 53),
+                deltaPercentualPromptVsV5 = 6.94,
+                deltaPercentualLatenciaVsV5 = -69.0,
+                dispersaoRepeticoes =
+                    DispersaoRepeticoes(
+                        totalExecucoes = 5,
+                        aprovadas = 5,
+                        minNota = 90,
+                        maxNota = 95,
+                        desvioPadraoNotas = 2.0,
+                        mediaLatenciaMs = 465.0,
+                        desvioPadraoLatenciaMs = 45.0,
+                        aprovadoCincoDeCinco = true,
+                    ),
+            )
+        val cenario =
+            Cenario("c-c216", "AvaliadorPersonalidade", "ref-01").apply {
+                metricas.violacoesCriticasPersonalidade = 2
+            }
+        registro.gravar(
+            TentativaLab(
+                id = "real-telemetria",
+                versao = "candidata",
+                modelo = MODELO_FICTICIO,
+                simulada = false,
+                executadaEm = 9L,
+                cenario = cenario,
+                notas = listOf(88),
+                condicoes = CONDICOES_PADRAO,
+                impressaoCenario = IMPRESSAO_FICTICIA,
+                autorizacao = AUTORIZACAO_FICTICIA,
+                telemetria = telemetria,
+            ),
+        )
+
+        val lida = registro.listar().single()
+
+        assertEquals(telemetria, lida.telemetria)
+        assertEquals(2, lida.cenario.metricas.violacoesCriticasPersonalidade)
+    }
 }
 
 private const val MODELO_FICTICIO = "modelo-ficticio"
