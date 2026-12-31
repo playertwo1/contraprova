@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.dp
 import contraprova.analise.ArquivoSessoes
 import contraprova.caso.*
 import contraprova.conversa.ArquivoConversas
+import contraprova.conversa.SessaoConversa
+import contraprova.conversa.clienteElenco
+import contraprova.conversa.situacaoEncontro
+import contraprova.normalizarEspacos
 import contraprova.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -57,7 +61,29 @@ private class DadosHistorico(
     val casos: List<Caso>,
     val estado: EstadoDosCasos,
     val indice: List<CasoHistoricoIndexado>,
+    val encontros: List<SessaoConversa> = emptyList(),
 )
+
+private fun filtrarEncontrosHistorico(
+    encontros: List<SessaoConversa>,
+    modo: FiltroModo,
+    busca: String,
+): List<SessaoConversa> {
+    if (modo != FiltroModo.TODOS && modo != FiltroModo.CONVERSA) return emptyList()
+    val termo = normalizarEspacos(busca)
+    if (termo.isEmpty()) return encontros
+    return encontros.filter { sessao ->
+        val cliente = sessao.clienteId?.let(::clienteElenco)
+        val situacao = situacaoEncontro(sessao.situacaoId)
+        val visivel =
+            listOfNotNull(
+                cliente?.persona?.nome,
+                cliente?.empresa,
+                situacao?.nome,
+            ).joinToString(" ")
+        normalizarEspacos(visivel).contains(termo)
+    }
+}
 
 private data class FiltroAplicado(
     val dados: DadosHistorico,
@@ -89,6 +115,7 @@ fun TelaHistorico(
     onBuscaAlterada: ((String) -> Unit)? = null,
     onOrdenacaoSelecionada: ((OrdenacaoHistorico) -> Unit)? = null,
     abrirCasosProntos: (() -> Unit)? = null,
+    abrirEncontro: (SessaoConversa) -> Unit = {},
     abrir: (Caso) -> Unit,
 ) {
     var estadoTela by remember { mutableStateOf<EstadoTela<DadosHistorico>>(EstadoTela.Carregando) }
@@ -123,8 +150,13 @@ fun TelaHistorico(
             executarEstadoTela("Não foi possível carregar o histórico de casos.") {
                 val casos = arquivoCasos.listar()
                 val estado = carregarEstadoDosCasos(arquivoSessoes, arquivoConversas)
+                val encontros =
+                    arquivoConversas
+                        .listar()
+                        .filter { it.ehEncontro }
+                        .sortedByDescending { it.atualizadaEm }
                 val indice = withContext(Dispatchers.Default) { indexarHistorico(casos, estado) }
-                val dados = DadosHistorico(casos, estado, indice)
+                val dados = DadosHistorico(casos, estado, indice, encontros)
                 // A primeira lista já nasce filtrada, sem passar um quadro com todos os casos.
                 val filtro = FiltroAplicado(dados, modo, setor?.takeIf { s -> casos.any { it.empresa.setor == s } }, busca, ordenacao)
                 filtrados = filtro.aplicar()
@@ -204,7 +236,8 @@ fun TelaHistorico(
                 is EstadoTela.Sucesso -> {
                     val casos = atual.dados.casos
                     val estado = atual.dados.estado
-                    if (casos.isEmpty()) {
+                    val encontrosFiltrados = filtrarEncontrosHistorico(atual.dados.encontros, modo, busca)
+                    if (casos.isEmpty() && atual.dados.encontros.isEmpty()) {
                         item(key = "vazio") {
                             Box(Modifier.fillMaxWidth().padding(MARGEM_TELA), Alignment.Center) {
                                 EstadoVazio(
@@ -226,34 +259,36 @@ fun TelaHistorico(
                                 }
                             }
                         }
-                        item(key = "mais_filtros") {
-                            val temFiltro = setorEfetivo != null || ordenacao != OrdenacaoHistorico.MAIS_RECENTES
-                            BotaoTexto({ mostrarFiltros = !mostrarFiltros }, Modifier.padding(start = 10.dp)) {
-                                Text(
-                                    when {
-                                        mostrarFiltros -> "Ocultar filtros de setor e ordem"
-                                        temFiltro -> "Setor e ordem · filtros ativos"
-                                        else -> "Setor e ordem"
-                                    },
+                        if (casos.isNotEmpty()) {
+                            item(key = "mais_filtros") {
+                                val temFiltro = setorEfetivo != null || ordenacao != OrdenacaoHistorico.MAIS_RECENTES
+                                BotaoTexto({ mostrarFiltros = !mostrarFiltros }, Modifier.padding(start = 10.dp)) {
+                                    Text(
+                                        when {
+                                            mostrarFiltros -> "Ocultar filtros de setor e ordem"
+                                            temFiltro -> "Setor e ordem · filtros ativos"
+                                            else -> "Setor e ordem"
+                                        },
+                                    )
+                                }
+                            }
+                            if (mostrarFiltros) {
+                                item(key = "filtros_ordenacao") {
+                                    GrupoFiltro("Ordenar por", OrdenacaoHistorico.entries, ordenacao, ::rotuloOrdenacao, alterarOrdenacao)
+                                }
+                                item(key = "filtros-setor") {
+                                    GrupoFiltro("Setor", listOf(null) + setores, setorEfetivo, { it ?: "Todos os setores" }, alterarSetor)
+                                }
+                            }
+                            item(key = "contagem-resultados") {
+                                Apoio(
+                                    textoContagemCasos(filtrados.size, casos.size),
+                                    Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                    estilo = MaterialTheme.typography.bodySmall,
                                 )
                             }
                         }
-                        if (mostrarFiltros) {
-                            item(key = "filtros_ordenacao") {
-                                GrupoFiltro("Ordenar por", OrdenacaoHistorico.entries, ordenacao, ::rotuloOrdenacao, alterarOrdenacao)
-                            }
-                            item(key = "filtros-setor") {
-                                GrupoFiltro("Setor", listOf(null) + setores, setorEfetivo, { it ?: "Todos os setores" }, alterarSetor)
-                            }
-                        }
-                        item(key = "contagem-resultados") {
-                            Apoio(
-                                textoContagemCasos(filtrados.size, casos.size),
-                                Modifier.padding(horizontal = MARGEM_TELA, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                                estilo = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        if (filtrados.isEmpty()) {
+                        if (filtrados.isEmpty() && encontrosFiltrados.isEmpty()) {
                             item(key = "vazio-filtrado") {
                                 Box(Modifier.padding(vertical = Espacamento.xl)) {
                                     EstadoVazio(
@@ -282,6 +317,21 @@ fun TelaHistorico(
                                     zona,
                                     Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), Molas.sobe.ouDireto()),
                                 ) { abrir(caso) }
+                            }
+                            if (encontrosFiltrados.isNotEmpty()) {
+                                item(key = "cabecalho-encontros") {
+                                    Secao(
+                                        "Encontros",
+                                        Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 16.dp, bottom = 4.dp),
+                                    )
+                                }
+                                items(encontrosFiltrados, key = { "encontro-${it.id}" }) { encontro ->
+                                    CartaoEncontroHistorico(
+                                        encontro,
+                                        zona,
+                                        Modifier.animateItem(Molas.sobe.ouDireto(), Molas.sobe.ouDireto(), Molas.sobe.ouDireto()),
+                                    ) { abrirEncontro(encontro) }
+                                }
                             }
                         }
                     }
@@ -346,3 +396,33 @@ private fun situacao(
         comecou -> "$modo em andamento"
         else -> null
     }
+
+@Composable
+private fun CartaoEncontroHistorico(
+    encontro: SessaoConversa,
+    zona: ZoneId,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val cliente = encontro.clienteId?.let(::clienteElenco)
+    val situacao = situacaoEncontro(encontro.situacaoId)
+    val avaliacao = encontro.avaliacao
+    val destaque =
+        when {
+            avaliacao == null -> "Em andamento"
+            avaliacao.missaoCumprida == true -> "Missão cumprida"
+            avaliacao.missaoCumprida == false -> "Missão em aberto"
+            else -> "Concluído"
+        }
+    val nomeCliente = cliente?.persona?.nome ?: encontro.persona?.nome ?: "Cliente"
+    val nomeSituacao = situacao?.nome ?: "Encontro"
+    val empresa = cliente?.empresa ?: "Encontro"
+    LinhaIr(
+        titulo = "$nomeCliente · $nomeSituacao",
+        onClick = onClick,
+        modifier = modifier.background(LocalTintas.current.papel),
+        apoio = "$empresa · Nível ${encontro.nivelEncontro ?: 1} · ${dataCurta(encontro.atualizadaEm, zona)}",
+        destaque = destaque,
+        valor = avaliacao?.total?.toString(),
+    )
+}

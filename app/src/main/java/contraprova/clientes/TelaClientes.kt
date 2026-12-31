@@ -19,6 +19,8 @@ import contraprova.caso.ArquivoCasos
 import contraprova.caso.Caso
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.Autor
+import contraprova.conversa.ClienteElenco
+import contraprova.conversa.ELENCO_CLIENTES
 import contraprova.conversa.SessaoConversa
 import contraprova.ui.*
 
@@ -54,6 +56,19 @@ internal fun clientesSalvos(
     }
 }
 
+private data class DadosClientes(
+    val elenco: List<ClienteElenco>,
+    val encontrosPorCliente: Map<String, Int>,
+    val conversasDeCasos: List<ClienteSalvo>,
+)
+
+private fun textoEncontros(total: Int): String =
+    when (total) {
+        0 -> "Nenhum encontro ainda"
+        1 -> "1 encontro anterior"
+        else -> "$total encontros anteriores"
+    }
+
 @Composable
 internal fun TelaClientes(
     arquivoCasos: ArquivoCasos,
@@ -62,17 +77,29 @@ internal fun TelaClientes(
     abrirConversa: (Caso, String) -> Unit,
     erroAoAbrir: String? = null,
     onDispensarErro: () -> Unit = {},
+    abrirCliente: (String) -> Unit = {},
 ) {
     val tintas = LocalTintas.current
     var tentativa by remember { mutableStateOf(0) }
-    var estado by remember { mutableStateOf<EstadoTela<List<ClienteSalvo>>>(EstadoTela.Carregando) }
+    var estado by remember { mutableStateOf<EstadoTela<DadosClientes>>(EstadoTela.Carregando) }
     LaunchedEffect(tentativa) {
         estado =
             executarEstadoTela("Não foi possível carregar os clientes.") {
-                clientesSalvos(arquivoCasos.listar(), arquivoConversas.listar())
+                val casos = arquivoCasos.listar()
+                val conversas = arquivoConversas.listar()
+                val encontrosPorCliente =
+                    conversas
+                        .filter { it.ehEncontro && !it.clienteId.isNullOrBlank() }
+                        .groupingBy { it.clienteId.orEmpty() }
+                        .eachCount()
+                DadosClientes(
+                    elenco = ELENCO_CLIENTES,
+                    encontrosPorCliente = encontrosPorCliente,
+                    conversasDeCasos = clientesSalvos(casos, conversas),
+                )
             }
     }
-    val primeiro = (estado as? EstadoTela.Sucesso)?.dados?.firstOrNull()
+    val primeiro = (estado as? EstadoTela.Sucesso)?.dados?.elenco?.firstOrNull()
     Tela(
         corTopo = if (primeiro == null) tintas.papel else tintas.vermelho,
         topo = {
@@ -88,27 +115,48 @@ internal fun TelaClientes(
             is EstadoTela.Sucesso -> {
                 if (primeiro == null) {
                     Column(Modifier.padding(MARGEM_TELA), Arrangement.spacedBy(16.dp)) {
-                        TituloGrande("Nenhuma fala de cliente salva")
+                        TituloGrande("Nenhum cliente disponível")
                         Text("Escolha um caso para começar uma conversa.")
                         Botao(abrirCasos) { Text("Escolher um caso") }
                     }
                 } else {
+                    val encontrosPrimeiro = atual.dados.encontrosPorCliente[primeiro.id] ?: 0
+                    val aberturaPrimeiro = encurtarFala(primeiro.persona.aberturaTipica)
                     BlocoTinta(
                         tintas.vermelho,
-                        Modifier.clickable(role = Role.Button) { abrirConversa(primeiro.caso, primeiro.sessaoId) },
+                        Modifier.clickable(role = Role.Button) { abrirCliente(primeiro.id) },
                     ) {
-                        Text("“${primeiro.fala}”", style = if (primeiro.fala.length <= 70) Escala.titulo1 else Escala.titulo2)
+                        Text("“$aberturaPrimeiro”", style = if (aberturaPrimeiro.length <= 70) Escala.titulo1 else Escala.titulo2)
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                            Text(primeiro.identificacao, Modifier.weight(1f), style = Escala.apoio)
+                            Text(
+                                "${primeiro.persona.nome} · ${primeiro.empresa} · ${textoEncontros(encontrosPrimeiro)}",
+                                Modifier.weight(1f),
+                                style = Escala.apoio,
+                            )
                             Icon(IconesContraprova.SetaDireita, null)
                         }
                     }
-                    atual.dados.drop(1).forEach { cliente ->
+                    atual.dados.elenco.drop(1).forEach { cliente ->
+                        val totalEncontros = atual.dados.encontrosPorCliente[cliente.id] ?: 0
                         LinhaIr(
-                            "“${cliente.fala}”",
-                            { abrirConversa(cliente.caso, cliente.sessaoId) },
-                            apoio = cliente.identificacao,
+                            "“${encurtarFala(cliente.persona.aberturaTipica)}”",
+                            { abrirCliente(cliente.id) },
+                            apoio = "${cliente.persona.nome} · ${cliente.empresa} · ${textoEncontros(totalEncontros)}",
                         )
+                    }
+                    if (atual.dados.conversasDeCasos.isNotEmpty()) {
+                        Fio()
+                        Secao(
+                            "Conversas de casos",
+                            Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, top = 16.dp, bottom = 4.dp),
+                        )
+                        atual.dados.conversasDeCasos.forEach { salvo ->
+                            LinhaIr(
+                                "“${salvo.fala}”",
+                                { abrirConversa(salvo.caso, salvo.sessaoId) },
+                                apoio = salvo.identificacao,
+                            )
+                        }
                     }
                 }
             }

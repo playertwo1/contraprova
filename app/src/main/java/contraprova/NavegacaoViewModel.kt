@@ -9,6 +9,7 @@ import contraprova.caso.Caso
 import contraprova.caso.Nivel
 import contraprova.conversa.ArquivoConversas
 import contraprova.conversa.SessaoConversa
+import contraprova.conversa.casoSinteticoDaSessao
 import contraprova.dados.RegistroFalhas
 import contraprova.progresso.FiltroModo
 import contraprova.progresso.OrdenacaoHistorico
@@ -43,6 +44,8 @@ enum class Rota {
     EXERCICIOS_RAPIDOS,
     LABORATORIO,
     CLIENTES,
+    FICHA_CLIENTE,
+    PREPARAR_ENCONTRO,
     PRIMEIRA_DECISAO,
 }
 
@@ -51,6 +54,8 @@ enum class TipoAcaoIaPendente {
     GERAR_CASO_TREINO,
     INICIAR_ANALISE,
     INICIAR_CONVERSA,
+    INICIAR_ENCONTRO,
+    ABRIR_ENCONTRO,
     TESTAR_IA,
 }
 
@@ -59,6 +64,10 @@ data class AcaoIaPendenteSalva(
     val casoId: String? = null,
     val nivel: Nivel? = null,
     val sessaoId: String? = null,
+    val clienteId: String? = null,
+    val situacaoId: String? = null,
+    val nivelEncontro: Int? = null,
+    val treinadorLigado: Boolean? = null,
 )
 
 data class EstadoNavegacao(
@@ -66,6 +75,7 @@ data class EstadoNavegacao(
     val casoId: String? = null,
     val sessaoAnaliseId: String? = null,
     val sessaoConversaId: String? = null,
+    val clienteSelecionadoId: String? = null,
     val pilhaRetorno: List<String> = emptyList(),
     val rotaAnteriorConta: String = Rota.INICIO.name,
     val veioDeAjustesTeste: Boolean = false,
@@ -89,6 +99,7 @@ class NavegacaoViewModel(
                 casoId = salvo[CHAVE_CASO],
                 sessaoAnaliseId = salvo[CHAVE_ANALISE],
                 sessaoConversaId = salvo[CHAVE_CONVERSA],
+                clienteSelecionadoId = salvo[CHAVE_CLIENTE],
                 pilhaRetorno = restaurarPilhaRetorno(salvo.get<List<*>>(CHAVE_PILHA_RETORNO)),
                 rotaAnteriorConta = normalizarRota(salvo[CHAVE_ROTA_ANTERIOR_CONTA]),
                 veioDeAjustesTeste = salvo[CHAVE_VEIO_DE_AJUSTES_TESTE] ?: false,
@@ -98,6 +109,10 @@ class NavegacaoViewModel(
                         casoId = salvo[CHAVE_ACAO_IA_CASO],
                         nivel = salvo[CHAVE_ACAO_IA_NIVEL],
                         sessaoId = salvo[CHAVE_ACAO_IA_SESSAO],
+                        clienteId = salvo[CHAVE_ACAO_IA_CLIENTE],
+                        situacaoId = salvo[CHAVE_ACAO_IA_SITUACAO],
+                        nivelEncontro = salvo[CHAVE_ACAO_IA_NIVEL_ENCONTRO],
+                        treinadorLigado = salvo[CHAVE_ACAO_IA_TREINADOR],
                     ),
                 filtroModoCasos = normalizarFiltroModo(salvo[CHAVE_FILTRO_MODO_CASOS]),
                 filtroSetorCasos = salvo[CHAVE_FILTRO_SETOR_CASOS],
@@ -162,6 +177,10 @@ class NavegacaoViewModel(
 
     fun definirVeioDeAjustesTeste(veioDeAjustes: Boolean) {
         atualizar(_estado.value.copy(veioDeAjustesTeste = veioDeAjustes))
+    }
+
+    fun definirClienteSelecionado(clienteId: String?) {
+        atualizar(_estado.value.copy(clienteSelecionadoId = clienteId))
     }
 
     fun definirAcaoIaPendente(acao: AcaoIaPendenteSalva?) {
@@ -263,23 +282,35 @@ class NavegacaoViewModel(
                     exigir(contexto !in ROTAS_CONVERSA || conversa != null) {
                         "A conversa salva não foi encontrada."
                     }
-                    val sessaoCasoId = analise?.casoId ?: conversa?.casoId
-                    val casoId = casoIdSalvo ?: sessaoCasoId
-                    exigir(sessaoCasoId == null || casoId == sessaoCasoId) {
-                        "A sessão salva não pertence ao caso selecionado."
-                    }
-                    exigir(
-                        (idAnalise == null || analise != null) && (idConversa == null || conversa != null),
-                    ) {
-                        "A sessão salva não foi encontrada."
-                    }
-                    exigir(contexto !in ROTAS_COM_CASO || casoId != null) {
-                        "O caso salvo não foi encontrado."
-                    }
-                    val caso = casoId?.let { arquivoCasos.buscar(it) }
-                    exigir(contexto !in ROTAS_COM_CASO || caso != null) {
-                        "O caso salvo não foi encontrado."
-                    }
+                    val ehEncontro = conversa?.ehEncontro == true
+                    val caso =
+                        if (ehEncontro) {
+                            val encontro = checkNotNull(conversa)
+                            val sintetico = casoSinteticoDaSessao(encontro)
+                            exigir(sintetico != null) {
+                                "O cliente ou a situação deste encontro não foi encontrada."
+                            }
+                            sintetico
+                        } else {
+                            val sessaoCasoId = analise?.casoId ?: conversa?.casoId
+                            val casoId = casoIdSalvo ?: sessaoCasoId
+                            exigir(sessaoCasoId == null || casoId == sessaoCasoId) {
+                                "A sessão salva não pertence ao caso selecionado."
+                            }
+                            exigir(
+                                (idAnalise == null || analise != null) && (idConversa == null || conversa != null),
+                            ) {
+                                "A sessão salva não foi encontrada."
+                            }
+                            exigir(contexto !in ROTAS_COM_CASO || casoId != null) {
+                                "O caso salvo não foi encontrado."
+                            }
+                            val encontrado = casoId?.let { arquivoCasos.buscar(it) }
+                            exigir(contexto !in ROTAS_COM_CASO || encontrado != null) {
+                                "O caso salvo não foi encontrado."
+                            }
+                            encontrado
+                        }
                     Triple(caso, analise, conversa)
                 } catch (cancelamento: CancellationException) {
                     throw cancelamento
@@ -313,7 +344,7 @@ class NavegacaoViewModel(
             atualizar(
                 _estado.value.copy(
                     rota = rotaRestaurada.name,
-                    casoId = caso?.id ?: salvoNoInicio.casoId.takeIf { contexto in ROTAS_COM_CASO },
+                    casoId = if (conversa?.ehEncontro == true) null else (caso?.id ?: salvoNoInicio.casoId.takeIf { contexto in ROTAS_COM_CASO }),
                     sessaoAnaliseId = analise?.id,
                     sessaoConversaId = conversa?.id,
                     carregando = false,
@@ -346,6 +377,7 @@ class NavegacaoViewModel(
         salvo[CHAVE_CASO] = novo.casoId
         salvo[CHAVE_ANALISE] = novo.sessaoAnaliseId
         salvo[CHAVE_CONVERSA] = novo.sessaoConversaId
+        salvo[CHAVE_CLIENTE] = novo.clienteSelecionadoId
         salvo[CHAVE_PILHA_RETORNO] = ArrayList(novo.pilhaRetorno)
         salvo[CHAVE_ROTA_ANTERIOR_CONTA] = novo.rotaAnteriorConta
         salvo[CHAVE_VEIO_DE_AJUSTES_TESTE] = novo.veioDeAjustesTeste
@@ -353,6 +385,10 @@ class NavegacaoViewModel(
         salvo[CHAVE_ACAO_IA_CASO] = novo.acaoIaPendente?.casoId
         salvo[CHAVE_ACAO_IA_NIVEL] = novo.acaoIaPendente?.nivel?.name
         salvo[CHAVE_ACAO_IA_SESSAO] = novo.acaoIaPendente?.sessaoId
+        salvo[CHAVE_ACAO_IA_CLIENTE] = novo.acaoIaPendente?.clienteId
+        salvo[CHAVE_ACAO_IA_SITUACAO] = novo.acaoIaPendente?.situacaoId
+        salvo[CHAVE_ACAO_IA_NIVEL_ENCONTRO] = novo.acaoIaPendente?.nivelEncontro
+        salvo[CHAVE_ACAO_IA_TREINADOR] = novo.acaoIaPendente?.treinadorLigado
         salvo[CHAVE_FILTRO_MODO_CASOS] = novo.filtroModoCasos.name
         salvo[CHAVE_FILTRO_SETOR_CASOS] = novo.filtroSetorCasos
         salvo[CHAVE_BUSCA_CASOS] = novo.buscaCasos
@@ -365,6 +401,7 @@ class NavegacaoViewModel(
         const val CHAVE_CASO = "navegacao.caso"
         const val CHAVE_ANALISE = "navegacao.analise"
         const val CHAVE_CONVERSA = "navegacao.conversa"
+        const val CHAVE_CLIENTE = "navegacao.cliente"
         const val CHAVE_PILHA_RETORNO = "navegacao.pilha_retorno"
         const val CHAVE_ROTA_ANTERIOR_CONTA = "navegacao.rota_anterior_conta"
         const val CHAVE_VEIO_DE_AJUSTES_TESTE = "navegacao.veio_de_ajustes_teste"
@@ -372,6 +409,10 @@ class NavegacaoViewModel(
         const val CHAVE_ACAO_IA_CASO = "navegacao.acao_ia.caso"
         const val CHAVE_ACAO_IA_SESSAO = "navegacao.acao_ia.sessao"
         const val CHAVE_ACAO_IA_NIVEL = "navegacao.acao_ia.nivel"
+        const val CHAVE_ACAO_IA_CLIENTE = "navegacao.acao_ia.cliente"
+        const val CHAVE_ACAO_IA_SITUACAO = "navegacao.acao_ia.situacao"
+        const val CHAVE_ACAO_IA_NIVEL_ENCONTRO = "navegacao.acao_ia.nivel_encontro"
+        const val CHAVE_ACAO_IA_TREINADOR = "navegacao.acao_ia.treinador"
         const val CHAVE_FILTRO_MODO_CASOS = "navegacao.casos.filtro_modo"
         const val CHAVE_FILTRO_SETOR_CASOS = "navegacao.casos.filtro_setor"
         const val CHAVE_BUSCA_CASOS = "navegacao.casos.busca"
@@ -430,6 +471,10 @@ class NavegacaoViewModel(
             casoId: String?,
             nivel: String?,
             sessaoId: String?,
+            clienteId: String?,
+            situacaoId: String?,
+            nivelEncontro: Int?,
+            treinadorLigado: Boolean?,
         ): AcaoIaPendenteSalva? {
             val tipoResolvido =
                 tipo?.let { nome -> TipoAcaoIaPendente.entries.firstOrNull { it.name == nome } }
@@ -440,6 +485,22 @@ class NavegacaoViewModel(
                 TipoAcaoIaPendente.GERAR_CASO_TREINO -> nivelResolvido?.let { AcaoIaPendenteSalva(tipoResolvido, nivel = it) }
                 TipoAcaoIaPendente.INICIAR_ANALISE, TipoAcaoIaPendente.INICIAR_CONVERSA -> {
                     casoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, casoId = it, sessaoId = sessaoId) }
+                }
+                TipoAcaoIaPendente.INICIAR_ENCONTRO -> {
+                    if (!clienteId.isNullOrBlank() && !situacaoId.isNullOrBlank()) {
+                        AcaoIaPendenteSalva(
+                            tipo = tipoResolvido,
+                            clienteId = clienteId,
+                            situacaoId = situacaoId,
+                            nivelEncontro = nivelEncontro ?: 2,
+                            treinadorLigado = treinadorLigado ?: true,
+                        )
+                    } else {
+                        null
+                    }
+                }
+                TipoAcaoIaPendente.ABRIR_ENCONTRO -> {
+                    sessaoId?.takeIf { it.isNotBlank() }?.let { AcaoIaPendenteSalva(tipoResolvido, sessaoId = it) }
                 }
             }
         }

@@ -209,13 +209,27 @@ class MigracaoBancoTest {
         db.close()
     }
 
+    /** Versão 6: com coluna `suspenso` e índice composto, antes de permitir encontros sem `Caso` em `sessao`. */
+    private fun criarBancoV6() {
+        criarBancoV5()
+        val db = context.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "ALTER TABLE `progresso_revisao` ADD COLUMN `suspenso` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progresso_revisao_concluido_suspenso_proximaEm` ON `progresso_revisao` (`concluido`, `suspenso`, `proximaEm`)",
+        )
+        db.execSQL("PRAGMA user_version = 6")
+        db.close()
+    }
+
     private fun abrir() =
         Room
             .databaseBuilder(
                 context,
                 BancoContraprova::class.java,
                 nome,
-            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6)
+            ).addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7)
             .build()
             .also {
                 banco =
@@ -299,13 +313,13 @@ class MigracaoBancoTest {
             assertEquals(listOf(exercicio), db.exercicioRapidoDao().listar())
         }
 
-    @Test fun bancoDaVersaoUmAbreNaVersaoSeis() =
+    @Test fun bancoDaVersaoUmAbreNaVersaoSete() =
         runTest {
             criarBancoV1(emptyMap())
             val db = abrir()
             assertTrue(db.progressoDao().ciclos().isEmpty())
             assertTrue(db.exercicioRapidoDao().listar().isEmpty())
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
         }
 
     /**
@@ -349,7 +363,7 @@ class MigracaoBancoTest {
             val db = abrir()
             val arquivo = ArquivoProgressoRoom(db.progressoDao())
 
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             // Todas as 4 linhas (r1 do v2 + respondida + legada + corrompida) permanecem no banco.
             val brutas = db.progressoDao().revisoes().associateBy { it.id }
             assertEquals(setOf("r1", "r-respondida", "r-legada", "r-corrompida"), brutas.keys)
@@ -411,7 +425,7 @@ class MigracaoBancoTest {
             val db = abrir()
             val arquivo = ArquivoProgressoRoom(db.progressoDao())
 
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             val pendentes = arquivo.revisoesPendentes(500L)
             val proximas = arquivo.revisoesProximas(500L)
             assertEquals(listOf("r1"), pendentes.map { it.id })
@@ -424,6 +438,41 @@ class MigracaoBancoTest {
             assertEquals(listOf("r1"), arquivo.revisoesSuspensas().map { it.id })
             arquivo.excluirRevisao("r-futura")
             assertTrue(arquivo.revisoesProximas(500L).isEmpty())
+        }
+
+    /**
+     * Versão 6 → 7 (C24.1): recria `sessao` permitindo `casoId` nulo e adicionando `origem`,
+     * `clienteId` e `situacaoId`, mantendo sessões antigas com `origem = 'CASO'`.
+     */
+    @Test fun migracao6para7PermiteEncontroSemCasoEPreservaSessoesAntigas() =
+        runTest {
+            criarBancoV6()
+            val db = abrir()
+            assertEquals(7, db.openHelper.readableDatabase.version)
+
+            val antiga = db.sessaoDao().buscar("s1")
+            assertEquals("c1", antiga?.casoId)
+            assertEquals("analise", antiga?.modo)
+            assertEquals("CASO", antiga?.origem)
+            assertEquals(null, antiga?.clienteId)
+            assertEquals(null, antiga?.situacaoId)
+            assertEquals("{}", antiga?.dados)
+
+            val encontro =
+                SessaoEntidade(
+                    id = "enc-1",
+                    casoId = null,
+                    modo = MODO_SESSAO_CONVERSA,
+                    criadaEm = 9_000L,
+                    dados = """{"id":"enc-1","origem":"ENCONTRO","clienteId":"carlos_padaria","situacaoId":"relacionamento_inicial","criadaEm":9000,"atualizadaEm":9100}""",
+                    origem = "ENCONTRO",
+                    clienteId = "carlos_padaria",
+                    situacaoId = "relacionamento_inicial",
+                )
+            db.sessaoDao().salvar(encontro)
+            val lido = db.sessaoDao().buscar("enc-1")
+            assertEquals(encontro, lido)
+            assertTrue(db.sessaoDao().doCaso("c1", "analise").map { it.id } == listOf("s1"))
         }
 
     /**

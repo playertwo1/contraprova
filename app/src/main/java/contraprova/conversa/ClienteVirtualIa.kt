@@ -31,9 +31,12 @@ class ClienteVirtualIa(
             throw ErroIa("A conversa já foi encerrada ou atingiu o limite de falas.")
         }
         val personaOriginal = sessao.persona ?: throw ErroIa("Gere a persona antes de iniciar a conversa.")
-        val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(caso.fatosOcultos, personaOriginal.naoSabe)
+        val ehEncontro = sessao.ehEncontro
+        val situacao = if (ehEncontro) situacaoEncontro(sessao.situacaoId) else null
+        val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
+        val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
+        val naoSabeSeguro = verificarFatosOcultosForaDeNaoSabe(fatosOcultos, personaOriginal.naoSabe)
         val persona = personaOriginal.copy(naoSabe = naoSabeSeguro)
-        val dossieVisivel = filtrarDossieParaCliente(caso, persona)
         val estadoAtual =
             sessao.estadoMental ?: EstadoMentalCliente(
                 confianca = CONFIANCA_INICIAL,
@@ -49,6 +52,41 @@ class ClienteVirtualIa(
                 }"
             } else {
                 ""
+            }
+        val blocoContextoPrincipal =
+            if (ehEncontro && situacao != null) {
+                val nivel = (sessao.nivelEncontro ?: 1).coerceIn(1, 5)
+                val contextoEncontro =
+                    ContextoEncontroPrompt(
+                        nome = situacao.nome,
+                        contexto = situacao.contexto,
+                        empresa = clienteElenco?.empresa ?: caso.empresa.nomeFantasia,
+                        setor = clienteElenco?.setor ?: caso.empresa.setor,
+                        porte = clienteElenco?.porte.orEmpty(),
+                        bancoAtual = clienteElenco?.bancoAtual.orEmpty(),
+                        objecoes = situacao.objecoes.map { it.frase },
+                        nivel = nivel,
+                        posturaNivel = descricaoNivelEncontro(nivel),
+                        varianteAbertura = sessao.aberturaIndice?.let { it + 1 },
+                    )
+                val orientacaoAbertura =
+                    if (situacao.quemFalaPrimeiro == Autor.GERENTE &&
+                        sessao.aberturaIndice != null &&
+                        historico.none { it.autor == Autor.CLIENTE }
+                    ) {
+                        clienteElenco
+                            ?.aberturas
+                            ?.getOrNull(sessao.aberturaIndice)
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { "\n            |TOM INICIAL (variante ${sessao.aberturaIndice + 1}; use este clima/momento sem copiar literalmente): $it" }
+                            .orEmpty()
+                    } else {
+                        ""
+                    }
+                "SITUAÇÃO DO ENCONTRO: ${Json.encodeToString(contextoEncontro)}$orientacaoAbertura"
+            } else {
+                val dossieVisivel = filtrarDossieParaCliente(caso, persona)
+                "DOSSIÊ: ${Json.encodeToString(dossieVisivel)}"
             }
         val prompt =
             """
@@ -95,11 +133,11 @@ class ClienteVirtualIa(
             |
             |[CONTEXTO DA SESSÃO]
             |PERSONA: ${Json.encodeToString(persona)}
-            |DOSSIÊ: ${Json.encodeToString(dossieVisivel)}
+            |$blocoContextoPrincipal
             |ESTADO ATUAL: ${Json.encodeToString(estadoAtual)}
             |HISTÓRICO: ${Json.encodeToString(historico)}
             |FATOS OCULTOS E GATILHOS: ${Json.encodeToString(
-                caso.fatosOcultos.map {
+                fatosOcultos.map {
                     FatoGatilho(it.id, it.descricao, it.gatilho)
                 },
             )}
@@ -126,7 +164,7 @@ class ClienteVirtualIa(
                 problemaRevelacao(
                     resposta.resposta,
                     resposta.fatosRevelados,
-                    caso.fatosOcultos,
+                    fatosOcultos,
                     revelados,
                 )
             val problemaQual =
@@ -143,7 +181,7 @@ class ClienteVirtualIa(
                 }
             val problema = problemaRev ?: problemaQual
             if (problema == null) {
-                val idsValidos = caso.fatosOcultos.map { it.id }.toSet()
+                val idsValidos = fatosOcultos.map { it.id }.toSet()
                 val confiancaFinal =
                     if (resposta.confianca != null) {
                         limitarPassoConfianca(estadoAtual.confianca, resposta.confianca)
@@ -270,4 +308,26 @@ internal fun motivoEncerramento(encerrar: String): String? {
     val id: String,
     val descricao: String,
     val gatilho: String,
+)
+
+internal fun descricaoNivelEncontro(nivel: Int): String =
+    when (nivel.coerceIn(1, 5)) {
+        1 -> "Nível 1 (aberto): receptivo, responde com clareza a perguntas simples e traz pouca resistência."
+        2 -> "Nível 2 (curioso): interessado mas faz ressalvas práticas sobre rotina e custos."
+        3 -> "Nível 3 (cauteloso): compara alternativas e cobra explicações claras antes de avançar."
+        4 -> "Nível 4 (exigente): cético, interrompe respostas vagas e exige dados objetivos."
+        else -> "Nível 5 (alta resistência): rígido com tempo, pressiona por transparência total e encerra diante de jargão vazio ou pressão."
+    }
+
+@Serializable private data class ContextoEncontroPrompt(
+    val nome: String,
+    val contexto: String,
+    val empresa: String,
+    val setor: String,
+    val porte: String,
+    val bancoAtual: String,
+    val objecoes: List<String>,
+    val nivel: Int = 1,
+    val posturaNivel: String = "",
+    val varianteAbertura: Int? = null,
 )

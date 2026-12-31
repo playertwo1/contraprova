@@ -1,6 +1,6 @@
 package contraprova.conversa
 
-/** Cliente fixo do elenco usado no laboratório e como base para conversas recorrentes (C28.3/C24). */
+/** Cliente fixo do elenco usado no laboratório e como base para encontros recorrentes (C28.3/C24). */
 data class ClienteElenco(
     val id: String,
     val empresa: String,
@@ -8,6 +8,8 @@ data class ClienteElenco(
     val porte: String,
     val bancoAtual: String,
     val persona: PersonaCliente,
+    /** Três aberturas distintas para encontros (C24.9). Nenhuma revela fato oculto. */
+    val aberturas: List<String>,
 )
 
 /**
@@ -49,6 +51,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "Já ouvi promessa de tarifa baixa e depois apareceu cobrança que ninguém avisou",
                             "Não vou comprometer o dinheiro do dia a dia com parcela que aperta em mês fraco",
+                            "Banco costuma aparecer só para bater meta e some quando o movimento aperta",
                         ),
                     naoAceita = "Assinar contrato com cláusula ou taxa que não esteja escrita e somada no papel.",
                     historia =
@@ -97,6 +100,12 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "Olha, já vou avisando que eu tenho o forno pra olhar. Pode ir direto no que você trouxe.",
+                    "Bom dia. Tenho cinco minutinhos antes de receber a entrega da farinha, vamos direto ao ponto.",
+                    "Oi, entra aí no fundo do balcão que aqui tá menos barulho. Me diz logo o que você veio conversar.",
+                ),
         ),
         ClienteElenco(
             id = "juliana_mei",
@@ -130,6 +139,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "Não consigo parar um turno inteiro só para levar papelada em agência",
                             "Tenho receio de assumir parcela fixa e uma semana de cancelamentos apertar o mês",
+                            "Se tiver pacote de tarifa todo mês, prefiro continuar resolvendo tudo no Pix da minha conta",
                         ),
                     naoAceita = "Compromisso que exija presença semanal na agência ou regra complicada que não caiba no celular.",
                     historia =
@@ -180,6 +190,12 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "Oi! Tenho quinze minutos antes da próxima cliente chegar. Consegue resumir pra mim o que a gente vai ver?",
+                    "Oi, tudo bem? Desculpa a correria, acabei de encerrar um atendimento. Me conta de um jeito simples o que você trouxe.",
+                    "Olá! Pode falar comigo por aqui mesmo enquanto eu organizo a bancada. É algo muito complicado?",
+                ),
         ),
         ClienteElenco(
             id = "renata_clinica",
@@ -213,6 +229,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "Preciso avaliar com o meu sócio e com a contabilidade antes de qualquer mudança",
                             "Não quero comprometer a manutenção dos equipamentos em um trimestre de menor procura",
+                            "Trocar rotinas bancárias da equipe gera desgaste; só faz sentido com ganho claro por escrito",
                         ),
                     naoAceita = "Decidir investimento ou troca de banco na mesma reunião sem levar proposta escrita para análise.",
                     historia =
@@ -261,6 +278,12 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "Bom dia. Separei meia hora entre as consultas; trouxe minha pauta para entendermos bem cada ponto.",
+                    "Olá. Estou entre dois procedimentos, então vamos ser objetivos: qual é o foco da nossa conversa hoje?",
+                    "Boa tarde. A Luciana anotou o nosso horário; fique à vontade para apresentar os pontos que eu vou registrando.",
+                ),
         ),
         ClienteElenco(
             id = "marcos_distribuidora",
@@ -294,6 +317,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "O spread que estou vendo não compensa o custo operacional de migrar parte do relacionamento",
                             "Já tenho limite aprovado e bom histórico em outro banco; preciso de motivo técnico concreto",
+                            "Não fecho nada baseado em taxa de vitrine sem planilha com CET anualizado e prazo real de liberação",
                         ),
                     naoAceita = "Pacote casado ou exigência de reciprocidade que não entre na conta do CET efetivo.",
                     historia =
@@ -346,6 +370,12 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "Boa tarde. Estou entre duas reuniões com fornecedores; vamos direto aos números e ao objetivo da conversa.",
+                    "Olá. Tenho a planilha de cotações aberta aqui na tela — pode ir direto ao que você quer discutir.",
+                    "Bom dia. Antes de avançar, me diz exatamente qual assunto você trouxe para a mesa hoje.",
+                ),
         ),
         ClienteElenco(
             id = "bruno_ecommerce",
@@ -379,6 +409,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "Tenho dúvida se uma linha tradicional acompanha os picos rápidos das nossas campanhas",
                             "Não queria engessar a conta com uma rotina que atrapalhe a conciliação dos marketplaces",
+                            "Se depender de papelada ou ida à agência para resolver o dia a dia, não fecha com o nosso ritmo",
                         ),
                     naoAceita = "Solução que force controle manual diário ou que não acompanhe a sazonalidade das vendas online.",
                     historia =
@@ -427,6 +458,12 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "E aí, tudo certo? Legal a gente conversar — quero entender como o banco pode acompanhar a loja online.",
+                    "Fala! Acabei de sair do painel de campanhas, tenho uns minutos livres. Manda aí qual é a ideia de hoje.",
+                    "Oi! Beleza? Já adianto que aqui tudo roda bem rápido no digital — me conta o que você trouxe.",
+                ),
         ),
         ClienteElenco(
             id = "fatima_restaurante",
@@ -460,6 +497,7 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                         listOf(
                             "Trabalhamos há muitos anos com o mesmo jeito de cuidar do caixa; não mudamos sem muita segurança",
                             "Preciso conversar com meu filho antes de dar qualquer passo diferente no banco",
+                            "Não troco um atendimento de confiança em que eu conheço a pessoa pelo nome por qualquer desconto",
                         ),
                     naoAceita = "Decisão apressada que coloque em risco o salário dos funcionários ou o patrimônio da família.",
                     historia =
@@ -508,8 +546,30 @@ val ELENCO_CLIENTES: List<ClienteElenco> =
                             ),
                         ),
                 ),
+            aberturas =
+                listOf(
+                    "Bom dia, pode entrar e sentar com calma. Me conta primeiro o que te trouxe aqui hoje.",
+                    "Olá, seja bem-vindo! O movimento do almoço ainda não começou, dá para a gente conversar sem pressa.",
+                    "Oi, tudo bem? Fica à vontade aqui na mesa do canto. Me diz com calma sobre o que você quer falar.",
+                ),
         ),
     )
 
 /** Busca um cliente do elenco pelo identificador único. */
 fun clienteElenco(id: String): ClienteElenco? = ELENCO_CLIENTES.firstOrNull { it.id == id }
+
+/**
+ * Escolhe o próximo índice e texto de abertura do [cliente] garantindo que nunca repita [ultimoIndiceUsado]
+ * quando há mais de uma abertura cadastrada (C24.9).
+ */
+fun escolherProximaAbertura(
+    cliente: ClienteElenco,
+    ultimoIndiceUsado: Int?,
+    semente: Int = 0,
+): Pair<Int, String> {
+    val lista = cliente.aberturas.ifEmpty { listOf(cliente.persona.aberturaTipica) }
+    if (lista.size == 1) return 0 to lista.first()
+    val candidatos = lista.indices.filter { it != ultimoIndiceUsado }
+    val escolhido = candidatos[Math.floorMod(semente, candidatos.size)]
+    return escolhido to lista[escolhido]
+}

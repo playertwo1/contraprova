@@ -86,6 +86,8 @@ data class ConfigApp(
     val velocidadeLeitura: Float = VELOCIDADE_LEITURA_PADRAO,
     val diasProtegidosSequencia: List<String> = emptyList(),
     val primeiraDecisaoVista: Boolean = false,
+    /** Id do encontro aberto em andamento para retomada automática ao reabrir o app (C24.9). */
+    val encontroAtivoId: String? = null,
 )
 
 val MODELOS_PADRAO: Map<Papel, String> = Papel.entries.associateWith { "gpt-6.3-astra" }

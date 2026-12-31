@@ -15,17 +15,23 @@ internal class ArquivoSessaoRoomComum<T>(
     private val criadaEm: (T) -> Long,
     private val atualizadaEm: (T) -> Long,
     private val filtrarModoNaBusca: Boolean,
+    private val origem: (T) -> String = { "CASO" },
+    private val clienteId: (T) -> String? = { null },
+    private val situacaoId: (T) -> String? = { null },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     suspend fun salvar(sessao: T) {
         val entidade =
             withContext(dispatcher) {
                 SessaoEntidade(
-                    id(sessao),
-                    casoId(sessao),
-                    modo,
-                    criadaEm(sessao),
-                    Json.encodeToString(serializer, sessao),
+                    id = id(sessao),
+                    casoId = casoId(sessao).takeIf(String::isNotBlank),
+                    modo = modo,
+                    criadaEm = criadaEm(sessao),
+                    dados = Json.encodeToString(serializer, sessao),
+                    origem = origem(sessao),
+                    clienteId = clienteId(sessao),
+                    situacaoId = situacaoId(sessao),
                 )
             }
         repo.salvar(entidade)
@@ -43,6 +49,7 @@ internal class ArquivoSessaoRoomComum<T>(
     }
 
     suspend fun doCaso(casoId: String): T? {
+        if (casoId.isBlank()) return null
         val entidades = repo.doCaso(casoId, modo)
         return withContext(dispatcher) {
             entidades.mapNotNull(::decodificar).maxByOrNull(atualizadaEm)

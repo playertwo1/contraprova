@@ -2,10 +2,12 @@ package contraprova.conversa
 
 import contraprova.REGEX_NAO_ALFANUMERICO_ASCII
 import contraprova.caso.Caso
+import contraprova.caso.FatoOculto
 import contraprova.ia.ErroIa
 import contraprova.ia.Papel
 import contraprova.ia.ProvedorIa
 import contraprova.ia.TipoErroIa
+import contraprova.normalizarAlfanumerico
 import contraprova.normalizarSemAcentos
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -69,13 +71,42 @@ class AvaliadorConversaIa(
                 TipoErroIa.AVALIACAO_INVALIDA,
             )
         }
+        val ehEncontro = sessao.ehEncontro
+        val situacao = if (ehEncontro) situacaoEncontro(sessao.situacaoId) else null
+        val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
+        val fatosOcultos = situacao?.fatosOcultos ?: caso.fatosOcultos
         val reveladosValidosIds =
             sessao.fatosRevelados.distinct().intersect(
-                caso.fatosOcultos
+                fatosOcultos
                     .map {
                         it.id
                     }.toSet(),
             )
+        val instrucaoMissao =
+            if (ehEncontro) {
+                """
+            |
+            |[MISSÃO DO ENCONTRO]
+            |- Avalie os 6 critérios de 0 a 100 normalmente; a missão NÃO altera nem substitui a soma da nota.
+            |- Preencha separadamente missaoCumprida (booleano) e justificativaMissao (1–2 frases concretas explicando por que o critério de sucesso foi ou não atingido com base nas falas da conversa)."""
+            } else {
+                ""
+            }
+        val blocoAlvo =
+            if (ehEncontro && situacao != null) {
+                val contextoEncontro =
+                    ContextoAvaliacaoEncontro(
+                        nome = situacao.nome,
+                        contexto = situacao.contexto,
+                        missao = situacao.missao,
+                        sucesso = situacao.sucesso,
+                        empresa = clienteElenco?.empresa ?: caso.empresa.nomeFantasia,
+                        fatosRevelados = fatosOcultos.filter { it.id in reveladosValidosIds },
+                    )
+                "Situação do encontro: ${Json.encodeToString(contextoEncontro)}"
+            } else {
+                "Caso: ${Json.encodeToString(caso)}"
+            }
         val prompt =
             """
             |[PAPEL E IMPARCIALIDADE]
@@ -90,12 +121,12 @@ class AvaliadorConversaIa(
             |- clareza: explicou condições, prazos, garantias e conceitos financeiros em linguagem simples, direta e transparente, traduzindo jargão técnico para o dia a dia do cliente sem perder precisão.
             |- objecoes: compreendeu e respondeu às preocupações do cliente com serenidade e transparência, sem pressionar nem minimizar riscos.
             |- etica_compliance: manteve postura ética, sem prometer aprovação garantida, sem venda casada e sem inventar números, taxas ou regras não sustentados pelo contexto.
-            |- proximo_passo: combinou encaminhamento concreto, prático e consentido (documentos, validações e prazo/etapa seguinte claros).
+            |- proximo_passo: combinou encaminhamento concreto, prático e consentido (documentos, validações e prazo/etapa seguinte claros).$instrucaoMissao
             |
             |[DESCOBERTA NESTA SESSÃO]
-            |Fatos ocultos do caso: ${caso.fatosOcultos.size}; fatos revelados na sessão: ${reveladosValidosIds.size} de ${caso.fatosOcultos.size}.
+            |Fatos ocultos do caso: ${fatosOcultos.size}; fatos revelados na sessão: ${reveladosValidosIds.size} de ${fatosOcultos.size}.
             |IDs ocultos: ${Json.encodeToString(
-                caso.fatosOcultos.map {
+                fatosOcultos.map {
                     it.id
                 },
             )}; IDs revelados válidos: ${Json.encodeToString(reveladosValidosIds)}.
@@ -121,7 +152,7 @@ class AvaliadorConversaIa(
             |
             |[CONTEXTO]
             |Critérios: ${Json.encodeToString(criterios)}
-            |Caso: ${Json.encodeToString(caso)}
+            |$blocoAlvo
             |Sessão: ${Json.encodeToString(sessaoSemRitmo)}
             |Falas do gerente elegíveis: ${Json.encodeToString(gerente)}
             |
@@ -129,18 +160,55 @@ class AvaliadorConversaIa(
             |Responda somente JSON estrito conforme o schema, sem texto adicional e sem propriedades extras.
             """.trimMargin()
         // Falhas do provedor (rede, autenticação, cota) e cancelamento passam direto: só a decodificação vira erro de formato.
-        val bruto = provedor.gerarJson(Papel.AVALIADOR, prompt, SCHEMA)
-        val dados =
-            try {
-                Json.decodeFromString<DadosAvaliacaoConversa>(bruto)
-            } catch (
-                _: IllegalArgumentException,
+        val schema = if (ehEncontro) SCHEMA_ENCONTRO else SCHEMA
+        val bruto = provedor.gerarJson(Papel.AVALIADOR, prompt, schema)
+        val dados: DadosAvaliacaoConversa
+        val missaoCumprida: Boolean?
+        val justificativaMissao: String?
+        if (ehEncontro) {
+            val dadosEncontro =
+                try {
+                    Json.decodeFromString<DadosAvaliacaoEncontro>(bruto)
+                } catch (
+                    _: IllegalArgumentException,
+                ) {
+                    throw ErroIa(
+                        "A avaliação da conversa veio em formato inválido.",
+                        TipoErroIa.AVALIACAO_INVALIDA,
+                    )
+                }
+            if (dadosEncontro.justificativaMissao.isBlank() ||
+                vazaFatoNaoRevelado(dadosEncontro.justificativaMissao, fatosOcultos, reveladosValidosIds)
             ) {
                 throw ErroIa(
-                    "A avaliação da conversa veio em formato inválido.",
+                    "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
                     TipoErroIa.AVALIACAO_INVALIDA,
                 )
             }
+            dados =
+                DadosAvaliacaoConversa(
+                    criterios = dadosEncontro.criterios,
+                    resumo = dadosEncontro.resumo,
+                    comentarios = dadosEncontro.comentarios,
+                    resumoMensagens = dadosEncontro.resumoMensagens,
+                )
+            missaoCumprida = dadosEncontro.missaoCumprida
+            justificativaMissao = dadosEncontro.justificativaMissao.trim()
+        } else {
+            dados =
+                try {
+                    Json.decodeFromString<DadosAvaliacaoConversa>(bruto)
+                } catch (
+                    _: IllegalArgumentException,
+                ) {
+                    throw ErroIa(
+                        "A avaliação da conversa veio em formato inválido.",
+                        TipoErroIa.AVALIACAO_INVALIDA,
+                    )
+                }
+            missaoCumprida = null
+            justificativaMissao = null
+        }
         if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty()) {
             throw ErroIa(
                 "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
@@ -158,7 +226,7 @@ class AvaliadorConversaIa(
                 )
             }
         val totalFatos =
-            caso.fatosOcultos
+            fatosOcultos
                 .map { it.id }
                 .toSet()
                 .size
@@ -166,13 +234,13 @@ class AvaliadorConversaIa(
             sessao.fatosRevelados
                 .toSet()
                 .intersect(
-                    caso.fatosOcultos
+                    fatosOcultos
                         .map {
                             it.id
                         }.toSet(),
                 ).size
         val criteriosAjustados =
-            if (caso.fatosOcultos.isNotEmpty()) {
+            if (fatosOcultos.isNotEmpty()) {
                 val teto = tetoDescoberta(reveladosValidos, totalFatos)
                 criteriosCitados.map {
                     if (it.criterioId == "descoberta" && it.nota > teto) {
@@ -193,6 +261,8 @@ class AvaliadorConversaIa(
             comentariosParaGerente(dados.comentarios, sessao.mensagens),
             agora(),
             idsResumoValidos(dados.resumoMensagens, sessao.mensagens),
+            missaoCumprida = missaoCumprida,
+            justificativaMissao = justificativaMissao,
         )
     }
 
@@ -200,6 +270,7 @@ class AvaliadorConversaIa(
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
         const val VERSAO_PROMPT = "avaliador-conversa-v6"
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","resumoMensagens","comentarios"],"additionalProperties":false}"""
+        const val SCHEMA_ENCONTRO = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}},"missaoCumprida":{"type":"boolean"},"justificativaMissao":{"type":"string"}},"required":["criterios","resumo","resumoMensagens","comentarios","missaoCumprida","justificativaMissao"],"additionalProperties":false}"""
     }
 }
 
@@ -251,6 +322,38 @@ internal fun reduzirDescoberta(
     val comentarios: List<ComentarioReplay>,
     val resumoMensagens: List<String> = emptyList(),
 )
+
+@Serializable private data class DadosAvaliacaoEncontro(
+    val criterios: List<NotaCriterioConversa>,
+    val resumo: String,
+    val comentarios: List<ComentarioReplay>,
+    val resumoMensagens: List<String> = emptyList(),
+    val missaoCumprida: Boolean,
+    val justificativaMissao: String,
+)
+
+@Serializable private data class ContextoAvaliacaoEncontro(
+    val nome: String,
+    val contexto: String,
+    val missao: String,
+    val sucesso: String,
+    val empresa: String,
+    val fatosRevelados: List<FatoOculto>,
+)
+
+/** Recusa textos de avaliação de encontro que mencionem literalmente um fato oculto ainda não revelado (C24.6/C24.8). */
+internal fun vazaFatoNaoRevelado(
+    texto: String,
+    fatosOcultos: List<FatoOculto>,
+    revelados: Set<String>,
+): Boolean {
+    val norm = normalizarAlfanumerico(texto)
+    return fatosOcultos.any { fato ->
+        if (fato.id in revelados) return@any false
+        val desc = normalizarAlfanumerico(fato.descricao)
+        desc.length >= 12 && desc in norm
+    }
+}
 
 fun problemasAvaliacaoConversa(
     dados: DadosAvaliacaoConversa,

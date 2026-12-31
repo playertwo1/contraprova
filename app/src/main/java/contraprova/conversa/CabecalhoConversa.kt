@@ -47,7 +47,7 @@ internal fun CabecalhoConversa(
         subtitulo = "${formatarHumor(sessao.humor)}, $falas de $limiteFalas falas",
         onVoltar = onVoltar,
     ) {
-        if (mostrarDica) {
+        if (mostrarDica && sessao.treinadorLigado) {
             BotaoIcone(IconesContraprova.Dica, "Dica", onAbrirDica)
         }
         when {

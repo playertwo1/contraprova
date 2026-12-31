@@ -164,9 +164,10 @@ fun estadoParaCasoDoDia(
     sessoes: List<SessaoAnalise>,
     conversas: List<SessaoConversa>,
 ): EstadoDosCasos {
-    val idsAnalise = sessoes.map { it.casoId }.toSet()
+    val idsAnalise = sessoes.map { it.casoId }.filter(String::isNotBlank).toSet()
     val idsConversa =
         conversas
+            .filter { !it.ehEncontro && it.casoId.isNotBlank() }
             .groupBy { it.casoId }
             .mapNotNull { (casoId, lista) ->
                 casoId.takeIf { lista.maxByOrNull { s -> s.atualizadaEm }?.avaliacao != null }
@@ -181,8 +182,8 @@ suspend fun carregarEstadoDosCasos(
 ): EstadoDosCasos {
     val listaSessoes = sessoes.listar()
     val listaConversas = conversas.listar()
-    val analisesPorCaso = listaSessoes.groupBy { it.casoId }
-    val conversasPorCaso = listaConversas.groupBy { it.casoId }
+    val analisesPorCaso = listaSessoes.filter { it.casoId.isNotBlank() }.groupBy { it.casoId }
+    val conversasPorCaso = listaConversas.filter { !it.ehEncontro && it.casoId.isNotBlank() }.groupBy { it.casoId }
     val todosIds = analisesPorCaso.keys + conversasPorCaso.keys
     val resumos =
         todosIds.associateWith { casoId ->
