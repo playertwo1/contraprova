@@ -16,9 +16,12 @@ class DificuldadeERubricasTest {
         assertEquals(listOf(1, 2, 3, 4, 5), REGRAS_NIVEL.map { it.nivel })
         assertEquals(listOf(12, 10, 8, 6, 5), REGRAS_NIVEL.map { it.paciencia })
         assertEquals(listOf(1, 2, 2, 3, 3), REGRAS_NIVEL.map { it.objecoesAtivas })
-        assertEquals(listOf(5), REGRAS_NIVEL.filter { it.podeDesistir }.map { it.nivel })
+        assertEquals(listOf(3, 4, 5), REGRAS_NIVEL.filter { it.podeDesistir }.map { it.nivel })
         assertEquals(REGRAS_NIVEL.sortedByDescending { it.confiancaInicial }, REGRAS_NIVEL)
         assertEquals(REGRAS_NIVEL.sortedBy { it.quedaMaxima }, REGRAS_NIVEL)
+        assertEquals(REGRAS_NIVEL.sortedBy { it.confiancaMinimaAcordo }, REGRAS_NIVEL)
+        assertEquals(CONFIANCA_MINIMA, regrasNivel(3).confiancaMaximaDesistencia)
+        assertEquals(CONFIANCA_MINIMA, regrasNivel(4).confiancaMaximaDesistencia)
         assertEquals(listOf(1, 3, 4), Nivel.entries.map(::nivelSugerido))
     }
 
