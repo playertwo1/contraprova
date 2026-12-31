@@ -909,7 +909,7 @@ class TelaConversaTest {
         compose.runOnUiThread { }
         compose.onNodeWithText("Contexto").assertIsDisplayed()
         compose.onNodeWithText("Contexto").performClick()
-        compose.onNodeWithContentDescription("Ditar fala").assertExists()
+        compose.onNodeWithContentDescription("Ditar fala").performClick()
         val bannerGravando = compose.onNodeWithText("Gravando · pt-BR").fetchSemanticsNode()
         assertEquals(LiveRegionMode.Polite, bannerGravando.parent?.config?.getOrNull(SemanticsProperties.LiveRegion))
 

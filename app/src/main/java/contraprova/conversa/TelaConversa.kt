@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +108,7 @@ fun TelaConversa(
     atrasoReaberturaMicrofoneMs: Long = ATRASO_REABERTURA_MICROFONE_MS,
 ) {
     val modelo =
-        viewModel(key = "conversa-${inicial.id}") {
+        viewModel(key = "conversa-${inicial.id}${inicial.nivelDificuldade?.let { "-$it" }.orEmpty()}") {
             ConversaViewModel(caso, inicial, cliente, arquivo, treinadorIa = treinadorIa, salvo = createSavedStateHandle())
         }
     DisposableEffect(modelo, onSessao) {
@@ -161,13 +162,17 @@ fun TelaConversa(
                 .withIndex()
                 .associate { (indice, fala) -> fala.id to indice + 1 }
         }
-    val fechado = sessao.fechada(cliente.limiteFalas)
+    val limiteFalas = sessao.limiteDeFalas(cliente.limiteFalas)
+    val fechado = sessao.fechada(limiteFalas)
     val situacao = remember(sessao.ehEncontro, sessao.situacaoId) { if (sessao.ehEncontro) situacaoEncontro(sessao.situacaoId) else null }
     val edicao = remember(sessao, estado.editandoMensagemId) { estado.edicao() }
     val mostrarCompositor = !fechado || edicao != null
 
     val telaBaixa = LocalConfiguration.current.screenHeightDp < 480
     var semEspaco by remember { mutableStateOf(false) }
+    // O campo muda de lugar na tela quando falta altura; sem devolver o foco, o teclado fecharia no meio da digitação.
+    var campoFocado by remember { mutableStateOf(false) }
+    var devolverFoco by remember { mutableStateOf(false) }
     val alturaMinima = with(LocalDensity.current) { 200.dp.roundToPx() }
 
     fun enviarMensagem() {
@@ -247,7 +252,8 @@ fun TelaConversa(
         ultimoIndiceRolagemConversa(sessao.mensagens.size)?.let { estadoLista.animateScrollToItem(it) }
     }
 
-    val maosLivresVisivel = voz.maosLivres && mostrarCompositor
+    // A última fala permitida já fecha a sessão; a tela dividida fica até a resposta do cliente chegar.
+    val maosLivresVisivel = voz.maosLivres && (mostrarCompositor || estado.carregando)
     val tintas = LocalTintas.current
 
     if (maosLivresVisivel && !telaBaixa && !semEspaco) {
@@ -262,10 +268,16 @@ fun TelaConversa(
         )
     } else {
         val rolagemEntrada = rememberScrollState()
-        LaunchedEffect(semEspaco) { rolagemEntrada.scrollTo(0) }
+        LaunchedEffect(semEspaco) {
+            if (devolverFoco) {
+                devolverFoco = false
+                focoCompositor.requestFocus()
+            }
+            rolagemEntrada.scrollTo(0)
+        }
 
         val entradaCompositor: @Composable () -> Unit = {
-            val podeEnviarAgora = podeEnviar(sessao, cliente.limiteFalas, estado.texto, estado.carregando, editando = edicao != null)
+            val podeEnviarAgora = podeEnviar(sessao, limiteFalas, estado.texto, estado.carregando, editando = edicao != null)
             val mostrarAvaliar = podeAvaliar(sessao) && !estado.carregando && edicao == null
             val comTeclado = mostrarCompositor && !maosLivresVisivel
 
@@ -303,6 +315,7 @@ fun TelaConversa(
                             Modifier
                                 .weight(1f)
                                 .focusRequester(focoCompositor)
+                                .onFocusChanged { campoFocado = it.isFocused }
                                 .animateContentSize(Molas.campo.ouDireto()),
                         label = { Text("Sua fala") },
                         enabled = !estado.carregando,
@@ -333,7 +346,15 @@ fun TelaConversa(
                     )
                 }
             }
-            sessao.encerramento?.let { Text("O cliente encerrou: $it", style = Escala.apoio) }
+            sessao.encerramento?.let { motivo ->
+                val cansaco = sessao.tipoEncerramento == TipoEncerramento.CANSACO
+                Text(if (cansaco) motivo else "O cliente encerrou: $motivo", style = Escala.apoio)
+                if (sessao.tipoEncerramento == TipoEncerramento.DESISTENCIA) {
+                    sessao.mensagens
+                        .firstOrNull { it.id == sessao.encerramentoMensagemId && it.autor == Autor.GERENTE }
+                        ?.let { Text("Encerrou depois desta fala: “${it.texto}”", style = Escala.apoio) }
+                }
+            }
             if (!semEspaco && (comTeclado || mostrarAvaliar)) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -369,7 +390,14 @@ fun TelaConversa(
 
         Tela(
             // A altura que conta é a que sobra acima do teclado.
-            modifier = Modifier.imePadding().onSizeChanged { semEspaco = it.height < alturaMinima },
+            modifier =
+                Modifier.imePadding().onSizeChanged {
+                    val falta = it.height < alturaMinima
+                    if (falta != semEspaco) {
+                        devolverFoco = campoFocado
+                        semEspaco = falta
+                    }
+                },
             cor = tintas.bandeja,
             corTopo = tintas.papel,
             corRodape = tintas.papel,

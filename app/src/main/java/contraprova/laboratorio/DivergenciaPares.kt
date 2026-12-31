@@ -20,7 +20,7 @@ fun problemasAntesDeJulgar(
     val existentes = mensagens.map { it.id }
     val gerente = mensagens.filter { it.autor == Autor.GERENTE }.map { it.id }.toSet()
     val fatosCaso = caso.fatosOcultos.map { it.id }.toSet()
-    val limite = ClienteVirtualIa(ProvedorRoteirizado(emptyList())).limiteFalas
+    val limite = sessao.limiteDeFalas(ClienteVirtualIa(ProvedorRoteirizado(emptyList())).limiteFalas)
 
     existentes.groupBy { it }.filterValues { it.size > 1 }.keys.forEach {
         problemas += "Id de mensagem repetido: $it."

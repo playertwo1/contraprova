@@ -102,7 +102,7 @@ internal class ControleVoz(
 
     private val fechado get() =
         modelo.estado.value.sessao
-            .fechada(limiteFalas)
+            .let { it.fechada(it.limiteDeFalas(limiteFalas)) }
     private val emEdicao get() = modelo.estado.value.edicao() != null
 
     /** Acompanha os parâmetros da tela sem recriar o controle, que pode estar no meio de um ditado. */
@@ -517,7 +517,7 @@ internal fun EfeitosVoz(
         }
     }
 
-    val fechado = tela.sessao.fechada(limiteFalas)
+    val fechado = !tela.carregando && tela.sessao.fechada(tela.sessao.limiteDeFalas(limiteFalas))
     val ultima = tela.sessao.mensagens.lastOrNull()
     LaunchedEffect(voz) { voz.carregarPreferencias() }
     LaunchedEffect(voz, voz.maosLivres, voz.estado, voz.geracaoContagem) { voz.contarEEnviar(enviar) }

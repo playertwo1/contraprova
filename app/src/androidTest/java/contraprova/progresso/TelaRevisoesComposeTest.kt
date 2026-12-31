@@ -610,7 +610,7 @@ class TelaRevisoesComposeTest {
         }
 
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Revisões suspensas").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Ponto cego · Suspensa").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Reativar").assertIsDisplayed()
     }
@@ -643,7 +643,7 @@ class TelaRevisoesComposeTest {
             compose.onAllNodesWithText("Mostrar resposta").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Mostrar resposta").performClick()
-        compose.onNodeWithText("Acertei").performScrollTo().performClick()
+        compose.onNodeWithText("Acertei").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty()
         }

@@ -44,7 +44,7 @@ internal fun CabecalhoConversa(
 
     TopoTela(
         titulo = sessao.persona?.nome ?: "Cliente",
-        subtitulo = "${formatarHumor(sessao.humor)}, $falas de $limiteFalas falas",
+        subtitulo = "${formatarHumor(sessao.humor)}, $falas de ${sessao.limiteDeFalas(limiteFalas)} falas",
         onVoltar = onVoltar,
     ) {
         if (mostrarDica && sessao.treinadorLigado) {

@@ -318,6 +318,11 @@ fun TelaReplay(
                         }
                     }
 
+                    // Depois da última resposta que a paciência do nível permite não há o que repetir.
+                    val paciencia = sessao.regras?.paciencia
+                    val temFalaSobrando =
+                        minha || paciencia == null || mensagens.take(indiceSeguro + 1).count { it.autor == Autor.GERENTE } < paciencia
+                    if (!temFalaSobrando) return@Column
                     BotaoContorno(
                         onClick = {
                             val novoId = UUID.randomUUID().toString()

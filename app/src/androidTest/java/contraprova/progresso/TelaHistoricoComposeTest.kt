@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -177,9 +178,9 @@ class TelaHistoricoComposeTest {
 
         compose.onNodeWithText("Padaria Central").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Voltar").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Voltar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Voltar").performClick()
 
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Casos").fetchSemanticsNodes().isNotEmpty()
@@ -188,7 +189,7 @@ class TelaHistoricoComposeTest {
         assertEquals("Varejo", navegacao.estado.value.filtroSetorCasos)
         assertEquals("Padaria", navegacao.estado.value.buscaCasos)
         assertEquals(OrdenacaoHistorico.MENOR_NOTA, navegacao.estado.value.ordenacaoCasos)
-        compose.onNodeWithText("Ocultar filtros de setor e ordem").performClick()
+        compose.onNodeWithText("Setor e ordem · filtros ativos").assertIsDisplayed()
         compose.onNodeWithText("1 de 2 casos").assertIsDisplayed()
         compose.onNodeWithText("Padaria Central").assertIsDisplayed()
         compose.onNodeWithText("Metalúrgica Norte").assertDoesNotExist()

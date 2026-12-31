@@ -8,6 +8,7 @@ import contraprova.conversa.CriterioConversa
 import contraprova.conversa.Mensagem
 import contraprova.conversa.SessaoConversa
 import contraprova.conversa.TipoComentario
+import contraprova.conversa.TipoEncerramento
 import contraprova.conversa.clienteElenco
 import contraprova.conversa.formatarDetalheMonologo
 import contraprova.conversa.formatarPalavras
@@ -15,6 +16,8 @@ import contraprova.conversa.formatarPausasLongas
 import contraprova.conversa.lacunaDoCriterio
 import contraprova.conversa.mensagensDoCriterio
 import contraprova.conversa.resumoEntregaEfetivo
+import contraprova.conversa.rotuloRegua
+import contraprova.conversa.rubrica
 import contraprova.conversa.situacaoEncontro
 import contraprova.conversa.textoAjusteConversa
 import contraprova.conversa.textoTentativaAssistida
@@ -29,13 +32,15 @@ import java.time.ZoneId
 fun montarRelatorioConversa(
     caso: Caso?,
     sessao: SessaoConversa,
-    criterios: List<CriterioConversa>,
+    criterios: List<CriterioConversa> = sessao.rubrica().criterios,
     zona: ZoneId = ZoneId.systemDefault(),
     agora: Long = System.currentTimeMillis(),
 ): RelatorioCoaching? {
     val avaliacao = sessao.avaliacao ?: return null
+    val rubrica = sessao.rubrica()
     val dataSessao = formatarDataRelatorio(avaliacao.avaliadaEm, zona)
     val assistida = textoTentativaAssistida(sessao.dicasUsadas)
+    val textoRegua = rotuloRegua(avaliacao)
     val clienteNome =
         sessao.clienteId
             ?.let(::clienteElenco)
@@ -57,7 +62,7 @@ fun montarRelatorioConversa(
                 add(if (situacaoNome != null) "Encontro · $situacaoNome" else "Encontro")
             }
             add("Data: $dataSessao")
-            add("Rubrica de conversa (${criterios.size.coerceAtLeast(avaliacao.criterios.size)} critérios · 100 pontos)")
+            add(textoRegua)
             assistida?.let { add(it) }
         }
 
@@ -68,9 +73,9 @@ fun montarRelatorioConversa(
             .filter { it.tipo == TipoComentario.PONTO_FRACO }
             .mapNotNull { comentario -> gerentePorId[comentario.mensagemId]?.let { it to comentario } }
 
-    val blocosResumo = blocosResumoConversa(sessao, avaliacao, assistida, mensagensPorId)
+    val blocosResumo = blocosResumoConversa(sessao, avaliacao, assistida, mensagensPorId, textoRegua)
     val blocosEntrega = blocosEntregaConversa(sessao)
-    val blocosCriterios = blocosCriteriosConversa(avaliacao, criterios, mensagensPorId)
+    val blocosCriterios = blocosCriteriosConversa(avaliacao, criterios, rubrica.criterioEtica, mensagensPorId)
     val blocosDestaques = blocosDestaquesConversa(avaliacao, gerentePorId, melhorias)
     val blocosProcedencia =
         montarBlocosProcedencia(
@@ -80,7 +85,7 @@ fun montarRelatorioConversa(
             dataGeracao = formatarDataRelatorio(agora, zona),
             extra =
                 buildList {
-                    add("Rubrica: conversa (6 critérios, máximo 100 pontos).")
+                    add("$textoRegua (${criterios.size.coerceAtLeast(avaliacao.criterios.size)} critérios, máximo 100 pontos).")
                     if (sessao.ehEncontro) {
                         add("Origem: encontro com cliente do elenco.")
                         situacaoNome?.let { add("Situação: $it.") }
@@ -166,6 +171,7 @@ private fun blocosResumoConversa(
     avaliacao: AvaliacaoConversa,
     assistida: String?,
     mensagensPorId: Map<String, Mensagem>,
+    textoRegua: String,
 ): List<BlocoRelatorio> {
     val falasResumo =
         avaliacao.resumoMensagens
@@ -174,6 +180,11 @@ private fun blocosResumoConversa(
     return buildList {
         add(BlocoRelatorio.CabecalhoSecao("Resumo e pontuação"))
         add(BlocoRelatorio.Paragrafo("Pontuação total: ${avaliacao.total}/100", destaque = true))
+        add(BlocoRelatorio.Paragrafo(textoRegua, secundario = true))
+        if (sessao.tipoEncerramento == TipoEncerramento.DESISTENCIA && !sessao.encerramentoMensagemId.isNullOrBlank()) {
+            val fala = mensagensPorId[sessao.encerramentoMensagemId]?.texto ?: sessao.encerramentoMensagemId
+            add(BlocoRelatorio.Paragrafo("O cliente desistiu depois desta fala: \"$fala\""))
+        }
         if (sessao.ehEncontro) {
             val statusMissao = if (avaliacao.missaoCumprida == true) "Missão cumprida" else "Missão em aberto"
             val detalhesMissao = listOfNotNull(avaliacao.justificativaMissao?.takeIf(String::isNotBlank))
@@ -230,6 +241,7 @@ private fun blocosEntregaConversa(sessao: SessaoConversa): List<BlocoRelatorio> 
 private fun blocosCriteriosConversa(
     avaliacao: AvaliacaoConversa,
     criterios: List<CriterioConversa>,
+    criterioEticaId: String,
     mensagensPorId: Map<String, Mensagem>,
 ): List<BlocoRelatorio> {
     val vinculos = vinculosConversa(avaliacao)
@@ -244,6 +256,18 @@ private fun blocosCriteriosConversa(
                 mensagensDoCriterio(vinculos, nota.criterioId).mapNotNull { id ->
                     mensagensPorId[id]?.formatarFalaCitada()
                 }
+            val detalhes =
+                buildList {
+                    if (nota.criterioId == criterioEticaId) {
+                        avaliacao.armadilhas.forEach { armadilha ->
+                            val fala = mensagensPorId[armadilha.mensagemId]?.texto ?: armadilha.mensagemId
+                            add("Armadilha ética" to "Você caiu nesta armadilha: ${armadilha.armadilha}. \"$fala\"")
+                        }
+                    }
+                    add("O que ficou incerto" to lacuna.incerto)
+                    add("Por que importa" to lacuna.porqueImporta)
+                    add("Pergunta alternativa" to lacuna.perguntaAlternativa)
+                }
             add(
                 BlocoRelatorio.BlocoCriterio(
                     nome = nome,
@@ -251,12 +275,7 @@ private fun blocosCriteriosConversa(
                     justificativa = nota.justificativa,
                     ajusteApp = textoAjusteConversa(nota),
                     citacoes = citacoes,
-                    detalhes =
-                        listOf(
-                            "O que ficou incerto" to lacuna.incerto,
-                            "Por que importa" to lacuna.porqueImporta,
-                            "Pergunta alternativa" to lacuna.perguntaAlternativa,
-                        ),
+                    detalhes = detalhes,
                 ),
             )
         }

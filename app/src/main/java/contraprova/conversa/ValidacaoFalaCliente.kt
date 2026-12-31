@@ -9,17 +9,18 @@ private const val TAMANHO_MINIMO_FRASE_REPETIDA = 18
 private const val TAMANHO_MINIMO_ABERTURA_DUAS_PALAVRAS = 8
 
 /**
- * Limita a transição de confiança a no máximo ±1 passo por turno dentro de [CONFIANCA_MINIMA]..[CONFIANCA_MAXIMA].
+ * Limita a transição de confiança a no máximo um passo de subida e [quedaMaxima] de queda por turno dentro de [CONFIANCA_MINIMA]..[CONFIANCA_MAXIMA].
  * Quando [proposta] é nula, preserva [anterior] dentro do intervalo válido.
  */
 fun limitarPassoConfianca(
     anterior: Int,
     proposta: Int?,
+    quedaMaxima: Int = 1,
 ): Int {
     val base = anterior.coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA)
     if (proposta == null) return base
     return proposta
-        .coerceIn(base - 1, base + 1)
+        .coerceIn(base - quedaMaxima.coerceIn(0, CONFIANCA_MAXIMA - CONFIANCA_MINIMA), base + 1)
         .coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA)
 }
 

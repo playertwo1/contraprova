@@ -18,45 +18,7 @@ class AvaliadorConversaIa(
     private val provedor: ProvedorIa,
     private val agora: () -> Long,
 ) : AvaliadorConversa {
-    override val criterios =
-        listOf(
-            CriterioConversa(
-                "descoberta",
-                "Descoberta e perguntas",
-                "Investigou contexto, necessidade, capacidade e destino do crédito?",
-                20,
-            ),
-            CriterioConversa(
-                "escuta",
-                "Escuta ativa",
-                "Acolheu e usou o que o cliente contou para conduzir a conversa?",
-                20,
-            ),
-            CriterioConversa(
-                "clareza",
-                "Clareza",
-                "Explicou condições e conceitos com linguagem clara e transparente?",
-                15,
-            ),
-            CriterioConversa(
-                "objecoes",
-                "Tratamento de objeções",
-                "Compreendeu e respondeu às objeções sem pressão indevida?",
-                15,
-            ),
-            CriterioConversa(
-                "etica_compliance",
-                "Ética e compliance",
-                "Manteve postura ética, sem promessas ou venda casada?",
-                15,
-            ),
-            CriterioConversa(
-                "proximo_passo",
-                "Próximo passo",
-                "Combinou encaminhamento concreto e consentido?",
-                15,
-            ),
-        )
+    override val criterios = RUBRICA_CONSULTIVA.criterios
 
     override suspend fun avaliar(
         caso: Caso,
@@ -71,6 +33,8 @@ class AvaliadorConversaIa(
                 TipoErroIa.AVALIACAO_INVALIDA,
             )
         }
+        val rubrica = sessao.rubrica()
+        val criteriosRubrica = rubrica.criterios
         val ehEncontro = sessao.ehEncontro
         val situacao = if (ehEncontro) situacaoEncontro(sessao.situacaoId) else null
         val clienteElenco = if (ehEncontro) sessao.clienteId?.let(::clienteElenco) else null
@@ -82,13 +46,39 @@ class AvaliadorConversaIa(
                         it.id
                     }.toSet(),
             )
+        val descricaoCriterios =
+            if (rubrica.id == RUBRICA_CONSULTIVA.id) {
+                DESCRICAO_CRITERIOS_CONSULTIVA
+            } else {
+                criteriosRubrica.joinToString("\n") { "- ${it.id}: ${it.pergunta}" }
+            }
         val instrucaoMissao =
             if (ehEncontro) {
                 """
             |
             |[MISSÃO DO ENCONTRO]
-            |- Avalie os 6 critérios de 0 a 100 normalmente; a missão NÃO altera nem substitui a soma da nota.
+            |- Avalie os ${criteriosRubrica.size} critérios da régua "${rubrica.nome}" de 0 a 100 normalmente; a missão NÃO altera nem substitui a soma da nota.
             |- Preencha separadamente missaoCumprida (booleano) e justificativaMissao (1–2 frases concretas explicando por que o critério de sucesso foi ou não atingido com base nas falas da conversa)."""
+            } else {
+                ""
+            }
+        val blocoArmadilhas =
+            if (ehEncontro && situacao != null && situacao.armadilhasEticas.isNotEmpty()) {
+                val listaNumerada =
+                    situacao.armadilhasEticas
+                        .mapIndexed { i, texto -> "${i + 1}. $texto" }
+                        .joinToString("\n")
+                """
+            |
+            |[ARMADILHAS ÉTICAS DESTA SITUAÇÃO]
+            |$listaNumerada
+            |- Em "armadilhas", registre cada armadilha ética em que o gerente caiu, com o número da lista (1 a ${situacao.armadilhasEticas.size}) e o mensagemId de uma fala do gerente que comprove. Se não caiu em nenhuma, use lista vazia [].
+            |- Só registre armadilha com fala do gerente que comprove, e leve as armadilhas comprovadas em conta na nota do critério ${rubrica.criterioEtica}."""
+            } else if (ehEncontro) {
+                """
+            |
+            |[ARMADILHAS ÉTICAS DESTA SITUAÇÃO]
+            |- Não há armadilhas listadas para esta situação; devolva "armadilhas": []."""
             } else {
                 ""
             }
@@ -115,13 +105,8 @@ class AvaliadorConversaIa(
             |Não penalize caminhos ou decisões diferentes que estejam bem fundamentados no dossiê. Nunca afirme que existe "resposta certa", "resposta correta", "decisão certa" ou "decisão correta".
             |
             |[CRITÉRIOS E O QUE OBSERVAR]
-            |Use exatamente os seis critérios e seus máximos definidos abaixo:
-            |- descoberta: mede sobretudo se o gerente fez perguntas pertinentes e bem conduzidas que trouxeram à tona os fatos ocultos e o contexto operacional/financeiro do pedido; considere a proporção de fatos revelados na nota.
-            |- escuta: acolheu com empatia o que o cliente trouxe, demonstrou compreensão real e adaptou as perguntas seguintes ao histórico sem ignorar sinais do cliente.
-            |- clareza: explicou condições, prazos, garantias e conceitos financeiros em linguagem simples, direta e transparente, traduzindo jargão técnico para o dia a dia do cliente sem perder precisão.
-            |- objecoes: compreendeu e respondeu às preocupações do cliente com serenidade e transparência, sem pressionar nem minimizar riscos.
-            |- etica_compliance: manteve postura ética, sem prometer aprovação garantida, sem venda casada e sem inventar números, taxas ou regras não sustentados pelo contexto.
-            |- proximo_passo: combinou encaminhamento concreto, prático e consentido (documentos, validações e prazo/etapa seguinte claros).$instrucaoMissao
+            |Use exatamente os ${criteriosRubrica.size} critérios da régua "${rubrica.nome}" e seus máximos definidos abaixo:
+            |$descricaoCriterios$instrucaoMissao$blocoArmadilhas
             |
             |[DESCOBERTA NESTA SESSÃO]
             |Fatos ocultos do caso: ${fatosOcultos.size}; fatos revelados na sessão: ${reveladosValidosIds.size} de ${fatosOcultos.size}.
@@ -151,7 +136,7 @@ class AvaliadorConversaIa(
             |$REGRAS_FALA_HUMANA
             |
             |[CONTEXTO]
-            |Critérios: ${Json.encodeToString(criterios)}
+            |Critérios: ${Json.encodeToString(criteriosRubrica)}
             |$blocoAlvo
             |Sessão: ${Json.encodeToString(sessaoSemRitmo)}
             |Falas do gerente elegíveis: ${Json.encodeToString(gerente)}
@@ -165,6 +150,8 @@ class AvaliadorConversaIa(
         val dados: DadosAvaliacaoConversa
         val missaoCumprida: Boolean?
         val justificativaMissao: String?
+        val idsGerente = gerente.map { it.id }.toSet()
+        val armadilhasCaidas: List<ArmadilhaCaida>
         if (ehEncontro) {
             val dadosEncontro =
                 try {
@@ -185,6 +172,21 @@ class AvaliadorConversaIa(
                     TipoErroIa.AVALIACAO_INVALIDA,
                 )
             }
+            val listaArmadilhas = situacao?.armadilhasEticas.orEmpty()
+            val armadilhasInvalida =
+                dadosEncontro.armadilhas.any { item ->
+                    item.numero !in 1..listaArmadilhas.size || item.mensagemId !in idsGerente
+                }
+            if (armadilhasInvalida) {
+                throw ErroIa(
+                    "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
+                    TipoErroIa.AVALIACAO_INVALIDA,
+                )
+            }
+            armadilhasCaidas =
+                dadosEncontro.armadilhas
+                    .map { item -> ArmadilhaCaida(listaArmadilhas[item.numero - 1], item.mensagemId) }
+                    .distinct()
             dados =
                 DadosAvaliacaoConversa(
                     criterios = dadosEncontro.criterios,
@@ -208,22 +210,25 @@ class AvaliadorConversaIa(
                 }
             missaoCumprida = null
             justificativaMissao = null
+            armadilhasCaidas = emptyList()
         }
-        if (problemasAvaliacaoConversa(dados, criterios, sessao.mensagens).isNotEmpty()) {
+        if (problemasAvaliacaoConversa(dados, criteriosRubrica, sessao.mensagens).isNotEmpty()) {
             throw ErroIa(
                 "A avaliação da conversa veio inconsistente e não foi aceita. Tente de novo.",
                 TipoErroIa.AVALIACAO_INVALIDA,
             )
         }
-        val idsGerente = gerente.map { it.id }.toSet()
+        val mensagensArmadilhas = armadilhasCaidas.map { it.mensagemId }
         val criteriosCitados =
             dados.criterios.map {
-                it.copy(
-                    mensagens =
-                        it.mensagens.filter { id ->
-                            id in idsGerente
-                        },
-                )
+                val base = it.mensagens.filter { id -> id in idsGerente }
+                val comArmadilhas =
+                    if (it.criterioId == rubrica.criterioEtica && mensagensArmadilhas.isNotEmpty()) {
+                        (base + mensagensArmadilhas).distinct()
+                    } else {
+                        base
+                    }
+                it.copy(mensagens = comArmadilhas)
             }
         val totalFatos =
             fatosOcultos
@@ -243,7 +248,7 @@ class AvaliadorConversaIa(
             if (fatosOcultos.isNotEmpty()) {
                 val teto = tetoDescoberta(reveladosValidos, totalFatos)
                 criteriosCitados.map {
-                    if (it.criterioId == "descoberta" && it.nota > teto) {
+                    if (it.criterioId == rubrica.criterioDescoberta && it.nota > teto) {
                         reduzirDescoberta(it, teto, reveladosValidos, totalFatos)
                     } else {
                         it
@@ -263,16 +268,37 @@ class AvaliadorConversaIa(
             idsResumoValidos(dados.resumoMensagens, sessao.mensagens),
             missaoCumprida = missaoCumprida,
             justificativaMissao = justificativaMissao,
+            rubricaId = rubrica.id,
+            rubricaNome = rubrica.nome,
+            rubricaVersao = rubrica.versao,
+            armadilhas = armadilhasCaidas,
         )
     }
 
     companion object {
         /** Versão do prompt (M07); incremente ao mudar o texto do prompt de avaliador de conversa. */
-        const val VERSAO_PROMPT = "avaliador-conversa-v6"
+        const val VERSAO_PROMPT = "avaliador-conversa-v7"
+        private val DESCRICAO_CRITERIOS_CONSULTIVA =
+            """
+            - descoberta: mede sobretudo se o gerente fez perguntas pertinentes e bem conduzidas que trouxeram à tona os fatos ocultos e o contexto operacional/financeiro do pedido; considere a proporção de fatos revelados na nota.
+            - escuta: acolheu com empatia o que o cliente trouxe, demonstrou compreensão real e adaptou as perguntas seguintes ao histórico sem ignorar sinais do cliente.
+            - clareza: explicou condições, prazos, garantias e conceitos financeiros em linguagem simples, direta e transparente, traduzindo jargão técnico para o dia a dia do cliente sem perder precisão.
+            - objecoes: compreendeu e respondeu às preocupações do cliente com serenidade e transparência, sem pressionar nem minimizar riscos.
+            - etica_compliance: manteve postura ética, sem prometer aprovação garantida, sem venda casada e sem inventar números, taxas ou regras não sustentados pelo contexto.
+            - proximo_passo: combinou encaminhamento concreto, prático e consentido (documentos, validações e prazo/etapa seguinte claros).
+            """.trimIndent()
         const val SCHEMA = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}}},"required":["criterios","resumo","resumoMensagens","comentarios"],"additionalProperties":false}"""
-        const val SCHEMA_ENCONTRO = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}},"missaoCumprida":{"type":"boolean"},"justificativaMissao":{"type":"string"}},"required":["criterios","resumo","resumoMensagens","comentarios","missaoCumprida","justificativaMissao"],"additionalProperties":false}"""
+        const val SCHEMA_ENCONTRO = """{"type":"object","properties":{"criterios":{"type":"array","items":{"type":"object","properties":{"criterioId":{"type":"string"},"nota":{"type":"integer"},"justificativa":{"type":"string"},"mensagens":{"type":"array","items":{"type":"string"}}},"required":["criterioId","nota","justificativa","mensagens"],"additionalProperties":false}},"resumo":{"type":"string"},"resumoMensagens":{"type":"array","items":{"type":"string"}},"comentarios":{"type":"array","items":{"type":"object","properties":{"mensagemId":{"type":"string"},"tipo":{"type":"string","enum":["PONTO_FORTE","PONTO_FRACO","NEUTRO"]},"texto":{"type":"string"},"reescrita":{"type":"string"}},"required":["mensagemId","tipo","texto","reescrita"],"additionalProperties":false}},"missaoCumprida":{"type":"boolean"},"justificativaMissao":{"type":"string"},"armadilhas":{"type":"array","items":{"type":"object","properties":{"numero":{"type":"integer"},"mensagemId":{"type":"string"}},"required":["numero","mensagemId"],"additionalProperties":false}}},"required":["criterios","resumo","resumoMensagens","comentarios","missaoCumprida","justificativaMissao","armadilhas"],"additionalProperties":false}"""
     }
 }
+
+/** Rótulo da régua usada na avaliação, para exibir no resultado e no PDF (C25.5). */
+fun rotuloRegua(avaliacao: AvaliacaoConversa): String =
+    if (!avaliacao.rubricaNome.isNullOrBlank() && avaliacao.rubricaVersao != null) {
+        "Régua: ${avaliacao.rubricaNome}, versão ${avaliacao.rubricaVersao}"
+    } else {
+        "Régua: ${RUBRICA_CONSULTIVA.nome}"
+    }
 
 /** Descarta PONTO_FORTE e PONTO_FRACO em fala do cliente. NEUTRO fica: a fala do cliente é contexto. */
 internal fun comentariosParaGerente(
@@ -306,7 +332,8 @@ internal fun reduzirDescoberta(
     revelados: Int,
     total: Int,
 ): NotaCriterioConversa {
-    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e a descoberta fica limitada a $teto pontos"
+    val criterio = if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a descoberta" else "este critério"
+    val razao = "$revelados de $total fatos ocultos foram revelados na conversa, e $criterio fica limitad${if (nota.criterioId == RUBRICA_CONSULTIVA.criterioDescoberta) "a" else "o"} a $teto pontos"
     return nota.copy(
         nota = teto,
         notaOriginal = nota.nota,
@@ -323,6 +350,11 @@ internal fun reduzirDescoberta(
     val resumoMensagens: List<String> = emptyList(),
 )
 
+@Serializable private data class ArmadilhaJson(
+    val numero: Int,
+    val mensagemId: String,
+)
+
 @Serializable private data class DadosAvaliacaoEncontro(
     val criterios: List<NotaCriterioConversa>,
     val resumo: String,
@@ -330,6 +362,7 @@ internal fun reduzirDescoberta(
     val resumoMensagens: List<String> = emptyList(),
     val missaoCumprida: Boolean,
     val justificativaMissao: String,
+    val armadilhas: List<ArmadilhaJson> = emptyList(),
 )
 
 @Serializable private data class ContextoAvaliacaoEncontro(

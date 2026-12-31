@@ -71,14 +71,20 @@ data class ComparacaoNotas(
     val originalTotal: Int?,
     val tentativaTotal: Int?,
     val criterios: List<LinhaComparacao>,
+    val mesmaRegua: Boolean = true,
 )
 
-/** Compara as notas da sessão original e da repetição, na ordem da rubrica. */
+private fun AvaliacaoConversa.chaveRegua(): Pair<String, Int> = (rubricaId ?: RUBRICA_CONSULTIVA.id) to (rubricaVersao ?: 1)
+
+/** Compara as notas da sessão original e da repetição, na ordem da rubrica, somente quando usam a mesma régua. */
 fun compararNotas(
     original: AvaliacaoConversa?,
     tentativa: AvaliacaoConversa?,
     ordem: List<String>,
 ): ComparacaoNotas {
+    if (original != null && tentativa != null && original.chaveRegua() != tentativa.chaveRegua()) {
+        return ComparacaoNotas(originalTotal = null, tentativaTotal = null, criterios = emptyList(), mesmaRegua = false)
+    }
     val ids =
         (
             ordem + original?.criterios.orEmpty().map { it.criterioId } + tentativa?.criterios.orEmpty().map { it.criterioId }
@@ -94,6 +100,7 @@ fun compararNotas(
                     tentativa?.criterios?.firstOrNull { it.criterioId == id }?.nota,
                 )
             },
+        mesmaRegua = true,
     )
 }
 
@@ -147,9 +154,9 @@ private fun repetirCom(
     val ultimaCliente = copiadas.lastOrNull { it.autor == Autor.CLIENTE }
     val humorCopiado = ultimaCliente?.humor?.takeIf(String::isNotBlank) ?: "neutro"
     val estadoCopiado =
-        if (original.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasCopiadas.isNotEmpty()) {
+        if (original.regras != null || original.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasCopiadas.isNotEmpty()) {
             EstadoMentalCliente(
-                confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
+                confianca = (ultimaCliente?.confiancaApos ?: original.confiancaDePartida).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
                 emocao = humorCopiado,
                 preocupacaoAberta = ultimaCliente?.preocupacaoApos,
             )
@@ -181,5 +188,6 @@ private fun repetirCom(
         versaoConteudo = original.versaoConteudo,
         treinadorLigado = original.treinadorLigado,
         aberturaIndice = original.aberturaIndice,
+        nivelDificuldade = original.nivelDificuldade,
     )
 }

@@ -284,9 +284,6 @@ fun TelaRevisoes(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (itemAtual == null) {
-                        Titulo(tituloFilaRevisao(filaAtual))
-                    }
                     Text(
                         text = textoRetencao(atual.dados.retencao),
                         color = tintas.tinta2,
