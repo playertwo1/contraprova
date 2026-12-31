@@ -165,4 +165,55 @@ class PaginadorPdfTest {
             cacheRaiz.deleteRecursively()
         }
     }
+
+    private fun documento(blocos: List<BlocoRelatorio>): DocumentoPaginado =
+        paginarRelatorio(
+            RelatorioCoaching(
+                tipo = TipoRelatorio.SESSAO_CONVERSA,
+                tituloDocumento = "Contraprova",
+                tituloPrincipal = "Empresa fictícia",
+                subtitulo = "Data: 31/12/2026",
+                resumoCurto = "Resumo.",
+                nomeArquivoSugerido = "contraprova.pdf",
+                secoes = listOf(SecaoRelatorio("s", "Seção", true, blocos)),
+                geradoEm = agoraMs,
+            ),
+        )
+
+    @Test
+    fun tituloNuncaFicaSozinhoNoFimDaPagina() {
+        (1..60).forEach { linhasAntes ->
+            val blocos =
+                List(linhasAntes) { BlocoRelatorio.Paragrafo("Linha $it") } +
+                    BlocoRelatorio.CabecalhoSecao("Seção seguinte") +
+                    BlocoRelatorio.ListaItens("Título da lista", listOf("Primeiro item", "Segundo item"))
+
+            documento(blocos).paginas.forEach { pagina ->
+                val ultimo = pagina.elementos.last() as ElementoPaginaPdf.Texto
+                assertEquals("Título órfão com $linhasAntes linhas antes", EstiloTextoPdf.CORPO, ultimo.estilo)
+            }
+        }
+    }
+
+    @Test
+    fun criterioMaiorQueUmaPaginaRepeteANotaEmCadaPagina() {
+        val falas = (1..90).map { "Você: “Fala fictícia número $it.”" }
+        val paginas =
+            documento(
+                listOf(
+                    BlocoRelatorio.CabecalhoSecao("Critérios"),
+                    BlocoRelatorio.BlocoCriterio("Clareza", "10/15", "Justificativa.", citacoes = falas),
+                ),
+            ).paginas
+
+        assertTrue(paginas.size >= 3)
+        paginas.forEach { pagina ->
+            val textos = pagina.elementos.filterIsInstance<ElementoPaginaPdf.Texto>()
+            assertTrue("Página ${pagina.numero} sem a nota", textos.any { t -> t.linhas.any { it.startsWith("Clareza · 10/15") } })
+            assertEquals(EstiloTextoPdf.CITACAO, textos.last().estilo)
+            assertTrue(pagina.elementos.sumOf { it.altura } <= DimensoesA4.ALTURA_CORPO)
+        }
+        val linhas = paginas.flatMap { it.elementos }.filterIsInstance<ElementoPaginaPdf.Texto>().flatMap { it.linhas }
+        falas.forEach { fala -> assertEquals(1, linhas.count { it == fala }) }
+    }
 }

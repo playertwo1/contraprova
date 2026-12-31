@@ -1,14 +1,14 @@
 package contraprova.relatorio
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.compose.ui.graphics.toArgb
+import contraprova.ui.TintasClaras
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
@@ -17,11 +17,16 @@ import java.io.OutputStream
  * `android.graphics.pdf.PdfDocument` e `android.text.StaticLayout` (API 26+), sem dependências externas.
  */
 object RenderizadorPdfAndroid {
-    private val COR_PRIMARIA = Color.parseColor("#004AC6")
-    private val COR_TEXTO_PRINCIPAL = Color.parseColor("#131B2E")
-    private val COR_TEXTO_SECUNDARIO = Color.parseColor("#434655")
-    private val COR_FUNDO_CARTAO = Color.parseColor("#F5F7FF")
-    private val COR_BORDA = Color.parseColor("#C3C6D7")
+    // O PDF é sempre papel claro: fato em preto, separação por fio, sem cartão.
+    private val COR_TINTA = TintasClaras.tinta.toArgb()
+    private val COR_TINTA2 = TintasClaras.tinta2.toArgb()
+    private val COR_FIO = TintasClaras.fio.toArgb()
+
+    /** Páginas que o PDF terá, com a mesma medição usada para desenhar. */
+    fun contarPaginas(
+        relatorio: RelatorioCoaching,
+        secoesSelecionadas: Set<String>,
+    ): Int = paginarRelatorio(relatorio, secoesSelecionadas, MedidorTextoStaticLayout()).paginas.size
 
     /** Gera os bytes completos do PDF A4 em memória para escrita segura no destino escolhido pelo usuário. */
     fun gerarBytes(
@@ -67,7 +72,7 @@ object RenderizadorPdfAndroid {
         var cursorY = DimensoesA4.Y_INICIO_CORPO.toFloat()
         val xBase = DimensoesA4.MARGEM_HORIZONTAL.toFloat()
 
-        pagina.elementos.forEach { elemento ->
+        pagina.elementos.forEachIndexed { indice, elemento ->
             when (elemento) {
                 is ElementoPaginaPdf.Texto -> {
                     cursorY += elemento.espacoAntes
@@ -80,31 +85,16 @@ object RenderizadorPdfAndroid {
                 is ElementoPaginaPdf.CartaoPareado -> {
                     cursorY += elemento.espacoAntes
                     val alturaInterna = elemento.altura - elemento.espacoAntes - elemento.espacoDepois
-                    val retangulo =
-                        RectF(
-                            xBase,
-                            cursorY,
-                            xBase + DimensoesA4.LARGURA_CONTEUDO,
-                            cursorY + alturaInterna,
-                        )
-                    val tintaFundo =
+                    val xInterno = xBase
+                    val larguraInterna = DimensoesA4.LARGURA_CONTEUDO
+                    val tintaFio =
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = COR_FUNDO_CARTAO
-                            style = Paint.Style.FILL
-                        }
-                    val tintaBorda =
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = COR_BORDA
-                            style = Paint.Style.STROKE
+                            color = COR_FIO
                             strokeWidth = 0.8f
                         }
-                    canvas.drawRoundRect(retangulo, 8f, 8f, tintaFundo)
-                    canvas.drawRoundRect(retangulo, 8f, 8f, tintaBorda)
-
-                    val pad = ElementoPaginaPdf.CartaoPareado.PADDING_CARTAO.toFloat()
-                    var yInterno = cursorY + pad
-                    val xInterno = xBase + pad
-                    val larguraInterna = DimensoesA4.LARGURA_CONTEUDO - (pad.toInt() * 2)
+                    // No topo da página, o fio do cabeçalho já separa.
+                    if (indice > 0) canvas.drawLine(xInterno, cursorY, xInterno + larguraInterna, cursorY, tintaFio)
+                    var yInterno = cursorY + ElementoPaginaPdf.CartaoPareado.PADDING_CARTAO
 
                     val tintaTitulo = medidor.tintaPara(EstiloTextoPdf.SUBTITULO)
                     desenharLinhasStaticLayout(
@@ -119,13 +109,12 @@ object RenderizadorPdfAndroid {
                     elemento.destaqueDireita?.let { destaque ->
                         val tintaDestaque =
                             TextPaint(tintaTitulo).apply {
-                                color = COR_PRIMARIA
                                 textAlign = Paint.Align.RIGHT
                             }
                         canvas.drawText(
                             destaque,
                             xInterno + larguraInterna,
-                            yInterno + EstiloTextoPdf.SUBTITULO.tamanhoSp,
+                            yInterno - tintaTitulo.ascent(),
                             tintaDestaque,
                         )
                     }
@@ -162,13 +151,13 @@ object RenderizadorPdfAndroid {
         val yTopo = DimensoesA4.MARGEM_TOPO.toFloat()
         val tintaMarca =
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = COR_PRIMARIA
+                color = COR_TINTA
                 textSize = 11f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
         val tintaSub =
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = COR_TEXTO_SECUNDARIO
+                color = COR_TINTA2
                 textSize = 9f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
@@ -185,7 +174,7 @@ object RenderizadorPdfAndroid {
 
         val tintaLinha =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = COR_BORDA
+                color = COR_FIO
                 strokeWidth = 0.8f
             }
         val yDivisor = (DimensoesA4.MARGEM_TOPO + DimensoesA4.ALTURA_CABECALHO).toFloat()
@@ -201,7 +190,7 @@ object RenderizadorPdfAndroid {
         val yLinha = (DimensoesA4.ALTURA - DimensoesA4.MARGEM_BASE - DimensoesA4.ALTURA_RODAPE).toFloat()
         val tintaLinha =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = COR_BORDA
+                color = COR_FIO
                 strokeWidth = 0.7f
             }
         canvas.drawLine(x, yLinha, x + DimensoesA4.LARGURA_CONTEUDO, yLinha, tintaLinha)
@@ -209,7 +198,7 @@ object RenderizadorPdfAndroid {
         val tintaRodape =
             TextPaint(medidor.tintaPara(EstiloTextoPdf.SECUNDARIO)).apply {
                 textSize = 8.5f
-                color = COR_TEXTO_SECUNDARIO
+                color = COR_TINTA2
             }
         val yTexto = yLinha + 16f
         canvas.drawText(pagina.rodapePrivacidade, x, yTexto, tintaRodape)
@@ -269,9 +258,12 @@ object RenderizadorPdfAndroid {
                         )
                     color =
                         when (estilo) {
-                            EstiloTextoPdf.TITULO_SECAO -> COR_PRIMARIA
-                            EstiloTextoPdf.SECUNDARIO, EstiloTextoPdf.CITACAO -> COR_TEXTO_SECUNDARIO
-                            EstiloTextoPdf.DESTAQUE, EstiloTextoPdf.SUBTITULO, EstiloTextoPdf.CORPO -> COR_TEXTO_PRINCIPAL
+                            EstiloTextoPdf.SECUNDARIO, EstiloTextoPdf.CITACAO -> COR_TINTA2
+                            EstiloTextoPdf.TITULO_SECAO,
+                            EstiloTextoPdf.DESTAQUE,
+                            EstiloTextoPdf.SUBTITULO,
+                            EstiloTextoPdf.CORPO,
+                            -> COR_TINTA
                         }
                 }
             }

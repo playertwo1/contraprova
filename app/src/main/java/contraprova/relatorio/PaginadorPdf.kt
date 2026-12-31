@@ -47,7 +47,7 @@ sealed interface ElementoPaginaPdf {
             get() = espacoAntes + (linhas.size * estilo.alturaLinha) + espacoDepois
     }
 
-    /** Cartão indivisível para critério (nota + justificativa + citações) ou meta do ciclo. */
+    /** Grupo indivisível de critério (nota + justificativa + citações) ou meta do ciclo, separado por fio. */
     data class CartaoPareado(
         val tituloEsquerda: String,
         val destaqueDireita: String?,
@@ -186,43 +186,39 @@ fun paginarRelatorio(
         }
     }
 
+    fun adicionar(elemento: ElementoPaginaPdf) {
+        paginaAtual.add(elemento)
+        alturaUsada += elemento.altura
+    }
+
     fun adicionarComQuebraSeNecessario(elemento: ElementoPaginaPdf) {
-        val altura = elemento.altura
-        if (alturaUsada + altura <= DimensoesA4.ALTURA_CORPO) {
-            paginaAtual.add(elemento)
-            alturaUsada += altura
+        // Página só com títulos não fecha: o título ficaria sozinho nela.
+        val soTitulos = paginaAtual.isNotEmpty() && paginaAtual.all(::ehTitulo)
+        if (alturaUsada + elemento.altura > DimensoesA4.ALTURA_CORPO && !soTitulos) fecharPagina()
+        if (alturaUsada + elemento.altura <= DimensoesA4.ALTURA_CORPO) {
+            adicionar(elemento)
             return
         }
-        if (paginaAtual.isNotEmpty()) {
-            fecharPagina()
-        }
-        if (altura <= DimensoesA4.ALTURA_CORPO) {
-            paginaAtual.add(elemento)
-            alturaUsada += altura
-            return
-        }
-        // Elemento isolado maior que o corpo inteiro da página: divide em fatias sem perder texto.
-        val fatias = fatiarElementoGigante(elemento, DimensoesA4.ALTURA_CORPO)
-        fatias.forEach { fatia ->
-            if (paginaAtual.isNotEmpty() && alturaUsada + fatia.altura > DimensoesA4.ALTURA_CORPO) {
+        // Não cabe no espaço de uma página nova: divide em fatias sem perder texto e repete a nota em cada página.
+        val continuacao = (elemento as? ElementoPaginaPdf.CartaoPareado)?.let { tituloDoCartaoFatiado(it, " (continuação)") }
+        val reservado = alturaUsada + (continuacao?.altura ?: 0)
+        fatiarElementoGigante(elemento, DimensoesA4.ALTURA_CORPO - reservado).forEach { fatia ->
+            if (alturaUsada + fatia.altura > DimensoesA4.ALTURA_CORPO) {
                 fecharPagina()
+                continuacao?.let(::adicionar)
             }
-            paginaAtual.add(fatia)
-            alturaUsada += fatia.altura
+            adicionar(fatia)
         }
     }
 
     var indice = 0
     while (indice < elementos.size) {
         val atual = elementos[indice]
-        // Evita cabeçalho de seção órfão no fim da página: mantém junto do primeiro elemento seguinte.
-        val eCabecalhoSecao = atual is ElementoPaginaPdf.Texto && atual.estilo == EstiloTextoPdf.TITULO_SECAO
-        if (eCabecalhoSecao && indice + 1 < elementos.size) {
-            val proximo = elementos[indice + 1]
-            val alturaCombinada = atual.altura + proximo.altura
-            if (paginaAtual.isNotEmpty() && alturaUsada + alturaCombinada > DimensoesA4.ALTURA_CORPO) {
-                fecharPagina()
-            }
+        // Evita título órfão no fim da página: títulos seguidos ficam juntos do primeiro conteúdo.
+        if (ehTitulo(atual) && !paginaAtual.all(::ehTitulo)) {
+            val titulos = elementos.drop(indice).takeWhile(::ehTitulo)
+            val alturaCombinada = titulos.sumOf { it.altura } + (elementos.getOrNull(indice + titulos.size)?.altura ?: 0)
+            if (alturaUsada + alturaCombinada > DimensoesA4.ALTURA_CORPO) fecharPagina()
         }
         adicionarComQuebraSeNecessario(atual)
         indice++
@@ -248,18 +244,16 @@ fun paginarRelatorio(
     return DocumentoPaginado(paginas)
 }
 
-/** Estima o número de páginas A4 para exibição imediata na folha de exportação. */
-fun estimarQuantidadePaginas(
-    relatorio: RelatorioCoaching,
-    secoesSelecionadas: Set<String>,
-): Int = paginarRelatorio(relatorio, secoesSelecionadas).paginas.size
+private fun ehTitulo(elemento: ElementoPaginaPdf): Boolean =
+    elemento is ElementoPaginaPdf.Texto &&
+        (elemento.estilo == EstiloTextoPdf.TITULO_SECAO || elemento.estilo == EstiloTextoPdf.SUBTITULO)
 
 private fun expandirBloco(
     bloco: BlocoRelatorio,
     medidor: MedidorTextoPdf,
 ): List<ElementoPaginaPdf> {
     val largura = DimensoesA4.LARGURA_CONTEUDO
-    val larguraCartao = largura - (ElementoPaginaPdf.CartaoPareado.PADDING_CARTAO * 2)
+    val larguraCartao = largura
     return when (bloco) {
         is BlocoRelatorio.CabecalhoSecao ->
             listOf(
@@ -415,6 +409,20 @@ private fun expandirBloco(
     }
 }
 
+private fun tituloDoCartaoFatiado(
+    cartao: ElementoPaginaPdf.CartaoPareado,
+    sufixo: String = "",
+): ElementoPaginaPdf.Texto {
+    val linhas = cartao.linhasTitulo.ifEmpty { listOf(cartao.tituloEsquerda) }
+    val ultima = listOfNotNull(linhas.last().trimEnd(), cartao.destaqueDireita).joinToString(" · ") + sufixo
+    return ElementoPaginaPdf.Texto(
+        linhas = linhas.dropLast(1) + ultima,
+        estilo = EstiloTextoPdf.SUBTITULO,
+        espacoAntes = 4,
+        espacoDepois = 4,
+    )
+}
+
 private fun fatiarElementoGigante(
     elemento: ElementoPaginaPdf,
     alturaMaxima: Int,
@@ -439,16 +447,6 @@ private fun fatiarElementoGigante(
         }
         is ElementoPaginaPdf.CartaoPareado -> {
             // Caso extremo: cartão individual maior que 1 página inteira; converte em sequência fatiável mantendo o título primeiro.
-            val cabecalho =
-                ElementoPaginaPdf.Texto(
-                    linhas =
-                        listOf(
-                            listOfNotNull(elemento.tituloEsquerda, elemento.destaqueDireita).joinToString(" · "),
-                        ),
-                    estilo = EstiloTextoPdf.SUBTITULO,
-                    espacoAntes = 4,
-                    espacoDepois = 4,
-                )
-            listOf(cabecalho) + elemento.itensInternos.flatMap { fatiarElementoGigante(it, alturaMaxima) }
+            listOf(tituloDoCartaoFatiado(elemento)) + elemento.itensInternos.flatMap { fatiarElementoGigante(it, alturaMaxima) }
         }
     }

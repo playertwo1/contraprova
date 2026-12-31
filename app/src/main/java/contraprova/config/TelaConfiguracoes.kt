@@ -294,7 +294,8 @@ internal fun TelaConfiguracoesInterna(
                             exportarBackup(capturarDadosAtuais(), senha)
                         }
                     withContext(Dispatchers.IO) {
-                        appContext.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                        // "wt" trunca: sem isso, substituir um backup maior deixa sobras e o arquivo não restaura.
+                        appContext.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use {
                             it.write(texto)
                         }
                             ?: error("Não foi possível gravar o arquivo.")

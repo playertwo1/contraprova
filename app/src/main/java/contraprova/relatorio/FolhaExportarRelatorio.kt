@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -37,11 +38,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,10 +92,9 @@ fun FolhaExportarRelatorio(
     val scope = rememberCoroutineScope()
     val tintas = LocalTintas.current
     val estadoFolha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val estado =
-        remember(relatorio.geradoEm, relatorio.nomeArquivoSugerido, context, scope) {
-            EstadoExportacaoRelatorio(relatorio, context, scope)
-        }
+    // Sobrevive à recriação da tela com o seletor de destino aberto: o PDF sai com as seções escolhidas.
+    val secoes = rememberSaveable { mutableStateOf(ArrayList(relatorio.secoesPadrao())) }
+    val estado = remember(context, scope) { EstadoExportacaoRelatorio(relatorio, secoes, context, scope) }
     // O relatório pode ser corrigido com o mesmo nome e horário: a seleção fica, o documento acompanha.
     SideEffect { estado.relatorio = relatorio }
     val salvarDocumento =
@@ -128,10 +131,10 @@ fun FolhaExportarRelatorio(
                     secoesSelecionadas = estado.secoesSelecionadas,
                 )
                 val rotuloPaginas =
-                    if (estado.paginasEstimadas == 1) {
+                    if (estado.totalPaginas == 1) {
                         "Prévia · 1 página A4"
                     } else {
-                        "Prévia · ${estado.paginasEstimadas} páginas A4"
+                        "Prévia · ${estado.totalPaginas} páginas A4"
                     }
                 Text(
                     text = rotuloPaginas,
@@ -182,7 +185,10 @@ fun FolhaExportarRelatorio(
                                 text = texto,
                                 style = Escala.apoio,
                                 color = if (estado.statusErro) tintas.tinta else tintas.azulTexto,
-                                modifier = Modifier.padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 12.dp),
+                                modifier =
+                                    Modifier
+                                        .padding(start = MARGEM_TELA, end = MARGEM_TELA, bottom = 12.dp)
+                                        .semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
                     }
@@ -211,12 +217,13 @@ fun FolhaExportarRelatorio(
 @Stable
 private class EstadoExportacaoRelatorio(
     relatorioInicial: RelatorioCoaching,
+    private val secoes: MutableState<ArrayList<String>>,
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
     var relatorio by mutableStateOf(relatorioInicial)
-    var secoesSelecionadas by mutableStateOf(relatorioInicial.secoesPadrao())
-        private set
+    val secoesSelecionadas: Set<String>
+        get() = secoes.value.toSet()
     var processando by mutableStateOf(false)
         private set
     var mensagemStatus by mutableStateOf<String?>(null)
@@ -224,7 +231,7 @@ private class EstadoExportacaoRelatorio(
     var statusErro by mutableStateOf(false)
         private set
 
-    val paginasEstimadas by derivedStateOf { estimarQuantidadePaginas(relatorio, secoesSelecionadas) }
+    val totalPaginas by derivedStateOf { RenderizadorPdfAndroid.contarPaginas(relatorio, secoesSelecionadas) }
     val textoPrevia by derivedStateOf { formatarTextoResumo(relatorio, secoesSelecionadas) }
 
     val podeExportar: Boolean
@@ -234,7 +241,7 @@ private class EstadoExportacaoRelatorio(
         id: String,
         ativo: Boolean,
     ) {
-        secoesSelecionadas = if (ativo) secoesSelecionadas + id else secoesSelecionadas - id
+        secoes.value = ArrayList(if (ativo) secoesSelecionadas + id else secoesSelecionadas - id)
         mensagemStatus = null
     }
 
@@ -259,20 +266,20 @@ private class EstadoExportacaoRelatorio(
                         RenderizadorPdfAndroid.gerarBytes(relatorio, secoesSelecionadas)
                     }
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { saida ->
+                    // "wt" trunca: sem isso, substituir um PDF maior deixa sobras do antigo no fim do arquivo.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { saida ->
                         saida.write(bytes)
                         saida.flush()
                     } ?: error("Não foi possível abrir o destino escolhido.")
                 }
                 statusErro = false
                 mensagemStatus = "PDF salvo localmente."
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
-                RegistroFalhas.registrar("salvar relatório pdf", e)
-                withContext(Dispatchers.IO) {
+                withContext(NonCancellable + Dispatchers.IO) {
                     runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
                 }
+                if (e is CancellationException) throw e
+                RegistroFalhas.registrar("salvar relatório pdf", e)
                 statusErro = true
                 mensagemStatus = "Não foi possível concluir o PDF. Verifique o espaço disponível e tente novamente."
             } finally {
