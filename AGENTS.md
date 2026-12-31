@@ -23,6 +23,9 @@
 - `contraprova.ia`: `Conta`, `EstadoConta`, `ProvedorIa`, `Papel` e `ErroIa`.
 - `contraprova.dados`: `ConfigApp`, `MODELOS_PADRAO` e `RepositorioConfig`.
 - `contraprova.conta`: `TelaConta`.
+- `contraprova.abertura`: abertura e primeiros passos.
+- `contraprova.clientes`: elenco, situações e preparo do encontro.
+- `contraprova.conversa`: conversa, replay e avaliação; `Dificuldade.kt` (níveis) e `Rubricas.kt` (réguas).
 - `contraprova.config`: `TelaConfiguracoes`.
 - `contraprova.diagnostico`: `TelaTesteIa`.
 - `contraprova.ui`: tema, tintas, tipografia, movimento e componentes de tela. Use-os antes de criar estilo novo; vermelho é o outro lado, nunca erro.
