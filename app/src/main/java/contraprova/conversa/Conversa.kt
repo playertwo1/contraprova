@@ -190,6 +190,9 @@ val EMOCOES_CLIENTE: List<String> =
     val reescrita: String? = null,
 )
 
+/** Origem da sessão de conversa: a partir de um [Caso] de crédito ou de um encontro fixo sem caso (C24.1). */
+@Serializable enum class OrigemConversa { CASO, ENCONTRO }
+
 /** [total] de 0 a 100, calculado pelo app. */
 @Serializable data class AvaliacaoConversa(
     val criterios: List<NotaCriterioConversa>,
@@ -199,11 +202,15 @@ val EMOCOES_CLIENTE: List<String> =
     val avaliadaEm: Long,
     /** Ids (até 3) das falas da sessão que sustentam o resumo. Vazio em avaliações antigas e quando nenhuma fala foi citada. */
     val resumoMensagens: List<String> = emptyList(),
+    /** Em encontros (C24.6), indica se a missão da situação foi cumprida, separado da nota. Nulo em conversas de caso e avaliações antigas. */
+    val missaoCumprida: Boolean? = null,
+    /** Explicação curta sobre o cumprimento da missão em encontros (C24.6). Nulo em conversas de caso e avaliações antigas. */
+    val justificativaMissao: String? = null,
 )
 
 @Serializable data class SessaoConversa(
     val id: String,
-    val casoId: String,
+    val casoId: String = "",
     val persona: PersonaCliente? = null,
     val mensagens: List<Mensagem> = emptyList(),
     val fatosRevelados: List<String> = emptyList(),
@@ -229,7 +236,24 @@ val EMOCOES_CLIENTE: List<String> =
     val estadoMental: EstadoMentalCliente? = null,
     /** Histórico de variações de confiança para o replay (C28.5/C28.8). Nunca vai para o avaliador. */
     val mudancasConfianca: List<MudancaConfianca> = emptyList(),
-)
+    /** Origem da conversa (C24.1). Padrão CASO para retrocompatibilidade com sessões e backups antigos. */
+    val origem: OrigemConversa = OrigemConversa.CASO,
+    /** Identificador do cliente do elenco em encontros (C24.1). Nulo em conversas de caso. */
+    val clienteId: String? = null,
+    /** Identificador da situação em encontros (C24.1). Nulo em conversas de caso. */
+    val situacaoId: String? = null,
+    /** Nível escolhido no preparo do encontro (1..5, C24.1/C24.5). Nulo em conversas de caso. */
+    val nivelEncontro: Int? = null,
+    /** Versão do catálogo embarcado usado ao criar o encontro (C24.1/C24.2). Nulo em conversas de caso. */
+    val versaoConteudo: Int? = null,
+    /** Se o botão de dica do treinador está habilitado na conversa (C24.5). Padrão true para sessões antigas. */
+    val treinadorLigado: Boolean = true,
+    /** Índice (0..2) da abertura sorteada para este encontro, evitando repetição no encontro seguinte (C24.9). */
+    val aberturaIndice: Int? = null,
+) {
+    /** True quando a sessão é um encontro com cliente do elenco sem [Caso] de crédito. */
+    val ehEncontro: Boolean get() = origem == OrigemConversa.ENCONTRO
+}
 
 /** Versão conjunta dos prompts do modo Conversa: muda quando qualquer motor muda a sua. */
 const val VERSAO_PROMPT_CONVERSA = "${ClienteVirtualIa.VERSAO_PROMPT}+${AvaliadorConversaIa.VERSAO_PROMPT}"
