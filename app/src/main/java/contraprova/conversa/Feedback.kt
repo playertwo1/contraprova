@@ -130,9 +130,31 @@ private fun repetirCom(
     novoId: String,
     agora: Long,
 ): SessaoConversa {
+    val origem = original.mensagens.take(quantas)
+    val mapaIds = mutableMapOf<String, String>()
     val copiadas =
-        original.mensagens.take(quantas).mapIndexed { i, mensagem ->
-            mensagem.copy(id = "$novoId-$i")
+        origem.mapIndexed { i, mensagem ->
+            val idNovo = "$novoId-$i"
+            mapaIds[mensagem.id] = idNovo
+            mensagem.copy(id = idNovo)
+        }
+    val mudancasCopiadas =
+        original.mudancasConfianca.mapNotNull { mudanca ->
+            val novoGerente = mapaIds[mudanca.mensagemGerenteId] ?: return@mapNotNull null
+            val novoCliente = mapaIds[mudanca.mensagemClienteId] ?: return@mapNotNull null
+            mudanca.copy(mensagemGerenteId = novoGerente, mensagemClienteId = novoCliente)
+        }
+    val ultimaCliente = copiadas.lastOrNull { it.autor == Autor.CLIENTE }
+    val humorCopiado = ultimaCliente?.humor?.takeIf(String::isNotBlank) ?: "neutro"
+    val estadoCopiado =
+        if (original.estadoMental != null || ultimaCliente?.confiancaApos != null || mudancasCopiadas.isNotEmpty()) {
+            EstadoMentalCliente(
+                confianca = (ultimaCliente?.confiancaApos ?: CONFIANCA_INICIAL).coerceIn(CONFIANCA_MINIMA, CONFIANCA_MAXIMA),
+                emocao = humorCopiado,
+                preocupacaoAberta = ultimaCliente?.preocupacaoApos,
+            )
+        } else {
+            null
         }
     return SessaoConversa(
         id = novoId,
@@ -140,7 +162,7 @@ private fun repetirCom(
         persona = original.persona,
         mensagens = copiadas,
         fatosRevelados = copiadas.flatMap { it.fatosRevelados }.distinct(),
-        humor = "neutro",
+        humor = humorCopiado,
         encerramento = null,
         avaliacao = null,
         criadaEm = agora,
@@ -150,5 +172,7 @@ private fun repetirCom(
         casoReferenciaId = original.casoReferenciaId,
         tentativaDe = original.id,
         dicasUsadas = 0,
+        estadoMental = estadoCopiado,
+        mudancasConfianca = mudancasCopiadas,
     )
 }

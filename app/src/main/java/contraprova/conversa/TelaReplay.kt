@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
 import contraprova.ui.BotaoContorno
+import contraprova.ui.BotaoTexto
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.Etiqueta
@@ -48,6 +49,48 @@ import contraprova.ui.Tela
 import contraprova.ui.TopoTela
 import contraprova.ui.archivo
 import java.util.UUID
+
+/** Resumo da mudança de confiança associada a uma fala do gerente ou do cliente no replay. */
+internal data class ResumoMudancaReplay(
+    val titulo: String,
+    val detalhe: String,
+    val mensagemGerenteId: String,
+    val indiceFalaGerente: Int,
+)
+
+/** Encontra e resume a mudança de confiança ligada à fala, sem dependência de Compose. */
+internal fun resumoMudancaConfianca(
+    sessao: SessaoConversa,
+    mensagemId: String,
+): ResumoMudancaReplay? {
+    val mudanca =
+        sessao.mudancasConfianca.firstOrNull {
+            it.mensagemGerenteId == mensagemId || it.mensagemClienteId == mensagemId
+        } ?: return null
+    val gerente = sessao.mensagens.firstOrNull { it.id == mudanca.mensagemGerenteId && it.autor == Autor.GERENTE } ?: return null
+    val indiceGerente = sessao.mensagens.takeWhile { it.id != gerente.id }.count { it.autor == Autor.GERENTE } + 1
+    val gerenteAtual = mudanca.mensagemGerenteId == mensagemId
+    val direcao =
+        when {
+            mudanca.para > mudanca.de -> "subiu"
+            mudanca.para < mudanca.de -> "caiu"
+            else -> "ficou estável"
+        }
+    val efeito =
+        when {
+            mudanca.para > mudanca.de -> "elevou"
+            mudanca.para < mudanca.de -> "reduziu"
+            else -> "manteve"
+        }
+    val contexto = if (gerenteAtual) "Esta fala $efeito a confiança do cliente" else "Após sua fala #$indiceGerente"
+    val detalhe = listOfNotNull(contexto, mudanca.motivo.takeIf { it.isNotBlank() }).joinToString(" · ")
+    return ResumoMudancaReplay(
+        titulo = "Confiança $direcao (${mudanca.de}→${mudanca.para})",
+        detalhe = detalhe,
+        mensagemGerenteId = mudanca.mensagemGerenteId,
+        indiceFalaGerente = indiceGerente,
+    )
+}
 
 /** Pesos proporcionais ao tamanho (em palavras, mínimo 1) para a coluna lateral de falas do replay. */
 internal fun pesosBlocosReplay(mensagens: List<Mensagem>): List<Float> = mensagens.map { mensagem -> contarPalavras(mensagem.texto).coerceAtLeast(1).toFloat() }
@@ -161,6 +204,7 @@ fun TelaReplay(
                         val corBloco = if (mensagem.autor == Autor.GERENTE) tintas.azul else tintas.vermelho
                         val quem = if (mensagem.autor == Autor.GERENTE) "você" else "cliente"
                         val palavras = contarPalavras(mensagem.texto)
+                        val mudanca = resumoMudancaConfianca(sessao, mensagem.id)
                         Box(
                             Modifier
                                 .weight(pesos[indice])
@@ -174,7 +218,10 @@ fun TelaReplay(
                                 .semantics {
                                     selected = selecionada
                                     contentDescription =
-                                        "Fala ${indice + 1} de ${mensagens.size}, $quem, ${formatarPalavras(palavras)}"
+                                        buildString {
+                                            append("Fala ${indice + 1} de ${mensagens.size}, $quem, ${formatarPalavras(palavras)}")
+                                            mudanca?.let { append(". ${it.titulo}. ${it.detalhe}") }
+                                        }
                                 },
                         )
                     }
@@ -209,6 +256,23 @@ fun TelaReplay(
                                 lineHeight = 32.sp,
                             ),
                     )
+
+                    resumoMudancaConfianca(sessao, atual.id)?.let { mudanca ->
+                        Etiqueta(mudanca.titulo)
+                        Apoio(mudanca.detalhe, estilo = Escala.apoio)
+                        if (atual.autor == Autor.CLIENTE) {
+                            BotaoTexto(
+                                onClick = {
+                                    val indiceGerente = mensagens.indexOfFirst { it.id == mudanca.mensagemGerenteId }
+                                    if (indiceGerente >= 0) indiceAtual = indiceGerente
+                                },
+                                modifier =
+                                    Modifier.semantics {
+                                        contentDescription = "Ir para fala ${mudanca.indiceFalaGerente} do gerente, que causou: ${mudanca.titulo}"
+                                    },
+                            ) { Text("Ver fala do gerente #${mudanca.indiceFalaGerente}") }
+                        }
+                    }
 
                     if (entrega?.alertaMonologo == true) {
                         Etiqueta("Monólogo longo · ${formatarDetalheEntregaTurno(entrega)}")
