@@ -13,7 +13,8 @@
 - APK debug: `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`)
 - Testes instrumentados: `./gradlew :app:assembleDebugAndroidTest` (Windows: `gradlew.bat :app:assembleDebugAndroidTest`)
 - Instrumentados em aparelho físico: gere com `./gradlew -PappTeste :app:assembleDebug :app:assembleDebugAndroidTest`, que instala `contraprova.android.teste` ao lado do app publicado. Nunca instale o debug comum no celular: ele exige desinstalar o app e os testes limpam conta e dados.
-- Verificação completa (paridade com CI): `./gradlew --no-daemon ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`
+- Testes Python dos scripts: `python3 -m unittest discover -s scripts -p "test_*.py" -v` (Windows: `python -m unittest discover -s scripts -p "test_*.py" -v`)
+- Verificação completa (paridade com CI): `python3 -m unittest discover -s scripts -p "test_*.py" -v && ./gradlew --no-daemon ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`
 
 ## Release e verificação em CI
 - O workflow `.github/workflows/release.yml` valida os segredos de assinatura (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) antes de decodificar o keystore, executa `:app:testDebugUnitTest` e `:app:assembleRelease`, verifica a assinatura do APK com `apksigner verify --verbose`, gera `SHA256SUMS.txt`, publica ambos no artefato `contraprova-release`, gera atestação de proveniência SLSA via `actions/attest-build-provenance` e remove o keystore temporário em `$RUNNER_TEMP` com `if: always()`.
