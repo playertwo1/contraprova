@@ -42,14 +42,16 @@ fun LinhaIr(
     destaque: String? = null,
     valor: String? = null,
     fio: Boolean = true,
+    enabled: Boolean = true,
     recuo: PaddingValues = PaddingValues(horizontal = MARGEM_TELA, vertical = 12.dp),
     antes: (@Composable () -> Unit)? = null,
 ) = Column(modifier.fillMaxWidth()) {
     if (fio) Fio()
+    val corDesabilitada = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(recuo),
         Arrangement.spacedBy(14.dp),
@@ -57,14 +59,39 @@ fun LinhaIr(
     ) {
         antes?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
-            apoio?.let { Text(it, color = LocalTintas.current.tinta2, style = Escala.apoio) }
-            destaque?.let { Text(it, color = LocalTintas.current.azulTexto, style = Escala.apoio.copy(fontFamily = archivo(640))) }
+            Text(
+                titulo,
+                color = if (enabled) Color.Unspecified else corDesabilitada,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            apoio?.let {
+                Text(
+                    it,
+                    color = if (enabled) LocalTintas.current.tinta2 else corDesabilitada,
+                    style = Escala.apoio,
+                )
+            }
+            destaque?.let {
+                Text(
+                    it,
+                    color = if (enabled) LocalTintas.current.azulTexto else corDesabilitada,
+                    style = Escala.apoio.copy(fontFamily = archivo(640)),
+                )
+            }
         }
         if (valor == null) {
-            Icon(IconesContraprova.SetaDireita, contentDescription = null, Modifier.size(22.dp))
+            Icon(
+                IconesContraprova.SetaDireita,
+                contentDescription = null,
+                Modifier.size(22.dp),
+                tint = if (enabled) LocalContentColor.current else corDesabilitada,
+            )
         } else {
-            Text(valor, style = MaterialTheme.typography.displaySmall)
+            Text(
+                valor,
+                color = if (enabled) Color.Unspecified else corDesabilitada,
+                style = MaterialTheme.typography.displaySmall,
+            )
         }
     }
 }

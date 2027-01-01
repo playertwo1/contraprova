@@ -11,6 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -412,6 +417,138 @@ class TelaContaComposeTest {
         assertEquals(1, concluidos)
     }
 
+    @Test
+    fun recriacaoDeComposicaoPreservaFormularioChaveEVisibilidade() {
+        var exibirTela by mutableStateOf(true)
+        val conta = ContaFicticia()
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                if (exibirTela) {
+                    TelaConta(
+                        conta = conta,
+                        onConcluido = {},
+                        onVoltar = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Chave da OpenAI").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Chave de API")
+            .performScrollTo()
+            .performTextInput("sk-chave-visivel")
+        compose
+            .onNodeWithContentDescription("Mostrar Chave de API")
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Ocultar Chave de API").assertIsDisplayed()
+        compose.onNodeWithText("sk-chave-visivel").assertIsDisplayed()
+
+        // Simula recriação da tela preservando o ViewModelStore da Activity.
+        compose.runOnUiThread { exibirTela = false }
+        compose.waitForIdle()
+        compose.runOnUiThread { exibirTela = true }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Ocultar chave de API").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ocultar Chave de API").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("sk-chave-visivel").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun operacaoEmAndamentoSobreviveRecriacaoExibeProgressoMantemAltura64dpEAnunciaAviso() {
+        val gateSair = CompletableDeferred<Boolean>()
+        var exibirTela by mutableStateOf(true)
+        var concluidos = 0
+        val conta =
+            ContaFicticia(
+                estadoAtual = EstadoConta.CHATGPT,
+                aoSair = { gateSair.await() },
+            )
+        val gemini = ContaGeminiFicticia()
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                if (exibirTela) {
+                    TelaConta(
+                        conta = conta,
+                        onConcluido = { concluidos++ },
+                        onVoltar = {},
+                        contaGemini = gemini,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Sair").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose
+            .onNodeWithText("Saindo da conta OpenAI…")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose
+            .onNodeWithText("Google AI Studio")
+            .performScrollTo()
+            .assertIsNotEnabled()
+            .assertHeightIsAtLeast(64.dp)
+
+        // Simula rotação/recriação enquanto a revogação remota está em andamento.
+        compose.runOnUiThread { exibirTela = false }
+        compose.waitForIdle()
+        compose.runOnUiThread { exibirTela = true }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Saindo da conta OpenAI…").performScrollTo().assertIsDisplayed()
+
+        gateSair.complete(false)
+        compose.waitForIdle()
+
+        assertEquals(1, concluidos)
+        compose
+            .onNodeWithText(ContaViewModel.AVISO_REVOGACAO_NAO_CONFIRMADA)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test
+    fun erroAoSalvarChaveExibeSupportingTextComLiveRegionPolite() {
+        val conta =
+            ContaFicticia(
+                aoDefinirChave = { throw IllegalStateException("erro cifragem") },
+            )
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaConta(
+                    conta = conta,
+                    onConcluido = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Chave da OpenAI").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Chave de API")
+            .performScrollTo()
+            .performTextInput("chave-erro")
+        compose.onNodeWithText("Salvar chave de API").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose
+            .onNodeWithText(ContaViewModel.ERRO_GENERICO_CONTA)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     private class RepoConfigFalso(
         var atual: ConfigApp = ConfigApp(),
         private val aoCarregar: suspend () -> Unit = {},
@@ -443,9 +580,10 @@ class TelaContaComposeTest {
     }
 
     private class ContaFicticia(
-        private val estadoAtual: EstadoConta = EstadoConta.DESCONECTADA,
+        private var estadoAtual: EstadoConta = EstadoConta.DESCONECTADA,
         private val aoEntrar: suspend () -> Unit = {},
         private val aoDefinirChave: suspend (String) -> Unit = {},
+        private val aoSair: suspend () -> Boolean = { true },
     ) : Conta {
         override fun estado(): EstadoConta = estadoAtual
 
@@ -456,7 +594,11 @@ class TelaContaComposeTest {
             abrirNavegador: (Uri) -> Unit,
         ) = aoEntrar()
 
-        override suspend fun sair(): Boolean = true
+        override suspend fun sair(): Boolean {
+            val revogada = aoSair()
+            estadoAtual = EstadoConta.DESCONECTADA
+            return revogada
+        }
 
         override suspend fun credencialParaUso(): CredencialIa = CredencialIa("token-ficticio", true)
     }
