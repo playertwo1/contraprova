@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Testes dos scripts Python
+        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

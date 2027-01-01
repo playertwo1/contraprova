@@ -4,6 +4,18 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
+if [ -n "$(git diff --cached --name-only -- 'scripts/*.py')" ]; then
+  if command -v python3 >/dev/null 2>&1 && python3 --version >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+  elif command -v python >/dev/null 2>&1 && python --version >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+  else
+    echo "Erro: Python não encontrado (python3/python) para executar os testes de scripts/*.py." >&2
+    exit 1
+  fi
+  "$PYTHON_BIN" -m unittest discover -s scripts -p "test_*.py" -v
+fi
+
 case "$(uname -s 2>/dev/null || echo "")" in
   MINGW*|MSYS*|CYGWIN*)
     exec cmd.exe //c gradlew.bat --no-daemon ktlintCheck
