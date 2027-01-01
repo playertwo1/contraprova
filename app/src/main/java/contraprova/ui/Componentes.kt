@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -97,6 +101,55 @@ fun Cartao(
     }
 }
 
+/** Agrupa opções de escolha única para que leitores de tela anunciem o contexto do grupo. */
+@Composable
+fun GrupoSelecionavel(
+    modifier: Modifier = Modifier,
+    espaco: Dp = Espacamento.sm,
+    conteudo: @Composable ColumnScope.() -> Unit,
+) = Column(
+    modifier = modifier.selectableGroup(),
+    verticalArrangement = Arrangement.spacedBy(espaco),
+    content = conteudo,
+)
+
+/** Cartão de opção única dentro de um [GrupoSelecionavel]. Expõe papel de rádio e estado selecionado. */
+@Composable
+fun CartaoSelecionavel(
+    selecionado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    cor: Color = if (selecionado) LocalTintas.current.azulClaro else LocalTintas.current.papel,
+    borda: BorderStroke =
+        BorderStroke(
+            if (selecionado) 2.dp else 1.dp,
+            if (selecionado) LocalTintas.current.azul else LocalTintas.current.fio,
+        ),
+    recuo: Dp = Espacamento.lg,
+    espaco: Dp = Espacamento.sm,
+    conteudo: @Composable ColumnScope.() -> Unit,
+) {
+    val forma = RoundedCornerShape(Raios.papel)
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(forma)
+                .selectable(
+                    selected = selecionado,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                ),
+        shape = forma,
+        color = cor,
+        border = borda,
+    ) {
+        Column(Modifier.padding(recuo), verticalArrangement = Arrangement.spacedBy(espaco), content = conteudo)
+    }
+}
+
 /** Itens lado a lado que quebram de linha quando falta largura. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -126,7 +179,7 @@ fun ChipEscolha(
         selected = marcado,
         onClick = onClick,
         label = { Text(rotulo) },
-        modifier = modifier.heightIn(min = 40.dp),
+        modifier = modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
         enabled = enabled,
         shape = RoundedCornerShape(Raios.escolha),
         colors =
