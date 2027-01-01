@@ -1,7 +1,6 @@
 package contraprova.clientes
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import contraprova.conversa.Autor
 import contraprova.conversa.ClienteElenco
@@ -31,12 +34,13 @@ import contraprova.conversa.parEncontroPermitido
 import contraprova.conversa.regrasNivel
 import contraprova.ui.Apoio
 import contraprova.ui.Botao
-import contraprova.ui.Cartao
+import contraprova.ui.CartaoSelecionavel
 import contraprova.ui.ChipEscolha
 import contraprova.ui.Escala
 import contraprova.ui.Espacamento
 import contraprova.ui.Fileira
 import contraprova.ui.Fio
+import contraprova.ui.GrupoSelecionavel
 import contraprova.ui.LinhaLigaDesliga
 import contraprova.ui.LocalTintas
 import contraprova.ui.MARGEM_TELA
@@ -195,17 +199,18 @@ internal fun TelaPrepararEncontro(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Espacamento.sm)) {
                 Secao("Escolha a situação")
-                permitidas.forEach { situacao ->
-                    val selecionada = situacao.id == situacaoSelecionadaId
-                    Cartao(
-                        cor = if (selecionada) tintas.azulClaro else tintas.papel,
-                        borda = BorderStroke(if (selecionada) 2.dp else 1.dp, if (selecionada) tintas.azul else tintas.fio),
-                        onClick = { situacaoSelecionadaId = situacao.id },
-                    ) {
-                        Text(situacao.nome, style = Escala.titulo3)
-                        Text(situacao.contexto, style = Escala.corpo)
-                        Text("Missão: ${situacao.missao}", color = tintas.azulTexto, style = Escala.apoio)
-                        Apoio(textoQuemAbre(situacao.quemFalaPrimeiro))
+                GrupoSelecionavel(espaco = Espacamento.sm) {
+                    permitidas.forEach { situacao ->
+                        val selecionada = situacao.id == situacaoSelecionadaId
+                        CartaoSelecionavel(
+                            selecionado = selecionada,
+                            onClick = { situacaoSelecionadaId = situacao.id },
+                        ) {
+                            Text(situacao.nome, style = Escala.titulo3)
+                            Text(situacao.contexto, style = Escala.corpo)
+                            Text("Missão: ${situacao.missao}", color = tintas.azulTexto, style = Escala.apoio)
+                            Apoio(textoQuemAbre(situacao.quemFalaPrimeiro))
+                        }
                     }
                 }
             }
@@ -228,16 +233,19 @@ internal fun TelaPrepararEncontro(
 
             Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
                 Secao("Nível")
-                Fileira {
-                    (1..5).forEach { opcao ->
-                        ChipEscolha(
-                            rotulo = "$opcao",
-                            marcado = nivel == opcao,
-                            onClick = { nivel = opcao },
-                        )
+                GrupoSelecionavel {
+                    Fileira {
+                        (1..5).forEach { opcao ->
+                            ChipEscolha(
+                                rotulo = "$opcao",
+                                marcado = nivel == opcao,
+                                onClick = { nivel = opcao },
+                                modifier = Modifier.semantics { contentDescription = "Nível $opcao de 5" },
+                            )
+                        }
                     }
                 }
-                Apoio(resumoNivel(nivel))
+                Apoio(resumoNivel(nivel), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
 
             Fio()

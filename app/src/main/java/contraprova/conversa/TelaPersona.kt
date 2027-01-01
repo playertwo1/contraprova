@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -24,7 +25,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,12 +48,14 @@ import contraprova.ui.Espacamento
 import contraprova.ui.EsperaCancelavel
 import contraprova.ui.Fileira
 import contraprova.ui.Fio
+import contraprova.ui.GrupoSelecionavel
 import contraprova.ui.LocalTintas
 import contraprova.ui.MARGEM_TELA
 import contraprova.ui.PainelErroIa
 import contraprova.ui.PainelErroLocal
 import contraprova.ui.ParDeBotoes
 import contraprova.ui.Raios
+import contraprova.ui.Registrando
 import contraprova.ui.Secao
 import contraprova.ui.Tela
 import contraprova.ui.TopoTela
@@ -229,9 +234,24 @@ fun TelaPersona(
                         }
                         Botao(
                             onClick = ::comecar,
-                            modifier = Modifier.weight(1f),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .semantics {
+                                        if (salvandoNivel) {
+                                            liveRegion = LiveRegionMode.Polite
+                                        }
+                                    },
                             enabled = !carregando && !salvandoNivel,
-                        ) { Text("Começar") }
+                        ) {
+                            if (salvandoNivel) {
+                                Registrando(Modifier.size(18.dp))
+                                Spacer(Modifier.width(Espacamento.sm))
+                                Text("Salvando…")
+                            } else {
+                                Text("Começar")
+                            }
+                        }
                     }
                 }
             } else {
@@ -307,17 +327,19 @@ fun TelaPersona(
             if (persona != null && podePersonalizar) {
                 Column(verticalArrangement = Arrangement.spacedBy(Espacamento.xs)) {
                     Secao("Nível de dificuldade")
-                    Fileira(entreLinhas = Espacamento.xs) {
-                        (1..5).forEach { opcao ->
-                            ChipEscolha(
-                                "Nível $opcao",
-                                nivel == opcao,
-                                { nivel = opcao },
-                                enabled = !carregando && !salvandoNivel,
-                            )
+                    GrupoSelecionavel {
+                        Fileira(entreLinhas = Espacamento.xs) {
+                            (1..5).forEach { opcao ->
+                                ChipEscolha(
+                                    "Nível $opcao",
+                                    nivel == opcao,
+                                    { nivel = opcao },
+                                    enabled = !carregando && !salvandoNivel,
+                                )
+                            }
                         }
                     }
-                    Apoio(resumoNivel(nivel))
+                    Apoio(resumoNivel(nivel), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (erroNivel) {
                         PainelErroLocal("Não foi possível salvar o nível. Toque em Começar para tentar de novo.")
                     }
@@ -331,20 +353,22 @@ fun TelaPersona(
                         "Prefere outro tipo de pessoa?",
                         style = Escala.corpo.copy(fontFamily = archivo(640)),
                     )
-                    Fileira(entreLinhas = Espacamento.xs) {
-                        ChipEscolha(
-                            "Aleatório",
-                            temperamentoEscolhido == null,
-                            { temperamentoEscolhido = null },
-                            enabled = !carregando && !salvandoNivel,
-                        )
-                        TEMPERAMENTOS_PERSONA.forEach { opcao ->
+                    GrupoSelecionavel {
+                        Fileira(entreLinhas = Espacamento.xs) {
                             ChipEscolha(
-                                opcao,
-                                temperamentoEscolhido == opcao,
-                                { temperamentoEscolhido = opcao },
+                                "Aleatório",
+                                temperamentoEscolhido == null,
+                                { temperamentoEscolhido = null },
                                 enabled = !carregando && !salvandoNivel,
                             )
+                            TEMPERAMENTOS_PERSONA.forEach { opcao ->
+                                ChipEscolha(
+                                    opcao,
+                                    temperamentoEscolhido == opcao,
+                                    { temperamentoEscolhido = opcao },
+                                    enabled = !carregando && !salvandoNivel,
+                                )
+                            }
                         }
                     }
                     OutlinedTextField(

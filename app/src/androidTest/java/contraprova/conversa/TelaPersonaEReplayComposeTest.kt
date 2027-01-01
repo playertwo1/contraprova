@@ -4,7 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -16,6 +25,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import contraprova.caso.Balanco
 import contraprova.caso.Caso
 import contraprova.caso.Dre
@@ -23,6 +35,7 @@ import contraprova.caso.Empresa
 import contraprova.caso.FluxoCaixa
 import contraprova.caso.Nivel
 import contraprova.caso.Pedido
+import contraprova.clientes.resumoNivel
 import contraprova.dados.ModoTema
 import contraprova.ia.ErroIa
 import contraprova.ia.TipoErroIa
@@ -528,6 +541,129 @@ class TelaPersonaEReplayComposeTest {
         compose.waitForIdle()
         assertEquals(1, recebidas.size)
         assertEquals(personaPronta, recebidas.single().persona)
+    }
+
+    @Test
+    fun telaPersonaExpoeGruposSelecionaveisLiveRegionEChipsDe48dp() {
+        val comPersona = sessaoSemPersona().copy(persona = personaFicticia(), nivelDificuldade = 2)
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = comPersona,
+                    gerador =
+                        object : GeradorPersona {
+                            override suspend fun gerar(caso: Caso): PersonaCliente = error("Não esperado")
+                        },
+                    arquivo = ArquivoConversasEmMemoria(),
+                    onSessao = {},
+                    onComecar = {},
+                    onVoltar = {},
+                )
+            }
+        }
+
+        val emGrupoSelecionavel = hasParent(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        val chipNivel2 =
+            compose
+                .onNode(hasText("Nível 2") and emGrupoSelecionavel)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertIsSelected()
+        val boundsNivel2 = chipNivel2.getUnclippedBoundsInRoot()
+        assertTrue("Chip de nível deve ter altura mínima de 48 dp", boundsNivel2.height >= 48.dp)
+        assertTrue("Chip de nível deve ter largura mínima de 48 dp", boundsNivel2.width >= 48.dp)
+
+        compose
+            .onNodeWithText(resumoNivel(2))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+
+        compose
+            .onNode(hasText("Nível 4") and emGrupoSelecionavel)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
+
+        compose
+            .onNodeWithText(resumoNivel(4))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+
+        val chipAleatorio =
+            compose
+                .onNode(hasText("Aleatório") and emGrupoSelecionavel)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertIsSelected()
+        val boundsAleatorio = chipAleatorio.getUnclippedBoundsInRoot()
+        assertTrue("Chip de temperamento deve ter altura mínima de 48 dp", boundsAleatorio.height >= 48.dp)
+        assertTrue("Chip de temperamento deve ter largura mínima de 48 dp", boundsAleatorio.width >= 48.dp)
+
+        compose
+            .onNode(hasText(TEMPERAMENTOS_PERSONA.first()) and emGrupoSelecionavel)
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
+    }
+
+    @Test
+    fun telaPersonaMostraEstadoSalvandoNoBotaoComecarEnquantoPersisteNivel() {
+        val liberacaoSalvar = CompletableDeferred<Unit>()
+        val comPersona = sessaoSemPersona().copy(persona = personaFicticia(), nivelDificuldade = 2)
+        var iniciada: SessaoConversa? = null
+        val arquivo =
+            object : ArquivoConversas {
+                private var salva: SessaoConversa? = comPersona
+
+                override suspend fun salvar(sessao: SessaoConversa) {
+                    liberacaoSalvar.await()
+                    salva = sessao
+                }
+
+                override suspend fun buscar(id: String): SessaoConversa? = salva?.takeIf { it.id == id }
+
+                override suspend fun listar(): List<SessaoConversa> = listOfNotNull(salva)
+
+                override suspend fun doCaso(casoId: String): SessaoConversa? = salva?.takeIf { it.casoId == casoId }
+            }
+
+        compose.setContent {
+            ContraprovaTema(ModoTema.CLARO) {
+                TelaPersona(
+                    caso = casoFicticio(),
+                    inicial = comPersona,
+                    gerador =
+                        object : GeradorPersona {
+                            override suspend fun gerar(caso: Caso): PersonaCliente = error("Não esperado")
+                        },
+                    arquivo = arquivo,
+                    onSessao = {},
+                    onComecar = { iniciada = it },
+                    onVoltar = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Nível 4").performScrollTo().performClick()
+        compose.onNodeWithText("Começar").performClick()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Salvando…").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNodeWithText("Salvando…")
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+        assertNull(iniciada)
+
+        liberacaoSalvar.complete(Unit)
+        compose.waitUntil(5_000) { iniciada != null }
+        assertEquals(4, iniciada?.nivelDificuldade)
     }
 
     private class ArquivoConversasEmMemoria : ArquivoConversas {
