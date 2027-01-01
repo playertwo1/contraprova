@@ -7,33 +7,32 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -41,19 +40,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import contraprova.dados.ConfigApp
-import contraprova.dados.RegistroFalhas
 import contraprova.dados.RepositorioConfig
 import contraprova.dados.TipoProvedorIa
-import contraprova.dados.alinharPapeisAoConectar
-import contraprova.dados.aplicarProvedorEmTodos
 import contraprova.ia.Conta
 import contraprova.ia.ContaGemini
-import contraprova.ia.ErroIa
 import contraprova.ia.EstadoConta
 import contraprova.ui.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,85 +57,54 @@ fun TelaConta(
     repositorioConfig: RepositorioConfig? = null,
     aoAlterarConfig: (ConfigApp) -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val loginVm = viewModel(key = "login-conta") { LoginContaViewModel(conta) }
+    val vm =
+        viewModel(key = "conta") {
+            ContaViewModel(
+                conta = conta,
+                contaGemini = contaGemini,
+                repositorioConfig = repositorioConfig,
+            )
+        }
     DisposableEffect(lifecycleOwner) {
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> loginVm.atualizarPrimeiroPlano(true)
-                    Lifecycle.Event.ON_PAUSE -> loginVm.atualizarPrimeiroPlano(false)
+                    Lifecycle.Event.ON_RESUME -> {
+                        vm.atualizarPrimeiroPlano(true)
+                        vm.sincronizarEstado()
+                    }
+                    Lifecycle.Event.ON_PAUSE -> vm.atualizarPrimeiroPlano(false)
                     else -> Unit
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            loginVm.atualizarPrimeiroPlano(false)
+            vm.atualizarPrimeiroPlano(false)
         }
     }
-    val estadoLogin = loginVm.estado
-    LaunchedEffect(estadoLogin.uriNavegadorPendente) {
-        val uri = loginVm.consumirUriNavegador() ?: return@LaunchedEffect
+    val estado = vm.estado
+    LaunchedEffect(estado.uriNavegadorPendente) {
+        val uri = vm.consumirUriNavegador() ?: return@LaunchedEffect
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: ActivityNotFoundException) {
-            loginVm.registrarFalhaAoAbrirNavegador()
+            vm.registrarFalhaAoAbrirNavegador()
         }
     }
-    var chave by remember { mutableStateOf("") }
-    var erro by remember { mutableStateOf(false) }
-    var operacaoChave by remember { mutableStateOf(false) }
-    var revisao by remember { mutableIntStateOf(0) }
-    var mostrarChave by remember { mutableStateOf(false) }
-    var aviso by remember { mutableStateOf<String?>(null) }
-    val estado = remember(revisao) { conta.estado() }
-    val conectada = estado != EstadoConta.DESCONECTADA
-    var chaveGemini by remember { mutableStateOf("") }
-    var mostrarChaveGemini by remember { mutableStateOf(false) }
-    var operacaoGemini by remember { mutableStateOf(false) }
-    var erroGemini by remember { mutableStateOf<String?>(null) }
-    var revisaoGemini by remember { mutableIntStateOf(0) }
-    val conectadaGemini = remember(revisaoGemini) { contaGemini?.conectada() ?: false }
-    var bannerSegundoProvedor by remember { mutableStateOf<TipoProvedorIa?>(null) }
-    var aplicandoProvedor by remember { mutableStateOf(false) }
-
-    suspend fun finalizarConexaoProvedor(
-        provedor: TipoProvedorIa,
-        outroProvedorConectado: Boolean,
-    ) {
-        val repo = repositorioConfig
-        if (outroProvedorConectado && repo != null) {
-            bannerSegundoProvedor = provedor
-            return
-        }
-        if (repo != null) {
-            try {
-                var mudou = false
-                val alinhada =
-                    repo.atualizar { atual ->
-                        val nova = alinharPapeisAoConectar(atual, provedor, outroProvedorConectado = false)
-                        mudou = nova != atual
-                        nova
-                    }
-                if (mudou) {
-                    aoAlterarConfig(alinhada)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                RegistroFalhas.registrar("alinhar papéis de IA", e)
-            }
-        }
-        onConcluido()
+    LaunchedEffect(estado.configAlteradaPendente, estado.conclusaoPendente) {
+        val config = vm.consumirConfigAlterada()
+        val concluiu = vm.consumirConclusao()
+        if (config != null) aoAlterarConfig(config)
+        if (concluiu) onConcluido()
     }
-    BackHandler(enabled = estadoLogin.ocupado || onVoltar != null) {
-        loginVm.cancelarLogin()
+    BackHandler(enabled = estado.loginOcupado || onVoltar != null) {
+        vm.cancelarLogin()
         onVoltar?.invoke()
     }
-    val ocupado = estadoLogin.ocupado || operacaoChave || operacaoGemini || aplicandoProvedor
+    val ocupado = estado.ocupado
     val tintas = LocalTintas.current
     Tela(
         topo = {
@@ -151,14 +112,14 @@ fun TelaConta(
                 null,
                 onVoltar?.let { voltar ->
                     {
-                        loginVm.cancelarLogin()
+                        vm.cancelarLogin()
                         voltar()
                     }
                 },
             )
         },
         rodape =
-            if (!conectada && !conectadaGemini && onVoltar != null) {
+            if (!estado.conectadaOpenAi && !estado.conectadaGemini && onVoltar != null) {
                 {
                     Text(
                         "Sem conta você ainda tem os casos prontos e os exercícios de 5 minutos.",
@@ -168,7 +129,7 @@ fun TelaConta(
                     )
                     BotaoTexto(
                         onClick = {
-                            loginVm.cancelarLogin()
+                            vm.cancelarLogin()
                             onVoltar()
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -184,17 +145,17 @@ fun TelaConta(
         }
         Spacer(Modifier.height(18.dp))
         Column(Modifier.fillMaxWidth().padding(horizontal = MARGEM_TELA), Arrangement.spacedBy(12.dp)) {
-            if (conectada) {
+            if (estado.conectadaOpenAi) {
                 Text(
-                    if (estado == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API",
+                    if (estado.estadoOpenAi == EstadoConta.CHATGPT) "Conectado com ChatGPT" else "Conectado com chave de API",
                 )
             } else {
                 BlocoTinta(
                     tintas.azul,
                     Modifier.clip(RoundedCornerShape(22.dp)).clickable(
-                        enabled = !estadoLogin.ocupado && !operacaoChave,
+                        enabled = !ocupado,
                         role = Role.Button,
-                        onClick = loginVm::entrar,
+                        onClick = vm::entrar,
                     ),
                 ) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -206,49 +167,54 @@ fun TelaConta(
                     }
                 }
             }
-            LaunchedEffect(estadoLogin.concluido) {
-                if (loginVm.consumirConcluido()) {
-                    revisao++
-                    // Consumir a conclusão muda a chave deste efeito e o cancela; a gravação precisa seguir fora dele.
-                    scope.launch {
-                        finalizarConexaoProvedor(
-                            provedor = TipoProvedorIa.OPENAI,
-                            outroProvedorConectado = contaGemini?.conectada() ?: false,
-                        )
-                    }
-                }
-            }
-            if (estadoLogin.ocupado) {
+            if (estado.loginOcupado) {
                 Cartao(recuo = Espacamento.xl, espaco = Espacamento.md) {
                     Registrando()
                     Text(
                         "Aguardando login com ChatGPT…",
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Text(
                         "Conclua a autorização no navegador ou cancele para voltar.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    BotaoContorno(onClick = { loginVm.cancelarLogin() }) {
+                    BotaoContorno(onClick = vm::cancelarLogin) {
                         Text("Cancelar login")
                     }
                 }
             }
-            estadoLogin.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (erro) {
+            estado.operacaoEmAndamento?.let { operacao ->
+                IndicadorOperacaoConta(operacao.mensagemStatus)
+            }
+            estado.erroLogin?.let {
                 Text(
-                    "Não foi possível concluir a operação. Confira a conexão e tente novamente.",
+                    it,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            aviso?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            bannerSegundoProvedor?.let { novoProvedor ->
+            estado.erroOperacao?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            estado.aviso?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            estado.bannerSegundoProvedor?.let { novoProvedor ->
                 val rotuloBotao =
                     when (novoProvedor) {
                         TipoProvedorIa.OPENAI -> "Usar OpenAI em todos"
                         TipoProvedorIa.GEMINI -> "Usar Google AI Studio em todos"
                     }
-                Cartao {
+                Cartao(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     Text(
                         "${novoProvedor.rotulo} conectado",
                         style = MaterialTheme.typography.titleMedium,
@@ -257,156 +223,84 @@ fun TelaConta(
                     Fileira {
                         Botao(
                             enabled = !ocupado,
-                            onClick = {
-                                val repo = repositorioConfig ?: return@Botao
-                                aplicandoProvedor = true
-                                scope.executarOperacaoConta(
-                                    onFalha = {
-                                        RegistroFalhas.registrar("aplicar provedor em todos", it)
-                                        aviso = "Não foi possível atualizar os papéis agora."
-                                    },
-                                    aoFinalizar = { aplicandoProvedor = false },
-                                ) {
-                                    val nova = repo.atualizar { it.aplicarProvedorEmTodos(novoProvedor) }
-                                    aoAlterarConfig(nova)
-                                    bannerSegundoProvedor = null
-                                    aviso = "Todos os papéis agora usam ${novoProvedor.rotulo}."
-                                }
-                            },
+                            onClick = { vm.aplicarProvedorEmTodos(novoProvedor) },
                         ) { Text(rotuloBotao) }
                         BotaoTexto(
-                            enabled = !aplicandoProvedor,
-                            onClick = { bannerSegundoProvedor = null },
+                            enabled = !ocupado,
+                            onClick = vm::dispensarBannerSegundoProvedor,
                         ) { Text("Manter como está") }
                     }
                 }
             }
-            if (!conectada) {
-                if (ocupado) {
-                    Apoio("Chave da OpenAI", Modifier.semantics { disabled() })
-                } else {
-                    LinhaIr(
-                        if (mostrarChave) "Ocultar chave de API" else "Chave da OpenAI",
-                        { mostrarChave = !mostrarChave },
-                        apoio = "Cobrada por uso, na sua conta",
-                        recuo =
-                            androidx.compose.foundation.layout
-                                .PaddingValues(vertical = 12.dp),
-                    )
-                }
-                if (mostrarChave) {
+            if (!estado.conectadaOpenAi) {
+                LinhaIr(
+                    titulo = if (estado.mostrarFormularioOpenAi) "Ocultar chave de API" else "Chave da OpenAI",
+                    onClick = vm::alternarFormularioOpenAi,
+                    apoio = "Cobrada por uso, na sua conta",
+                    enabled = !ocupado,
+                    recuo = PaddingValues(vertical = 12.dp),
+                )
+                if (estado.mostrarFormularioOpenAi) {
                     CampoChaveApi(
-                        valor = chave,
+                        valor = estado.chaveOpenAi,
                         rotulo = "Chave de API",
                         enabled = !ocupado,
-                        aoEditar = {
-                            chave = it
-                            erro = false
-                        },
+                        visivel = estado.chaveOpenAiVisivel,
+                        aoAlternarVisibilidade = vm::alternarVisibilidadeChaveOpenAi,
+                        aoEditar = vm::editarChaveOpenAi,
+                        isError = estado.erroChaveOpenAi != null,
+                        supportingText = estado.erroChaveOpenAi,
                     )
-                    Botao(enabled = !ocupado && chave.isNotBlank(), onClick = {
-                        operacaoChave = true
-                        scope.executarOperacaoConta(
-                            onFalha = { erro = true },
-                            aoFinalizar = { operacaoChave = false },
-                        ) {
-                            conta.definirChaveApi(chave)
-                            chave = ""
-                            revisao++
-                            finalizarConexaoProvedor(
-                                provedor = TipoProvedorIa.OPENAI,
-                                outroProvedorConectado = contaGemini?.conectada() ?: false,
-                            )
-                        }
-                    }) { Text("Salvar chave de API") }
+                    Botao(
+                        enabled = !ocupado && estado.chaveOpenAi.isNotBlank(),
+                        onClick = vm::salvarChaveOpenAi,
+                    ) { Text("Salvar chave de API") }
                 }
             }
-            if (conectada) {
-                BotaoContorno(enabled = !ocupado, onClick = {
-                    scope.executarOperacaoConta(
-                        onFalha = { erro = true },
-                        aoFinalizar = { operacaoChave = false },
-                    ) {
-                        operacaoChave = true
-                        val revogada = conta.sair()
-                        aviso =
-                            if (revogada) null else "Sessão removida deste aparelho; não foi possível confirmar a revogação na OpenAI."
-                        if (bannerSegundoProvedor == TipoProvedorIa.OPENAI) {
-                            bannerSegundoProvedor = null
-                        }
-                        revisao++
-                        onConcluido()
-                    }
-                }) { Text("Sair") }
+            if (estado.conectadaOpenAi) {
+                BotaoContorno(
+                    enabled = !ocupado,
+                    onClick = vm::sairOpenAi,
+                ) { Text("Sair") }
             }
             if (contaGemini != null) {
-                if (conectadaGemini) {
+                if (estado.conectadaGemini) {
                     Secao("Google AI Studio (Gemini)")
                     Text("Conectado com chave do Google AI Studio")
-                    BotaoContorno(enabled = !ocupado, onClick = {
-                        scope.executarOperacaoConta(
-                            onFalha = { erroGemini = "Não foi possível remover a chave do Google AI Studio. Tente de novo." },
-                            aoFinalizar = { operacaoGemini = false },
-                        ) {
-                            operacaoGemini = true
-                            erroGemini = null
-                            contaGemini.removerChave()
-                            if (bannerSegundoProvedor == TipoProvedorIa.GEMINI) {
-                                bannerSegundoProvedor = null
-                            }
-                            revisaoGemini++
-                            onConcluido()
-                        }
-                    }) { Text("Remover chave do Google AI Studio") }
+                    BotaoContorno(
+                        enabled = !ocupado,
+                        onClick = vm::removerChaveGemini,
+                    ) { Text("Remover chave do Google AI Studio") }
                 } else {
-                    if (ocupado) {
-                        Apoio("Google AI Studio", Modifier.semantics { disabled() })
-                    } else {
-                        LinhaIr(
-                            if (mostrarChaveGemini) "Ocultar chave do Google AI Studio" else "Google AI Studio",
-                            { mostrarChaveGemini = !mostrarChaveGemini },
-                            apoio = "Chave do Gemini",
-                            recuo =
-                                androidx.compose.foundation.layout
-                                    .PaddingValues(vertical = 12.dp),
-                        )
-                    }
-                    if (mostrarChaveGemini) {
+                    LinhaIr(
+                        titulo =
+                            if (estado.mostrarFormularioGemini) {
+                                "Ocultar chave do Google AI Studio"
+                            } else {
+                                "Google AI Studio"
+                            },
+                        onClick = vm::alternarFormularioGemini,
+                        apoio = "Chave do Gemini",
+                        enabled = !ocupado,
+                        recuo = PaddingValues(vertical = 12.dp),
+                    )
+                    if (estado.mostrarFormularioGemini) {
                         CampoChaveApi(
-                            valor = chaveGemini,
+                            valor = estado.chaveGemini,
                             rotulo = "Chave de API do Google AI Studio",
                             enabled = !ocupado,
-                            aoEditar = {
-                                chaveGemini = it
-                                erroGemini = null
-                            },
+                            visivel = estado.chaveGeminiVisivel,
+                            aoAlternarVisibilidade = vm::alternarVisibilidadeChaveGemini,
+                            aoEditar = vm::editarChaveGemini,
+                            isError = estado.erroChaveGemini != null,
+                            supportingText = estado.erroChaveGemini,
                         )
-                        Botao(enabled = !ocupado && chaveGemini.isNotBlank(), onClick = {
-                            operacaoGemini = true
-                            erroGemini = null
-                            scope.executarOperacaoConta(
-                                onFalha = { falha ->
-                                    erroGemini =
-                                        when (falha) {
-                                            is ErroIa -> falha.message ?: "Não foi possível salvar a chave do Google AI Studio."
-                                            else -> "Não foi possível salvar a chave do Google AI Studio. Tente de novo."
-                                        }
-                                },
-                                aoFinalizar = { operacaoGemini = false },
-                            ) {
-                                contaGemini.definirChaveApi(chaveGemini)
-                                chaveGemini = ""
-                                mostrarChaveGemini = false
-                                revisaoGemini++
-                                finalizarConexaoProvedor(
-                                    provedor = TipoProvedorIa.GEMINI,
-                                    outroProvedorConectado = conta.estado() != EstadoConta.DESCONECTADA,
-                                )
-                            }
-                        }) { Text("Salvar chave do Google AI Studio") }
+                        Botao(
+                            enabled = !ocupado && estado.chaveGemini.isNotBlank(),
+                            onClick = vm::salvarChaveGemini,
+                        ) { Text("Salvar chave do Google AI Studio") }
                     }
                 }
-                erroGemini?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             Fio()
             Apoio("As chaves ficam cifradas neste aparelho e não entram no backup.")
@@ -416,35 +310,64 @@ fun TelaConta(
 }
 
 @Composable
+private fun IndicadorOperacaoConta(
+    mensagem: String,
+    modifier: Modifier = Modifier,
+) {
+    val tintas = LocalTintas.current
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = Espacamento.xs)
+                .semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Espacamento.sm),
+    ) {
+        Registrando(Modifier.size(20.dp))
+        Text(mensagem, color = tintas.tinta2, style = Escala.apoio)
+    }
+}
+
+@Composable
 private fun CampoChaveApi(
     valor: String,
     rotulo: String,
     enabled: Boolean,
+    visivel: Boolean,
+    aoAlternarVisibilidade: () -> Unit,
     aoEditar: (String) -> Unit,
+    isError: Boolean = false,
+    supportingText: String? = null,
 ) = OutlinedTextField(
     value = valor,
     onValueChange = aoEditar,
     label = { Text(rotulo) },
-    visualTransformation = PasswordVisualTransformation(),
+    visualTransformation = if (visivel) VisualTransformation.None else PasswordVisualTransformation(),
+    trailingIcon = {
+        IconButton(
+            onClick = aoAlternarVisibilidade,
+            enabled = enabled,
+        ) {
+            Icon(
+                imageVector = if (visivel) IconesContraprova.OlhoFechado else IconesContraprova.Olho,
+                contentDescription = if (visivel) "Ocultar $rotulo" else "Mostrar $rotulo",
+            )
+        }
+    },
+    isError = isError,
+    supportingText =
+        supportingText?.let { mensagem ->
+            {
+                Text(
+                    mensagem,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        },
     singleLine = true,
     enabled = enabled,
     modifier = Modifier.fillMaxWidth(),
 )
-
-private fun CoroutineScope.executarOperacaoConta(
-    onFalha: (Exception) -> Unit,
-    aoFinalizar: () -> Unit,
-    operar: suspend () -> Unit,
-) {
-    launch {
-        try {
-            operar()
-        } catch (cancelamento: CancellationException) {
-            throw cancelamento
-        } catch (falha: Exception) {
-            onFalha(falha)
-        } finally {
-            aoFinalizar()
-        }
-    }
-}

@@ -37,6 +37,11 @@ object IconesContraprova {
     val Mais by icone("Mais", traco = "M12 5v14M5 12h14")
     val Enviar by icone("Enviar", traco = "M12 20V5M5 11l7-7 7 7")
     val Ajustes by icone("Ajustes", traco = "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5")
+    val Olho by icone("Olho", traco = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")
+    val OlhoFechado by icone(
+        "OlhoFechado",
+        traco = "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.3M6.6 6.6A18.4 18.4 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 4.4-1",
+    )
 }
 
 private val PRETO = SolidColor(Color.Black)
